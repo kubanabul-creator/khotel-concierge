@@ -6,6 +6,7 @@ import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { decide, INTENT_NAMES, STAFF, type Action } from "./rules.ts";
 import { admin } from "./admin.ts";
+import { notifyTicket, pushKey, subscribe as pushSubscribe, test as pushTest } from "./push.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const KEY = Deno.env.get("ANTHROPIC_API_KEY");
@@ -244,6 +245,13 @@ async function ask(body: Record<string, unknown>) {
     }).select("id").single();
     if (e) error = (error ? error + "; " : "") + "ticket: " + e.message;
     ticketId = data?.id ?? null;
+    if (ticketId) {
+      // пуш сотрудникам — в фоне, чтобы гость не ждал
+      const p = notifyTicket(db, { id: ticketId, room, staff_role: ticket.staff_role as string, task_ru: ticket.task_ru as string, urgent: !!ticket.urgent });
+      // deno-lint-ignore no-explicit-any
+      const rt = (globalThis as any).EdgeRuntime;
+      if (rt?.waitUntil) rt.waitUntil(p); else await p;
+    }
   }
   await db.from("conversation_log").insert({
     room, lang, guest_text: text, ai_json: u, verdict: verdict.v + (verdict.why ? ": " + verdict.why : ""),
@@ -274,6 +282,30 @@ async function translate(textRu: string, lang: string) {
   });
   if (msg.stop_reason === "refusal") return textRu;
   return msg.content.filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("").trim() || textRu;
+}
+
+// Вошедший сотрудник по его токену
+async function staffCaller(req: Request) {
+  const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!jwt) return null;
+  const { data: who } = await db.auth.getUser(jwt);
+  const email = who?.user?.email?.toLowerCase();
+  if (!email) return null;
+  const { data: st } = await db.from("staff").select("login,name").ilike("email", email).eq("active", true).maybeSingle();
+  return st;
+}
+
+async function push(req: Request, body: Record<string, unknown>) {
+  if (body.action === "push_key") return json({ key: await pushKey(db) });
+  const st = await staffCaller(req);
+  if (!st) return json({ error: "Войдите в панель" }, 401);
+  if (body.action === "push_subscribe") {
+    const ok = await pushSubscribe(db, st.login, body.sub, req.headers.get("user-agent") || "");
+    if (!ok) return json({ error: "Не удалось сохранить подписку" }, 400);
+    return json({ ok: true, sent: await pushTest(db, st.login) });
+  }
+  if (body.action === "push_test") return json({ sent: await pushTest(db, st.login) });
+  return json({ error: "action" }, 400);
 }
 
 // Ответ сотрудника гостю: только для вошедших сотрудников
@@ -307,6 +339,9 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return json({ error: "bad json" }, 400); }
   if (body.action === "staff_reply") {
     try { return await staffReply(req, body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
+  }
+  if (["push_key", "push_subscribe", "push_test"].includes(String(body.action))) {
+    try { return await push(req, body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
   }
   if (["setup_owner", "users_list", "user_create", "user_update"].includes(String(body.action))) {
     try { return await admin(db, req, body, json); } catch (e) { console.error(e); return json({ error: "server" }, 500); }

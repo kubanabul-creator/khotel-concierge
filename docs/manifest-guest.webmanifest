@@ -1,0 +1,16 @@
+{
+  "id": "khotel-guest",
+  "name": "K Hotel · Concierge",
+  "short_name": "K Hotel",
+  "description": "Concierge of K Hotel: ask anything in your language",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F4F6FC",
+  "theme_color": "#F4F6FC",
+  "icons": [
+    { "src": "icons/guest-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/guest-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

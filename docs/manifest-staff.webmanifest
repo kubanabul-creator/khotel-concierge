@@ -1,0 +1,16 @@
+{
+  "id": "khotel-staff",
+  "name": "K Hotel · Персонал",
+  "short_name": "K Персонал",
+  "description": "Заявки гостей K Hotel",
+  "start_url": "./staff.html",
+  "scope": "./staff.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F4F6FC",
+  "theme_color": "#161616",
+  "icons": [
+    { "src": "icons/staff-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/staff-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

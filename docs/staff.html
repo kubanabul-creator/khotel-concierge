@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#161616">
+<link rel="manifest" href="manifest-staff.webmanifest">
+<link rel="icon" href="icons/staff-192.png">
+<link rel="apple-touch-icon" href="icons/staff-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="K Персонал">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>K Hotel · Панель персонала</title>
 <style>
 :root{--bg:#F4F6FC;--bg2:#E6E9F2;--ink:#161616;--mute:#5d6270;--acc:#2F8FE8;--red:#d93a3a;--ok:#1f9d55}
@@ -57,6 +65,9 @@ label.l{display:block;font-weight:700;margin:12px 0 6px}
 table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;font-size:13px}
 th,td{text-align:left;padding:8px;border-bottom:1px solid var(--bg2);vertical-align:top}
 th{background:var(--bg2)}
+.hint{background:#eaf4ff;border:1px solid #cfe4fb;border-radius:10px;padding:10px 14px;margin:12px 20px 0;font-size:14px;line-height:1.4}
+.hint b{display:block;margin-bottom:2px}
+@media (max-width:640px){header{padding:10px 12px;gap:8px}h1{font-size:16px}.who{margin-left:0;width:100%;justify-content:flex-end;flex-wrap:wrap}.wrap{padding:12px}nav{flex-wrap:wrap}}
 .hide{display:none!important}
 @media print{header,.f,.noprint{display:none!important}.qr{break-inside:avoid;border:1px solid #999}}
 </style>
@@ -93,9 +104,11 @@ th{background:var(--bg2)}
     <button data-t="log">Журнал</button>
     <button data-t="users" id="usersTab" class="hide">Сотрудники</button>
   </nav>
-  <div class="who"><span id="me"></span><button class="btn ghost" id="soundBtn">🔔 Звук вкл.</button><button class="btn ghost" id="logout">Выйти</button></div>
+  <div class="who"><span id="me"></span><button class="btn ghost" id="pushBtn">📲 Уведомления на телефон</button><button class="btn ghost" id="soundBtn">🔔 Звук вкл.</button><button class="btn ghost" id="logout">Выйти</button></div>
 </header>
 
+<div class="hint hide" id="iosHint"><b>Уведомления на iPhone</b>Нажмите «Поделиться» ⎙ внизу Safari → «На экран «Домой»». Откройте приложение «K Персонал» с главного экрана, войдите и нажмите «📲 Уведомления на телефон».</div>
+<div class="hint hide" id="pushHint"></div>
 <div class="wrap" id="tab-tickets">
   <div class="f" id="filters">
     <button data-s="active" class="on">Активные</button>
@@ -319,7 +332,7 @@ async function start() {
   $('#usersTab').classList.toggle('hide', !me.owner);
   if (me.role && me.role !== 'all' && ROLES[me.role]) { role = me.role; $('#roleSel').value = role; }
   $('#loginBox').classList.add('hide'); $('#app').classList.remove('hide');
-  try { if (Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
+  pushState();
   await loadTickets(); tickets.forEach(t => seen.add(t.id));
   listen();
 }
@@ -370,6 +383,37 @@ $('#uBody').onclick = async e => {
     if (b.dataset.a === 'on') await fn({ action: 'user_update', login, active: true });
     loadUsers();
   } catch (err) { $('#uErr').textContent = err.message; }
+};
+
+// ---- Приложение и пуш-уведомления ----
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const pushOk = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+function b64(s) { const p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); }
+function pushHint(text) { $('#pushHint').textContent = text; $('#pushHint').classList.toggle('hide', !text); }
+async function pushState() {
+  if (isIos && !standalone) { $('#iosHint').classList.remove('hide'); $('#pushBtn').classList.add('hide'); return; }
+  if (!pushOk) { $('#pushBtn').classList.add('hide'); return; }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub && Notification.permission === 'granted') $('#pushBtn').textContent = '📲 Уведомления включены';
+  } catch (e) {}
+}
+$('#pushBtn').onclick = async () => {
+  pushHint('');
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { pushHint('Уведомления запрещены. Разрешите их для этого сайта в настройках браузера или телефона и нажмите кнопку ещё раз.'); return; }
+    const reg = await navigator.serviceWorker.ready;
+    const { key } = await fn({ action: 'push_key' });
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) });
+    const r = await fn({ action: 'push_subscribe', sub: sub.toJSON() });
+    $('#pushBtn').textContent = '📲 Уведомления включены';
+    pushHint(r.sent ? 'Готово: на этот телефон пришло пробное уведомление. Новые заявки будут приходить так же, даже когда панель закрыта.' : 'Подписка сохранена, но пробное уведомление не дошло. Напишите об этом, проверим.');
+  } catch (e) { pushHint('Не получилось включить уведомления: ' + e.message); }
 };
 
 $('#loginBtn').onclick = async () => {
