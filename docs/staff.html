@@ -177,7 +177,7 @@ th,td{padding:8px 6px}table{font-size:13px}
 <div class="authwrap hide" id="authWrap">
 <div id="loginBox" class="login hide">
   <div class="brand"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16"/><path d="M2 21h20M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-4h4v4"/></svg></span><div><b>K Hotel</b><small>Консьерж · персонал</small></div></div>
-  <h1>Вход в панель</h1>
+  <h1 id="loginTitle">Вход в панель</h1>
   <input id="email" type="text" placeholder="Логин" autocomplete="username" autocapitalize="off">
   <input id="pass" type="password" placeholder="Пароль" autocomplete="current-password">
   <button class="btn" id="loginBtn">Войти</button>
@@ -485,10 +485,13 @@ async function start() {
   $('#loginBox').classList.add('hide'); $('#authWrap').classList.add('hide'); $('#app').classList.remove('hide');
   pushState();
   await loadTickets(); tickets.forEach(t => seen.add(t.id));
+  // Ссылка staff.html#admin: владелец сразу попадает во вкладку «Сотрудники»
+  if (location.hash === '#admin' && me.owner) $('#usersTab').click();
   listen();
 }
 
 const STAFF_DOMAIN = 'staff.khotel.internal';
+if (location.hash === '#admin') { $('#loginTitle').textContent = 'Вход в админ-панель'; document.title = 'K Hotel · Админ-панель'; }
 const toEmail = l => { l = l.trim().toLowerCase(); return l.includes('@') ? l : l + '@' + STAFF_DOMAIN; };
 async function fn(body) {
   const { data: { session } } = await sb.auth.getSession();
