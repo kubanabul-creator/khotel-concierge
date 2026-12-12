@@ -34,8 +34,18 @@ async function setupOwner(db: SupabaseClient, body: Record<string, unknown>, jso
   const login = String(body.login || "").trim().toLowerCase(), password = String(body.password || ""), name = String(body.name || "").trim();
   const bad = checkNew(login, password, name, "all");
   if (bad) return json({ error: bad }, 400);
+  // Логин уже есть: код владельца восстанавливает доступ (новый пароль), но только к учётной записи владельца
+  const { data: ex } = await db.from("staff").select("login,user_id,owner").eq("login", login).maybeSingle();
+  if (ex) {
+    if (!ex.owner || !ex.user_id) return json({ error: "Этот логин уже занят сотрудником. Выберите другой." }, 400);
+    const { error: e1 } = await db.auth.admin.updateUserById(ex.user_id, { password, ban_duration: "none" });
+    if (e1) return json({ error: e1.message }, 400);
+    await db.from("staff").update({ active: true }).eq("login", login);
+    await db.from("settings").delete().eq("key", "setup_code");
+    return json({ ok: true, email: emailOf(login), reset: true });
+  }
   const { data: u, error } = await db.auth.admin.createUser({ email: emailOf(login), password, email_confirm: true });
-  if (error) return json({ error: error.message }, 400);
+  if (error) return json({ error: /already been registered/i.test(error.message) ? "Этот логин уже занят. Выберите другой." : error.message }, 400);
   await db.from("staff").insert({ email: emailOf(login), login, name, role: "all", owner: true, user_id: u.user.id });
   await db.from("settings").delete().eq("key", "setup_code");
   return json({ ok: true, email: emailOf(login) });
