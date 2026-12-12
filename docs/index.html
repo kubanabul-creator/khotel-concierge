@@ -170,6 +170,8 @@ async function poll() {
     const r = await call({ action: 'status', since: S.lastMsg || 0 });
     let changed = false;
     for (const t of r.tickets) if (tickets[t.id] !== t.status) { tickets[t.id] = t.status; changed = true; }
+    // Новый телефон: старые ответы ресепшна (прошлому гостю) не показываем
+    if (!S.seen) { S.seen = true; for (const m of r.messages) S.lastMsg = Math.max(S.lastMsg || 0, m.id); save(); r.messages = []; }
     for (const m of r.messages) {
       if (m.id <= (S.lastMsg || 0)) continue;
       S.lastMsg = m.id;
