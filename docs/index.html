@@ -87,6 +87,8 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
 </footer>
 <script>
 const FN = 'https://drbgghnbymqosxeijxhh.supabase.co/functions/v1/concierge';
+// Ключ общего QR отеля (он и так напечатан на QR-коде): без него иконка с экрана «Домой» показывала бы ошибку
+const DEFAULT_HOTEL = '425333b0cd6b34f1c1';
 const L = {
   en:{inst:'Install',instT:'Add K Hotel concierge to your home screen — it opens like an app.',instIos:'To use it like an app: tap Share ⎙ below, then “Add to Home Screen”.',askRoom:'Please enter your room number.',badRoom:'Room number not recognized. Please check it or ask reception.',n:'EN',room:'Room',hi:'Hello! I am the K Hotel concierge.',hi2:'Write or say what you need in your language. Our staff will receive it right away.',ph:'Type your request…',think:'Concierge is typing…',sent:'Sent to staff',accepted:'Staff is on it',done:'Done ✓',staff:'Reception',err:'No connection. Please try again or call reception.',bad:'Please scan the QR code in your room.',badT:'Link not valid',sos:'Emergency? Call reception or 112.',speech:'en-US',
     chips:['Two more towels, please','Please clean my room','Bring drinking water','Call me a taxi','Wake-up call at 7:00','What is the Wi-Fi password?']},
@@ -108,7 +110,7 @@ const store = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : l
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
 if (room && token) { store('kh-auth', { room, token }); }
 else if (hotel) { const a = load('kh-auth', {}); room = a.hotel === hotel ? a.room : null; token = null; store('kh-auth', { hotel, room }); }
-else { const a = load('kh-auth', null); if (a) { room = a.room; token = a.token; hotel = a.hotel; } }
+else { const a = load('kh-auth', null); if (a) { room = a.room; token = a.token; hotel = a.hotel; } if (!token && !hotel) hotel = DEFAULT_HOTEL; }
 
 const nav = (navigator.language || 'en').slice(0, 2).toLowerCase();
 let ui = load('kh-ui', ORDER.includes(nav) ? nav : 'en');
@@ -152,7 +154,7 @@ function render() {
 
 async function call(body) {
   const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, token, hotel, ...body }) });
-  if (r.status === 403) { blocked(); throw new Error('room'); }
+  if (r.status === 403) { if (hotel && !token) { room = null; store('kh-auth', { hotel }); askRoom(true); } else blocked(); throw new Error('room'); }
   if (!r.ok) throw new Error('http ' + r.status);
   return r.json();
 }
