@@ -1,0 +1,89 @@
+// Учётные записи сотрудников: логин и пароль выдаёт владелец, почта не нужна.
+// В Supabase Auth логин хранится как служебный адрес login@staff.khotel.internal (писем туда не бывает).
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { STAFF } from "./rules.ts";
+
+export const STAFF_DOMAIN = "staff.khotel.internal";
+const LOGIN_RE = /^[a-z0-9._-]{3,32}$/;
+const emailOf = (login: string) => `${login}@${STAFF_DOMAIN}`;
+
+type J = (body: unknown, status?: number) => Response;
+
+async function caller(db: SupabaseClient, req: Request) {
+  const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!jwt) return null;
+  const { data } = await db.auth.getUser(jwt);
+  const email = data?.user?.email?.toLowerCase();
+  if (!email) return null;
+  const { data: st } = await db.from("staff").select("name,login,owner,active").ilike("email", email).maybeSingle();
+  return st && st.active ? st : null;
+}
+
+function checkNew(login: string, password: string, name: string, role: string) {
+  if (!LOGIN_RE.test(login)) return "Логин: 3–32 символа, латинские буквы, цифры, точка, дефис";
+  if (password.length < 8) return "Пароль: не короче 8 символов";
+  if (!name) return "Укажите имя";
+  if (role !== "all" && !STAFF[role]) return "Неизвестная служба";
+  return null;
+}
+
+// Первый вход: владелец создаёт свою учётную запись по одноразовому коду
+async function setupOwner(db: SupabaseClient, body: Record<string, unknown>, json: J) {
+  const { data: code } = await db.from("settings").select("value").eq("key", "setup_code").maybeSingle();
+  if (!code || String(body.code || "").trim().toUpperCase() !== code.value) return json({ error: "Неверный код" }, 403);
+  const login = String(body.login || "").trim().toLowerCase(), password = String(body.password || ""), name = String(body.name || "").trim();
+  const bad = checkNew(login, password, name, "all");
+  if (bad) return json({ error: bad }, 400);
+  const { data: u, error } = await db.auth.admin.createUser({ email: emailOf(login), password, email_confirm: true });
+  if (error) return json({ error: error.message }, 400);
+  await db.from("staff").insert({ email: emailOf(login), login, name, role: "all", owner: true, user_id: u.user.id });
+  await db.from("settings").delete().eq("key", "setup_code");
+  return json({ ok: true, email: emailOf(login) });
+}
+
+export async function admin(db: SupabaseClient, req: Request, body: Record<string, unknown>, json: J) {
+  if (body.action === "setup_owner") return setupOwner(db, body, json);
+  const me = await caller(db, req);
+  if (!me?.owner) return json({ error: "Только владелец" }, 403);
+
+  if (body.action === "users_list") {
+    const { data } = await db.from("staff").select("login,name,role,owner,active,created_at").order("created_at");
+    return json({ users: data || [] });
+  }
+
+  if (body.action === "user_create") {
+    const login = String(body.login || "").trim().toLowerCase(), password = String(body.password || "");
+    const name = String(body.name || "").trim(), role = String(body.role || "all");
+    const bad = checkNew(login, password, name, role);
+    if (bad) return json({ error: bad }, 400);
+    const { data: exists } = await db.from("staff").select("login").eq("login", login).maybeSingle();
+    if (exists) return json({ error: "Такой логин уже есть" }, 400);
+    const { data: u, error } = await db.auth.admin.createUser({ email: emailOf(login), password, email_confirm: true });
+    if (error) return json({ error: error.message }, 400);
+    const { error: e2 } = await db.from("staff").insert({ email: emailOf(login), login, name, role, owner: !!body.owner, user_id: u.user.id });
+    if (e2) return json({ error: e2.message }, 400);
+    return json({ ok: true });
+  }
+
+  if (body.action === "user_update") {
+    const login = String(body.login || "").trim().toLowerCase();
+    const { data: st } = await db.from("staff").select("login,user_id,owner").eq("login", login).maybeSingle();
+    if (!st?.user_id) return json({ error: "Нет такого сотрудника" }, 404);
+    const patch: Record<string, unknown> = {};
+    if (typeof body.name === "string" && body.name.trim()) patch.name = body.name.trim();
+    if (typeof body.role === "string") { if (body.role !== "all" && !STAFF[body.role]) return json({ error: "Неизвестная служба" }, 400); patch.role = body.role; }
+    if (typeof body.active === "boolean") {
+      if (!body.active && login === me.login) return json({ error: "Нельзя отключить самого себя" }, 400);
+      patch.active = body.active;
+      await db.auth.admin.updateUserById(st.user_id, { ban_duration: body.active ? "none" : "876000h" });
+    }
+    if (typeof body.password === "string" && body.password) {
+      if (body.password.length < 8) return json({ error: "Пароль: не короче 8 символов" }, 400);
+      const { error } = await db.auth.admin.updateUserById(st.user_id, { password: body.password });
+      if (error) return json({ error: error.message }, 400);
+    }
+    if (Object.keys(patch).length) await db.from("staff").update(patch).eq("login", login);
+    return json({ ok: true });
+  }
+  return json({ error: "action" }, 400);
+}

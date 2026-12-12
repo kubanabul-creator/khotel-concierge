@@ -41,6 +41,9 @@ textarea:focus{border-color:var(--acc)}
 .blocked{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:32px;color:var(--mute);line-height:1.5}
 .blocked b{display:block;color:var(--ink);font-size:20px;margin-bottom:8px}
 .spk{border:none;background:none;font-size:18px;padding:4px}
+.roomask{display:flex;gap:8px;justify-content:center;padding:16px}
+.roomask input{width:150px;font:inherit;font-size:28px;text-align:center;padding:10px;border-radius:14px;border:1px solid var(--bg2);background:#fff}
+#roomLbl{cursor:pointer}
 .sos{font-size:12px;color:var(--mute);text-align:center;padding:0 16px 6px}
 </style>
 </head>
@@ -61,25 +64,27 @@ textarea:focus{border-color:var(--acc)}
 <script>
 const FN = 'https://drbgghnbymqosxeijxhh.supabase.co/functions/v1/concierge';
 const L = {
-  en:{n:'EN',room:'Room',hi:'Hello! I am the K Hotel concierge.',hi2:'Write or say what you need in your language. Our staff will receive it right away.',ph:'Type your request…',think:'Concierge is typing…',sent:'Sent to staff',accepted:'Staff is on it',done:'Done ✓',staff:'Reception',err:'No connection. Please try again or call reception.',bad:'Please scan the QR code in your room.',badT:'Link not valid',sos:'Emergency? Call reception or 112.',speech:'en-US',
+  en:{askRoom:'Please enter your room number.',badRoom:'Room number not recognized. Please check it or ask reception.',n:'EN',room:'Room',hi:'Hello! I am the K Hotel concierge.',hi2:'Write or say what you need in your language. Our staff will receive it right away.',ph:'Type your request…',think:'Concierge is typing…',sent:'Sent to staff',accepted:'Staff is on it',done:'Done ✓',staff:'Reception',err:'No connection. Please try again or call reception.',bad:'Please scan the QR code in your room.',badT:'Link not valid',sos:'Emergency? Call reception or 112.',speech:'en-US',
     chips:['Two more towels, please','Please clean my room','Bring drinking water','Call me a taxi','Wake-up call at 7:00','What is the Wi-Fi password?']},
-  zh:{n:'中文',room:'房间',hi:'您好！我是 K Hotel 礼宾。',hi2:'请用您的语言写下或说出您的需求，工作人员会立即收到。',ph:'输入您的需求…',think:'礼宾正在输入…',sent:'已发送给工作人员',accepted:'工作人员正在处理',done:'已完成 ✓',staff:'前台',err:'网络错误，请重试或致电前台。',bad:'请扫描房间内的二维码。',badT:'链接无效',sos:'紧急情况？请致电前台或 112。',speech:'zh-CN',
+  zh:{askRoom:'请输入您的房间号。',badRoom:'无法识别房间号，请核对或询问前台。',n:'中文',room:'房间',hi:'您好！我是 K Hotel 礼宾。',hi2:'请用您的语言写下或说出您的需求，工作人员会立即收到。',ph:'输入您的需求…',think:'礼宾正在输入…',sent:'已发送给工作人员',accepted:'工作人员正在处理',done:'已完成 ✓',staff:'前台',err:'网络错误，请重试或致电前台。',bad:'请扫描房间内的二维码。',badT:'链接无效',sos:'紧急情况？请致电前台或 112。',speech:'zh-CN',
     chips:['请再给我两条毛巾','请打扫房间','请送饮用水','帮我叫出租车','明早7点叫醒服务','Wi-Fi 密码是多少？']},
-  tr:{n:'TR',room:'Oda',hi:'Merhaba! Ben K Hotel konsiyerjiyim.',hi2:'İhtiyacınızı kendi dilinizde yazın veya söyleyin. Personelimiz hemen görecek.',ph:'Talebinizi yazın…',think:'Konsiyerj yazıyor…',sent:'Personele iletildi',accepted:'Personel ilgileniyor',done:'Tamamlandı ✓',staff:'Resepsiyon',err:'Bağlantı yok. Tekrar deneyin veya resepsiyonu arayın.',bad:'Lütfen odanızdaki QR kodu okutun.',badT:'Bağlantı geçersiz',sos:'Acil durum mu? Resepsiyonu veya 112\'yi arayın.',speech:'tr-TR',
+  tr:{askRoom:'Lütfen oda numaranızı girin.',badRoom:'Oda numarası tanınmadı. Kontrol edin veya resepsiyona sorun.',n:'TR',room:'Oda',hi:'Merhaba! Ben K Hotel konsiyerjiyim.',hi2:'İhtiyacınızı kendi dilinizde yazın veya söyleyin. Personelimiz hemen görecek.',ph:'Talebinizi yazın…',think:'Konsiyerj yazıyor…',sent:'Personele iletildi',accepted:'Personel ilgileniyor',done:'Tamamlandı ✓',staff:'Resepsiyon',err:'Bağlantı yok. Tekrar deneyin veya resepsiyonu arayın.',bad:'Lütfen odanızdaki QR kodu okutun.',badT:'Bağlantı geçersiz',sos:'Acil durum mu? Resepsiyonu veya 112\'yi arayın.',speech:'tr-TR',
     chips:['İki havlu daha lütfen','Odamı temizler misiniz','İçme suyu getirin','Bana taksi çağırın','Saat 7:00\'de uyandırma','Wi-Fi şifresi nedir?']},
-  ru:{n:'RU',room:'Номер',hi:'Здравствуйте! Я консьерж K Hotel.',hi2:'Напишите или скажите, что вам нужно. Сотрудники сразу получат вашу просьбу.',ph:'Напишите просьбу…',think:'Консьерж печатает…',sent:'Передано сотрудникам',accepted:'Сотрудник взял в работу',done:'Сделано ✓',staff:'Ресепшн',err:'Нет связи. Попробуйте ещё раз или позвоните на ресепшн.',bad:'Отсканируйте QR-код в номере.',badT:'Ссылка недействительна',sos:'Экстренный случай? Звоните на ресепшн или 112.',speech:'ru-RU',
+  ru:{askRoom:'Введите, пожалуйста, номер вашей комнаты.',badRoom:'Номер не распознан. Проверьте его или спросите на ресепшне.',n:'RU',room:'Номер',hi:'Здравствуйте! Я консьерж K Hotel.',hi2:'Напишите или скажите, что вам нужно. Сотрудники сразу получат вашу просьбу.',ph:'Напишите просьбу…',think:'Консьерж печатает…',sent:'Передано сотрудникам',accepted:'Сотрудник взял в работу',done:'Сделано ✓',staff:'Ресепшн',err:'Нет связи. Попробуйте ещё раз или позвоните на ресепшн.',bad:'Отсканируйте QR-код в номере.',badT:'Ссылка недействительна',sos:'Экстренный случай? Звоните на ресепшн или 112.',speech:'ru-RU',
     chips:['Принесите ещё два полотенца','Уберите, пожалуйста, номер','Принесите питьевую воду','Вызовите такси','Разбудите в 7:00','Какой пароль от Wi-Fi?']},
-  ky:{n:'KG',room:'Бөлмө',hi:'Саламатсызбы! Мен K Hotel консьержимин.',hi2:'Эмне керек экенин жазыңыз же айтыңыз. Кызматкерлер дароо алышат.',ph:'Өтүнүчүңүздү жазыңыз…',think:'Консьерж жазып жатат…',sent:'Кызматкерлерге жөнөтүлдү',accepted:'Кызматкер аткарып жатат',done:'Аткарылды ✓',staff:'Ресепшн',err:'Байланыш жок. Кайра аракет кылыңыз же ресепшнге чалыңыз.',bad:'Бөлмөдөгү QR-кодду сканерлеңиз.',badT:'Шилтеме жараксыз',sos:'Шашылыш учурбу? Ресепшнге же 112ге чалыңыз.',speech:'ky-KG',
+  ky:{askRoom:'Бөлмөңүздүн номерин жазыңыз.',badRoom:'Номер таанылган жок. Текшериңиз же ресепшнден сураңыз.',n:'KG',room:'Бөлмө',hi:'Саламатсызбы! Мен K Hotel консьержимин.',hi2:'Эмне керек экенин жазыңыз же айтыңыз. Кызматкерлер дароо алышат.',ph:'Өтүнүчүңүздү жазыңыз…',think:'Консьерж жазып жатат…',sent:'Кызматкерлерге жөнөтүлдү',accepted:'Кызматкер аткарып жатат',done:'Аткарылды ✓',staff:'Ресепшн',err:'Байланыш жок. Кайра аракет кылыңыз же ресепшнге чалыңыз.',bad:'Бөлмөдөгү QR-кодду сканерлеңиз.',badT:'Шилтеме жараксыз',sos:'Шашылыш учурбу? Ресепшнге же 112ге чалыңыз.',speech:'ky-KG',
     chips:['Дагы эки сүлгү алып келиңизчи','Бөлмөнү жыйнап бериңизчи','Ичүүчү суу алып келиңиз','Такси чакырып бериңиз','Саат 7де ойготуңуз','Wi-Fi сырсөзү кандай?']},
 };
 const ORDER = ['en','zh','tr','ru','ky'];
 const $ = s => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
-let room = qs.get('r'), token = qs.get('t');
+// Личный QR номера: ?r=номер&t=ключ. Общий QR отеля: ?h=ключ, номер гость вводит сам.
+let room = qs.get('r'), token = qs.get('t'), hotel = qs.get('h');
 const store = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
 if (room && token) { store('kh-auth', { room, token }); history.replaceState(null, '', location.pathname); }
-else { const a = load('kh-auth', null); if (a) { room = a.room; token = a.token; } }
+else if (hotel) { const a = load('kh-auth', {}); room = a.hotel === hotel ? a.room : null; token = null; store('kh-auth', { hotel, room }); history.replaceState(null, '', location.pathname); }
+else { const a = load('kh-auth', null); if (a) { room = a.room; token = a.token; hotel = a.hotel; } }
 
 const nav = (navigator.language || 'en').slice(0, 2).toLowerCase();
 let ui = load('kh-ui', ORDER.includes(nav) ? nav : 'en');
@@ -121,7 +126,7 @@ function render() {
 }
 
 async function call(body) {
-  const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, token, ...body }) });
+  const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, token, hotel, ...body }) });
   if (r.status === 403) { blocked(); throw new Error('room'); }
   if (!r.ok) throw new Error('http ' + r.status);
   return r.json();
@@ -197,17 +202,48 @@ function grow() { const t = $('#text'); t.style.height = 'auto'; t.style.height 
 $('#text').addEventListener('input', grow);
 $('#text').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send($('#text').value); } });
 $('#send').onclick = () => send($('#text').value);
-$('#langs').onclick = e => { const l = e.target.dataset && e.target.dataset.l; if (l) { ui = l; store('kh-ui', ui); render(); } };
+$('#langs').onclick = e => { const l = e.target.dataset && e.target.dataset.l; if (l) { ui = l; store('kh-ui', ui); room ? render() : askRoom(); } };
 $('#chips').onclick = e => { if (e.target.tagName === 'BUTTON') send(e.target.textContent); };
 $('#spk').onclick = () => { voice = !voice; store('kh-voice', voice); if (!voice && window.speechSynthesis) speechSynthesis.cancel(); render(); };
 
-if (!room || !token) blocked();
-else {
+// Экран «Ваш номер комнаты» для общего QR
+function askRoom(err) {
+  const c = $('#chat');
+  $('#roomLbl').textContent = '';
+  $('#langs').innerHTML = ORDER.map(l => `<button data-l="${l}" class="${l === ui ? 'on' : ''}">${L[l].n}</button>`).join('');
+  c.innerHTML = `<div class="hello"><b>${T('hi')}</b>${T('askRoom')}</div>
+    <div class="roomask"><input id="roomIn" inputmode="text" maxlength="8" placeholder="101" autocomplete="off"><button class="round" id="roomGo">➤</button></div>
+    ${err ? `<div class="hello" style="color:var(--red)">${T('badRoom')}</div>` : ''}`;
+  document.querySelector('footer').style.display = 'none'; $('#chips').style.display = 'none';
+  const go = async () => {
+    const v = $('#roomIn').value.trim().replace(/\s+/g, '');
+    if (!/^[0-9A-Za-zА-Яа-я-]{1,8}$/.test(v)) { askRoom(true); return; }
+    room = v;
+    try { await call({ action: 'hello' }); } catch (e) { room = null; askRoom(true); return; }
+    store('kh-auth', { hotel, room });
+    start();
+  };
+  $('#roomGo').onclick = go;
+  $('#roomIn').onkeydown = e => { if (e.key === 'Enter') go(); };
+  $('#roomIn').focus();
+}
+
+let started = false;
+function start() {
+  S = load(KEY(), null);
+  if (!S || Date.now() - S.ts > 24 * 3600e3) S = { ts: Date.now(), msgs: [], lastMsg: 0 };
+  document.querySelector('footer').style.display = ''; $('#chips').style.display = '';
   render();
   call({ action: 'hello' }).then(() => poll()).catch(() => {});
-  setInterval(poll, 5000);
-  document.addEventListener('visibilitychange', poll);
+  if (!started) { started = true; setInterval(poll, 5000); document.addEventListener('visibilitychange', poll); }
 }
+
+// Сменить номер (только при общем QR)
+$('#roomLbl').onclick = () => { if (hotel && !token) { room = null; store('kh-auth', { hotel }); askRoom(); } };
+
+if (room && (token || hotel)) start();
+else if (hotel) askRoom();
+else blocked();
 </script>
 </body>
 </html>

@@ -5,6 +5,7 @@
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { decide, INTENT_NAMES, STAFF, type Action } from "./rules.ts";
+import { admin } from "./admin.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const KEY = Deno.env.get("ANTHROPIC_API_KEY");
@@ -159,10 +160,22 @@ ${text}`;
   return JSON.parse(txt);
 }
 
-async function checkRoom(room: unknown, token: unknown) {
-  if (typeof room !== "string" || typeof token !== "string") return false;
-  const { data } = await db.from("rooms").select("number").eq("number", room).eq("token", token).eq("active", true).maybeSingle();
-  return !!data;
+// Доступ гостя: личный QR номера (room + token) или общий QR отеля (hotel + номер, который ввёл гость)
+const ROOM_RE = /^[0-9A-Za-zА-Яа-я-]{1,8}$/;
+async function checkRoom(body: Record<string, unknown>) {
+  const room = body.room;
+  if (typeof room !== "string" || !ROOM_RE.test(room)) return false;
+  if (typeof body.token === "string" && body.token) {
+    const { data } = await db.from("rooms").select("number").eq("number", room).eq("token", body.token).eq("active", true).maybeSingle();
+    return !!data;
+  }
+  if (typeof body.hotel !== "string" || !body.hotel) return false;
+  const { data: pt } = await db.from("settings").select("value").eq("key", "public_token").maybeSingle();
+  if (!pt || pt.value !== body.hotel) return false;
+  const { data: r } = await db.from("rooms").select("active").eq("number", room).maybeSingle();
+  if (r) return r.active;
+  const { error } = await db.from("rooms").insert({ number: room, note: "добавлен гостем через общий QR" });
+  return !error || error.code === "23505";
 }
 
 async function ask(body: Record<string, unknown>) {
@@ -288,7 +301,10 @@ Deno.serve(async (req) => {
   if (body.action === "staff_reply") {
     try { return await staffReply(req, body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
   }
-  if (!(await checkRoom(body.room, body.token))) return json({ error: "room" }, 403);
+  if (["setup_owner", "users_list", "user_create", "user_update"].includes(String(body.action))) {
+    try { return await admin(db, req, body, json); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
+  }
+  if (!(await checkRoom(body))) return json({ error: "room" }, 403);
   try {
     if (body.action === "ask") return await ask(body);
     if (body.action === "status") return await status(body.room as string, Number(body.since) || 0);

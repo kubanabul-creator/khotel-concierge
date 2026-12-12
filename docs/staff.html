@@ -64,10 +64,23 @@ th{background:var(--bg2)}
 <body>
 <div id="loginBox" class="login hide">
   <h1>K Hotel · Панель персонала</h1>
-  <input id="email" type="email" placeholder="Почта" autocomplete="username">
+  <input id="email" type="text" placeholder="Логин" autocomplete="username" autocapitalize="off">
   <input id="pass" type="password" placeholder="Пароль" autocomplete="current-password">
   <button class="btn" id="loginBtn">Войти</button>
   <div class="err" id="loginErr"></div>
+  <a href="#" id="setupLink" class="orig">Первый вход владельца</a>
+</div>
+
+<div id="setupBox" class="login hide">
+  <h1>Учётная запись владельца</h1>
+  <p class="orig">Одноразовый код вам дал Claude. После входа вы сами создадите логины и пароли сотрудникам.</p>
+  <input id="sCode" type="text" placeholder="Одноразовый код" autocapitalize="characters">
+  <input id="sName" type="text" placeholder="Ваше имя">
+  <input id="sLogin" type="text" placeholder="Логин (латиницей)" autocapitalize="off">
+  <input id="sPass" type="password" placeholder="Пароль (от 8 символов)" autocomplete="new-password">
+  <button class="btn" id="setupBtn">Создать и войти</button>
+  <div class="err" id="setupErr"></div>
+  <a href="#" id="backLink" class="orig">Назад ко входу</a>
 </div>
 
 <div id="app" class="hide">
@@ -78,6 +91,7 @@ th{background:var(--bg2)}
     <button data-t="rooms">Номера и QR</button>
     <button data-t="info">Справка отеля</button>
     <button data-t="log">Журнал</button>
+    <button data-t="users" id="usersTab" class="hide">Сотрудники</button>
   </nav>
   <div class="who"><span id="me"></span><button class="btn ghost" id="soundBtn">🔔 Звук вкл.</button><button class="btn ghost" id="logout">Выйти</button></div>
 </header>
@@ -105,6 +119,20 @@ th{background:var(--bg2)}
   <label class="l">Дополнительные правила для консьержа</label>
   <textarea class="big" id="hotelRules" style="min-height:100px"></textarea>
   <p style="margin-top:10px"><button class="btn" id="saveInfo">Сохранить</button> <span id="saveMsg" class="orig"></span></p>
+</div>
+
+<div class="wrap hide" id="tab-users">
+  <p class="orig" style="margin-bottom:12px">Логины и пароли сотрудникам выдаёте вы. Логин — латиницей, пароль — от 8 символов. Служба решает, какие заявки сотрудник видит сразу («Все службы» — видит всё).</p>
+  <div class="f">
+    <input id="uName" placeholder="Имя" style="font:inherit;padding:7px;border-radius:8px;border:1px solid var(--bg2)">
+    <input id="uLogin" placeholder="Логин" autocapitalize="off" style="font:inherit;padding:7px;border-radius:8px;border:1px solid var(--bg2)">
+    <input id="uPass" type="text" placeholder="Пароль" autocomplete="off" style="font:inherit;padding:7px;border-radius:8px;border:1px solid var(--bg2)">
+    <select id="uRole"></select>
+    <label class="orig"><input type="checkbox" id="uOwner"> владелец</label>
+    <button class="btn" id="uAdd">Добавить</button>
+    <span class="err" id="uErr"></span>
+  </div>
+  <table><thead><tr><th>Имя</th><th>Логин</th><th>Служба</th><th>Статус</th><th></th></tr></thead><tbody id="uBody"></tbody></table>
 </div>
 
 <div class="wrap hide" id="tab-log">
@@ -229,16 +257,23 @@ $('#soundBtn').onclick = () => { sound = !sound; $('#soundBtn').textContent = so
 $('#tabs').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
-  for (const t of ['tickets', 'rooms', 'info', 'log']) $('#tab-' + t).classList.toggle('hide', t !== b.dataset.t);
+  for (const t of ['tickets', 'rooms', 'info', 'log', 'users']) $('#tab-' + t).classList.toggle('hide', t !== b.dataset.t);
   if (b.dataset.t === 'rooms') loadRooms();
   if (b.dataset.t === 'info') loadInfo();
   if (b.dataset.t === 'log') loadLog();
+  if (b.dataset.t === 'users') loadUsers();
 };
 
 async function loadRooms() {
   const { data } = await sb.from('rooms').select('*').eq('active', true).order('number');
   const base = new URL('./', location.href).href;
   const out = [];
+  const { data: pt } = await sb.from('settings').select('value').eq('key', 'public_token').maybeSingle();
+  if (pt) {
+    const link = `${base}?h=${pt.value}`;
+    const img = await QRCode.toDataURL(link, { width: 400, margin: 1 });
+    out.push(`<div class="qr"><img src="${img}" alt="QR"><div class="n">Общий QR</div><div class="h">Concierge · 礼宾 · Konsiyerj · Консьерж<br>Гость сканирует и вводит номер комнаты</div><a href="${img}" download="khotel-concierge-qr.png" class="noprint">скачать картинку</a> · <a href="${link}" target="_blank" class="noprint">открыть как гость</a></div>`);
+  }
   for (const r of data || []) {
     const link = `${base}?r=${encodeURIComponent(r.number)}&t=${r.token}`;
     const img = await QRCode.toDataURL(link, { width: 400, margin: 1 });
@@ -277,10 +312,11 @@ function listen() {
 async function start() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { $('#loginBox').classList.remove('hide'); $('#app').classList.add('hide'); return; }
-  const { data } = await sb.from('staff').select('name,role').ilike('email', session.user.email).maybeSingle();
-  if (!data) { $('#loginErr').textContent = 'Этой почты нет в списке сотрудников.'; await sb.auth.signOut(); $('#loginBox').classList.remove('hide'); return; }
+  const { data } = await sb.from('staff').select('name,role,owner,active').ilike('email', session.user.email).maybeSingle();
+  if (!data || !data.active) { $('#loginErr').textContent = 'Нет доступа. Обратитесь к владельцу.'; await sb.auth.signOut(); $('#loginBox').classList.remove('hide'); return; }
   me = data;
   $('#me').textContent = me.name;
+  $('#usersTab').classList.toggle('hide', !me.owner);
   if (me.role && me.role !== 'all' && ROLES[me.role]) { role = me.role; $('#roleSel').value = role; }
   $('#loginBox').classList.add('hide'); $('#app').classList.remove('hide');
   try { if (Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
@@ -288,10 +324,58 @@ async function start() {
   listen();
 }
 
+const STAFF_DOMAIN = 'staff.khotel.internal';
+const toEmail = l => { l = l.trim().toLowerCase(); return l.includes('@') ? l : l + '@' + STAFF_DOMAIN; };
+async function fn(body) {
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(session ? { Authorization: 'Bearer ' + session.access_token } : {}) }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('ошибка ' + r.status));
+  return j;
+}
+$('#setupLink').onclick = e => { e.preventDefault(); $('#loginBox').classList.add('hide'); $('#setupBox').classList.remove('hide'); };
+$('#backLink').onclick = e => { e.preventDefault(); $('#setupBox').classList.add('hide'); $('#loginBox').classList.remove('hide'); };
+$('#setupBtn').onclick = async () => {
+  $('#setupErr').textContent = '';
+  try {
+    await fn({ action: 'setup_owner', code: $('#sCode').value, name: $('#sName').value, login: $('#sLogin').value, password: $('#sPass').value });
+    const { error } = await sb.auth.signInWithPassword({ email: toEmail($('#sLogin').value), password: $('#sPass').value });
+    if (error) throw error;
+    $('#setupBox').classList.add('hide'); start();
+  } catch (e) { $('#setupErr').textContent = e.message; }
+};
+
+$('#uRole').innerHTML = '<option value="all">Все службы</option>' + Object.entries(ROLES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+async function loadUsers() {
+  try {
+    const { users } = await fn({ action: 'users_list' });
+    $('#uBody').innerHTML = users.map(u => `<tr data-l="${esc(u.login)}"><td>${esc(u.name)}${u.owner ? ' · владелец' : ''}</td><td>${esc(u.login)}</td><td>${esc(u.role === 'all' ? 'Все службы' : ROLES[u.role] || u.role)}</td><td>${u.active ? 'работает' : 'отключён'}</td>
+      <td><button class="btn ghost" data-a="pass">Новый пароль</button> <button class="btn ghost" data-a="${u.active ? 'off' : 'on'}">${u.active ? 'Отключить' : 'Включить'}</button></td></tr>`).join('');
+  } catch (e) { $('#uErr').textContent = e.message; }
+}
+$('#uAdd').onclick = async () => {
+  $('#uErr').textContent = '';
+  try {
+    await fn({ action: 'user_create', name: $('#uName').value, login: $('#uLogin').value, password: $('#uPass').value, role: $('#uRole').value, owner: $('#uOwner').checked });
+    $('#uName').value = $('#uLogin').value = $('#uPass').value = ''; $('#uOwner').checked = false;
+    loadUsers();
+  } catch (e) { $('#uErr').textContent = e.message; }
+};
+$('#uBody').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const login = b.closest('tr').dataset.l;
+  try {
+    if (b.dataset.a === 'pass') { const p = prompt('Новый пароль для ' + login + ' (от 8 символов):'); if (!p) return; await fn({ action: 'user_update', login, password: p }); alert('Пароль изменён'); }
+    if (b.dataset.a === 'off') await fn({ action: 'user_update', login, active: false });
+    if (b.dataset.a === 'on') await fn({ action: 'user_update', login, active: true });
+    loadUsers();
+  } catch (err) { $('#uErr').textContent = err.message; }
+};
+
 $('#loginBtn').onclick = async () => {
   $('#loginErr').textContent = '';
-  const { error } = await sb.auth.signInWithPassword({ email: $('#email').value.trim(), password: $('#pass').value });
-  if (error) { $('#loginErr').textContent = 'Не удалось войти: ' + error.message; return; }
+  const { error } = await sb.auth.signInWithPassword({ email: toEmail($('#email').value), password: $('#pass').value });
+  if (error) { $('#loginErr').textContent = 'Неверный логин или пароль'; return; }
   start();
 };
 $('#pass').addEventListener('keydown', e => { if (e.key === 'Enter') $('#loginBtn').click(); });
