@@ -109,6 +109,10 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 6px}
 .tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:78px;padding:8px 4px;border-radius:16px;border:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow);font:inherit;font-size:12px;font-weight:700;color:var(--ink);line-height:1.2;text-align:center;cursor:pointer}
 .tile .e{font-size:24px;line-height:1}
+.pushcta{align-self:stretch;display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:18px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);font-size:14px;line-height:1.4}
+.pushcta .t{flex:1 1 200px}
+.pushcta button{order:3;flex:1 1 100%!important;border:none;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;font-weight:600;background:var(--acc);color:#fff;flex:none;cursor:pointer}
+.pushcta .x{order:2;flex:none!important;background:none;color:var(--mute);padding:4px 6px;font-size:18px}
 .qr2{display:flex;gap:6px;flex-wrap:wrap;align-self:flex-start;margin-top:-4px}
 .qr2 button,.rate button{border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:6px 12px;font:inherit;font-size:13px;font-weight:700;color:var(--ink);cursor:pointer;box-shadow:var(--shadow)}
 .rate{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;font-weight:600;color:var(--mute)}
@@ -192,6 +196,15 @@ const L3 = {
 };
 for (const k in L2) Object.assign(L[k], L2[k]);
 for (const k in L3) Object.assign(L[k], L3[k]);
+// Уведомления гостю: заявку взяли, сделали, ответил ресепшн
+const LPUSH = {
+  en: { pushT: 'Get a notification when staff accept or finish your request, even if this page is closed.', pushBtn: '🔔 Notify me', pushOn: '🔔 Notifications are on. We will let you know when staff accept or finish your request.' },
+  zh: { pushT: '工作人员接单或完成时通知您，即使页面已关闭。', pushBtn: '🔔 通知我', pushOn: '🔔 通知已开启。工作人员接单或完成时我们会通知您。' },
+  tr: { pushT: 'Personel talebinizi aldığında veya tamamladığında, sayfa kapalı olsa bile bildirim alın.', pushBtn: '🔔 Bana bildir', pushOn: '🔔 Bildirimler açık. Personel talebinizi aldığında veya tamamladığında size haber vereceğiz.' },
+  ru: { pushT: 'Пришлём уведомление, когда сотрудник примет или выполнит заявку, даже если страница закрыта.', pushBtn: '🔔 Уведомлять меня', pushOn: '🔔 Уведомления включены. Сообщим, когда сотрудник примет или выполнит заявку.' },
+  ky: { pushT: 'Кызматкер өтүнүчүңүздү кабыл алганда же аткарганда, барак жабык болсо да билдирүү жиберебиз.', pushBtn: '🔔 Мага билдир', pushOn: '🔔 Билдирүүлөр күйгүзүлдү. Кызматкер өтүнүчүңүздү кабыл алганда же аткарганда кабарлайбыз.' },
+};
+for (const k in LPUSH) Object.assign(L[k], LPUSH[k]);
 // Плитки, выбор вариантов, карточки (улучшения для гостя)
 const TILES = [['towels', '🛁'], ['water', '💧'], ['clean', '🧹'], ['dnd', '🔕'], ['taxi', '🚕'], ['wake', '⏰'], ['breakfast', '☕'], ['wifi', '📶'], ['driver', '📍'], ['checkout', '🧳']];
 const pl = (n, a, b, c) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
@@ -329,6 +342,7 @@ function render() {
     // быстрые ответы под последним ответом консьержа
     if (mi === lastBot && !busy && !m.draft) c.insertAdjacentHTML('beforeend', `<div class="qr2"><button data-q="thanks">🙏 ${T('thanks')}</button><button data-q="more">➕ ${T('more')}</button></div>`);
   });
+  if (pushAsk() && S.msgs.some(m => m.ticket)) c.insertAdjacentHTML('beforeend', `<div class="pushcta"><div class="t">${T('pushT')}</div><button data-push="on">${T('pushBtn')}</button><button class="x" data-push="x" aria-label="close">✕</button></div>`);
   if ($('#install').classList.contains('on')) showInstall(deferredInstall ? 'android' : 'ios');
   if (busy) { const t = document.createElement('div'); t.className = 'typing'; t.textContent = T('think'); c.append(t); }
   c.scrollTop = c.scrollHeight;
@@ -494,6 +508,7 @@ $('#pick').onclick = async e => {
       if (!pk.stars) return;
       const comment = ($('#pkText') || {}).value || '';
       try { await call({ action: 'feedback', stars: pk.stars, comment, lang: ui }); } catch (err) {}
+      guestPushOff();
       closeSheet(); S.msgs.push({ k: 'bot', text: T('rateThanks') }); save(); render();
     }
   }
@@ -574,6 +589,7 @@ function start() {
   document.querySelector('footer').style.display = '';
   render();
   call({ action: 'hello' }).then(h => { card = (h && h.card) || {}; poll(); }).catch(() => {});
+  if (pushOk() && Notification.permission === 'granted') guestPush(false).catch(() => {});
   if (!started) { started = true; setInterval(poll, 5000); document.addEventListener('visibilitychange', poll); }
 }
 
@@ -597,6 +613,41 @@ $('#instBtn').onclick = async () => { if (!deferredInstall) { openGuide(); retur
 $('#instX').onclick = () => { store('kh-noinstall', true); $('#install').classList.remove('on'); };
 window.addEventListener('appinstalled', () => $('#install').classList.remove('on'));
 if (isIos) setTimeout(() => { if (load('kh-lang', false) && !guideOpen) showInstall('ios'); }, 1500);
+
+// Уведомления гостю (Web Push). На iPhone работают только в приложении с главного экрана.
+const pushOk = () => 'PushManager' in window && 'serviceWorker' in navigator && 'Notification' in window && (platform !== 'ios' || standalone);
+const pushAsk = () => pushOk() && Notification.permission === 'default' && !load('kh-nopush', false);
+const b64key = s => { const p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, ch => ch.charCodeAt(0)); };
+async function guestPush(ask) {
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    if (!ask) return false;
+    const { key } = await call({ action: 'push_key' });
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64key(key) });
+  }
+  const r = await call({ action: 'guest_push_subscribe', sub: sub.toJSON(), lang: ui });
+  return !!(r && r.ok);
+}
+async function guestPushOff() {
+  try {
+    if (!pushOk()) return;
+    const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+    if (!sub) return;
+    await call({ action: 'guest_push_unsubscribe', endpoint: sub.endpoint }).catch(() => {});
+    await sub.unsubscribe();
+  } catch (e) {}
+}
+$('#chat').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-push]'); if (!b) return;
+  if (b.dataset.push === 'x') { store('kh-nopush', true); render(); return; }
+  b.disabled = true;
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm === 'granted' && await guestPush(true)) { S.msgs.push({ k: 'bot', text: T('pushOn') }); save(); }
+  } catch (err) {}
+  render();
+});
 
 // Какой телефон и браузер: iPhone/iPad, Android, встроенный браузер Instagram/Telegram/Facebook
 const UA = navigator.userAgent;
