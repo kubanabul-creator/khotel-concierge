@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffffff">
+<meta name="color-scheme" content="light only">
+<link rel="manifest" href="manifest-staff.webmanifest">
+<link rel="icon" href="icons/staff-192.png">
+<link rel="apple-touch-icon" href="icons/staff-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="K Персонал">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>K Hotel · Панель персонала</title>
+<style>
+/* Стиль портала K Hotel: Plus Jakarta Sans, лавандово-серый фон, белые карточки, королевский синий акцент */
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:400 800;font-display:swap;src:url(fonts/jakarta-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:400 800;font-display:swap;src:url(fonts/jakarta-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{--bg:#f4f6fb;--panel:#fff;--ink:#151b34;--muted:#6a7290;--line:#e5e8f1;--soft:#f0f3fb;--blue:#3360f2;--blue-s:#e7ecff;--violet:#7b5cf5;--green:#17a463;--orange:#f08a1c;--red:#e5484d;--shadow:0 1px 2px rgba(21,27,52,.04),0 6px 20px rgba(21,27,52,.05);color-scheme:light}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{background:var(--bg)}
+body{font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:15px;line-height:1.5;color:var(--ink)}
+.hide{display:none!important}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button{font:inherit;color:inherit}
+
+/* Каркас: боковое меню + основная часть */
+.kx{min-height:100vh;display:grid;grid-template-columns:248px minmax(0,1fr);align-content:start}
+.side{background:var(--panel);border-right:1px solid var(--line);padding:24px 16px;display:flex;flex-direction:column;gap:22px;position:sticky;top:0;align-self:start;min-height:100vh}
+.brand{display:flex;align-items:center;gap:11px;padding:0 6px}
+.logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#5a7dff,#3360f2);display:grid;place-items:center;color:#fff;flex:none}
+.brand b{display:block;font-size:18px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+.brand small{display:block;font-size:13px;color:var(--muted)}
+.side-menu{display:contents}
+.menu-btn{display:none}
+.tabs{display:flex;flex-direction:column;gap:4px}
+.tabsec{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:14px 12px 4px}
+.tabsec:first-child{padding-top:0}
+.tabs button{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:600;color:var(--muted);background:transparent;border:0;border-radius:12px;padding:11px 12px;cursor:pointer;text-align:left}
+.tabs button:hover{background:var(--soft);color:var(--ink)}
+.tabs button.on{background:var(--blue-s);color:var(--blue)}
+.tbadge{margin-left:auto;min-width:22px;padding:1px 7px;border-radius:99px;font-size:12px;font-weight:700;text-align:center;background:var(--red);color:#fff}
+.me{margin-top:auto;display:grid;gap:8px;border-top:1px solid var(--line);padding-top:16px}
+.me .who{display:flex;align-items:center;gap:10px;padding:0 6px 4px}
+.av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff;background:var(--violet);flex:none}
+.who b{display:block;font-size:14.5px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who small{display:block;font-size:12.5px;color:var(--muted)}
+.me .btn{justify-content:flex-start;width:100%}
+.main{padding:32px clamp(16px,3vw,40px) 48px;display:flex;flex-direction:column;gap:24px}
+.head{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
+h1{font-size:clamp(24px,2.6vw,30px);font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:0 0 6px}
+.lede{color:var(--muted);font-size:15.5px;max-width:72ch}
+.wrap{display:flex;flex-direction:column;gap:20px}
+
+/* Кнопки, поля */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px;font-weight:600;padding:9px 14px;border:1px solid var(--blue);border-radius:12px;background:var(--blue);color:#fff;cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled){filter:brightness(1.08)}
+.btn.ghost{background:var(--panel);color:var(--ink);border-color:var(--line);box-shadow:var(--shadow)}
+.btn.ghost:hover:not(:disabled){filter:none;border-color:var(--blue);color:var(--blue)}
+.btn.okb{background:var(--green);border-color:var(--green)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn svg.i{width:16px;height:16px}
+input,select,textarea{font:inherit;font-size:15px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+select{cursor:pointer;font-weight:600}
+.err{color:var(--red);font-size:14px}
+.orig{font-size:13.5px;color:var(--muted);line-height:1.45}
+.empty{color:var(--muted);padding:48px 16px;text-align:center;background:var(--panel);border:1px dashed var(--line);border-radius:18px}
+
+/* Плитки-показатели */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);display:flex;gap:14px;align-items:center;padding:18px}
+.ic{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none;color:#fff}
+.ic.blue{background:var(--blue)}.ic.violet{background:var(--violet)}.ic.red{background:var(--red)}.ic.green{background:var(--green)}
+.kpi .l{font-size:14px;color:var(--muted);font-weight:500}
+.kpi .v{font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.2;font-variant-numeric:tabular-nums}
+
+/* Фильтры-переключатели */
+.f{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.seg{display:inline-flex;gap:4px;padding:4px;border-radius:12px;background:var(--soft);border:1px solid var(--line)}
+.seg button{border:0;border-radius:9px;background:transparent;color:var(--muted);padding:7px 14px;font-size:14px;font-weight:600;cursor:pointer}
+.seg button.on{background:var(--panel);color:var(--blue);box-shadow:var(--shadow)}
+
+/* Карточки заявок */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px}
+.card.new{box-shadow:inset 4px 0 0 var(--blue),var(--shadow)}
+.card.urgent{border-color:var(--red);box-shadow:inset 4px 0 0 var(--red),0 0 0 1px var(--red),var(--shadow)}
+.top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.room{font-weight:800;font-size:17px;letter-spacing:-.01em}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:99px;white-space:nowrap;color:var(--muted);background:var(--soft)}
+.pill.red{color:#fff;background:var(--red)}
+.pill.dot::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.new{color:var(--blue);background:var(--blue-s)}
+.pill.accepted{color:var(--orange);background:color-mix(in srgb,var(--orange) 14%,transparent)}
+.pill.done{color:var(--green);background:color-mix(in srgb,var(--green) 13%,transparent)}
+.time{margin-left:auto;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.task{font-size:16px;font-weight:600;line-height:1.4}
+.guest{font-size:13.5px;color:var(--muted);line-height:1.45;background:var(--soft);border-radius:12px;padding:10px 12px}
+.guest b{color:var(--ink);font-weight:600}
+.reason{font-size:12.5px;color:var(--muted)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+.reply{display:flex;gap:8px}
+.reply textarea{flex:1;resize:vertical;min-height:44px}
+.sentmsg{font-size:13.5px;background:var(--blue-s);border-radius:12px;padding:8px 12px;line-height:1.45}
+.sentmsg i{color:var(--muted);font-style:normal;display:block;font-size:12px}
+
+/* Вход */
+.authwrap{min-height:100vh;display:grid;place-items:center;padding:24px}
+.login{width:min(420px,100%);background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:32px;box-shadow:var(--shadow);display:grid;gap:14px}
+.login .brand{padding:0;margin-bottom:6px}
+.login h1{font-size:24px;margin:0}
+.login input{font-size:16px;padding:12px 14px}
+.login .btn{padding:12px 16px;font-size:15px}
+.login a{justify-self:center;font-size:14px;font-weight:600;color:var(--blue);text-decoration:none}
+.login a:hover{text-decoration:underline}
+
+/* QR, справка, таблицы */
+.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.qr{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;text-align:center;box-shadow:var(--shadow)}
+.qr img{width:200px;height:200px;border-radius:12px;background:#fff;padding:6px}
+.qr .n{font-size:20px;font-weight:800;margin:8px 0 4px}
+.qr .h{font-size:13px;color:var(--muted);line-height:1.45;margin-bottom:8px}
+.qr a{font-size:13px;font-weight:600;color:var(--blue);text-decoration:none}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px}
+.panel h2{font-size:17px;font-weight:700;letter-spacing:-.01em}
+textarea.big{width:100%;min-height:320px;line-height:1.55;resize:vertical}
+.scroll{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:8px;box-shadow:var(--shadow)}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
+th{font-weight:600;text-align:left;color:var(--muted);font-size:13px;padding:10px 12px;background:var(--soft);white-space:nowrap}
+th:first-child{border-radius:10px 0 0 10px}th:last-child{border-radius:0 10px 10px 0}
+td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+#uBody td:last-child{white-space:nowrap;text-align:right}
+#uBody .btn{padding:7px 12px;font-size:13px}
+.adduser{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto auto;gap:10px;align-items:center}
+label.chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);white-space:nowrap}
+label.chk input{width:18px;height:18px;accent-color:var(--blue)}
+.hint{background:var(--blue-s);border-radius:14px;padding:12px 16px;font-size:14px;line-height:1.45}
+.hint b{display:block;margin-bottom:2px}
+/* Канбан-доска заявок */
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.col{background:color-mix(in srgb,var(--soft) 75%,var(--bg));border:1px solid var(--line);border-radius:20px;padding:12px;display:flex;flex-direction:column;gap:12px;min-height:220px;transition:background .15s,border-color .15s}
+.col.over{border-color:var(--blue);background:var(--blue-s)}
+.colh{display:flex;align-items:center;gap:9px;padding:4px 6px 2px;font-size:15px;font-weight:700}
+.colh i{width:10px;height:10px;border-radius:50%;flex:none}
+.colh small{font-size:12.5px;font-weight:500;color:var(--muted)}
+.colh .n{margin-left:auto;min-width:26px;text-align:center;font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--panel);color:var(--muted);border:1px solid var(--line)}
+.col .card{padding:16px;gap:9px}
+.col .card .task{font-size:15px}
+.col .card .btn{padding:7px 12px;font-size:13.5px}
+.card.dragging{opacity:.45}
+.card[draggable=true]{cursor:grab}
+@media(hover:none){#dndHint{display:none}}
+.colempty{color:var(--muted);font-size:13.5px;text-align:center;padding:22px 12px;border:1px dashed var(--line);border-radius:14px}
+.pushcta{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px;box-shadow:var(--shadow)}
+.pushcta .t{flex:1;font-size:14px;line-height:1.4}.pushcta .t b{display:block;font-size:15px}
+@media(min-width:1000px){.pushcta{display:none!important}}
+
+/* Планшет и телефон: меню сверху, раскрывается кнопкой */
+@media(max-width:999px){
+.kx{grid-template-columns:minmax(0,1fr)}
+.side{position:sticky;top:0;z-index:40;min-height:0;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;border-right:0;border-bottom:1px solid var(--line);box-shadow:0 4px 16px rgba(21,27,52,.08)}
+.side .brand{flex:1 1 auto;padding:0}
+.side .logo{width:34px;height:34px;border-radius:10px}
+.side .brand b{font-size:16px}.side .brand small{font-size:12px}
+.menu-btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:8px 12px;font-size:14.5px;font-weight:700;cursor:pointer}
+.side.open .menu-btn svg.i{transform:rotate(180deg)}
+.side-menu{display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:10px;background:var(--panel);border-bottom:1px solid var(--line);box-shadow:0 16px 30px rgba(21,27,52,.18);padding:8px 14px 14px;max-height:calc(100vh - 64px);overflow:auto}
+.side.open .side-menu{display:flex}
+.tabs button{padding:12px;font-size:16px}
+.me{margin-top:4px}
+.main{padding-top:22px;gap:20px}
+.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.board{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(290px,86%);overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;margin:0 -2px}
+.col{scroll-snap-align:start}
+}
+@media(max-width:640px){
+.kpi{padding:14px;gap:10px}.ic{width:38px;height:38px}.ic svg.i{width:18px;height:18px}.kpi .v{font-size:22px}
+.grid{grid-template-columns:minmax(0,1fr)}
+.card{padding:16px}
+.seg{width:100%;overflow-x:auto}.seg button{flex:1;padding:7px 10px;white-space:nowrap}
+.f select{width:100%}
+.adduser{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.adduser .btn{grid-column:1/-1}
+th,td{padding:8px 6px}table{font-size:13px}
+}
+@media print{.side,.f,.noprint,.head{display:none!important}.kx{display:block}.qr{break-inside:avoid;box-shadow:none;border:1px solid #999}}
+</style>
+</head>
+<body>
+<div class="authwrap hide" id="authWrap">
+<div id="loginBox" class="login hide">
+  <div class="brand"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16"/><path d="M2 21h20M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-4h4v4"/></svg></span><div><b>K Hotel</b><small>Консьерж · персонал</small></div></div>
+  <h1 id="loginTitle">Вход в панель</h1>
+  <input id="email" type="text" placeholder="Логин" autocomplete="username" autocapitalize="off">
+  <input id="pass" type="password" placeholder="Пароль" autocomplete="current-password">
+  <button class="btn" id="loginBtn">Войти</button>
+  <div class="err" id="loginErr"></div>
+  <a href="#" id="setupLink">Первый вход владельца</a>
+</div>
+
+<div id="setupBox" class="login hide">
+  <div class="brand"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16"/><path d="M2 21h20M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-4h4v4"/></svg></span><div><b>K Hotel</b><small>Консьерж · персонал</small></div></div>
+  <h1>Учётная запись владельца</h1>
+  <p class="orig">Одноразовый код вам дал Claude. После входа вы сами создадите логины и пароли сотрудникам.</p>
+  <input id="sCode" type="text" placeholder="Одноразовый код" autocapitalize="characters">
+  <input id="sName" type="text" placeholder="Ваше имя">
+  <input id="sLogin" type="text" placeholder="Логин (латиницей)" autocapitalize="off">
+  <input id="sPass" type="password" placeholder="Пароль (от 8 символов)" autocomplete="new-password">
+  <button class="btn" id="setupBtn">Создать и войти</button>
+  <div class="err" id="setupErr"></div>
+  <a href="#" id="backLink">Назад ко входу</a>
+</div>
+</div>
+
+<div id="app" class="kx hide">
+<aside class="side" id="side">
+  <div class="brand"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16"/><path d="M2 21h20M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-4h4v4"/></svg></span><div><b>K Hotel</b><small>Консьерж · персонал</small></div></div>
+  <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false"><span id="menuCur">Заявки</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+  <div class="side-menu">
+  <nav class="tabs" id="tabs">
+    <div class="tabsec">Работа</div>
+    <button data-t="tickets" class="on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>Заявки<span class="tbadge hide" id="newCnt"></span></button>
+    <button data-t="log"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>Журнал диалогов</button>
+    <div class="tabsec">Отель</div>
+    <button data-t="info"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="M8 7h8M8 11h6"/></svg>Справка отеля</button>
+    <button data-t="rooms"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h3v-3"/></svg>Номера и QR</button>
+    <button data-t="users" id="usersTab" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 4.5a4 4 0 0 1 0 7M22 21a7 7 0 0 0-4-6.3"/></svg>Сотрудники</button>
+  </nav>
+  <div class="me">
+    <div class="who"><span class="av" id="meAv">K</span><div><b id="me"></b><small id="meRole"></small></div></div>
+    <button class="btn ghost" id="pushBtn">📲 Уведомления на телефон</button>
+    <button class="btn ghost" id="soundBtn">🔔 Звук вкл.</button>
+    <button class="btn ghost" id="logout">Выйти</button>
+  </div>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="head"><div><h1 id="pageTitle">Заявки гостей</h1><p class="lede" id="pageLede">Новые просьбы появляются здесь сами, со звуком. Срочные — сверху и красным.</p></div></div>
+  <div class="hint hide" id="iosHint"><b>Уведомления на iPhone</b>Нажмите «Поделиться» ⎙ внизу Safari → «На экран «Домой»». Откройте приложение «K Персонал» с главного экрана, войдите и нажмите «📲 Уведомления на телефон».</div>
+  <div class="hint hide" id="pushHint"></div>
+
+  <div class="wrap" id="tab-tickets">
+    <div class="pushcta hide" id="pushCta"><div class="t"><b>Включите уведомления</b>Новые заявки будут приходить на телефон, даже когда панель закрыта.</div><button class="btn" id="pushCtaBtn">Включить</button></div>
+    <div class="kpis" id="kpis"></div>
+    <div class="f" id="filters">
+      <select id="roleSel"><option value="">Все службы</option></select>
+      <span class="orig" id="dndHint">Перетаскивайте карточки между колонками или жмите кнопки на карточке.</span>
+    </div>
+    <div class="board" id="list"></div>
+  </div>
+
+  <div class="wrap hide" id="tab-rooms">
+    <div class="f noprint"><button class="btn" onclick="print()"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>Печать QR-кодов</button></div>
+    <div class="rooms" id="rooms"></div>
+  </div>
+
+  <div class="wrap hide" id="tab-info">
+    <div class="panel">
+      <h2>Справка отеля</h2>
+      <p class="orig">Это всё, что консьерж знает об отеле. Пишите простым текстом: время завтрака, услуги и цены, правила. Чего здесь нет, консьерж не придумывает, а передаёт администратору.</p>
+      <textarea class="big" id="hotelInfo"></textarea>
+    </div>
+    <div class="panel">
+      <h2>Дополнительные правила для консьержа</h2>
+      <textarea class="big" id="hotelRules" style="min-height:110px"></textarea>
+      <div class="f"><button class="btn" id="saveInfo">Сохранить</button><span id="saveMsg" class="orig"></span></div>
+    </div>
+  </div>
+
+  <div class="wrap hide" id="tab-users">
+    <div class="panel">
+      <h2>Новый сотрудник</h2>
+      <p class="orig">Логины и пароли сотрудникам выдаёте вы. Логин — латиницей, пароль — от 8 символов. Служба решает, какие заявки сотрудник видит сразу («Все службы» — видит всё).</p>
+      <div class="adduser">
+        <input id="uName" placeholder="Имя">
+        <input id="uLogin" placeholder="Логин" autocapitalize="off">
+        <input id="uPass" type="text" placeholder="Пароль" autocomplete="off">
+        <select id="uRole"></select>
+        <label class="chk"><input type="checkbox" id="uOwner"> владелец</label>
+        <button class="btn" id="uAdd">Добавить</button>
+      </div>
+      <span class="err" id="uErr"></span>
+    </div>
+    <div class="scroll"><table><thead><tr><th>Имя</th><th>Логин</th><th>Служба</th><th>Статус</th><th></th></tr></thead><tbody id="uBody"></tbody></table></div>
+  </div>
+
+  <div class="wrap hide" id="tab-log">
+    <div class="scroll"><table><thead><tr><th>Время</th><th>Номер</th><th>Язык</th><th>Гость</th><th>Решение</th><th>Ответ</th><th>мс</th></tr></thead><tbody id="logBody"></tbody></table></div>
+  </div>
+</main>
+</div>
+
+<script type="module">
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import QRCode from 'https://esm.sh/qrcode@1.5.4';
+
+const URL_ = 'https://drbgghnbymqosxeijxhh.supabase.co';
+const KEY = 'sb_publishable_fedb9JJFupugI8qMRpQN1A__s9aHyCf';
+const FN = URL_ + '/functions/v1/concierge';
+const sb = createClient(URL_, KEY);
+const ROLES = { front: 'Администратор', maid: 'Горничная', eng: 'Инженер', kitchen: 'Кухня', security: 'Охрана', duty: 'Дежурный менеджер', laundry: 'Прачечная', bell: 'Носильщик', driver: 'Водитель', tours: 'Менеджер услуг' };
+const LANGS = { en: 'английский', zh: 'китайский', tr: 'турецкий', ru: 'русский', ky: 'кыргызский', de: 'немецкий', fr: 'французский', ko: 'корейский', ar: 'арабский', kk: 'казахский', uz: 'узбекский' };
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let me = null, tickets = [], msgs = {}, filter = 'active', role = '', sound = true, seen = new Set();
+
+$('#roleSel').innerHTML += Object.entries(ROLES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+
+function ago(t) {
+  const m = Math.round((Date.now() - new Date(t)) / 60000);
+  if (m < 1) return 'только что';
+  if (m < 60) return m + ' мин назад';
+  const d = new Date(t);
+  return d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
+
+function beep() {
+  if (!sound) return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.25].forEach(d => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(ctx.destination); g.gain.setValueAtTime(0.25, ctx.currentTime + d); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + d + 0.2); o.start(ctx.currentTime + d); o.stop(ctx.currentTime + d + 0.2); });
+  } catch (e) {}
+}
+
+function notify(t) {
+  beep();
+  try { if (Notification.permission === 'granted') new Notification((t.urgent ? '🔴 СРОЧНО · ' : '') + 'Номер ' + t.room, { body: t.task_ru }); } catch (e) {}
+}
+
+async function loadTickets() {
+  const since = new Date(Date.now() - 3 * 24 * 3600e3).toISOString();
+  const { data, error } = await sb.from('tickets').select('*').gte('created_at', since).order('id', { ascending: false }).limit(300);
+  if (error) { console.warn(error); return; }
+  tickets = data;
+  const { data: gm } = await sb.from('guest_messages').select('*').gte('created_at', since).order('id');
+  msgs = {};
+  for (const m of gm || []) (msgs[m.ticket_id || 'room-' + m.room] ||= []).push(m);
+  render();
+}
+
+let renderLater = false;
+function render() {
+  const ae = document.activeElement;
+  if (ae && ae.tagName === 'TEXTAREA' && ae.closest('#list')) { renderLater = true; return; }
+  renderLater = false;
+  const nNew = tickets.filter(t => t.status === 'new').length;
+  $('#newCnt').textContent = nNew; $('#newCnt').classList.toggle('hide', !nNew);
+  document.title = (nNew ? `(${nNew}) ` : '') + 'K Hotel · Панель персонала';
+  const today = new Date().toDateString();
+  const k = { n: nNew, a: tickets.filter(t => t.status === 'accepted').length,
+    u: tickets.filter(t => t.urgent && t.status !== 'done' && t.status !== 'cancelled').length,
+    d: tickets.filter(t => t.status === 'done' && new Date(t.done_at || t.created_at).toDateString() === today).length };
+  $('#kpis').innerHTML = [
+    ['blue', 'Новые', k.n, '<path d="M12 5v14M5 12h14"/>'],
+    ['violet', 'В работе', k.a, '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
+    ['red', 'Срочные', k.u, '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'],
+    ['green', 'Сделано сегодня', k.d, '<path d="M20 6 9 17l-5-5"/>'],
+  ].map(([c, l, v, ic]) => `<div class="kpi"><span class="ic ${c}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ic}</svg></span><div><div class="l">${l}</div><div class="v">${v}</div></div></div>`).join('');
+  let list = tickets.filter(t => t.status !== 'cancelled');
+  if (role) list = list.filter(t => t.staff_role === role);
+  const dayAgo = Date.now() - 24 * 3600e3;
+  const COLS = [
+    ['new', 'Новые', 'var(--blue)', '', t => t.status === 'new'],
+    ['accepted', 'В работе', 'var(--orange)', '', t => t.status === 'accepted'],
+    ['done', 'Сделано', 'var(--green)', 'за сутки', t => t.status === 'done' && new Date(t.done_at || t.created_at) > dayAgo],
+  ];
+  const card = t => `
+    <div class="card ${t.urgent ? 'urgent' : ''} ${t.status === 'new' ? 'new' : ''}" data-id="${t.id}" draggable="true">
+      <div class="top">
+        <span class="room">Номер ${esc(t.room)}</span>
+        ${t.urgent ? '<span class="pill red">СРОЧНО</span>' : ''}
+        <span class="pill">${esc(ROLES[t.staff_role] || t.staff_role)}</span>
+        <span class="pill">${esc(LANGS[t.lang] || t.lang || '?')}</span>
+        <span class="time">${ago(t.created_at)} · #${t.id}</span>
+      </div>
+      <div class="task">${esc(t.task_ru)}</div>
+      <div class="guest"><b>Гость:</b> «${esc(t.guest_text)}»${t.guest_text_ru && t.lang !== 'ru' ? '<br><b>Перевод:</b> «' + esc(t.guest_text_ru) + '»' : ''}</div>
+      ${t.reason ? `<div class="reason">Почему передано: ${esc(t.reason)}</div>` : ''}
+      ${(msgs[t.id] || []).map(m => `<div class="sentmsg"><i>${esc(m.staff_name)} ответил(а), ${ago(m.created_at)}</i>${esc(m.text_ru)}${m.text_guest && m.text_guest !== m.text_ru ? '<i>Гость видит: ' + esc(m.text_guest) + '</i>' : ''}</div>`).join('')}
+      <div><span class="pill dot ${t.status}">${t.status === 'new' ? 'Новая' : t.status === 'accepted' ? 'В работе · ' + esc(t.accepted_by) : t.status === 'done' ? 'Сделано · ' + esc(t.accepted_by) : t.status}</span></div>
+      <div class="btns">
+        ${t.status === 'new' ? `<button class="btn" data-a="accept">Принять</button>` : ''}
+        ${t.status === 'new' || t.status === 'accepted' ? `<button class="btn okb" data-a="done">Сделано</button>` : ''}
+        ${t.status === 'done' ? `<button class="btn ghost" data-a="reopen">Вернуть в работу</button>` : ''}
+        <button class="btn ghost" data-a="reply">Ответить гостю</button>
+      </div>
+      <div class="reply hide"><textarea placeholder="Напишите по-русски — гость получит на своём языке"></textarea><button class="btn" data-a="send">Отправить</button></div>
+    </div>`;
+  $('#list').innerHTML = COLS.map(([st, title, color, sub, pick]) => {
+    const items = list.filter(pick).sort((a, b) => st === 'done'
+      ? new Date(b.done_at || b.created_at) - new Date(a.done_at || a.created_at)
+      : (b.urgent - a.urgent) || (b.id - a.id));
+    return `<section class="col" data-s="${st}">
+      <div class="colh"><i style="background:${color}"></i>${title}${sub ? ' <small>' + sub + '</small>' : ''}<span class="n">${items.length}</span></div>
+      ${items.map(card).join('') || '<div class="colempty">Пусто</div>'}
+    </section>`;
+  }).join('');
+}
+
+async function setStatus(id, status) {
+  const patch = status === 'new' ? { status, accepted_by: null, accepted_at: null, done_at: null } : { status, accepted_by: me.name };
+  if (status === 'accepted') patch.accepted_at = new Date().toISOString();
+  if (status === 'done') patch.done_at = new Date().toISOString();
+  const { error } = await sb.from('tickets').update(patch).eq('id', id);
+  if (error) alert('Не удалось: ' + error.message);
+  else { Object.assign(tickets.find(t => t.id === id) || {}, patch); render(); }
+}
+
+async function staffReply(t, text, btn) {
+  btn.disabled = true;
+  const { data: { session } } = await sb.auth.getSession();
+  try {
+    const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+      body: JSON.stringify({ action: 'staff_reply', room: t.room, ticket: t.id, lang: t.lang, text }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.status);
+    (msgs[t.id] ||= []).push({ staff_name: me.name, text_ru: text, text_guest: j.text_guest, created_at: new Date().toISOString() });
+    if (t.status === 'new') await setStatus(t.id, 'accepted'); else render();
+  } catch (e) { alert('Не отправилось: ' + e.message); btn.disabled = false; }
+}
+
+$('#list').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const card = b.closest('.card'), id = +card.dataset.id, t = tickets.find(x => x.id === id);
+  if (b.dataset.a === 'accept') setStatus(id, 'accepted');
+  if (b.dataset.a === 'done') setStatus(id, 'done');
+  if (b.dataset.a === 'reopen') setStatus(id, 'accepted');
+  if (b.dataset.a === 'reply') { card.querySelector('.reply').classList.toggle('hide'); card.querySelector('textarea').focus(); }
+  if (b.dataset.a === 'send') { const v = card.querySelector('textarea').value.trim(); if (v) staffReply(t, v, b); }
+};
+// Перетаскивание карточек между колонками (мышью на компьютере)
+const board = $('#list');
+board.addEventListener('focusout', () => setTimeout(() => { if (renderLater) render(); }, 0));
+board.addEventListener('mousedown', e => { const c = e.target.closest('.card'); if (c) c.draggable = !e.target.closest('textarea,button,input,a'); });
+board.addEventListener('dragstart', e => { const c = e.target.closest('.card'); if (!c) return; e.dataTransfer.setData('text/plain', c.dataset.id); e.dataTransfer.effectAllowed = 'move'; c.classList.add('dragging'); });
+board.addEventListener('dragend', e => { const c = e.target.closest('.card'); if (c) c.classList.remove('dragging'); board.querySelectorAll('.col.over').forEach(x => x.classList.remove('over')); });
+board.addEventListener('dragover', e => { const col = e.target.closest('.col'); if (!col) return; e.preventDefault(); board.querySelectorAll('.col.over').forEach(x => x !== col && x.classList.remove('over')); col.classList.add('over'); });
+board.addEventListener('dragleave', e => { const col = e.target.closest('.col'); if (col && !col.contains(e.relatedTarget)) col.classList.remove('over'); });
+board.addEventListener('drop', e => {
+  const col = e.target.closest('.col'); if (!col) return; e.preventDefault(); col.classList.remove('over');
+  const id = +e.dataTransfer.getData('text/plain'), t = tickets.find(x => x.id === id);
+  if (t && t.status !== col.dataset.s) setStatus(id, col.dataset.s);
+});
+$('#filters').onclick = e => { const s = e.target.dataset && e.target.dataset.s; if (!s) return; filter = s; document.querySelectorAll('#filters button').forEach(x => x.classList.toggle('on', x.dataset.s === s)); render(); };
+$('#roleSel').onchange = e => { role = e.target.value; render(); };
+$('#soundBtn').onclick = () => { sound = !sound; $('#soundBtn').textContent = sound ? '🔔 Звук вкл.' : '🔕 Звук выкл.'; if (sound) beep(); };
+
+const PAGES = {
+  tickets: ['Заявки гостей', 'Новые просьбы появляются здесь сами, со звуком. Срочные — сверху и красным.'],
+  log: ['Журнал диалогов', 'Последние 100 сообщений гостей: что понял консьерж и что ответил. Здесь видно ошибки, чтобы дописать справку.'],
+  info: ['Справка отеля', 'Консьерж отвечает гостям только по этой справке. Изменения действуют сразу после сохранения.'],
+  rooms: ['Номера и QR', 'QR-коды для номеров. Общий код подходит для любого номера: гость сам вводит номер комнаты.'],
+  users: ['Сотрудники', 'Логины и пароли выдаёт владелец. Отключённый сотрудник больше не войдёт в панель.'],
+};
+$('#menuBtn').onclick = () => { const o = $('#side').classList.toggle('open'); $('#menuBtn').setAttribute('aria-expanded', o); };
+$('#tabs').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  const pg = PAGES[b.dataset.t]; $('#pageTitle').textContent = pg[0]; $('#pageLede').textContent = pg[1]; $('#menuCur').textContent = pg[0];
+  $('#side').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', false);
+  for (const t of ['tickets', 'rooms', 'info', 'log', 'users']) $('#tab-' + t).classList.toggle('hide', t !== b.dataset.t);
+  if (b.dataset.t === 'rooms') loadRooms();
+  if (b.dataset.t === 'info') loadInfo();
+  if (b.dataset.t === 'log') loadLog();
+  if (b.dataset.t === 'users') loadUsers();
+};
+
+async function loadRooms() {
+  const { data } = await sb.from('rooms').select('*').eq('active', true).order('number');
+  const base = new URL('./', location.href).href;
+  const out = [];
+  const { data: pt } = await sb.from('settings').select('value').eq('key', 'public_token').maybeSingle();
+  if (pt) {
+    const link = `${base}?h=${pt.value}`;
+    const img = await QRCode.toDataURL(link, { width: 400, margin: 1 });
+    out.push(`<div class="qr"><img src="${img}" alt="QR"><div class="n">Общий QR</div><div class="h">Concierge · 礼宾 · Konsiyerj · Консьерж<br>Гость сканирует и вводит номер комнаты</div><a href="${img}" download="khotel-concierge-qr.png" class="noprint">скачать картинку</a> · <a href="${link}" target="_blank" class="noprint">открыть как гость</a></div>`);
+  }
+  for (const r of data || []) {
+    const link = `${base}?r=${encodeURIComponent(r.number)}&t=${r.token}`;
+    const img = await QRCode.toDataURL(link, { width: 400, margin: 1 });
+    out.push(`<div class="qr"><img src="${img}" alt="QR"><div class="n">${esc(r.number)}</div><div class="h">Concierge · 礼宾 · Konsiyerj · Консьерж<br>Scan to chat with the hotel in your language</div><a href="${link}" target="_blank" class="noprint">открыть как гость</a></div>`);
+  }
+  $('#rooms').innerHTML = out.join('') || '<div class="empty">Номеров нет. Добавьте строку в таблицу rooms в Supabase.</div>';
+}
+
+async function loadInfo() {
+  const { data } = await sb.from('settings').select('key,value');
+  const s = Object.fromEntries((data || []).map(r => [r.key, r.value]));
+  $('#hotelInfo').value = s.hotel_info || ''; $('#hotelRules').value = s.rules || '';
+}
+$('#saveInfo').onclick = async () => {
+  const now = new Date().toISOString();
+  const a = await sb.from('settings').update({ value: $('#hotelInfo').value, updated_at: now }).eq('key', 'hotel_info');
+  const b = await sb.from('settings').update({ value: $('#hotelRules').value, updated_at: now }).eq('key', 'rules');
+  $('#saveMsg').textContent = a.error || b.error ? 'Ошибка: ' + (a.error || b.error).message : 'Сохранено. Консьерж уже отвечает по новой справке.';
+};
+
+async function loadLog() {
+  const { data } = await sb.from('conversation_log').select('*').order('id', { ascending: false }).limit(100);
+  $('#logBody').innerHTML = (data || []).map(r => `<tr><td>${ago(r.created_at)}</td><td>${esc(r.room)}</td><td>${esc(r.lang)}</td><td>${esc(r.guest_text)}${r.ai_json?.guest_text_ru && r.lang !== 'ru' ? '<br><span class="orig">' + esc(r.ai_json.guest_text_ru) + '</span>' : ''}</td><td>${esc(r.verdict)}${r.ai_json?.actions ? '<br><span class="orig">' + esc(r.ai_json.actions.map(a => a.i).join(', ')) + '</span>' : ''}${r.error ? '<br><span class="err">' + esc(r.error) + '</span>' : ''}</td><td>${esc(r.reply)}</td><td>${r.ms ?? ''}</td></tr>`).join('');
+}
+
+function listen() {
+  sb.channel('tickets').on('postgres_changes', { event: '*', schema: 'public', table: 'tickets' }, p => {
+    if (p.eventType === 'INSERT') { tickets.unshift(p.new); if (!seen.has(p.new.id)) { seen.add(p.new.id); notify(p.new); } }
+    if (p.eventType === 'UPDATE') { const i = tickets.findIndex(t => t.id === p.new.id); if (i >= 0) tickets[i] = p.new; }
+    render();
+  }).subscribe();
+  setInterval(loadTickets, 60000);   // подстраховка, если realtime отвалился
+  setInterval(render, 30000);        // обновить «мин назад»
+}
+
+async function start() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { $('#authWrap').classList.remove('hide'); $('#loginBox').classList.remove('hide'); $('#app').classList.add('hide'); return; }
+  const { data } = await sb.from('staff').select('name,role,owner,active').ilike('email', session.user.email).maybeSingle();
+  if (!data || !data.active) { $('#loginErr').textContent = 'Нет доступа. Обратитесь к владельцу.'; await sb.auth.signOut(); $('#authWrap').classList.remove('hide'); $('#loginBox').classList.remove('hide'); return; }
+  me = data;
+  $('#me').textContent = me.name;
+  $('#meAv').textContent = (me.name || '?').trim().charAt(0).toUpperCase();
+  $('#meRole').textContent = me.owner ? 'Владелец' : (me.role === 'all' ? 'Все службы' : ROLES[me.role] || '');
+  $('#usersTab').classList.toggle('hide', !me.owner);
+  if (me.role && me.role !== 'all' && ROLES[me.role]) { role = me.role; $('#roleSel').value = role; }
+  $('#loginBox').classList.add('hide'); $('#authWrap').classList.add('hide'); $('#app').classList.remove('hide');
+  pushState();
+  await loadTickets(); tickets.forEach(t => seen.add(t.id));
+  // Ссылка staff.html#admin: владелец сразу попадает во вкладку «Сотрудники»
+  if (location.hash === '#admin' && me.owner) $('#usersTab').click();
+  listen();
+}
+
+const STAFF_DOMAIN = 'staff.khotel.internal';
+if (location.hash === '#admin') { $('#loginTitle').textContent = 'Вход в админ-панель'; document.title = 'K Hotel · Админ-панель'; }
+const toEmail = l => { l = l.trim().toLowerCase(); return l.includes('@') ? l : l + '@' + STAFF_DOMAIN; };
+async function fn(body) {
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(session ? { Authorization: 'Bearer ' + session.access_token } : {}) }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('ошибка ' + r.status));
+  return j;
+}
+$('#setupLink').onclick = e => { e.preventDefault(); $('#loginBox').classList.add('hide'); $('#setupBox').classList.remove('hide'); };
+$('#backLink').onclick = e => { e.preventDefault(); $('#setupBox').classList.add('hide'); $('#loginBox').classList.remove('hide'); };
+$('#setupBtn').onclick = async () => {
+  $('#setupErr').textContent = '';
+  try {
+    await fn({ action: 'setup_owner', code: $('#sCode').value, name: $('#sName').value, login: $('#sLogin').value, password: $('#sPass').value });
+    const { error } = await sb.auth.signInWithPassword({ email: toEmail($('#sLogin').value), password: $('#sPass').value });
+    if (error) throw error;
+    $('#setupBox').classList.add('hide'); start();
+  } catch (e) { $('#setupErr').textContent = e.message; }
+};
+
+$('#uRole').innerHTML = '<option value="all">Все службы</option>' + Object.entries(ROLES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+async function loadUsers() {
+  try {
+    const { users } = await fn({ action: 'users_list' });
+    $('#uBody').innerHTML = users.map(u => `<tr data-l="${esc(u.login)}"><td><b>${esc(u.name)}</b>${u.owner ? ' <span class="pill new">владелец</span>' : ''}</td><td>${esc(u.login)}</td><td>${esc(u.role === 'all' ? 'Все службы' : ROLES[u.role] || u.role)}</td><td><span class="pill dot ${u.active ? 'done' : ''}">${u.active ? 'работает' : 'отключён'}</span></td>
+      <td><button class="btn ghost" data-a="pass">Новый пароль</button> <button class="btn ghost" data-a="${u.active ? 'off' : 'on'}">${u.active ? 'Отключить' : 'Включить'}</button></td></tr>`).join('');
+  } catch (e) { $('#uErr').textContent = e.message; }
+}
+$('#uAdd').onclick = async () => {
+  $('#uErr').textContent = '';
+  try {
+    await fn({ action: 'user_create', name: $('#uName').value, login: $('#uLogin').value, password: $('#uPass').value, role: $('#uRole').value, owner: $('#uOwner').checked });
+    $('#uName').value = $('#uLogin').value = $('#uPass').value = ''; $('#uOwner').checked = false;
+    loadUsers();
+  } catch (e) { $('#uErr').textContent = e.message; }
+};
+$('#uBody').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const login = b.closest('tr').dataset.l;
+  try {
+    if (b.dataset.a === 'pass') { const p = prompt('Новый пароль для ' + login + ' (от 8 символов):'); if (!p) return; await fn({ action: 'user_update', login, password: p }); alert('Пароль изменён'); }
+    if (b.dataset.a === 'off') await fn({ action: 'user_update', login, active: false });
+    if (b.dataset.a === 'on') await fn({ action: 'user_update', login, active: true });
+    loadUsers();
+  } catch (err) { $('#uErr').textContent = err.message; }
+};
+
+// ---- Приложение и пуш-уведомления ----
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const pushOk = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+function b64(s) { const p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); }
+function pushHint(text) { $('#pushHint').textContent = text; $('#pushHint').classList.toggle('hide', !text); }
+async function pushState() {
+  if (isIos && !standalone) { $('#iosHint').classList.remove('hide'); $('#pushBtn').classList.add('hide'); return; }
+  if (!pushOk) { $('#pushBtn').classList.add('hide'); return; }
+  if (Notification.permission !== 'granted') $('#pushCta').classList.remove('hide');
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub && Notification.permission === 'granted') $('#pushBtn').textContent = '📲 Уведомления включены';
+    else $('#pushCta').classList.remove('hide');
+  } catch (e) {}
+}
+$('#pushCtaBtn').onclick = () => $('#pushBtn').click();
+$('#pushBtn').onclick = async () => {
+  pushHint('');
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { pushHint('Уведомления запрещены. Разрешите их для этого сайта в настройках браузера или телефона и нажмите кнопку ещё раз.'); return; }
+    const reg = await navigator.serviceWorker.ready;
+    const { key } = await fn({ action: 'push_key' });
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) });
+    const r = await fn({ action: 'push_subscribe', sub: sub.toJSON() });
+    $('#pushBtn').textContent = '📲 Уведомления включены';
+    $('#pushCta').classList.add('hide');
+    pushHint(r.sent ? 'Готово: на этот телефон пришло пробное уведомление. Новые заявки будут приходить так же, даже когда панель закрыта.' : 'Подписка сохранена, но пробное уведомление не дошло. Напишите об этом, проверим.');
+  } catch (e) { pushHint('Не получилось включить уведомления: ' + e.message); }
+};
+
+$('#loginBtn').onclick = async () => {
+  $('#loginErr').textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email: toEmail($('#email').value), password: $('#pass').value });
+  if (error) { $('#loginErr').textContent = 'Неверный логин или пароль'; return; }
+  start();
+};
+$('#pass').addEventListener('keydown', e => { if (e.key === 'Enter') $('#loginBtn').click(); });
+$('#logout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+start();
+</script>
+</body>
+</html>
