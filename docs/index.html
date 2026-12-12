@@ -101,7 +101,7 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
 .draft b.q{display:block;font-size:13px;font-weight:700;color:var(--mute);margin-bottom:4px}
 .draft .sum{font-weight:700;font-size:16px}
 .cbtns{display:flex;gap:8px;margin-top:10px}
-.cbtns button{flex:1;border:none;border-radius:12px;padding:10px 12px;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.cbtns button{flex:1;white-space:nowrap;border:none;border-radius:12px;padding:10px 12px;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
 .cbtns .yes{background:var(--acc);color:#fff}
 .cbtns .no{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
 .cbtns button:disabled{opacity:.6}
@@ -254,11 +254,11 @@ const L4 = {
 };
 for (const k in L4) Object.assign(L[k], L4[k]);
 const L5 = {
-  en:{micT:'Tap and speak',micS:'AI concierge understands your language',micRec:'Listening… tap to finish',micRecS:'Say what you need'},
-  zh:{micT:'点击说话',micS:'AI 礼宾能听懂您的语言',micRec:'正在听…再次点击结束',micRecS:'请说出您的需求'},
-  tr:{micT:'Dokunun ve konuşun',micS:'Yapay zekâ konsiyerj dilinizi anlar',micRec:'Dinliyorum… bitirmek için dokunun',micRecS:'İhtiyacınızı söyleyin'},
-  ru:{micT:'Нажмите и говорите',micS:'ИИ-консьерж понимает ваш язык',micRec:'Слушаю… нажмите, чтобы отправить',micRecS:'Скажите, что вам нужно'},
-  ky:{micT:'Басып сүйлөңүз',micS:'ЖИ-консьерж сиздин тилиңизди түшүнөт',micRec:'Угуп жатам… бүтүрүү үчүн басыңыз',micRecS:'Эмне керек экенин айтыңыз'},
+  en:{micT:'Tap and speak',micS:'AI concierge understands your language',micRec:'Listening…',micRecS:'Tap again to send'},
+  zh:{micT:'点击说话',micS:'AI 礼宾能听懂您的语言',micRec:'正在听…',micRecS:'再次点击即可发送'},
+  tr:{micT:'Dokunun ve konuşun',micS:'Yapay zekâ konsiyerj dilinizi anlar',micRec:'Dinliyorum…',micRecS:'Göndermek için tekrar dokunun'},
+  ru:{micT:'Нажмите и говорите',micS:'ИИ-консьерж понимает ваш язык',micRec:'Слушаю…',micRecS:'Нажмите ещё раз, чтобы отправить'},
+  ky:{micT:'Басып сүйлөңүз',micS:'ЖИ-консьерж сиздин тилиңизди түшүнөт',micRec:'Угуп жатам…',micRecS:'Жөнөтүү үчүн кайра басыңыз'},
 };
 for (const k in L5) Object.assign(L[k], L5[k]);
 const $ = s => document.querySelector(s);
@@ -551,7 +551,7 @@ function askRoom(err) {
   $('#roomLbl').textContent = '';
   $('#langs').innerHTML = ORDER.map(l => `<button data-l="${l}" class="${l === ui ? 'on' : ''}">${L[l].n}</button>`).join('');
   c.innerHTML = `<div class="hello"><b>${T('hi')}</b>${T('askRoom')}</div>
-    <div class="roomask"><input id="roomIn" inputmode="text" maxlength="8" placeholder="101" autocomplete="off"><button class="round" id="roomGo">➤</button></div>
+    <div class="roomask"><input id="roomIn" inputmode="text" maxlength="8" placeholder="205" autocomplete="off"><button class="round" id="roomGo">➤</button></div>
     ${err ? `<div class="hello" style="color:var(--red)">${T('badRoom')}</div>` : ''}`;
   document.querySelector('footer').style.display = 'none';
   const go = async () => {
