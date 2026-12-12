@@ -94,6 +94,42 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
 .steps .tx{flex:1}
 .pointer{position:fixed;left:50%;bottom:calc(6px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:21;font-size:34px;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.4);animation:bob 1s ease-in-out infinite;pointer-events:none}
 @keyframes bob{50%{transform:translate(-50%,8px)}}
+/* Подтверждение заказа гостем */
+.draft b.q{display:block;font-size:13px;font-weight:700;color:var(--mute);margin-bottom:4px}
+.draft .sum{font-weight:700;font-size:16px}
+.cbtns{display:flex;gap:8px;margin-top:10px}
+.cbtns button{flex:1;border:none;border-radius:12px;padding:10px 12px;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.cbtns .yes{background:var(--acc);color:#fff}
+.cbtns .no{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+.cbtns button:disabled{opacity:.6}
+.st.cancelled{color:var(--mute);text-decoration:line-through}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 6px}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:78px;padding:8px 4px;border-radius:16px;border:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow);font:inherit;font-size:12px;font-weight:700;color:var(--ink);line-height:1.2;text-align:center;cursor:pointer}
+.tile .e{font-size:24px;line-height:1}
+.chips .tchip{display:inline-flex;align-items:center;gap:6px}
+.qr2{display:flex;gap:6px;flex-wrap:wrap;align-self:flex-start;margin-top:-4px}
+.qr2 button,.rate button{border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:6px 12px;font:inherit;font-size:13px;font-weight:700;color:var(--ink);cursor:pointer;box-shadow:var(--shadow)}
+.rate{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;font-weight:600;color:var(--mute)}
+.rate button{padding:4px 10px;font-size:16px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts button{flex:1 1 30%;min-width:90px;border:1.5px solid var(--line);background:var(--panel);border-radius:14px;padding:12px 8px;font:inherit;font-size:15px;font-weight:700;color:var(--ink);cursor:pointer}
+.opts button.on{border-color:var(--acc);background:var(--acc-s);color:var(--acc)}
+.sheet .lbl{font-size:13px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.sheet input[type=time],.sheet textarea{width:100%;font:inherit;font-size:22px;font-weight:700;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);text-align:center}
+.sheet textarea{font-size:16px;font-weight:500;text-align:left;min-height:80px;resize:vertical}
+.stars{display:flex;justify-content:center;gap:6px}
+.stars button{border:none;background:none;font-size:40px;line-height:1;cursor:pointer;color:#d5d9e6}
+.stars button.on{color:#f5b301}
+.wifi{display:flex;flex-direction:column;gap:8px}
+.wifi .row{display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px;background:var(--soft)}
+.wifi .row span{flex:1;font-size:17px;font-weight:700;word-break:break-all}
+.wifi .row small{display:block;font-size:12px;font-weight:600;color:var(--mute)}
+.wifi .row button{border:none;border-radius:10px;padding:8px 12px;font:inherit;font-weight:700;background:var(--acc);color:#fff;cursor:pointer}
+.driver{position:fixed;inset:0;z-index:30;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:28px;text-align:center}
+.driver .s{font-size:15px;font-weight:600;color:var(--mute)}
+.driver .a{font-size:30px;font-weight:800;line-height:1.3;color:var(--ink)}
+.driver .a2{font-size:22px;font-weight:700;line-height:1.35;color:var(--ink)}
+.driver a.call{display:block;width:100%;max-width:340px;border-radius:16px;padding:15px;font-size:17px;font-weight:800;background:var(--ok);color:#fff;text-decoration:none}
 .sos{font-size:12px;color:var(--mute);text-align:center;padding:0 16px 8px}
 @media(max-width:420px){header{gap:8px;padding-left:12px;padding-right:12px}.langs{flex-wrap:nowrap;gap:2px;padding:2px}.langs button{padding:5px 6px;font-size:12px}.brand{font-size:16px;white-space:nowrap}.brand small{overflow:hidden;text-overflow:ellipsis}.logo{width:32px;height:32px;border-radius:10px}.spk{padding:4px 5px;font-size:15px}}
 @media(max-width:350px){header{gap:6px}.langs button{padding:4px 4px;font-size:11.5px}.brand{font-size:15px}.logo{width:28px;height:28px}.logo svg{width:16px;height:16px}}
@@ -110,6 +146,8 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
 <main id="chat"></main>
 <div class="sheetbg" id="guide" style="display:none"></div>
 <div class="pointer" id="pointer" style="display:none">⬇</div>
+<div class="sheetbg" id="pick" style="display:none"></div>
+<div class="driver" id="driver" style="display:none"></div>
 <div class="chips" id="chips"></div>
 <div class="sos" id="sos"></div>
 <footer>
@@ -144,7 +182,76 @@ const L2 = {
   ru: { next: 'Далее', gTitle: 'Добавьте K Hotel на главный экран', gSub: 'Тогда консьерж будет открываться одним касанием, как приложение.', iosS1: 'Нажмите «Поделиться» внизу Safari (если кнопки не видно — сначала нажмите ⋯).', iosS2: 'Пролистайте вниз и нажмите «На экран «Домой»».', iosS3: 'Нажмите «Добавить» в правом верхнем углу.', andS0: 'Нажмите кнопку ниже и подтвердите «Установить».', andS1: 'Нажмите меню ⋮ в правом верхнем углу браузера.', andS2: 'Выберите «Установить приложение» или «Добавить на главный экран».', andS3: 'Подтвердите: «Установить» или «Добавить».', inappT: 'Страница открыта внутри другого приложения.', inappS1: 'Нажмите меню ⋯ справа вверху и выберите «Открыть в браузере» (Safari или Chrome).', inappS2: 'Затем добавьте K Hotel на главный экран уже там.', later: 'Позже — перейти в чат', gotit: 'Готово', how: 'Как?' },
   ky: { next: 'Кийинки', gTitle: 'K Hotel’ди башкы экранга кошуңуз', gSub: 'Анда консьерж тиркеме сыяктуу бир басуу менен ачылат.', iosS1: 'Safari’нин ылдый жагындагы «Бөлүшүү» баскычын басыңыз (көрүнбөсө, адегенде ⋯ басыңыз).', iosS2: 'Ылдый сыдырып, «Башкы экранга кошуу» дегенди басыңыз.', iosS3: 'Жогорку оң бурчтагы «Кошуу» баскычын басыңыз.', andS0: 'Төмөнкү баскычты басып, «Орнотуу» дегенди ырастаңыз.', andS1: 'Браузердин жогорку оң бурчундагы ⋮ менюну басыңыз.', andS2: '«Тиркемени орнотуу» же «Башкы экранга кошуу» дегенди тандаңыз.', andS3: '«Орнотуу» же «Кошуу» менен ырастаңыз.', inappT: 'Бул барак башка тиркеменин ичинде ачылды.', inappS1: 'Жогорку оң жактагы ⋯ менюну басып, «Браузерде ачуу» дегенди тандаңыз (Safari же Chrome).', inappS2: 'Андан кийин K Hotel’ди ошол жерден башкы экранга кошуңуз.', later: 'Кийин — чатка өтүү', gotit: 'Даяр', how: 'Кантип?' },
 };
+const L3 = {
+  en: { confirmQ: 'Send this request to staff?', yes: 'Confirm', no: 'Cancel', cancelled: 'Cancelled' },
+  zh: { confirmQ: '把这个请求发送给工作人员吗？', yes: '确认', no: '取消', cancelled: '已取消' },
+  tr: { confirmQ: 'Bu talep personele gönderilsin mi?', yes: 'Onayla', no: 'İptal', cancelled: 'İptal edildi' },
+  ru: { confirmQ: 'Отправить сотрудникам?', yes: 'Подтвердить', no: 'Отмена', cancelled: 'Отменено' },
+  ky: { confirmQ: 'Кызматкерлерге жөнөтөлүбү?', yes: 'Ырастоо', no: 'Жокко чыгаруу', cancelled: 'Жокко чыгарылды' },
+};
 for (const k in L2) Object.assign(L[k], L2[k]);
+for (const k in L3) Object.assign(L[k], L3[k]);
+// Плитки, выбор вариантов, карточки (улучшения для гостя)
+const TILES = [['towels', '🛁'], ['water', '💧'], ['clean', '🧹'], ['dnd', '🔕'], ['taxi', '🚕'], ['wake', '⏰'], ['breakfast', '☕'], ['wifi', '📶'], ['driver', '📍'], ['checkout', '🧳']];
+const pl = (n, a, b, c) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
+const L4 = {
+  en: { tl: { towels: 'Towels', water: 'Water', clean: 'Cleaning', dnd: 'Do not disturb', taxi: 'Taxi', wake: 'Wake-up call', breakfast: 'Breakfast', wifi: 'Wi-Fi', driver: 'For taxi driver', checkout: 'Check-out' },
+    howMany: 'How many?', where: 'Where to?', when: 'When?', now: 'Now', in30: 'In 30 min', atTime: 'At a time', airport: 'Manas airport', center: 'City center', other: 'Other', cleanHour: 'In an hour', cleanAway: 'While I am out', dnd12: 'Until 12:00', dnd18: 'Until 18:00', dndDay: 'All day', wakeT: 'Wake me up at', send: 'Send', close: 'Close',
+    wifiNone: 'The network name and password are on the card in your room. If you can’t find it, ask reception.', wifiNet: 'Network', wifiPass: 'Password', copy: 'Copy', copied: 'Copied ✓', askRec: 'Ask reception', driverSub: 'Show this screen to the taxi driver', call: 'Call the hotel',
+    coT: 'Checking out?', coSub: 'Choose what you need — we will do the rest.', coBill: 'Prepare the bill', coBell: 'Help with luggage', coTaxi: 'Taxi to the airport', rateT: 'How was your stay?', ratePh: 'Comment (optional)', rateThanks: 'Thank you for your feedback!',
+    doneQ: 'All good?', rated: 'Thank you!', thanks: 'Thank you!', more: 'Another request', acc: n => `${n} is on it`,
+    req: { towels: n => `Please bring ${n} towel${n > 1 ? 's' : ''} to my room`, water: n => `Please bring ${n} bottle${n > 1 ? 's' : ''} of water`,
+      clean: { now: 'Please clean my room now', hour: 'Please clean my room in an hour', away: 'Please clean my room while I am out' },
+      dnd: { '12': 'Please do not disturb me until 12:00', '18': 'Please do not disturb me until 18:00', day: 'Please do not disturb me today' },
+      taxi: (w, t) => `Please call me a taxi ${{ airport: 'to Manas airport', center: 'to the city center', other: '' }[w]} ${t.t ? 'at ' + t.t : t.k === '30' ? 'in 30 minutes' : 'now'}`.replace(/\s+/g, ' '),
+      wake: (t, d) => `Please wake me up ${d ? 'tomorrow' : 'today'} at ${t}`, breakfast: 'What time is breakfast and where is it served?', wifi: 'What is the Wi-Fi network and password?',
+      checkout: a => `I am checking out. Please: ${a.map(x => ({ bill: 'prepare my bill', bell: 'help with my luggage', taxi: 'call a taxi to the airport' })[x]).join(', ')}` } },
+  zh: { tl: { towels: '毛巾', water: '饮用水', clean: '打扫房间', dnd: '请勿打扰', taxi: '出租车', wake: '叫醒服务', breakfast: '早餐', wifi: 'Wi-Fi', driver: '给司机看地址', checkout: '退房' },
+    howMany: '要几个？', where: '去哪里？', when: '什么时候？', now: '现在', in30: '30分钟后', atTime: '指定时间', airport: '玛纳斯机场', center: '市中心', other: '其他', cleanHour: '一小时后', cleanAway: '我外出时', dnd12: '到12:00', dnd18: '到18:00', dndDay: '全天', wakeT: '叫醒时间', send: '发送', close: '关闭',
+    wifiNone: '网络名称和密码在房间的卡片上。如果找不到，请询问前台。', wifiNet: '网络', wifiPass: '密码', copy: '复制', copied: '已复制 ✓', askRec: '询问前台', driverSub: '请把这个屏幕给出租车司机看', call: '致电酒店',
+    coT: '要退房吗？', coSub: '选择您需要的服务，其余交给我们。', coBill: '准备账单', coBell: '帮忙搬行李', coTaxi: '叫车去机场', rateT: '您对这次入住满意吗？', ratePh: '留言（可选）', rateThanks: '感谢您的评价！',
+    doneQ: '一切都好吗？', rated: '谢谢！', thanks: '谢谢！', more: '其他需求', acc: n => `${n}正在处理`,
+    req: { towels: n => `请给我的房间送${n}条毛巾`, water: n => `请送${n}瓶饮用水`,
+      clean: { now: '请现在打扫我的房间', hour: '请一小时后打扫我的房间', away: '请在我外出时打扫房间' },
+      dnd: { '12': '12:00之前请不要打扰我', '18': '18:00之前请不要打扰我', day: '今天请不要打扰我' },
+      taxi: (w, t) => `请帮我叫一辆出租车：${t.t ? t.t : t.k === '30' ? '30分钟后' : '现在'}${{ airport: '，去玛纳斯机场', center: '，去市中心', other: '' }[w]}`,
+      wake: (t, d) => `请${d ? '明天' : '今天'}${t}叫醒我`, breakfast: '早餐几点？在哪里用餐？', wifi: 'Wi-Fi 的名称和密码是什么？',
+      checkout: a => `我要退房。请：${a.map(x => ({ bill: '准备账单', bell: '帮忙搬行李', taxi: '叫一辆去机场的出租车' })[x]).join('，')}` } },
+  tr: { tl: { towels: 'Havlu', water: 'Su', clean: 'Temizlik', dnd: 'Rahatsız etmeyin', taxi: 'Taksi', wake: 'Uyandırma', breakfast: 'Kahvaltı', wifi: 'Wi-Fi', driver: 'Taksiciye adres', checkout: 'Çıkış' },
+    howMany: 'Kaç tane?', where: 'Nereye?', when: 'Ne zaman?', now: 'Şimdi', in30: '30 dk sonra', atTime: 'Saatinde', airport: 'Manas Havalimanı', center: 'Şehir merkezi', other: 'Diğer', cleanHour: 'Bir saat sonra', cleanAway: 'Ben yokken', dnd12: '12:00’ye kadar', dnd18: '18:00’e kadar', dndDay: 'Bütün gün', wakeT: 'Uyandırma saati', send: 'Gönder', close: 'Kapat',
+    wifiNone: 'Ağ adı ve şifre odanızdaki kartta yazıyor. Bulamazsanız resepsiyona sorun.', wifiNet: 'Ağ', wifiPass: 'Şifre', copy: 'Kopyala', copied: 'Kopyalandı ✓', askRec: 'Resepsiyona sor', driverSub: 'Bu ekranı taksi şoförüne gösterin', call: 'Oteli ara',
+    coT: 'Çıkış mı yapıyorsunuz?', coSub: 'İhtiyacınızı seçin, gerisini biz hallederiz.', coBill: 'Hesabı hazırlayın', coBell: 'Bagaja yardım', coTaxi: 'Havalimanına taksi', rateT: 'Konaklamanız nasıldı?', ratePh: 'Yorum (isteğe bağlı)', rateThanks: 'Geri bildiriminiz için teşekkürler!',
+    doneQ: 'Her şey yolunda mı?', rated: 'Teşekkürler!', thanks: 'Teşekkürler!', more: 'Başka bir istek', acc: n => `${n} ilgileniyor`,
+    req: { towels: n => `Lütfen odama ${n} havlu getirin`, water: n => `Lütfen ${n} şişe su getirin`,
+      clean: { now: 'Lütfen odamı şimdi temizleyin', hour: 'Lütfen odamı bir saat sonra temizleyin', away: 'Lütfen ben dışarıdayken odamı temizleyin' },
+      dnd: { '12': 'Lütfen 12:00’ye kadar beni rahatsız etmeyin', '18': 'Lütfen 18:00’e kadar beni rahatsız etmeyin', day: 'Lütfen bugün beni rahatsız etmeyin' },
+      taxi: (w, t) => `Lütfen bana taksi çağırın: ${{ airport: 'Manas Havalimanı’na', center: 'şehir merkezine', other: '' }[w]} ${t.t ? 'saat ' + t.t : t.k === '30' ? '30 dakika sonra' : 'şimdi'}`.replace(/\s+/g, ' '),
+      wake: (t, d) => `Lütfen beni ${d ? 'yarın' : 'bugün'} saat ${t}’de uyandırın`, breakfast: 'Kahvaltı saat kaçta ve nerede?', wifi: 'Wi-Fi ağ adı ve şifresi nedir?',
+      checkout: a => `Çıkış yapıyorum. Lütfen: ${a.map(x => ({ bill: 'hesabımı hazırlayın', bell: 'bagajıma yardım edin', taxi: 'havalimanına taksi çağırın' })[x]).join(', ')}` } },
+  ru: { tl: { towels: 'Полотенца', water: 'Вода', clean: 'Уборка', dnd: 'Не беспокоить', taxi: 'Такси', wake: 'Побудка', breakfast: 'Завтрак', wifi: 'Wi-Fi', driver: 'Адрес таксисту', checkout: 'Выезд' },
+    howMany: 'Сколько?', where: 'Куда?', when: 'Когда?', now: 'Сейчас', in30: 'Через 30 мин', atTime: 'Ко времени', airport: 'Аэропорт Манас', center: 'Центр города', other: 'Другое', cleanHour: 'Через час', cleanAway: 'Пока меня нет', dnd12: 'До 12:00', dnd18: 'До 18:00', dndDay: 'Весь день', wakeT: 'Разбудить в', send: 'Отправить', close: 'Закрыть',
+    wifiNone: 'Имя сети и пароль — на карточке в номере. Если не нашли, спросите на ресепшне.', wifiNet: 'Сеть', wifiPass: 'Пароль', copy: 'Копировать', copied: 'Скопировано ✓', askRec: 'Спросить ресепшн', driverSub: 'Покажите этот экран таксисту', call: 'Позвонить в отель',
+    coT: 'Выезжаете?', coSub: 'Выберите, что нужно, — остальное сделаем мы.', coBill: 'Подготовить счёт', coBell: 'Помочь с багажом', coTaxi: 'Такси в аэропорт', rateT: 'Как вам у нас?', ratePh: 'Комментарий (по желанию)', rateThanks: 'Спасибо за отзыв!',
+    doneQ: 'Всё в порядке?', rated: 'Спасибо!', thanks: 'Спасибо!', more: 'Ещё просьба', acc: n => `${n} уже занимается`,
+    req: { towels: n => `Принесите, пожалуйста, ${n} ${pl(n, 'полотенце', 'полотенца', 'полотенец')}`, water: n => `Принесите, пожалуйста, ${n} ${pl(n, 'бутылку', 'бутылки', 'бутылок')} воды`,
+      clean: { now: 'Уберите, пожалуйста, номер сейчас', hour: 'Уберите, пожалуйста, номер через час', away: 'Уберите, пожалуйста, номер, пока меня нет' },
+      dnd: { '12': 'Пожалуйста, не беспокойте меня до 12:00', '18': 'Пожалуйста, не беспокойте меня до 18:00', day: 'Пожалуйста, не беспокойте меня сегодня' },
+      taxi: (w, t) => `Вызовите, пожалуйста, такси ${{ airport: 'в аэропорт Манас', center: 'в центр города', other: '' }[w]} ${t.t ? 'к ' + t.t : t.k === '30' ? 'через 30 минут' : 'сейчас'}`.replace(/\s+/g, ' '),
+      wake: (t, d) => `Разбудите меня, пожалуйста, ${d ? 'завтра' : 'сегодня'} в ${t}`, breakfast: 'Во сколько завтрак и где он проходит?', wifi: 'Какое имя сети Wi-Fi и пароль?',
+      checkout: a => `Я выезжаю. Пожалуйста: ${a.map(x => ({ bill: 'подготовьте счёт', bell: 'помогите с багажом', taxi: 'вызовите такси в аэропорт' })[x]).join(', ')}` } },
+  ky: { tl: { towels: 'Сүлгү', water: 'Суу', clean: 'Жыйноо', dnd: 'Тынчымды албаңыз', taxi: 'Такси', wake: 'Ойготуу', breakfast: 'Эртең мененки тамак', wifi: 'Wi-Fi', driver: 'Таксистке дарек', checkout: 'Чыгуу' },
+    howMany: 'Канча?', where: 'Кайда?', when: 'Качан?', now: 'Азыр', in30: '30 мүн. кийин', atTime: 'Белгилүү убакта', airport: 'Манас аэропорту', center: 'Шаардын борбору', other: 'Башка', cleanHour: 'Бир сааттан кийин', cleanAway: 'Мен жокто', dnd12: '12:00гө чейин', dnd18: '18:00гө чейин', dndDay: 'Күнү бою', wakeT: 'Ойготуу убактысы', send: 'Жөнөтүү', close: 'Жабуу',
+    wifiNone: 'Тармактын аты жана сырсөзү бөлмөдөгү карточкада жазылган. Таппасаңыз, ресепшнден сураңыз.', wifiNet: 'Тармак', wifiPass: 'Сырсөз', copy: 'Көчүрүү', copied: 'Көчүрүлдү ✓', askRec: 'Ресепшнден суроо', driverSub: 'Бул экранды таксистке көрсөтүңүз', call: 'Мейманканага чалуу',
+    coT: 'Чыгып жатасызбы?', coSub: 'Керектүүсүн тандаңыз — калганын биз жасайбыз.', coBill: 'Эсепти даярдоо', coBell: 'Жүккө жардам', coTaxi: 'Аэропортко такси', rateT: 'Сизге бизде жактыбы?', ratePh: 'Пикир (каалоо боюнча)', rateThanks: 'Пикириңиз үчүн рахмат!',
+    doneQ: 'Баары жакшыбы?', rated: 'Рахмат!', thanks: 'Рахмат!', more: 'Дагы өтүнүч', acc: n => `${n} аткарып жатат`,
+    req: { towels: n => `Бөлмөгө ${n} сүлгү алып келиңизчи`, water: n => `${n} бөтөлкө суу алып келиңизчи`,
+      clean: { now: 'Бөлмөнү азыр жыйнап бериңизчи', hour: 'Бөлмөнү бир сааттан кийин жыйнап бериңизчи', away: 'Мен жокто бөлмөнү жыйнап бериңизчи' },
+      dnd: { '12': 'Саат 12:00гө чейин тынчымды албаңызчы', '18': 'Саат 18:00гө чейин тынчымды албаңызчы', day: 'Бүгүн тынчымды албаңызчы' },
+      taxi: (w, t) => `Такси чакырып бериңизчи: ${{ airport: 'Манас аэропортуна', center: 'шаардын борборуна', other: '' }[w]} ${t.t ? 'саат ' + t.t + 'ге' : t.k === '30' ? '30 мүнөттөн кийин' : 'азыр'}`.replace(/\s+/g, ' '),
+      wake: (t, d) => `Мени ${d ? 'эртең' : 'бүгүн'} саат ${t}де ойготуп коюңузчу`, breakfast: 'Эртең мененки тамак саат канчада жана кайда болот?', wifi: 'Wi-Fi тармагынын аты жана сырсөзү кандай?',
+      checkout: a => `Мен чыгып жатам. Сураныч: ${a.map(x => ({ bill: 'эсепти даярдаңыз', bell: 'жүгүмө жардам бериңиз', taxi: 'аэропортко такси чакырыңыз' })[x]).join(', ')}` } },
+};
+for (const k in L4) Object.assign(L[k], L4[k]);
 const $ = s => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 // Личный QR номера: ?r=номер&t=ключ. Общий QR отеля: ?h=ключ, номер гость вводит сам.
@@ -162,7 +269,7 @@ const KEY = () => 'kh-chat-' + room;
 // state: {ts, msgs:[{k:'me'|'bot'|'staff', text, ticket?, name?}], lastMsg}
 let S = load(KEY(), null);
 if (!S || Date.now() - S.ts > 24 * 3600e3) S = { ts: Date.now(), msgs: [], lastMsg: 0 };
-let tickets = {}, busy = false;
+let tickets = {}, tinfo = {}, busy = false, card = {};
 const T = k => (L[ui] || L.en)[k];
 const save = () => { S.ts = Date.now(); S.msgs = S.msgs.slice(-60); store(KEY(), S); };
 
@@ -173,23 +280,47 @@ function render() {
   $('#text').placeholder = T('ph');
   $('#sos').textContent = T('sos');
   $('#spk').textContent = voice ? '🔊' : '🔇';
-  $('#chips').innerHTML = T('chips').map(c => `<button>${c}</button>`).join('');
+  $('#chips').innerHTML = TILES.map(([k, e]) => `<button class="tchip" data-tile="${k}"><span>${e}</span>${T('tl')[k]}</button>`).join('');
   const c = $('#chat');
   c.innerHTML = `<div class="hello"><b>${T('hi')}</b>${T('hi2')}</div>`;
-  for (const m of S.msgs) {
+  if (!S.msgs.length) c.insertAdjacentHTML('beforeend', tilesHtml());
+  const lastBot = S.msgs.map(m => m.k).lastIndexOf('bot');
+  S.msgs.forEach((m, mi) => {
     const d = document.createElement('div');
     d.className = 'msg ' + m.k;
     if (m.k === 'staff') { const b = document.createElement('b'); b.textContent = T('staff'); d.append(b); }
+    if (m.draft) {
+      // черновик заявки: гость подтверждает, что именно уйдёт сотрудникам
+      d.classList.add('draft');
+      const q = document.createElement('b'); q.className = 'q'; q.textContent = T('confirmQ'); d.append(q);
+      const sm = document.createElement('div'); sm.className = 'sum'; sm.textContent = m.summary; d.append(sm);
+      if (m.state === 'pending') {
+        const bx = document.createElement('div'); bx.className = 'cbtns';
+        bx.innerHTML = `<button class="yes" data-draft="${m.draft}" data-act="confirm">✓ ${T('yes')}</button><button class="no" data-draft="${m.draft}" data-act="cancel">${T('no')}</button>`;
+        d.append(bx);
+      } else if (m.state === 'cancelled') {
+        const st = document.createElement('div'); st.className = 'st cancelled'; st.textContent = T('cancelled'); d.append(st);
+      }
+      c.append(d); return;
+    }
     d.append(document.createTextNode(m.text));
     if (m.ticket) {
-      const st = (tickets[m.ticket] || 'new');
+      const st = (tickets[m.ticket] || 'new'), info = tinfo[m.ticket] || {};
       const s = document.createElement('div');
       s.className = 'st ' + st;
-      s.textContent = st === 'done' ? T('done') : st === 'accepted' ? T('accepted') : T('sent');
+      s.textContent = st === 'done' ? T('done') : st === 'accepted' ? (info.accepted_by ? T('acc')(info.accepted_by) : T('accepted')) : T('sent');
       d.append(s);
+      // заявка выполнена: гость ставит 👍 / 👎 (один раз)
+      if (st === 'done') {
+        const r = document.createElement('div'); r.className = 'rate';
+        r.innerHTML = info.guest_rating ? T('rated') : `${T('doneQ')} <button data-rate="1" data-t="${m.ticket}">👍</button><button data-rate="-1" data-t="${m.ticket}">👎</button>`;
+        d.append(r);
+      }
     }
     c.append(d);
-  }
+    // быстрые ответы под последним ответом консьержа
+    if (mi === lastBot && !busy && !m.draft) c.insertAdjacentHTML('beforeend', `<div class="qr2"><button data-q="thanks">🙏 ${T('thanks')}</button><button data-q="more">➕ ${T('more')}</button></div>`);
+  });
   if ($('#install').classList.contains('on')) showInstall(deferredInstall ? 'android' : 'ios');
   if (busy) { const t = document.createElement('div'); t.className = 'typing'; t.textContent = T('think'); c.append(t); }
   c.scrollTop = c.scrollHeight;
@@ -225,9 +356,14 @@ async function send(text) {
   $('#text').value = ''; grow();
   try {
     const r = await call({ action: 'ask', text, lang: ui, history: historyForAi });
-    S.msgs.push({ k: 'bot', text: r.reply, ticket: r.ticket || null });
-    if (r.ticket) tickets[r.ticket] = 'new';
-    say(r.reply, r.lang);
+    if (r.verdict === 'confirm' && r.draft) {
+      S.msgs.push({ k: 'bot', draft: r.draft, summary: r.summary, state: 'pending', text: r.summary });
+      say(T('confirmQ') + ' ' + r.summary, r.lang);
+    } else {
+      S.msgs.push({ k: 'bot', text: r.reply, ticket: r.ticket || null });
+      if (r.ticket) { tickets[r.ticket] = 'new'; maybeGuide(); }
+      say(r.reply, r.lang);
+    }
   } catch (e) {
     if (e.message !== 'room') S.msgs.push({ k: 'bot', text: T('err') });
   }
@@ -239,7 +375,11 @@ async function poll() {
   try {
     const r = await call({ action: 'status', since: S.lastMsg || 0 });
     let changed = false;
-    for (const t of r.tickets) if (tickets[t.id] !== t.status) { tickets[t.id] = t.status; changed = true; }
+    for (const t of r.tickets) {
+      const o = tinfo[t.id] || {};
+      if (tickets[t.id] !== t.status || o.accepted_by !== t.accepted_by || o.guest_rating !== t.guest_rating) changed = true;
+      tickets[t.id] = t.status; tinfo[t.id] = t;
+    }
     // Новый телефон: старые ответы ресепшна (прошлому гостю) не показываем
     if (!S.seen) { S.seen = true; for (const m of r.messages) S.lastMsg = Math.max(S.lastMsg || 0, m.id); save(); r.messages = []; }
     for (const m of r.messages) {
@@ -252,6 +392,125 @@ async function poll() {
     if (changed) { save(); render(); }
   } catch (e) {}
 }
+
+// Гость нажал «Подтвердить» или «Отмена» под черновиком
+$('#chat').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-draft]'); if (!b) return;
+  const id = b.dataset.draft, act = b.dataset.act, m = S.msgs.find(x => x.draft === id);
+  if (!m || m.state !== 'pending') return;
+  b.parentNode.querySelectorAll('button').forEach(x => x.disabled = true);
+  try {
+    const r = await call({ action: act, draft: id });
+    if (r.state === 'cancelled') m.state = 'cancelled';
+    else if (r.state === 'confirmed') {
+      m.state = 'confirmed';
+      S.msgs.push({ k: 'bot', text: r.reply || T('sent'), ticket: r.ticket || null });
+      if (r.ticket) tickets[r.ticket] = 'new';
+      say(r.reply || '', ui);
+      maybeGuide();
+    }
+  } catch (err) {
+    if (err.message !== 'room') S.msgs.push({ k: 'bot', text: T('err') });
+  }
+  save(); render();
+});
+
+// Плитки быстрых просьб и выбор вариантов вместо ввода текста
+function tilesHtml() {
+  return `<div class="tiles">${TILES.map(([k, e]) => `<button class="tile" data-tile="${k}"><span class="e">${e}</span>${T('tl')[k]}</button>`).join('')}</div>`;
+}
+let pk = {};   // состояние открытого окна выбора
+const opt = (key, val, label) => `<button data-o="${key}" data-v="${val}" class="${pk[key] === val ? 'on' : ''}">${label}</button>`;
+function sheet(title, body, withSend) {
+  $('#pick').innerHTML = `<div class="sheet"><h2>${title}</h2>${body}${withSend ? `<button class="bigbtn" data-x="send">${T('send')}</button>` : ''}<button class="bigbtn ghost" data-x="close">${T('close')}</button></div>`;
+  $('#pick').style.display = '';
+}
+function closeSheet() { $('#pick').style.display = 'none'; }
+function nowPlus(min) { const d = new Date(Date.now() + min * 60e3); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+function drawPick() {
+  const k = pk.kind, R = T('req');
+  if (k === 'towels' || k === 'water') sheet(T('tl')[k] + ' · ' + T('howMany'), `<div class="opts">${[1, 2, 3, 4].map(n => opt('n', n, n)).join('')}</div>`, false);
+  else if (k === 'clean') sheet(T('tl').clean + ' · ' + T('when'), `<div class="opts">${opt('c', 'now', T('now'))}${opt('c', 'hour', T('cleanHour'))}${opt('c', 'away', T('cleanAway'))}</div>`, false);
+  else if (k === 'dnd') sheet(T('tl').dnd, `<div class="opts">${opt('d', '12', T('dnd12'))}${opt('d', '18', T('dnd18'))}${opt('d', 'day', T('dndDay'))}</div>`, false);
+  else if (k === 'taxi') sheet(T('tl').taxi, `<div class="lbl">${T('where')}</div><div class="opts">${opt('w', 'airport', T('airport'))}${opt('w', 'center', T('center'))}${opt('w', 'other', T('other'))}</div>
+      <div class="lbl">${T('when')}</div><div class="opts">${opt('t', 'now', T('now'))}${opt('t', '30', T('in30'))}${opt('t', 'time', T('atTime'))}</div>
+      ${pk.t === 'time' ? `<input type="time" id="pkTime" value="${pk.time || nowPlus(60)}">` : ''}`, true);
+  else if (k === 'wake') sheet(T('tl').wake, `<div class="lbl">${T('wakeT')}</div><input type="time" id="pkTime" value="${pk.time || '07:00'}">`, true);
+  else if (k === 'checkout') sheet(T('coT'), `<p class="sub">${T('coSub')}</p><div class="opts">${['bill', 'bell', 'taxi'].map(x => `<button data-m="${x}" class="${(pk.m || []).includes(x) ? 'on' : ''}">${T({ bill: 'coBill', bell: 'coBell', taxi: 'coTaxi' }[x])}</button>`).join('')}</div>`, true);
+  else if (k === 'rate') sheet(T('rateT'), `<div class="stars">${[1, 2, 3, 4, 5].map(n => `<button data-star="${n}" class="${(pk.stars || 0) >= n ? 'on' : ''}">★</button>`).join('')}</div><textarea id="pkText" placeholder="${T('ratePh')}">${pk.text || ''}</textarea>`, true);
+  else if (k === 'wifi') {
+    const row = (lbl, v) => `<div class="row"><span><small>${lbl}</small>${v}</span><button data-copy="${v.replace(/"/g, '&quot;')}">${T('copy')}</button></div>`;
+    sheet('📶 Wi-Fi', card.wifi_name ? `<div class="wifi">${row(T('wifiNet'), card.wifi_name)}${card.wifi_pass ? row(T('wifiPass'), card.wifi_pass) : ''}</div>`
+      : `<p class="sub">${T('wifiNone')}</p><button class="bigbtn" data-x="askwifi">${T('askRec')}</button>`, false);
+  }
+}
+function openTile(k) {
+  const R = T('req');
+  if (k === 'breakfast') { send(R.breakfast); return; }
+  if (k === 'driver') { openDriver(); return; }
+  pk = { kind: k, m: k === 'checkout' ? ['bill'] : [] };
+  drawPick();
+}
+async function finishPick(o) {
+  // выбран вариант — сразу собираем просьбу на языке гостя и отправляем (дальше гость подтверждает)
+  const k = pk.kind, R = T('req');
+  let text = '';
+  if (k === 'towels') text = R.towels(+o.v);
+  else if (k === 'water') text = R.water(+o.v);
+  else if (k === 'clean') text = R.clean[o.v];
+  else if (k === 'dnd') text = R.dnd[o.v];
+  if (text) { closeSheet(); send(text); }
+}
+$('#pick').onclick = async e => {
+  if (e.target.id === 'pick') { closeSheet(); return; }
+  const b = e.target.closest('button'); if (!b) return;
+  const R = T('req');
+  if (b.dataset.copy != null) { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = T('copied'); } catch (err) {} return; }
+  if (b.dataset.star) { pk.stars = +b.dataset.star; pk.text = ($('#pkText') || {}).value || ''; drawPick(); return; }
+  if (b.dataset.m) { pk.m = (pk.m || []).includes(b.dataset.m) ? pk.m.filter(x => x !== b.dataset.m) : [...(pk.m || []), b.dataset.m]; drawPick(); return; }
+  if (b.dataset.o) {
+    pk.time = ($('#pkTime') || {}).value || pk.time;
+    pk[b.dataset.o] = b.dataset.v;
+    if (['towels', 'water', 'clean', 'dnd'].includes(pk.kind)) { finishPick({ v: b.dataset.v }); return; }
+    drawPick(); return;
+  }
+  const x = b.dataset.x;
+  if (x === 'close') { closeSheet(); return; }
+  if (x === 'askwifi') { closeSheet(); send(R.wifi); return; }
+  if (x === 'send') {
+    const t = ($('#pkTime') || {}).value;
+    if (pk.kind === 'taxi') { if (!pk.w || !pk.t) return; closeSheet(); send(R.taxi(pk.w, pk.t === 'time' ? { t: t || nowPlus(60) } : { k: pk.t })); }
+    else if (pk.kind === 'wake') { const tt = t || '07:00'; const [h, m] = tt.split(':').map(Number); const d = new Date(); const tomorrow = h * 60 + m <= d.getHours() * 60 + d.getMinutes(); closeSheet(); send(R.wake(tt, tomorrow)); }
+    else if (pk.kind === 'checkout') { if (!(pk.m || []).length) return; const txt = R.checkout(pk.m); pk = { kind: 'rate' }; drawPick(); send(txt); }
+    else if (pk.kind === 'rate') {
+      if (!pk.stars) return;
+      const comment = ($('#pkText') || {}).value || '';
+      try { await call({ action: 'feedback', stars: pk.stars, comment, lang: ui }); } catch (err) {}
+      closeSheet(); S.msgs.push({ k: 'bot', text: T('rateThanks') }); save(); render();
+    }
+  }
+};
+// Экран «Покажите таксисту»: адрес крупно по-русски и по-кыргызски, звонок в отель
+function openDriver() {
+  const a = card.address_ru || 'Бишкек, ул. Аалы Токомбаева, 85, отель K Hotel', a2 = card.address_ky || '', ph = card.phone || '+996709966955';
+  $('#driver').innerHTML = `<div class="s">${T('driverSub')}</div><div class="a">${a}</div>${a2 ? `<div class="a2">${a2}</div>` : ''}
+    <a class="call" href="tel:${ph.replace(/[^+\d]/g, '')}">📞 ${T('call')} · ${ph}</a><button class="bigbtn ghost" id="drvClose">${T('close')}</button>`;
+  $('#driver').style.display = 'flex';
+  $('#drvClose').onclick = () => { $('#driver').style.display = 'none'; };
+}
+// Плитки в чате, 👍/👎 к выполненной заявке, быстрые ответы
+$('#chat').addEventListener('click', async e => {
+  const t = e.target.closest('[data-tile]'); if (t) { openTile(t.dataset.tile); return; }
+  const q = e.target.closest('[data-q]');
+  if (q) { if (q.dataset.q === 'thanks') send(T('thanks')); else { pk = { kind: 'more' }; sheet(T('more'), tilesHtml(), false); } return; }
+  const r = e.target.closest('[data-rate]');
+  if (r) {
+    const id = +r.dataset.t, v = +r.dataset.rate;
+    tinfo[id] = { ...(tinfo[id] || {}), guest_rating: v }; render();
+    try { await call({ action: 'rate', ticket: id, value: v }); } catch (err) {}
+  }
+});
+$('#pick').addEventListener('click', e => { const t = e.target.closest('[data-tile]'); if (t && pk.kind === 'more') { closeSheet(); openTile(t.dataset.tile); } });
 
 // Голос: распознавание речи браузера (Chrome, Safari)
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -275,7 +534,7 @@ $('#text').addEventListener('input', grow);
 $('#text').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send($('#text').value); } });
 $('#send').onclick = () => send($('#text').value);
 $('#langs').onclick = e => { const l = e.target.dataset && e.target.dataset.l; if (l) { ui = l; store('kh-ui', ui); room ? render() : askRoom(); } };
-$('#chips').onclick = e => { if (e.target.tagName === 'BUTTON') send(e.target.textContent); };
+$('#chips').onclick = e => { const b = e.target.closest('[data-tile]'); if (b) openTile(b.dataset.tile); };
 $('#spk').onclick = () => { voice = !voice; store('kh-voice', voice); if (!voice && window.speechSynthesis) speechSynthesis.cancel(); render(); };
 
 // Экран «Ваш номер комнаты» для общего QR
@@ -293,7 +552,7 @@ function askRoom(err) {
     room = v;
     try { await call({ action: 'hello' }); } catch (e) { room = null; askRoom(true); return; }
     store('kh-auth', { hotel, room });
-    start(); maybeGuide();
+    start();
   };
   $('#roomGo').onclick = go;
   $('#roomIn').onkeydown = e => { if (e.key === 'Enter') go(); };
@@ -306,7 +565,7 @@ function start() {
   if (!S || Date.now() - S.ts > 24 * 3600e3) S = { ts: Date.now(), msgs: [], lastMsg: 0 };
   document.querySelector('footer').style.display = ''; $('#chips').style.display = '';
   render();
-  call({ action: 'hello' }).then(() => poll()).catch(() => {});
+  call({ action: 'hello' }).then(h => { card = (h && h.card) || {}; poll(); }).catch(() => {});
   if (!started) { started = true; setInterval(poll, 5000); document.addEventListener('visibilitychange', poll); }
 }
 
@@ -407,7 +666,7 @@ function chooseLang() {
 }
 
 function proceed() {
-  if (room && (token || hotel)) { start(); maybeGuide(); }
+  if (room && (token || hotel)) start();
   else if (hotel) askRoom();
   else blocked();
 }

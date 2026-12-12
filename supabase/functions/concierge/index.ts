@@ -74,7 +74,7 @@ const nul = (type: string) => ({ anyOf: [{ type }, { type: "null" }] });
 const SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["lang", "guest_text_ru", "actions", "reply", "reply_declined", "clarify_question", "staff_task_ru"],
+  required: ["lang", "guest_text_ru", "actions", "reply", "reply_declined", "clarify_question", "staff_task_ru", "order_summary"],
   properties: {
     lang: { type: "string", description: "ISO 639-1 code of the guest's language, e.g. en, zh, tr, ru, ky" },
     guest_text_ru: { type: "string" },
@@ -95,6 +95,7 @@ const SCHEMA = {
     reply_declined: { type: "string" },
     clarify_question: { type: "string" },
     staff_task_ru: { type: "string" },
+    order_summary: { type: "string" },
   },
 };
 
@@ -145,7 +146,8 @@ ${INTENT_HELP}
 - reply — ответ гостю на его языке, 1–2 коротких тёплых предложения. Если нужен сотрудник — скажи, что просьба передана сотруднику; не пиши, что уже сделано или настроено. Если ответ есть в справке — дай его.
 - reply_declined — вежливый отказ на языке гостя на случай, если правила отеля это запрещают (коротко, с причиной).
 - clarify_question — уточняющий вопрос на языке гостя, если не хватает данных (например, во сколько разбудить); иначе пустая строка.
-- staff_task_ru — заявка сотруднику по-русски, коротко: «Номер ${room} · что сделать». Пусто, если сотрудник не нужен.`;
+- staff_task_ru — заявка сотруднику по-русски, коротко: «Номер ${room} · что сделать». Пусто, если сотрудник не нужен.
+- order_summary — что именно сделают сотрудники, на языке гостя, одной короткой фразой без «я передал» (например: «Принести 2 полотенца и бутылку воды в номер»). Гость подтвердит её перед отправкой. Пусто, если сотрудник не нужен.`;
 
   const dialog = history.slice(-6).map((h) => `${h.role === "guest" ? "Гость" : "Консьерж"}: ${h.text}`).join("\n");
   const user = `Время в Бишкеке: ${bishkekNow()}. Номер: ${room}.
@@ -238,31 +240,68 @@ async function ask(body: Record<string, unknown>) {
     }
   }
 
-  let ticketId: number | null = null;
-  if (ticket) {
-    const { data, error: e } = await db.from("tickets").insert({
-      room, lang, guest_text: text, guest_text_ru: u?.guest_text_ru || null, ...ticket,
+  let ticketId: number | null = null, draftId: string | null = null, summary: string | null = null;
+  if (ticket && ticket.urgent) {
+    // срочное — сразу сотрудникам, без подтверждения
+    const r = await createTicket(room, lang, text, u?.guest_text_ru || null, ticket);
+    ticketId = r.id; if (r.error) error = (error ? error + "; " : "") + "ticket: " + r.error;
+  } else if (ticket) {
+    // обычный заказ — сначала черновик, гость подтверждает
+    summary = (u?.order_summary || "").trim() || text;
+    const { data, error: e } = await db.from("ticket_drafts").insert({
+      room, lang, guest_text: text, guest_text_ru: u?.guest_text_ru || null, ticket, reply, summary,
     }).select("id").single();
-    if (e) error = (error ? error + "; " : "") + "ticket: " + e.message;
-    ticketId = data?.id ?? null;
-    if (ticketId) {
-      // пуш сотрудникам — в фоне, чтобы гость не ждал
-      const p = notifyTicket(db, { id: ticketId, room, staff_role: ticket.staff_role as string, task_ru: ticket.task_ru as string, urgent: !!ticket.urgent });
-      // deno-lint-ignore no-explicit-any
-      const rt = (globalThis as any).EdgeRuntime;
-      if (rt?.waitUntil) rt.waitUntil(p); else await p;
-    }
+    if (e) error = (error ? error + "; " : "") + "draft: " + e.message;
+    draftId = data?.id ?? null;
   }
   await db.from("conversation_log").insert({
-    room, lang, guest_text: text, ai_json: u, verdict: verdict.v + (verdict.why ? ": " + verdict.why : ""),
+    room, lang, guest_text: text, ai_json: u, verdict: (draftId ? "confirm/" : "") + verdict.v + (verdict.why ? ": " + verdict.why : ""),
     reply, ticket_id: ticketId, model: ai ? MODEL : null, ms: Date.now() - t0, error,
   });
+  if (draftId) return json({ draft: draftId, summary, lang, verdict: "confirm" });
   return json({ reply, lang, verdict: verdict.v, ticket: ticketId });
+}
+
+// Заявка в базу + пуш сотрудникам (в фоне, чтобы гость не ждал)
+async function createTicket(room: string, lang: string, text: string, textRu: string | null, ticket: Record<string, unknown>) {
+  const { data, error: e } = await db.from("tickets").insert({
+    room, lang, guest_text: text, guest_text_ru: textRu, ...ticket,
+  }).select("id").single();
+  const id: number | null = data?.id ?? null;
+  if (id) {
+    const p = notifyTicket(db, { id, room, staff_role: ticket.staff_role as string, task_ru: ticket.task_ru as string, urgent: !!ticket.urgent });
+    // deno-lint-ignore no-explicit-any
+    const rt = (globalThis as any).EdgeRuntime;
+    if (rt?.waitUntil) rt.waitUntil(p); else await p;
+  }
+  return { id, error: e?.message || null };
+}
+
+// Гость подтвердил или отменил черновик заявки
+async function confirmDraft(body: Record<string, unknown>) {
+  const room = body.room as string, id = String(body.draft || "");
+  const since = new Date(Date.now() - 2 * 3600e3).toISOString();
+  const { data: d } = await db.from("ticket_drafts").select("*").eq("id", id).eq("room", room).gte("created_at", since).maybeSingle();
+  if (!d) return json({ error: "draft" }, 404);
+  if (d.state !== "pending") return json({ state: d.state, ticket: d.ticket_id, reply: d.reply });
+  if (body.action === "cancel") {
+    await db.from("ticket_drafts").update({ state: "cancelled" }).eq("id", id).eq("state", "pending");
+    return json({ state: "cancelled" });
+  }
+  // защита от двойного нажатия: занимаем черновик до создания заявки
+  const { data: took } = await db.from("ticket_drafts").update({ state: "confirmed" }).eq("id", id).eq("state", "pending").select("id");
+  if (!took?.length) return json({ state: "confirmed" });
+  const r = await createTicket(room, d.lang, d.guest_text, d.guest_text_ru, d.ticket);
+  if (r.id) await db.from("ticket_drafts").update({ ticket_id: r.id }).eq("id", id);
+  else await db.from("ticket_drafts").update({ state: "pending" }).eq("id", id);
+  return r.id ? json({ state: "confirmed", ticket: r.id, reply: d.reply }) : json({ error: "ticket" }, 500);
 }
 
 async function status(room: string, sinceMsg: number) {
   const since = new Date(Date.now() - 24 * 3600e3).toISOString();
-  const { data } = await db.from("tickets").select("id,status,created_at").eq("room", room).gte("created_at", since).order("id");
+  const { data: rows } = await db.from("tickets").select("id,status,created_at,accepted_by,guest_rating").eq("room", room).gte("created_at", since).order("id");
+  // гостю показываем только имя сотрудника, без фамилии
+  const data = (rows || []).map((t) => ({ ...t, accepted_by: t.accepted_by ? String(t.accepted_by).trim().split(/\s+/)[0] : null }));
   const { data: msgs } = await db.from("guest_messages").select("id,text_guest,text_ru,created_at")
     .eq("room", room).gt("id", sinceMsg).gte("created_at", since).order("id");
   return json({ tickets: data || [], messages: msgs || [] });
@@ -349,8 +388,32 @@ Deno.serve(async (req) => {
   if (!(await checkRoom(body))) return json({ error: "room" }, 403);
   try {
     if (body.action === "ask") return await ask(body);
+    if (body.action === "confirm" || body.action === "cancel") return await confirmDraft(body);
     if (body.action === "status") return await status(body.room as string, Number(body.since) || 0);
-    if (body.action === "hello") return json({ ok: true, room: body.room, hotel: (await settings()).hotel_name || "K Hotel" });
+    if (body.action === "hello") {
+      const s = await settings();
+      let card = {};
+      try { card = JSON.parse(s.guest_card || "{}"); } catch { /* пустая карточка */ }
+      return json({ ok: true, room: body.room, hotel: s.hotel_name || "K Hotel", card });
+    }
+    if (body.action === "rate") {
+      // 👍 / 👎 гостя к выполненной заявке своего номера, один раз
+      const v = Number(body.value), id = Number(body.ticket);
+      if (![1, -1].includes(v) || !id) return json({ error: "bad" }, 400);
+      const { data } = await db.from("tickets").update({ guest_rating: v }).eq("id", id).eq("room", body.room as string)
+        .eq("status", "done").is("guest_rating", null).select("id");
+      return json({ ok: !!data?.length });
+    }
+    if (body.action === "feedback") {
+      // оценка проживания при выезде: 1–5 звёзд и комментарий
+      const stars = Math.round(Number(body.stars));
+      if (!(stars >= 1 && stars <= 5)) return json({ error: "bad" }, 400);
+      const since = new Date(Date.now() - 3600e3).toISOString();
+      const { count } = await db.from("guest_feedback").select("id", { count: "exact", head: true }).eq("room", body.room as string).gte("created_at", since);
+      if ((count || 0) >= 3) return json({ ok: false });
+      await db.from("guest_feedback").insert({ room: body.room, lang: String(body.lang || "").slice(0, 5), stars, comment: String(body.comment || "").slice(0, 1000) || null });
+      return json({ ok: true });
+    }
     return json({ error: "action" }, 400);
   } catch (e) {
     console.error(e);
