@@ -4,85 +4,186 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#161616">
+<meta name="theme-color" content="#f4f6fb">
 <link rel="manifest" href="manifest-staff.webmanifest">
 <link rel="icon" href="icons/staff-192.png">
 <link rel="apple-touch-icon" href="icons/staff-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="K Персонал">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>K Hotel · Панель персонала</title>
 <style>
-:root{--bg:#F4F6FC;--bg2:#E6E9F2;--ink:#161616;--mute:#5d6270;--acc:#2F8FE8;--red:#d93a3a;--ok:#1f9d55}
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:Helvetica,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
-header{display:flex;align-items:center;gap:16px;padding:12px 20px;background:#fff;border-bottom:1px solid var(--bg2);position:sticky;top:0;z-index:3;flex-wrap:wrap}
-h1{font-size:18px}
-nav{display:flex;gap:4px}
-nav button,.f button{border:1px solid var(--bg2);background:#fff;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer;color:var(--ink)}
-nav button.on,.f button.on{background:var(--acc);border-color:var(--acc);color:#fff}
-.who{margin-left:auto;color:var(--mute);font-size:14px;display:flex;gap:10px;align-items:center}
-.wrap{max-width:1100px;margin:0 auto;padding:20px}
-.f{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
-.f select{font:inherit;padding:7px;border-radius:8px;border:1px solid var(--bg2);background:#fff}
-.cnt{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--red);color:#fff;font-size:12px;text-align:center;margin-left:4px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
-.card{background:#fff;border:1px solid var(--bg2);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}
-.card.urgent{border:2px solid var(--red)}
-.card.new{border-left:4px solid var(--acc)}
-.top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.room{font-weight:700;font-size:17px}
-.tag{font-size:12px;padding:2px 8px;border-radius:10px;background:var(--bg2)}
-.tag.red{background:var(--red);color:#fff}
-.time{margin-left:auto;font-size:12px;color:var(--mute)}
-.task{font-size:16px;line-height:1.35}
-.orig{font-size:13px;color:var(--mute);line-height:1.35}
-.reason{font-size:12px;color:var(--mute)}
-.btns{display:flex;gap:6px;flex-wrap:wrap}
-.btn{border:none;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer;background:var(--acc);color:#fff}
-.btn.ghost{background:#fff;border:1px solid var(--bg2);color:var(--ink)}
-.btn.okb{background:var(--ok)}
-.btn:disabled{opacity:.5}
-.status{font-size:13px}
-.status.done{color:var(--ok)} .status.accepted{color:var(--acc)}
-.reply{display:flex;gap:6px}
-.reply textarea{flex:1;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--bg2);resize:vertical;min-height:40px}
-.sentmsg{font-size:13px;background:#eaf4ff;border-radius:8px;padding:6px 8px;line-height:1.35}
-.sentmsg i{color:var(--mute);font-style:normal;display:block;font-size:12px}
-.login{max-width:360px;margin:12vh auto;background:#fff;border:1px solid var(--bg2);border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:10px}
-.login input{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--bg2)}
-.err{color:var(--red);font-size:14px}
-.empty{color:var(--mute);padding:40px;text-align:center}
-.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
-.qr{background:#fff;border:1px solid var(--bg2);border-radius:12px;padding:16px;text-align:center}
-.qr img{width:200px;height:200px}
-.qr .n{font-size:22px;font-weight:700;margin:6px 0}
-.qr .h{font-size:13px;color:var(--mute);line-height:1.4}
-.qr a{font-size:12px;word-break:break-all;color:var(--acc)}
-textarea.big{width:100%;min-height:300px;font:inherit;padding:12px;border-radius:10px;border:1px solid var(--bg2);line-height:1.45}
-label.l{display:block;font-weight:700;margin:12px 0 6px}
-table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;font-size:13px}
-th,td{text-align:left;padding:8px;border-bottom:1px solid var(--bg2);vertical-align:top}
-th{background:var(--bg2)}
-.hint{background:#eaf4ff;border:1px solid #cfe4fb;border-radius:10px;padding:10px 14px;margin:12px 20px 0;font-size:14px;line-height:1.4}
-.hint b{display:block;margin-bottom:2px}
-@media (max-width:640px){header{padding:10px 12px;gap:8px}h1{font-size:16px}.who{margin-left:0;width:100%;justify-content:flex-end;flex-wrap:wrap}.wrap{padding:12px}nav{flex-wrap:wrap}}
+/* Стиль портала K Hotel: Plus Jakarta Sans, лавандово-серый фон, белые карточки, королевский синий акцент */
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:400 800;font-display:swap;src:url(fonts/jakarta-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:400 800;font-display:swap;src:url(fonts/jakarta-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{--bg:#f4f6fb;--panel:#fff;--ink:#151b34;--muted:#6a7290;--line:#e5e8f1;--soft:#f0f3fb;--blue:#3360f2;--blue-s:#e7ecff;--violet:#7b5cf5;--green:#17a463;--orange:#f08a1c;--red:#e5484d;--shadow:0 1px 2px rgba(21,27,52,.04),0 6px 20px rgba(21,27,52,.05);color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0c0f1d;--panel:#151a2d;--ink:#e9ecf8;--muted:#98a0bd;--line:#262c46;--soft:#1c2139;--blue:#6487ff;--blue-s:#1e2754;--violet:#9a82ff;--green:#3cc985;--orange:#f6a24a;--red:#f26b6f;--shadow:0 1px 2px rgba(0,0,0,.3);color-scheme:dark}}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{background:var(--bg)}
+body{font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:15px;line-height:1.5;color:var(--ink)}
 .hide{display:none!important}
-@media print{header,.f,.noprint{display:none!important}.qr{break-inside:avoid;border:1px solid #999}}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button{font:inherit;color:inherit}
+
+/* Каркас: боковое меню + основная часть */
+.kx{min-height:100vh;display:grid;grid-template-columns:248px minmax(0,1fr)}
+.side{background:var(--panel);border-right:1px solid var(--line);padding:24px 16px;display:flex;flex-direction:column;gap:22px;position:sticky;top:0;align-self:start;min-height:100vh}
+.brand{display:flex;align-items:center;gap:11px;padding:0 6px}
+.logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#5a7dff,#3360f2);display:grid;place-items:center;color:#fff;flex:none}
+.brand b{display:block;font-size:18px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+.brand small{display:block;font-size:13px;color:var(--muted)}
+.side-menu{display:contents}
+.menu-btn{display:none}
+.tabs{display:flex;flex-direction:column;gap:4px}
+.tabsec{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:14px 12px 4px}
+.tabsec:first-child{padding-top:0}
+.tabs button{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:600;color:var(--muted);background:transparent;border:0;border-radius:12px;padding:11px 12px;cursor:pointer;text-align:left}
+.tabs button:hover{background:var(--soft);color:var(--ink)}
+.tabs button.on{background:var(--blue-s);color:var(--blue)}
+.tbadge{margin-left:auto;min-width:22px;padding:1px 7px;border-radius:99px;font-size:12px;font-weight:700;text-align:center;background:var(--red);color:#fff}
+.me{margin-top:auto;display:grid;gap:8px;border-top:1px solid var(--line);padding-top:16px}
+.me .who{display:flex;align-items:center;gap:10px;padding:0 6px 4px}
+.av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff;background:var(--violet);flex:none}
+.who b{display:block;font-size:14.5px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who small{display:block;font-size:12.5px;color:var(--muted)}
+.me .btn{justify-content:flex-start;width:100%}
+.main{padding:32px clamp(16px,3vw,40px) 48px;display:flex;flex-direction:column;gap:24px}
+.head{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
+h1{font-size:clamp(24px,2.6vw,30px);font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:0 0 6px}
+.lede{color:var(--muted);font-size:15.5px;max-width:72ch}
+.wrap{display:flex;flex-direction:column;gap:20px}
+
+/* Кнопки, поля */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px;font-weight:600;padding:9px 14px;border:1px solid var(--blue);border-radius:12px;background:var(--blue);color:#fff;cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled){filter:brightness(1.08)}
+.btn.ghost{background:var(--panel);color:var(--ink);border-color:var(--line);box-shadow:var(--shadow)}
+.btn.ghost:hover:not(:disabled){filter:none;border-color:var(--blue);color:var(--blue)}
+.btn.okb{background:var(--green);border-color:var(--green)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn svg.i{width:16px;height:16px}
+input,select,textarea{font:inherit;font-size:15px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+select{cursor:pointer;font-weight:600}
+.err{color:var(--red);font-size:14px}
+.orig{font-size:13.5px;color:var(--muted);line-height:1.45}
+.empty{color:var(--muted);padding:48px 16px;text-align:center;background:var(--panel);border:1px dashed var(--line);border-radius:18px}
+
+/* Плитки-показатели */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);display:flex;gap:14px;align-items:center;padding:18px}
+.ic{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none;color:#fff}
+.ic.blue{background:var(--blue)}.ic.violet{background:var(--violet)}.ic.red{background:var(--red)}.ic.green{background:var(--green)}
+.kpi .l{font-size:14px;color:var(--muted);font-weight:500}
+.kpi .v{font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.2;font-variant-numeric:tabular-nums}
+
+/* Фильтры-переключатели */
+.f{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.seg{display:inline-flex;gap:4px;padding:4px;border-radius:12px;background:var(--soft);border:1px solid var(--line)}
+.seg button{border:0;border-radius:9px;background:transparent;color:var(--muted);padding:7px 14px;font-size:14px;font-weight:600;cursor:pointer}
+.seg button.on{background:var(--panel);color:var(--blue);box-shadow:var(--shadow)}
+
+/* Карточки заявок */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px}
+.card.new{box-shadow:inset 4px 0 0 var(--blue),var(--shadow)}
+.card.urgent{border-color:var(--red);box-shadow:inset 4px 0 0 var(--red),0 0 0 1px var(--red),var(--shadow)}
+.top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.room{font-weight:800;font-size:17px;letter-spacing:-.01em}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:99px;white-space:nowrap;color:var(--muted);background:var(--soft)}
+.pill.red{color:#fff;background:var(--red)}
+.pill.dot::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.new{color:var(--blue);background:var(--blue-s)}
+.pill.accepted{color:var(--orange);background:color-mix(in srgb,var(--orange) 14%,transparent)}
+.pill.done{color:var(--green);background:color-mix(in srgb,var(--green) 13%,transparent)}
+.time{margin-left:auto;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.task{font-size:16px;font-weight:600;line-height:1.4}
+.guest{font-size:13.5px;color:var(--muted);line-height:1.45;background:var(--soft);border-radius:12px;padding:10px 12px}
+.guest b{color:var(--ink);font-weight:600}
+.reason{font-size:12.5px;color:var(--muted)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+.reply{display:flex;gap:8px}
+.reply textarea{flex:1;resize:vertical;min-height:44px}
+.sentmsg{font-size:13.5px;background:var(--blue-s);border-radius:12px;padding:8px 12px;line-height:1.45}
+.sentmsg i{color:var(--muted);font-style:normal;display:block;font-size:12px}
+
+/* Вход */
+.authwrap{min-height:100vh;display:grid;place-items:center;padding:24px}
+.login{width:min(420px,100%);background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:32px;box-shadow:var(--shadow);display:grid;gap:14px}
+.login .brand{padding:0;margin-bottom:6px}
+.login h1{font-size:24px;margin:0}
+.login input{font-size:16px;padding:12px 14px}
+.login .btn{padding:12px 16px;font-size:15px}
+.login a{justify-self:center;font-size:14px;font-weight:600;color:var(--blue);text-decoration:none}
+.login a:hover{text-decoration:underline}
+
+/* QR, справка, таблицы */
+.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.qr{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;text-align:center;box-shadow:var(--shadow)}
+.qr img{width:200px;height:200px;border-radius:12px;background:#fff;padding:6px}
+.qr .n{font-size:20px;font-weight:800;margin:8px 0 4px}
+.qr .h{font-size:13px;color:var(--muted);line-height:1.45;margin-bottom:8px}
+.qr a{font-size:13px;font-weight:600;color:var(--blue);text-decoration:none}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px}
+.panel h2{font-size:17px;font-weight:700;letter-spacing:-.01em}
+textarea.big{width:100%;min-height:320px;line-height:1.55;resize:vertical}
+.scroll{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:8px;box-shadow:var(--shadow)}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
+th{font-weight:600;text-align:left;color:var(--muted);font-size:13px;padding:10px 12px;background:var(--soft);white-space:nowrap}
+th:first-child{border-radius:10px 0 0 10px}th:last-child{border-radius:0 10px 10px 0}
+td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+#uBody td:last-child{white-space:nowrap;text-align:right}
+#uBody .btn{padding:7px 12px;font-size:13px}
+.adduser{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto auto;gap:10px;align-items:center}
+label.chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);white-space:nowrap}
+label.chk input{width:18px;height:18px;accent-color:var(--blue)}
+.hint{background:var(--blue-s);border-radius:14px;padding:12px 16px;font-size:14px;line-height:1.45}
+.hint b{display:block;margin-bottom:2px}
+
+/* Планшет и телефон: меню сверху, раскрывается кнопкой */
+@media(max-width:999px){
+.kx{grid-template-columns:minmax(0,1fr)}
+.side{position:sticky;top:0;z-index:40;min-height:0;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;border-right:0;border-bottom:1px solid var(--line);box-shadow:0 4px 16px rgba(21,27,52,.08)}
+.side .brand{flex:1 1 auto;padding:0}
+.side .logo{width:34px;height:34px;border-radius:10px}
+.side .brand b{font-size:16px}.side .brand small{font-size:12px}
+.menu-btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:8px 12px;font-size:14.5px;font-weight:700;cursor:pointer}
+.side.open .menu-btn svg.i{transform:rotate(180deg)}
+.side-menu{display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:10px;background:var(--panel);border-bottom:1px solid var(--line);box-shadow:0 16px 30px rgba(21,27,52,.18);padding:8px 14px 14px;max-height:calc(100vh - 64px);overflow:auto}
+.side.open .side-menu{display:flex}
+.tabs button{padding:12px;font-size:16px}
+.me{margin-top:4px}
+.main{padding-top:22px;gap:20px}
+.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+}
+@media(max-width:640px){
+.kpi{padding:14px;gap:10px}.ic{width:38px;height:38px}.ic svg.i{width:18px;height:18px}.kpi .v{font-size:22px}
+.grid{grid-template-columns:minmax(0,1fr)}
+.card{padding:16px}
+.seg{width:100%;overflow-x:auto}.seg button{flex:1;padding:7px 10px;white-space:nowrap}
+.f select{width:100%}
+.adduser{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.adduser .btn{grid-column:1/-1}
+th,td{padding:8px 6px}table{font-size:13px}
+}
+@media print{.side,.f,.noprint,.head{display:none!important}.kx{display:block}.qr{break-inside:avoid;box-shadow:none;border:1px solid #999}}
 </style>
 </head>
 <body>
+<div class="authwrap hide" id="authWrap">
 <div id="loginBox" class="login hide">
-  <h1>K Hotel · Панель персонала</h1>
+  <div class="brand"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16"/><path d="M2 21h20M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-4h4v4"/></svg></span><div><b>K Hotel</b><small>Консьерж · персонал</small></div></div>
+  <h1>Вход в панель</h1>
   <input id="email" type="text" placeholder="Логин" autocomplete="username" autocapitalize="off">
   <input id="pass" type="password" placeholder="Пароль" autocomplete="current-password">
   <button class="btn" id="loginBtn">Войти</button>
   <div class="err" id="loginErr"></div>
-  <a href="#" id="setupLink" class="orig">Первый вход владельца</a>
+  <a href="#" id="setupLink">Первый вход владельца</a>
 </div>
 
 <div id="setupBox" class="login hide">
+  <div class="brand"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16"/><path d="M2 21h20M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-4h4v4"/></svg></span><div><b>K Hotel</b><small>Консьерж · персонал</small></div></div>
   <h1>Учётная запись владельца</h1>
   <p class="orig">Одноразовый код вам дал Claude. После входа вы сами создадите логины и пароли сотрудникам.</p>
   <input id="sCode" type="text" placeholder="Одноразовый код" autocapitalize="characters">
@@ -91,67 +192,91 @@ th{background:var(--bg2)}
   <input id="sPass" type="password" placeholder="Пароль (от 8 символов)" autocomplete="new-password">
   <button class="btn" id="setupBtn">Создать и войти</button>
   <div class="err" id="setupErr"></div>
-  <a href="#" id="backLink" class="orig">Назад ко входу</a>
+  <a href="#" id="backLink">Назад ко входу</a>
+</div>
 </div>
 
-<div id="app" class="hide">
-<header>
-  <h1>K Hotel · Заявки гостей</h1>
-  <nav id="tabs">
-    <button data-t="tickets" class="on">Заявки<span class="cnt hide" id="newCnt"></span></button>
-    <button data-t="rooms">Номера и QR</button>
-    <button data-t="info">Справка отеля</button>
-    <button data-t="log">Журнал</button>
-    <button data-t="users" id="usersTab" class="hide">Сотрудники</button>
+<div id="app" class="kx hide">
+<aside class="side" id="side">
+  <div class="brand"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16"/><path d="M2 21h20M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-4h4v4"/></svg></span><div><b>K Hotel</b><small>Консьерж · персонал</small></div></div>
+  <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false"><span id="menuCur">Заявки</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+  <div class="side-menu">
+  <nav class="tabs" id="tabs">
+    <div class="tabsec">Работа</div>
+    <button data-t="tickets" class="on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>Заявки<span class="tbadge hide" id="newCnt"></span></button>
+    <button data-t="log"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>Журнал диалогов</button>
+    <div class="tabsec">Отель</div>
+    <button data-t="info"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="M8 7h8M8 11h6"/></svg>Справка отеля</button>
+    <button data-t="rooms"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h3v-3"/></svg>Номера и QR</button>
+    <button data-t="users" id="usersTab" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 4.5a4 4 0 0 1 0 7M22 21a7 7 0 0 0-4-6.3"/></svg>Сотрудники</button>
   </nav>
-  <div class="who"><span id="me"></span><button class="btn ghost" id="pushBtn">📲 Уведомления на телефон</button><button class="btn ghost" id="soundBtn">🔔 Звук вкл.</button><button class="btn ghost" id="logout">Выйти</button></div>
-</header>
-
-<div class="hint hide" id="iosHint"><b>Уведомления на iPhone</b>Нажмите «Поделиться» ⎙ внизу Safari → «На экран «Домой»». Откройте приложение «K Персонал» с главного экрана, войдите и нажмите «📲 Уведомления на телефон».</div>
-<div class="hint hide" id="pushHint"></div>
-<div class="wrap" id="tab-tickets">
-  <div class="f" id="filters">
-    <button data-s="active" class="on">Активные</button>
-    <button data-s="new">Новые</button>
-    <button data-s="accepted">В работе</button>
-    <button data-s="done">Сделано</button>
-    <select id="roleSel"><option value="">Все службы</option></select>
+  <div class="me">
+    <div class="who"><span class="av" id="meAv">K</span><div><b id="me"></b><small id="meRole"></small></div></div>
+    <button class="btn ghost" id="pushBtn">📲 Уведомления на телефон</button>
+    <button class="btn ghost" id="soundBtn">🔔 Звук вкл.</button>
+    <button class="btn ghost" id="logout">Выйти</button>
   </div>
-  <div class="grid" id="list"></div>
-</div>
-
-<div class="wrap hide" id="tab-rooms">
-  <div class="f noprint"><button class="btn" onclick="print()">Печать QR-кодов</button></div>
-  <div class="rooms" id="rooms"></div>
-</div>
-
-<div class="wrap hide" id="tab-info">
-  <p class="orig">Это всё, что консьерж знает об отеле. Пишите простым текстом: время завтрака, услуги и цены, правила. Чего здесь нет, консьерж не придумывает, а передаёт администратору.</p>
-  <label class="l">Справка отеля</label>
-  <textarea class="big" id="hotelInfo"></textarea>
-  <label class="l">Дополнительные правила для консьержа</label>
-  <textarea class="big" id="hotelRules" style="min-height:100px"></textarea>
-  <p style="margin-top:10px"><button class="btn" id="saveInfo">Сохранить</button> <span id="saveMsg" class="orig"></span></p>
-</div>
-
-<div class="wrap hide" id="tab-users">
-  <p class="orig" style="margin-bottom:12px">Логины и пароли сотрудникам выдаёте вы. Логин — латиницей, пароль — от 8 символов. Служба решает, какие заявки сотрудник видит сразу («Все службы» — видит всё).</p>
-  <div class="f">
-    <input id="uName" placeholder="Имя" style="font:inherit;padding:7px;border-radius:8px;border:1px solid var(--bg2)">
-    <input id="uLogin" placeholder="Логин" autocapitalize="off" style="font:inherit;padding:7px;border-radius:8px;border:1px solid var(--bg2)">
-    <input id="uPass" type="text" placeholder="Пароль" autocomplete="off" style="font:inherit;padding:7px;border-radius:8px;border:1px solid var(--bg2)">
-    <select id="uRole"></select>
-    <label class="orig"><input type="checkbox" id="uOwner"> владелец</label>
-    <button class="btn" id="uAdd">Добавить</button>
-    <span class="err" id="uErr"></span>
   </div>
-  <table><thead><tr><th>Имя</th><th>Логин</th><th>Служба</th><th>Статус</th><th></th></tr></thead><tbody id="uBody"></tbody></table>
-</div>
+</aside>
 
-<div class="wrap hide" id="tab-log">
-  <p class="orig" style="margin-bottom:10px">Последние 100 сообщений гостей: что понял консьерж и что ответил. Здесь видно ошибки, чтобы дописать справку и правила.</p>
-  <table><thead><tr><th>Время</th><th>Номер</th><th>Язык</th><th>Гость</th><th>Решение</th><th>Ответ</th><th>мс</th></tr></thead><tbody id="logBody"></tbody></table>
-</div>
+<main class="main">
+  <div class="head"><div><h1 id="pageTitle">Заявки гостей</h1><p class="lede" id="pageLede">Новые просьбы появляются здесь сами, со звуком. Срочные — сверху и красным.</p></div></div>
+  <div class="hint hide" id="iosHint"><b>Уведомления на iPhone</b>Нажмите «Поделиться» ⎙ внизу Safari → «На экран «Домой»». Откройте приложение «K Персонал» с главного экрана, войдите и нажмите «📲 Уведомления на телефон».</div>
+  <div class="hint hide" id="pushHint"></div>
+
+  <div class="wrap" id="tab-tickets">
+    <div class="kpis" id="kpis"></div>
+    <div class="f" id="filters">
+      <div class="seg">
+        <button data-s="active" class="on">Активные</button>
+        <button data-s="new">Новые</button>
+        <button data-s="accepted">В работе</button>
+        <button data-s="done">Сделано</button>
+      </div>
+      <select id="roleSel"><option value="">Все службы</option></select>
+    </div>
+    <div class="grid" id="list"></div>
+  </div>
+
+  <div class="wrap hide" id="tab-rooms">
+    <div class="f noprint"><button class="btn" onclick="print()"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>Печать QR-кодов</button></div>
+    <div class="rooms" id="rooms"></div>
+  </div>
+
+  <div class="wrap hide" id="tab-info">
+    <div class="panel">
+      <h2>Справка отеля</h2>
+      <p class="orig">Это всё, что консьерж знает об отеле. Пишите простым текстом: время завтрака, услуги и цены, правила. Чего здесь нет, консьерж не придумывает, а передаёт администратору.</p>
+      <textarea class="big" id="hotelInfo"></textarea>
+    </div>
+    <div class="panel">
+      <h2>Дополнительные правила для консьержа</h2>
+      <textarea class="big" id="hotelRules" style="min-height:110px"></textarea>
+      <div class="f"><button class="btn" id="saveInfo">Сохранить</button><span id="saveMsg" class="orig"></span></div>
+    </div>
+  </div>
+
+  <div class="wrap hide" id="tab-users">
+    <div class="panel">
+      <h2>Новый сотрудник</h2>
+      <p class="orig">Логины и пароли сотрудникам выдаёте вы. Логин — латиницей, пароль — от 8 символов. Служба решает, какие заявки сотрудник видит сразу («Все службы» — видит всё).</p>
+      <div class="adduser">
+        <input id="uName" placeholder="Имя">
+        <input id="uLogin" placeholder="Логин" autocapitalize="off">
+        <input id="uPass" type="text" placeholder="Пароль" autocomplete="off">
+        <select id="uRole"></select>
+        <label class="chk"><input type="checkbox" id="uOwner"> владелец</label>
+        <button class="btn" id="uAdd">Добавить</button>
+      </div>
+      <span class="err" id="uErr"></span>
+    </div>
+    <div class="scroll"><table><thead><tr><th>Имя</th><th>Логин</th><th>Служба</th><th>Статус</th><th></th></tr></thead><tbody id="uBody"></tbody></table></div>
+  </div>
+
+  <div class="wrap hide" id="tab-log">
+    <div class="scroll"><table><thead><tr><th>Время</th><th>Номер</th><th>Язык</th><th>Гость</th><th>Решение</th><th>Ответ</th><th>мс</th></tr></thead><tbody id="logBody"></tbody></table></div>
+  </div>
+</main>
 </div>
 
 <script type="module">
@@ -206,6 +331,16 @@ function render() {
   const nNew = tickets.filter(t => t.status === 'new').length;
   $('#newCnt').textContent = nNew; $('#newCnt').classList.toggle('hide', !nNew);
   document.title = (nNew ? `(${nNew}) ` : '') + 'K Hotel · Панель персонала';
+  const today = new Date().toDateString();
+  const k = { n: nNew, a: tickets.filter(t => t.status === 'accepted').length,
+    u: tickets.filter(t => t.urgent && t.status !== 'done' && t.status !== 'cancelled').length,
+    d: tickets.filter(t => t.status === 'done' && new Date(t.done_at || t.created_at).toDateString() === today).length };
+  $('#kpis').innerHTML = [
+    ['blue', 'Новые', k.n, '<path d="M12 5v14M5 12h14"/>'],
+    ['violet', 'В работе', k.a, '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
+    ['red', 'Срочные', k.u, '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'],
+    ['green', 'Сделано сегодня', k.d, '<path d="M20 6 9 17l-5-5"/>'],
+  ].map(([c, l, v, ic]) => `<div class="kpi"><span class="ic ${c}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ic}</svg></span><div><div class="l">${l}</div><div class="v">${v}</div></div></div>`).join('');
   let list = tickets.filter(t => filter === 'active' ? (t.status === 'new' || t.status === 'accepted') : t.status === filter);
   if (role) list = list.filter(t => t.staff_role === role);
   list.sort((a, b) => (b.urgent - a.urgent) || (b.id - a.id));
@@ -214,16 +349,16 @@ function render() {
     <div class="card ${t.urgent ? 'urgent' : ''} ${t.status === 'new' ? 'new' : ''}" data-id="${t.id}">
       <div class="top">
         <span class="room">Номер ${esc(t.room)}</span>
-        ${t.urgent ? '<span class="tag red">СРОЧНО</span>' : ''}
-        <span class="tag">${esc(ROLES[t.staff_role] || t.staff_role)}</span>
-        <span class="tag">${esc(LANGS[t.lang] || t.lang || '?')}</span>
+        ${t.urgent ? '<span class="pill red">СРОЧНО</span>' : ''}
+        <span class="pill">${esc(ROLES[t.staff_role] || t.staff_role)}</span>
+        <span class="pill">${esc(LANGS[t.lang] || t.lang || '?')}</span>
         <span class="time">${ago(t.created_at)} · #${t.id}</span>
       </div>
       <div class="task">${esc(t.task_ru)}</div>
-      <div class="orig">Гость: «${esc(t.guest_text)}»${t.guest_text_ru && t.lang !== 'ru' ? '<br>Перевод: «' + esc(t.guest_text_ru) + '»' : ''}</div>
+      <div class="guest"><b>Гость:</b> «${esc(t.guest_text)}»${t.guest_text_ru && t.lang !== 'ru' ? '<br><b>Перевод:</b> «' + esc(t.guest_text_ru) + '»' : ''}</div>
       ${t.reason ? `<div class="reason">Почему передано: ${esc(t.reason)}</div>` : ''}
       ${(msgs[t.id] || []).map(m => `<div class="sentmsg"><i>${esc(m.staff_name)} ответил(а), ${ago(m.created_at)}</i>${esc(m.text_ru)}${m.text_guest && m.text_guest !== m.text_ru ? '<i>Гость видит: ' + esc(m.text_guest) + '</i>' : ''}</div>`).join('')}
-      <div class="status ${t.status}">${t.status === 'new' ? '🆕 Новая' : t.status === 'accepted' ? '👌 Принял(а): ' + esc(t.accepted_by) : t.status === 'done' ? '✅ Сделано: ' + esc(t.accepted_by) : t.status}</div>
+      <div><span class="pill dot ${t.status}">${t.status === 'new' ? 'Новая' : t.status === 'accepted' ? 'В работе · ' + esc(t.accepted_by) : t.status === 'done' ? 'Сделано · ' + esc(t.accepted_by) : t.status}</span></div>
       <div class="btns">
         ${t.status === 'new' ? `<button class="btn" data-a="accept">Принять</button>` : ''}
         ${t.status === 'new' || t.status === 'accepted' ? `<button class="btn okb" data-a="done">Сделано</button>` : ''}
@@ -267,9 +402,19 @@ $('#filters').onclick = e => { const s = e.target.dataset && e.target.dataset.s;
 $('#roleSel').onchange = e => { role = e.target.value; render(); };
 $('#soundBtn').onclick = () => { sound = !sound; $('#soundBtn').textContent = sound ? '🔔 Звук вкл.' : '🔕 Звук выкл.'; if (sound) beep(); };
 
+const PAGES = {
+  tickets: ['Заявки гостей', 'Новые просьбы появляются здесь сами, со звуком. Срочные — сверху и красным.'],
+  log: ['Журнал диалогов', 'Последние 100 сообщений гостей: что понял консьерж и что ответил. Здесь видно ошибки, чтобы дописать справку.'],
+  info: ['Справка отеля', 'Консьерж отвечает гостям только по этой справке. Изменения действуют сразу после сохранения.'],
+  rooms: ['Номера и QR', 'QR-коды для номеров. Общий код подходит для любого номера: гость сам вводит номер комнаты.'],
+  users: ['Сотрудники', 'Логины и пароли выдаёт владелец. Отключённый сотрудник больше не войдёт в панель.'],
+};
+$('#menuBtn').onclick = () => { const o = $('#side').classList.toggle('open'); $('#menuBtn').setAttribute('aria-expanded', o); };
 $('#tabs').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  const pg = PAGES[b.dataset.t]; $('#pageTitle').textContent = pg[0]; $('#pageLede').textContent = pg[1]; $('#menuCur').textContent = pg[0];
+  $('#side').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', false);
   for (const t of ['tickets', 'rooms', 'info', 'log', 'users']) $('#tab-' + t).classList.toggle('hide', t !== b.dataset.t);
   if (b.dataset.t === 'rooms') loadRooms();
   if (b.dataset.t === 'info') loadInfo();
@@ -324,14 +469,16 @@ function listen() {
 
 async function start() {
   const { data: { session } } = await sb.auth.getSession();
-  if (!session) { $('#loginBox').classList.remove('hide'); $('#app').classList.add('hide'); return; }
+  if (!session) { $('#authWrap').classList.remove('hide'); $('#loginBox').classList.remove('hide'); $('#app').classList.add('hide'); return; }
   const { data } = await sb.from('staff').select('name,role,owner,active').ilike('email', session.user.email).maybeSingle();
-  if (!data || !data.active) { $('#loginErr').textContent = 'Нет доступа. Обратитесь к владельцу.'; await sb.auth.signOut(); $('#loginBox').classList.remove('hide'); return; }
+  if (!data || !data.active) { $('#loginErr').textContent = 'Нет доступа. Обратитесь к владельцу.'; await sb.auth.signOut(); $('#authWrap').classList.remove('hide'); $('#loginBox').classList.remove('hide'); return; }
   me = data;
   $('#me').textContent = me.name;
+  $('#meAv').textContent = (me.name || '?').trim().charAt(0).toUpperCase();
+  $('#meRole').textContent = me.owner ? 'Владелец' : (me.role === 'all' ? 'Все службы' : ROLES[me.role] || '');
   $('#usersTab').classList.toggle('hide', !me.owner);
   if (me.role && me.role !== 'all' && ROLES[me.role]) { role = me.role; $('#roleSel').value = role; }
-  $('#loginBox').classList.add('hide'); $('#app').classList.remove('hide');
+  $('#loginBox').classList.add('hide'); $('#authWrap').classList.add('hide'); $('#app').classList.remove('hide');
   pushState();
   await loadTickets(); tickets.forEach(t => seen.add(t.id));
   listen();
@@ -362,7 +509,7 @@ $('#uRole').innerHTML = '<option value="all">Все службы</option>' + Obj
 async function loadUsers() {
   try {
     const { users } = await fn({ action: 'users_list' });
-    $('#uBody').innerHTML = users.map(u => `<tr data-l="${esc(u.login)}"><td>${esc(u.name)}${u.owner ? ' · владелец' : ''}</td><td>${esc(u.login)}</td><td>${esc(u.role === 'all' ? 'Все службы' : ROLES[u.role] || u.role)}</td><td>${u.active ? 'работает' : 'отключён'}</td>
+    $('#uBody').innerHTML = users.map(u => `<tr data-l="${esc(u.login)}"><td><b>${esc(u.name)}</b>${u.owner ? ' <span class="pill new">владелец</span>' : ''}</td><td>${esc(u.login)}</td><td>${esc(u.role === 'all' ? 'Все службы' : ROLES[u.role] || u.role)}</td><td><span class="pill dot ${u.active ? 'done' : ''}">${u.active ? 'работает' : 'отключён'}</span></td>
       <td><button class="btn ghost" data-a="pass">Новый пароль</button> <button class="btn ghost" data-a="${u.active ? 'off' : 'on'}">${u.active ? 'Отключить' : 'Включить'}</button></td></tr>`).join('');
   } catch (e) { $('#uErr').textContent = e.message; }
 }
