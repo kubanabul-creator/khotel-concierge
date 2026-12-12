@@ -1,30 +1,31 @@
-// Пуш-уведомления сотрудникам на телефон (Web Push).
-// Ключи VAPID создаются здесь при первом запуске и хранятся в settings.vapid_jwk (сотрудникам не видны).
-import * as webpush from "jsr:@negrel/webpush@0.5";
+// Пуш-уведомления сотрудникам на телефон (Web Push) через стандартную библиотеку web-push.
+// Ключи VAPID хранятся в settings.vapid_jwk (созданы раньше; сотрудникам не видны).
+import webpush from "npm:web-push@3.6.7";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { STAFF } from "./rules.ts";
 
-const CONTACT = "https://kubanabul-creator.github.io/khotel-concierge/";
-// deno-lint-ignore no-explicit-any
-let server: any = null, publicKey = "";
+const SUBJECT = "https://kubanabul-creator.github.io/khotel-concierge/";
+let ready = false, publicKey = "";
+
+const b64u = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - s.length % 4) % 4)), (c) => c.charCodeAt(0));
 
 async function init(db: SupabaseClient) {
-  if (server) return;
+  if (ready) return;
   const { data } = await db.from("settings").select("value").eq("key", "vapid_jwk").maybeSingle();
-  let exported;
-  if (data) exported = JSON.parse(data.value);
+  let jwk;
+  if (data) jwk = JSON.parse(data.value);
   else {
-    const keys = await webpush.generateVapidKeys({ extractable: true });
-    exported = await webpush.exportVapidKeys(keys);
-    const { error } = await db.from("settings").insert({ key: "vapid_jwk", value: JSON.stringify(exported) });
-    if (error) { // кто-то успел раньше — берём сохранённые
-      const { data: again } = await db.from("settings").select("value").eq("key", "vapid_jwk").single();
-      exported = JSON.parse(again!.value);
-    }
+    const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+    jwk = { publicKey: await crypto.subtle.exportKey("jwk", kp.publicKey), privateKey: await crypto.subtle.exportKey("jwk", kp.privateKey) };
+    const { error } = await db.from("settings").insert({ key: "vapid_jwk", value: JSON.stringify(jwk) });
+    if (error) jwk = JSON.parse((await db.from("settings").select("value").eq("key", "vapid_jwk").single()).data!.value);
   }
-  const vapidKeys = await webpush.importVapidKeys(exported, { extractable: false });
-  publicKey = await webpush.exportApplicationServerKey(vapidKeys);
-  server = await webpush.ApplicationServer.new({ contactInformation: CONTACT, vapidKeys });
+  const x = unb64u(jwk.publicKey.x), y = unb64u(jwk.publicKey.y);
+  const raw = new Uint8Array(65); raw[0] = 4; raw.set(x, 1); raw.set(y, 33);
+  publicKey = b64u(raw);
+  webpush.setVapidDetails(SUBJECT, publicKey, jwk.privateKey.d);
+  ready = true;
 }
 
 export async function pushKey(db: SupabaseClient) {
@@ -35,26 +36,30 @@ export async function pushKey(db: SupabaseClient) {
 // deno-lint-ignore no-explicit-any
 async function sendOne(db: SupabaseClient, row: { endpoint: string; sub: any }, payload: string, urgent: boolean) {
   try {
-    await server.subscribe(row.sub).pushTextMessage(payload, { ttl: 3600, urgency: urgent ? "high" : "normal" });
+    const r = await webpush.sendNotification(row.sub, payload, { TTL: 3600, urgency: urgent ? "high" : "normal" });
     await db.from("push_subscriptions").update({ last_ok_at: new Date().toISOString(), last_error: null }).eq("endpoint", row.endpoint);
+    console.log("push ok", r?.statusCode, row.endpoint.slice(0, 40));
     return true;
   } catch (e) {
     // deno-lint-ignore no-explicit-any
     const err = e as any;
-    const status = err?.response?.status;
-    if (status === 404 || status === 410 || err?.isGone?.()) await db.from("push_subscriptions").delete().eq("endpoint", row.endpoint);
-    else await db.from("push_subscriptions").update({ last_error: String(err?.message || err).slice(0, 300) }).eq("endpoint", row.endpoint);
-    console.error("push", status, err?.message);
+    const status = err?.statusCode;
+    if (status === 404 || status === 410) await db.from("push_subscriptions").delete().eq("endpoint", row.endpoint);
+    else await db.from("push_subscriptions").update({ last_error: `${status || ""} ${err?.body || err?.message || err}`.slice(0, 300) }).eq("endpoint", row.endpoint);
+    console.error("push fail", status, err?.body || err?.message);
     return false;
   }
 }
 
-// Новая заявка: уведомляем сотрудников этой службы и тех, кто видит всё. Срочное — всем.
+// Новая заявка: уведомляем службу заявки, администраторов (ресепшн координирует всё) и тех, кто видит всё.
+// Срочное — всем.
 export async function notifyTicket(db: SupabaseClient, t: { id: number; room: string; staff_role: string; task_ru: string; urgent: boolean }) {
   try {
     await init(db);
     const { data: staff } = await db.from("staff").select("login,role").eq("active", true);
-    const logins = (staff || []).filter((s) => t.urgent || s.role === "all" || s.role === t.staff_role).map((s) => s.login);
+    const logins = (staff || [])
+      .filter((s) => t.urgent || s.role === "all" || s.role === "front" || s.role === t.staff_role)
+      .map((s) => s.login);
     if (!logins.length) return 0;
     const { data: subs } = await db.from("push_subscriptions").select("endpoint,sub").in("login", logins);
     if (!subs?.length) return 0;
