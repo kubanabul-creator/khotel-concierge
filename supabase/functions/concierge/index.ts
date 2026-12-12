@@ -52,6 +52,13 @@ const T: Record<string, Record<string, string>> = {
     ru: "Уточните, пожалуйста, что именно вам нужно?",
     ky: "Сизге эмне керек экенин тактап берсеңиз?",
   },
+  unknown: {
+    en: "Let me check this with our reception. They will reply to you here shortly.",
+    zh: "我向前台确认一下，他们很快会在这里回复您。",
+    tr: "Bunu resepsiyonla kontrol edeyim. Kısa süre içinde size buradan yanıt verecekler.",
+    ru: "Уточню это у администратора. Вам скоро ответят здесь, в чате.",
+    ky: "Муну администратордон тактап берейин. Жакында ушул жерден жооп беришет.",
+  },
   busy: {
     en: "Too many messages from this room. Please call reception.",
     zh: "此房间消息过多，请致电前台。",
@@ -134,7 +141,7 @@ ${INTENT_HELP}
 - lang — язык гостя (код ISO 639-1). Отвечай гостю на ЕГО языке.
 - guest_text_ru — перевод слов гостя на русский.
 - actions — одно или несколько намерений; параметры, которых нет, ставь null (items — пустой массив).
-- reply — ответ гостю на его языке, 1–2 коротких тёплых предложения. Если нужен сотрудник — скажи, что просьба передана. Если ответ есть в справке — дай его.
+- reply — ответ гостю на его языке, 1–2 коротких тёплых предложения. Если нужен сотрудник — скажи, что просьба передана сотруднику; не пиши, что уже сделано или настроено. Если ответ есть в справке — дай его.
 - reply_declined — вежливый отказ на языке гостя на случай, если правила отеля это запрещают (коротко, с причиной).
 - clarify_question — уточняющий вопрос на языке гостя, если не хватает данных (например, во сколько разбудить); иначе пустая строка.
 - staff_task_ru — заявка сотруднику по-русски, коротко: «Номер ${room} · что сделать». Пусто, если сотрудник не нужен.`;
@@ -215,8 +222,8 @@ async function ask(body: Record<string, unknown>) {
         ticket = { staff_role: staff, task_ru: task, urgent: true, reason: "срочно" };
         break;
       case "human":
-        reply = tr("human", lang);
-        ticket = { staff_role: "front", task_ru: task, urgent: false, reason: verdict.why };
+        reply = tr(/справке|прайсе/.test(verdict.why || "") ? "unknown" : "human", lang);
+        ticket = { staff_role: staff, task_ru: task, urgent: false, reason: verdict.why };
         break;
       case "ok":
         reply = u.reply || tr("sent", lang);

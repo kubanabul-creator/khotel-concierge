@@ -21,15 +21,17 @@ export const STAFF: Record<string, string> = {
 
 type Def = { s: string[]; need?: string[]; urgent?: boolean; deny?: string; ck?: (a: Action) => Partial<Verdict> | null };
 const rej = (why: string) => ({ v: 'reject', why });
+// Больше 10 штук за раз не отказываем, а передаём дежурному менеджеру
+const many = { v: 'human', s: ['duty'], why: 'больше 10 штук за раз — решает менеджер' };
 const known = (a: Action) => a.known === false ? { v: 'human', s: ['front'], why: 'в справке отеля нет ответа' } : null;
 
 export const INTENTS: Record<string, Def> = {
   faq: { s: [], ck: known }, nearby: { s: [], ck: known }, smalltalk: { s: [] }, feedback: { s: [] },
   unclear: { s: [], ck: () => ({ v: 'clarify', why: 'намерение не распознано' }) },
-  amenity: { s: ['maid'], need: ['item'], ck: a => (a.n ?? 1) > RULES.maxQty ? rej('слишком много за один раз') : null },
+  amenity: { s: ['maid'], need: ['item'], ck: a => (a.n ?? 1) > RULES.maxQty ? many : null },
   cleaning: { s: ['maid'] }, dnd: { s: ['maid'] }, complaint: { s: ['duty', 'front'] },
   luggage: { s: ['bell'] }, laundry: { s: ['laundry'] }, charger: { s: ['front'] },
-  food_order: { s: ['kitchen'], need: ['items'], ck: a => (a.n ?? 1) > RULES.maxQty ? rej('больше 10 порций — через менеджера') : null },
+  food_order: { s: ['kitchen'], need: ['items'], ck: a => (a.n ?? 1) > RULES.maxQty ? many : null },
   menu_info: { s: [], ck: known }, table_book: { s: ['front'] },
   tech_fix: { s: ['eng'] }, tech_urgent: { s: ['eng', 'duty'], urgent: true },
   alarm: { s: ['front'], need: ['h'], ck: a => (a.h! <= 0 || a.h! > RULES.alarmMaxH) ? rej('побудка — только в ближайшие 48 часов') : null },
