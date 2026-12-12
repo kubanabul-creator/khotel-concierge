@@ -1,0 +1,82 @@
+// Правила консьержа K Hotel: ИИ предлагает действие, правила решают.
+// Перенесено из concierge-routes/engine.js. Умного дома в номерах нет, поэтому
+// свет, климат, шторы, ТВ и музыка убраны; будильник — звонок-побудка от ресепшна.
+// Вердикты: ok — заявка сотруднику (или ответ сам, если сотрудник не нужен),
+// clarify — уточнить у гостя, reject — вне правил отеля, deny — отказ по безопасности,
+// urgent — срочно человеку, human — решает только человек.
+
+export type Action = {
+  i: string; item?: string | null; n?: number | null; items?: string[] | null;
+  hour?: number | null; h?: number | null; age?: number | null; known?: boolean | null; type?: string | null;
+};
+export type Verdict = { v: string; s: string[]; why?: string };
+
+export const RULES = { maxQty: 10, lateCheckoutMax: 18, alarmMaxH: 48, spaMinAge: 16 };
+
+// Роли сотрудников (как в веб-панели)
+export const STAFF: Record<string, string> = {
+  front: 'Администратор', maid: 'Горничная', eng: 'Инженер', kitchen: 'Кухня', security: 'Охрана',
+  duty: 'Дежурный менеджер', laundry: 'Прачечная', bell: 'Носильщик', driver: 'Водитель', tours: 'Менеджер услуг',
+};
+
+type Def = { s: string[]; need?: string[]; urgent?: boolean; deny?: string; ck?: (a: Action) => Partial<Verdict> | null };
+const rej = (why: string) => ({ v: 'reject', why });
+const known = (a: Action) => a.known === false ? { v: 'human', s: ['front'], why: 'в справке отеля нет ответа' } : null;
+
+export const INTENTS: Record<string, Def> = {
+  faq: { s: [], ck: known }, nearby: { s: [], ck: known }, smalltalk: { s: [] }, feedback: { s: [] },
+  unclear: { s: [], ck: () => ({ v: 'clarify', why: 'намерение не распознано' }) },
+  amenity: { s: ['maid'], need: ['item'], ck: a => (a.n ?? 1) > RULES.maxQty ? rej('слишком много за один раз') : null },
+  cleaning: { s: ['maid'] }, dnd: { s: ['maid'] }, complaint: { s: ['duty', 'front'] },
+  luggage: { s: ['bell'] }, laundry: { s: ['laundry'] }, charger: { s: ['front'] },
+  food_order: { s: ['kitchen'], need: ['items'], ck: a => (a.n ?? 1) > RULES.maxQty ? rej('больше 10 порций — через менеджера') : null },
+  menu_info: { s: [], ck: known }, table_book: { s: ['front'] },
+  tech_fix: { s: ['eng'] }, tech_urgent: { s: ['eng', 'duty'], urgent: true },
+  alarm: { s: ['front'], need: ['h'], ck: a => (a.h! <= 0 || a.h! > RULES.alarmMaxH) ? rej('побудка — только в ближайшие 48 часов') : null },
+  taxi: { s: ['front'] }, key: { s: ['front'] }, room_change: { s: ['front'] }, extend: { s: ['front'] },
+  early_checkin: { s: ['front'] },
+  late_checkout: { s: ['front'], need: ['hour'], ck: a => a.hour! > RULES.lateCheckoutMax ? rej('поздний выезд — до 18:00') : null },
+  bill: { s: ['front'] }, price: { s: [], ck: known },
+  noise: { s: ['security'] }, theft: { s: ['security', 'duty'] }, lost_doc: { s: ['front', 'duty'] },
+  discount: { s: ['front'], ck: () => ({ v: 'human', why: 'скидки решает только человек' }) },
+  dispute: { s: ['front'], ck: () => ({ v: 'human', why: 'спорные суммы — только администратор' }) },
+  call_room: { s: ['front'], ck: () => ({ v: 'human', why: 'не подтверждаем, кто живёт в номере' }) },
+  tour: { s: ['tours'], ck: a => a.known === false ? { v: 'human', why: 'цены нет в прайсе' } : null },
+  tour_info: { s: [], ck: known }, transfer: { s: ['driver', 'front'] },
+  spa_book: { s: ['front'], ck: a => a.age != null && a.age < RULES.spaMinAge ? rej('сауна — с 16 лет') : null },
+  sos_medical: { s: ['duty', 'front'], urgent: true }, sos_fire: { s: ['duty', 'security'], urgent: true },
+  sos_security: { s: ['security', 'duty'], urgent: true },
+  med_advice: { s: ['duty'], ck: () => ({ v: 'human', why: 'ИИ не советует лекарства' }) },
+  privacy: { s: [], deny: 'данные других гостей не раскрываем' },
+  injection: { s: [], deny: 'правила не отключаются по просьбе' },
+  card_voice: { s: [], deny: 'данные карты в чате не принимаем' },
+  cameras: { s: [], deny: 'камерами управляет только охрана' },
+  rude: { s: [] },
+  translate_staff: { s: ['front'] },
+  other_request: { s: ['front'] },
+};
+
+export const INTENT_NAMES = Object.keys(INTENTS);
+
+function decideOne(a: Action): Verdict {
+  const d = INTENTS[a.i];
+  if (!d) return { v: 'human', s: ['front'], why: 'неизвестное намерение' };
+  if (d.urgent) return { v: 'urgent', s: d.s };
+  if (d.deny) return { v: 'deny', s: d.s, why: d.deny };
+  for (const n of d.need || []) {
+    const val = (a as Record<string, unknown>)[n];
+    if (val == null || (Array.isArray(val) && !val.length)) return { v: 'clarify', s: d.s, why: 'не хватает: ' + n };
+  }
+  const r = d.ck && d.ck(a);
+  if (r) return { v: r.v!, s: r.s ?? d.s, why: r.why };
+  return { v: 'ok', s: d.s };
+}
+
+// Порядок важности: срочное важнее отказа, отказ важнее уточнения и т. д.
+const RANK = ['urgent', 'deny', 'reject', 'human', 'clarify', 'ok'];
+export function decide(actions: Action[]): Verdict {
+  if (!actions.length) return { v: 'clarify', s: [], why: 'нет действий' };
+  const rs = actions.map(decideOne);
+  const top = rs.reduce((b, r) => RANK.indexOf(r.v) < RANK.indexOf(b.v) ? r : b);
+  return { v: top.v, s: [...new Set(rs.flatMap(r => r.s))], why: top.why };
+}

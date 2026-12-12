@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F4F6FC">
+<title>K Hotel · Concierge</title>
+<style>
+:root{--bg:#F4F6FC;--bg2:#E6E9F2;--ink:#161616;--mute:#5d6270;--acc:#2F8FE8;--red:#d93a3a;--ok:#1f9d55}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:Helvetica,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;-webkit-text-size-adjust:100%}
+header{padding:14px 16px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--bg2);background:var(--bg);position:sticky;top:0;z-index:2}
+.brand{font-weight:700;font-size:18px;letter-spacing:-.2px}
+.brand small{display:block;font-weight:400;font-size:13px;color:var(--mute);margin-top:2px}
+.langs{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.langs button{border:1px solid var(--bg2);background:#fff;border-radius:16px;padding:5px 9px;font:inherit;font-size:13px;color:var(--ink)}
+.langs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+main{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:85%;padding:10px 13px;border-radius:16px;line-height:1.4;font-size:16px;white-space:pre-wrap;word-wrap:break-word}
+.me{align-self:flex-end;background:var(--acc);color:#fff;border-bottom-right-radius:4px}
+.bot{align-self:flex-start;background:#fff;border:1px solid var(--bg2);border-bottom-left-radius:4px}
+.staff{align-self:flex-start;background:#eaf4ff;border:1px solid #cfe4fb;border-bottom-left-radius:4px}
+.staff b{display:block;font-size:12px;color:var(--acc);margin-bottom:3px}
+.st{font-size:12px;color:var(--mute);margin-top:6px}
+.st.accepted{color:var(--acc)} .st.done{color:var(--ok)}
+.hello{color:var(--mute);font-size:15px;text-align:center;padding:24px 8px 4px;line-height:1.45}
+.hello b{display:block;color:var(--ink);font-size:20px;margin-bottom:6px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:0 16px 8px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;border:1px solid var(--bg2);background:#fff;border-radius:18px;padding:8px 12px;font:inherit;font-size:14px;color:var(--ink)}
+footer{padding:8px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:flex-end;background:var(--bg);border-top:1px solid var(--bg2)}
+textarea{flex:1;resize:none;border:1px solid var(--bg2);border-radius:20px;padding:10px 14px;font:inherit;font-size:16px;max-height:120px;background:#fff;color:var(--ink);outline:none}
+textarea:focus{border-color:var(--acc)}
+.round{flex:none;width:44px;height:44px;border-radius:50%;border:none;background:var(--acc);color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center}
+.round.mic{background:#fff;border:1px solid var(--bg2);color:var(--ink)}
+.round.mic.rec{background:var(--red);border-color:var(--red);color:#fff;animation:p 1s infinite}
+.round:disabled{opacity:.5}
+@keyframes p{50%{opacity:.6}}
+.typing{align-self:flex-start;color:var(--mute);font-size:14px;padding:4px 6px}
+.blocked{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:32px;color:var(--mute);line-height:1.5}
+.blocked b{display:block;color:var(--ink);font-size:20px;margin-bottom:8px}
+.spk{border:none;background:none;font-size:18px;padding:4px}
+.sos{font-size:12px;color:var(--mute);text-align:center;padding:0 16px 6px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">K Hotel<small id="roomLbl"></small></div>
+  <button class="spk" id="spk" aria-label="voice">🔇</button>
+  <div class="langs" id="langs"></div>
+</header>
+<main id="chat"></main>
+<div class="chips" id="chips"></div>
+<div class="sos" id="sos"></div>
+<footer>
+  <button class="round mic" id="mic" aria-label="microphone">🎤</button>
+  <textarea id="text" rows="1"></textarea>
+  <button class="round" id="send" aria-label="send">➤</button>
+</footer>
+<script>
+const FN = 'https://drbgghnbymqosxeijxhh.supabase.co/functions/v1/concierge';
+const L = {
+  en:{n:'EN',room:'Room',hi:'Hello! I am the K Hotel concierge.',hi2:'Write or say what you need in your language. Our staff will receive it right away.',ph:'Type your request…',think:'Concierge is typing…',sent:'Sent to staff',accepted:'Staff is on it',done:'Done ✓',staff:'Reception',err:'No connection. Please try again or call reception.',bad:'Please scan the QR code in your room.',badT:'Link not valid',sos:'Emergency? Call reception or 112.',speech:'en-US',
+    chips:['Two more towels, please','Please clean my room','Bring drinking water','Call me a taxi','Wake-up call at 7:00','What is the Wi-Fi password?']},
+  zh:{n:'中文',room:'房间',hi:'您好！我是 K Hotel 礼宾。',hi2:'请用您的语言写下或说出您的需求，工作人员会立即收到。',ph:'输入您的需求…',think:'礼宾正在输入…',sent:'已发送给工作人员',accepted:'工作人员正在处理',done:'已完成 ✓',staff:'前台',err:'网络错误，请重试或致电前台。',bad:'请扫描房间内的二维码。',badT:'链接无效',sos:'紧急情况？请致电前台或 112。',speech:'zh-CN',
+    chips:['请再给我两条毛巾','请打扫房间','请送饮用水','帮我叫出租车','明早7点叫醒服务','Wi-Fi 密码是多少？']},
+  tr:{n:'TR',room:'Oda',hi:'Merhaba! Ben K Hotel konsiyerjiyim.',hi2:'İhtiyacınızı kendi dilinizde yazın veya söyleyin. Personelimiz hemen görecek.',ph:'Talebinizi yazın…',think:'Konsiyerj yazıyor…',sent:'Personele iletildi',accepted:'Personel ilgileniyor',done:'Tamamlandı ✓',staff:'Resepsiyon',err:'Bağlantı yok. Tekrar deneyin veya resepsiyonu arayın.',bad:'Lütfen odanızdaki QR kodu okutun.',badT:'Bağlantı geçersiz',sos:'Acil durum mu? Resepsiyonu veya 112\'yi arayın.',speech:'tr-TR',
+    chips:['İki havlu daha lütfen','Odamı temizler misiniz','İçme suyu getirin','Bana taksi çağırın','Saat 7:00\'de uyandırma','Wi-Fi şifresi nedir?']},
+  ru:{n:'RU',room:'Номер',hi:'Здравствуйте! Я консьерж K Hotel.',hi2:'Напишите или скажите, что вам нужно. Сотрудники сразу получат вашу просьбу.',ph:'Напишите просьбу…',think:'Консьерж печатает…',sent:'Передано сотрудникам',accepted:'Сотрудник взял в работу',done:'Сделано ✓',staff:'Ресепшн',err:'Нет связи. Попробуйте ещё раз или позвоните на ресепшн.',bad:'Отсканируйте QR-код в номере.',badT:'Ссылка недействительна',sos:'Экстренный случай? Звоните на ресепшн или 112.',speech:'ru-RU',
+    chips:['Принесите ещё два полотенца','Уберите, пожалуйста, номер','Принесите питьевую воду','Вызовите такси','Разбудите в 7:00','Какой пароль от Wi-Fi?']},
+  ky:{n:'KG',room:'Бөлмө',hi:'Саламатсызбы! Мен K Hotel консьержимин.',hi2:'Эмне керек экенин жазыңыз же айтыңыз. Кызматкерлер дароо алышат.',ph:'Өтүнүчүңүздү жазыңыз…',think:'Консьерж жазып жатат…',sent:'Кызматкерлерге жөнөтүлдү',accepted:'Кызматкер аткарып жатат',done:'Аткарылды ✓',staff:'Ресепшн',err:'Байланыш жок. Кайра аракет кылыңыз же ресепшнге чалыңыз.',bad:'Бөлмөдөгү QR-кодду сканерлеңиз.',badT:'Шилтеме жараксыз',sos:'Шашылыш учурбу? Ресепшнге же 112ге чалыңыз.',speech:'ky-KG',
+    chips:['Дагы эки сүлгү алып келиңизчи','Бөлмөнү жыйнап бериңизчи','Ичүүчү суу алып келиңиз','Такси чакырып бериңиз','Саат 7де ойготуңуз','Wi-Fi сырсөзү кандай?']},
+};
+const ORDER = ['en','zh','tr','ru','ky'];
+const $ = s => document.querySelector(s);
+const qs = new URLSearchParams(location.search);
+let room = qs.get('r'), token = qs.get('t');
+const store = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+if (room && token) { store('kh-auth', { room, token }); history.replaceState(null, '', location.pathname); }
+else { const a = load('kh-auth', null); if (a) { room = a.room; token = a.token; } }
+
+const nav = (navigator.language || 'en').slice(0, 2).toLowerCase();
+let ui = load('kh-ui', ORDER.includes(nav) ? nav : 'en');
+let voice = load('kh-voice', false);
+const KEY = () => 'kh-chat-' + room;
+// state: {ts, msgs:[{k:'me'|'bot'|'staff', text, ticket?, name?}], lastMsg}
+let S = load(KEY(), null);
+if (!S || Date.now() - S.ts > 24 * 3600e3) S = { ts: Date.now(), msgs: [], lastMsg: 0 };
+let tickets = {}, busy = false;
+const T = k => (L[ui] || L.en)[k];
+const save = () => { S.ts = Date.now(); S.msgs = S.msgs.slice(-60); store(KEY(), S); };
+
+function render() {
+  document.documentElement.lang = ui;
+  $('#roomLbl').textContent = room ? T('room') + ' ' + room : '';
+  $('#langs').innerHTML = ORDER.map(l => `<button data-l="${l}" class="${l === ui ? 'on' : ''}">${L[l].n}</button>`).join('');
+  $('#text').placeholder = T('ph');
+  $('#sos').textContent = T('sos');
+  $('#spk').textContent = voice ? '🔊' : '🔇';
+  $('#chips').innerHTML = T('chips').map(c => `<button>${c}</button>`).join('');
+  const c = $('#chat');
+  c.innerHTML = `<div class="hello"><b>${T('hi')}</b>${T('hi2')}</div>`;
+  for (const m of S.msgs) {
+    const d = document.createElement('div');
+    d.className = 'msg ' + m.k;
+    if (m.k === 'staff') { const b = document.createElement('b'); b.textContent = T('staff'); d.append(b); }
+    d.append(document.createTextNode(m.text));
+    if (m.ticket) {
+      const st = (tickets[m.ticket] || 'new');
+      const s = document.createElement('div');
+      s.className = 'st ' + st;
+      s.textContent = st === 'done' ? T('done') : st === 'accepted' ? T('accepted') : T('sent');
+      d.append(s);
+    }
+    c.append(d);
+  }
+  if (busy) { const t = document.createElement('div'); t.className = 'typing'; t.textContent = T('think'); c.append(t); }
+  c.scrollTop = c.scrollHeight;
+}
+
+async function call(body) {
+  const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, token, ...body }) });
+  if (r.status === 403) { blocked(); throw new Error('room'); }
+  if (!r.ok) throw new Error('http ' + r.status);
+  return r.json();
+}
+
+function blocked() {
+  document.body.innerHTML = `<div class="blocked"><div><b>${T('badT')}</b>${T('bad')}</div></div>`;
+}
+
+function say(text, lang) {
+  if (!voice || !window.speechSynthesis) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = (L[lang] || {}).speech || lang || 'en-US';
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+
+async function send(text) {
+  text = (text || '').trim();
+  if (!text || busy) return;
+  const historyForAi = S.msgs.slice(-6).map(m => ({ role: m.k === 'me' ? 'guest' : 'concierge', text: m.text }));
+  S.msgs.push({ k: 'me', text });
+  busy = true; save(); render();
+  $('#text').value = ''; grow();
+  try {
+    const r = await call({ action: 'ask', text, lang: ui, history: historyForAi });
+    S.msgs.push({ k: 'bot', text: r.reply, ticket: r.ticket || null });
+    if (r.ticket) tickets[r.ticket] = 'new';
+    say(r.reply, r.lang);
+  } catch (e) {
+    if (e.message !== 'room') S.msgs.push({ k: 'bot', text: T('err') });
+  }
+  busy = false; save(); render();
+}
+
+async function poll() {
+  if (!room || document.hidden) return;
+  try {
+    const r = await call({ action: 'status', since: S.lastMsg || 0 });
+    let changed = false;
+    for (const t of r.tickets) if (tickets[t.id] !== t.status) { tickets[t.id] = t.status; changed = true; }
+    for (const m of r.messages) {
+      if (m.id <= (S.lastMsg || 0)) continue;
+      S.lastMsg = m.id;
+      S.msgs.push({ k: 'staff', text: m.text_guest || m.text_ru });
+      say(m.text_guest || m.text_ru, ui);
+      changed = true;
+    }
+    if (changed) { save(); render(); }
+  } catch (e) {}
+}
+
+// Голос: распознавание речи браузера (Chrome, Safari)
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+if (!SR) $('#mic').style.display = 'none';
+$('#mic').onclick = () => {
+  if (rec) { rec.stop(); return; }
+  try {
+    rec = new SR();
+    rec.lang = T('speech'); rec.interimResults = true; rec.continuous = false;
+    let finalText = '';
+    rec.onresult = e => { let t = ''; for (const r of e.results) t += r[0].transcript; finalText = t; $('#text').value = t; grow(); };
+    rec.onend = () => { $('#mic').classList.remove('rec'); rec = null; if (finalText.trim()) { voice = true; store('kh-voice', voice); send(finalText); } };
+    rec.onerror = () => { $('#mic').classList.remove('rec'); rec = null; };
+    rec.start(); $('#mic').classList.add('rec');
+  } catch (e) { rec = null; }
+};
+
+function grow() { const t = $('#text'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 120) + 'px'; }
+$('#text').addEventListener('input', grow);
+$('#text').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send($('#text').value); } });
+$('#send').onclick = () => send($('#text').value);
+$('#langs').onclick = e => { const l = e.target.dataset && e.target.dataset.l; if (l) { ui = l; store('kh-ui', ui); render(); } };
+$('#chips').onclick = e => { if (e.target.tagName === 'BUTTON') send(e.target.textContent); };
+$('#spk').onclick = () => { voice = !voice; store('kh-voice', voice); if (!voice && window.speechSynthesis) speechSynthesis.cancel(); render(); };
+
+if (!room || !token) blocked();
+else {
+  render();
+  call({ action: 'hello' }).then(() => poll()).catch(() => {});
+  setInterval(poll, 5000);
+  document.addEventListener('visibilitychange', poll);
+}
+</script>
+</body>
+</html>
