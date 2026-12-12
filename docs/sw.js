@@ -1,6 +1,6 @@
 // Service worker K Hotel: делает страницы устанавливаемыми как приложение
 // и показывает пуш-уведомления о новых заявках на телефоне сотрудника.
-const VERSION = 'khotel-1';
+const VERSION = 'khotel-2';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
@@ -19,8 +19,8 @@ self.addEventListener('push', e => {
     renotify: true,
     requireInteraction: !!d.urgent,
     vibrate: d.urgent ? [300, 100, 300, 100, 300] : [200, 100, 200],
-    icon: 'icons/staff-192.png',
-    badge: 'icons/staff-192.png',
+    icon: d.icon || 'icons/staff-192.png',
+    badge: d.icon || 'icons/staff-192.png',
     data: { url: d.url || './staff.html' },
   }));
 });
@@ -28,8 +28,10 @@ self.addEventListener('push', e => {
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   const url = new URL(e.notification.data && e.notification.data.url || './staff.html', self.registration.scope).href;
+  const toStaff = url.includes('staff.html');
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
-    for (const c of list) if (c.url.includes('staff.html') && 'focus' in c) return c.focus();
+    // панель для сотрудника, чат для гостя
+    for (const c of list) if (c.url.includes('staff.html') === toStaff && 'focus' in c) return c.focus();
     return self.clients.openWindow(url);
   }));
 });

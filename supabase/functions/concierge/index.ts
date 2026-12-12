@@ -6,7 +6,7 @@ import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { decide, INTENT_NAMES, STAFF, type Action } from "./rules.ts";
 import { admin } from "./admin.ts";
-import { notifyTicket, pushKey, subscribe as pushSubscribe, test as pushTest } from "./push.ts";
+import { guestSubscribe, guestUnsubscribe, notifyGuest, notifyTicket, pushKey, subscribe as pushSubscribe, test as pushTest } from "./push.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const KEY = Deno.env.get("ANTHROPIC_API_KEY");
@@ -368,7 +368,26 @@ async function staffReply(req: Request, body: Record<string, unknown>) {
   const { data, error } = await db.from("guest_messages").insert({ room, ticket_id: ticketId, staff_name: st.name, text_ru: textRu, text_guest: textGuest, lang })
     .select("id").single();
   if (error) return json({ error: error.message }, 500);
+  background(notifyGuest(db, room, "msg", textGuest, "msg-" + data.id));
   return json({ ok: true, id: data.id, text_guest: textGuest, lang });
+}
+
+// Фоновая задача: гость или сотрудник не ждёт отправки пуша
+function background(p: Promise<unknown>) {
+  // deno-lint-ignore no-explicit-any
+  const rt = (globalThis as any).EdgeRuntime;
+  if (rt?.waitUntil) rt.waitUntil(p);
+}
+
+// Вызов из базы (триггер tickets_status_hook): заявку приняли или выполнили → пуш гостю
+async function ticketHook(body: Record<string, unknown>) {
+  const { data: sec } = await db.from("settings").select("value").eq("key", "hook_secret").maybeSingle();
+  if (!sec || body.secret !== sec.value) return json({ error: "forbidden" }, 403);
+  const id = Number(body.id);
+  const { data: t } = await db.from("tickets").select("id,room,status,guest_text").eq("id", id).maybeSingle();
+  if (!t || !["accepted", "done"].includes(t.status)) return json({ ok: false });
+  const sent = await notifyGuest(db, t.room, t.status as "accepted" | "done", t.guest_text, `ticket-${t.id}`);
+  return json({ ok: true, sent });
 }
 
 Deno.serve(async (req) => {
@@ -376,6 +395,9 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method" }, 405);
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: "bad json" }, 400); }
+  if (body.action === "ticket_hook") {
+    try { return await ticketHook(body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
+  }
   if (body.action === "staff_reply") {
     try { return await staffReply(req, body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
   }
@@ -389,6 +411,14 @@ Deno.serve(async (req) => {
   try {
     if (body.action === "ask") return await ask(body);
     if (body.action === "confirm" || body.action === "cancel") return await confirmDraft(body);
+    if (body.action === "guest_push_subscribe") {
+      const ok = await guestSubscribe(db, body.room as string, body.sub, String(body.lang || "en"));
+      return json({ ok });
+    }
+    if (body.action === "guest_push_unsubscribe") {
+      await guestUnsubscribe(db, body.room as string, String(body.endpoint || ""));
+      return json({ ok: true });
+    }
     if (body.action === "status") return await status(body.room as string, Number(body.since) || 0);
     if (body.action === "hello") {
       const s = await settings();

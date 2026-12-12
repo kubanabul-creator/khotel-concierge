@@ -93,3 +93,61 @@ export async function test(db: SupabaseClient, login: string) {
   const res = await Promise.allSettled(subs.map((s) => sendOne(db, s, payload, false)));
   return res.filter((r) => r.status === "fulfilled" && r.value).length;
 }
+
+// ---------- Уведомления гостю ----------
+// Подписка привязана к номеру и действует, пока гость открывает приложение (48 часов с последнего захода).
+// При выезде гостевая страница отписывается сама.
+const GT: Record<string, Record<string, string>> = {
+  accepted: { en: "👌 Staff is on it", zh: "👌 工作人员正在处理", tr: "👌 Personel ilgileniyor", ru: "👌 Сотрудник взял в работу", ky: "👌 Кызматкер аткарып жатат" },
+  done: { en: "✅ Done", zh: "✅ 已完成", tr: "✅ Tamamlandı", ru: "✅ Сделано", ky: "✅ Аткарылды" },
+  msg: { en: "💬 K Hotel reception", zh: "💬 K Hotel 前台", tr: "💬 K Hotel resepsiyon", ru: "💬 Ресепшн K Hotel", ky: "💬 K Hotel ресепшн" },
+};
+const gt = (k: string, lang: string) => GT[k][lang] || GT[k].en;
+
+// deno-lint-ignore no-explicit-any
+async function sendGuest(db: SupabaseClient, row: { endpoint: string; sub: any }, payload: string) {
+  try {
+    await webpush.sendNotification(row.sub, payload, { TTL: 3600, urgency: "high" });
+    await db.from("guest_push_subscriptions").update({ last_ok_at: new Date().toISOString(), last_error: null }).eq("endpoint", row.endpoint);
+    return true;
+  } catch (e) {
+    // deno-lint-ignore no-explicit-any
+    const err = e as any;
+    const status = err?.statusCode;
+    if (status === 404 || status === 410) await db.from("guest_push_subscriptions").delete().eq("endpoint", row.endpoint);
+    else await db.from("guest_push_subscriptions").update({ last_error: `${status || ""} ${err?.body || err?.message || err}`.slice(0, 300) }).eq("endpoint", row.endpoint);
+    console.error("guest push fail", status, err?.body || err?.message);
+    return false;
+  }
+}
+
+// kind: accepted | done | msg; text — уже на языке гостя
+export async function notifyGuest(db: SupabaseClient, room: string, kind: "accepted" | "done" | "msg", text: string, tag: string) {
+  try {
+    await init(db);
+    const since = new Date(Date.now() - 48 * 3600e3).toISOString();
+    const { data: subs } = await db.from("guest_push_subscriptions").select("endpoint,sub,lang").eq("room", room).gte("last_seen_at", since);
+    if (!subs?.length) return 0;
+    const res = await Promise.allSettled(subs.map((s) => sendGuest(db, s, JSON.stringify({
+      title: gt(kind, s.lang || "en"), body: text.slice(0, 180), tag, url: "./", icon: "icons/guest-192.png",
+    }))));
+    return res.filter((r) => r.status === "fulfilled" && r.value).length;
+  } catch (e) {
+    console.error("notifyGuest", e);
+    return 0;
+  }
+}
+
+export async function guestSubscribe(db: SupabaseClient, room: string, sub: unknown, lang: string) {
+  // deno-lint-ignore no-explicit-any
+  const s = sub as any;
+  if (!s?.endpoint || !s?.keys?.p256dh || !s?.keys?.auth) return false;
+  const { error } = await db.from("guest_push_subscriptions").upsert({
+    endpoint: s.endpoint, room, sub: s, lang: lang.slice(0, 5), last_seen_at: new Date().toISOString(),
+  });
+  return !error;
+}
+
+export async function guestUnsubscribe(db: SupabaseClient, room: string, endpoint: string) {
+  await db.from("guest_push_subscriptions").delete().eq("endpoint", endpoint).eq("room", room);
+}
