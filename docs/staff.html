@@ -27,7 +27,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 button{font:inherit;color:inherit}
 
 /* Каркас: боковое меню + основная часть */
-.kx{min-height:100vh;display:grid;grid-template-columns:248px minmax(0,1fr)}
+.kx{min-height:100vh;display:grid;grid-template-columns:248px minmax(0,1fr);align-content:start}
 .side{background:var(--panel);border-right:1px solid var(--line);padding:24px 16px;display:flex;flex-direction:column;gap:22px;position:sticky;top:0;align-self:start;min-height:100vh}
 .brand{display:flex;align-items:center;gap:11px;padding:0 6px}
 .logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#5a7dff,#3360f2);display:grid;place-items:center;color:#fff;flex:none}
@@ -140,6 +140,9 @@ label.chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut
 label.chk input{width:18px;height:18px;accent-color:var(--blue)}
 .hint{background:var(--blue-s);border-radius:14px;padding:12px 16px;font-size:14px;line-height:1.45}
 .hint b{display:block;margin-bottom:2px}
+.pushcta{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px;box-shadow:var(--shadow)}
+.pushcta .t{flex:1;font-size:14px;line-height:1.4}.pushcta .t b{display:block;font-size:15px}
+@media(min-width:1000px){.pushcta{display:none!important}}
 
 /* Планшет и телефон: меню сверху, раскрывается кнопкой */
 @media(max-width:999px){
@@ -225,6 +228,7 @@ th,td{padding:8px 6px}table{font-size:13px}
   <div class="hint hide" id="pushHint"></div>
 
   <div class="wrap" id="tab-tickets">
+    <div class="pushcta hide" id="pushCta"><div class="t"><b>Включите уведомления</b>Новые заявки будут приходить на телефон, даже когда панель закрыта.</div><button class="btn" id="pushCtaBtn">Включить</button></div>
     <div class="kpis" id="kpis"></div>
     <div class="f" id="filters">
       <div class="seg">
@@ -546,8 +550,10 @@ async function pushState() {
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
     if (sub && Notification.permission === 'granted') $('#pushBtn').textContent = '📲 Уведомления включены';
+    else $('#pushCta').classList.remove('hide');
   } catch (e) {}
 }
+$('#pushCtaBtn').onclick = () => $('#pushBtn').click();
 $('#pushBtn').onclick = async () => {
   pushHint('');
   try {
@@ -559,6 +565,7 @@ $('#pushBtn').onclick = async () => {
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) });
     const r = await fn({ action: 'push_subscribe', sub: sub.toJSON() });
     $('#pushBtn').textContent = '📲 Уведомления включены';
+    $('#pushCta').classList.add('hide');
     pushHint(r.sent ? 'Готово: на этот телефон пришло пробное уведомление. Новые заявки будут приходить так же, даже когда панель закрыта.' : 'Подписка сохранена, но пробное уведомление не дошло. Напишите об этом, проверим.');
   } catch (e) { pushHint('Не получилось включить уведомления: ' + e.message); }
 };
