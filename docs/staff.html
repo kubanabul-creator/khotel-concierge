@@ -546,6 +546,7 @@ function pushHint(text) { $('#pushHint').textContent = text; $('#pushHint').clas
 async function pushState() {
   if (isIos && !standalone) { $('#iosHint').classList.remove('hide'); $('#pushBtn').classList.add('hide'); return; }
   if (!pushOk) { $('#pushBtn').classList.add('hide'); return; }
+  if (Notification.permission !== 'granted') $('#pushCta').classList.remove('hide');
   try {
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
