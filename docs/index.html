@@ -274,6 +274,14 @@ const L5 = {
   ky:{micT:'Басып сүйлөңүз',micS:'ЖИ-консьерж сиздин тилиңизди түшүнөт',micRec:'Угуп жатам…',micRecS:'Жөнөтүү үчүн кайра басыңыз'},
 };
 for (const k in L5) Object.assign(L[k], L5[k]);
+const L6 = { // срок ответа и отзывы на картах после 5★
+  en: { eta: 'usually within 10 min', rvT: 'Thank you! Would you share it on the map?', rvSub: 'A short review helps other travellers find us.', rvLater: 'Not now' },
+  zh: { eta: '通常10分钟内', rvT: '谢谢！愿意在地图上留下评价吗？', rvSub: '简短的评价能帮助其他旅客找到我们。', rvLater: '以后再说' },
+  tr: { eta: 'genellikle 10 dk içinde', rvT: 'Teşekkürler! Haritada da paylaşır mısınız?', rvSub: 'Kısa bir yorum diğer gezginlerin bizi bulmasına yardım eder.', rvLater: 'Şimdi değil' },
+  ru: { eta: 'обычно до 10 минут', rvT: 'Спасибо! Поделитесь отзывом на карте?', rvSub: 'Короткий отзыв поможет другим путешественникам найти нас.', rvLater: 'Не сейчас' },
+  ky: { eta: 'адатта 10 мүнөткө чейин', rvT: 'Рахмат! Картага пикир калтырасызбы?', rvSub: 'Кыска пикир башка саякатчыларга бизди табууга жардам берет.', rvLater: 'Азыр эмес' },
+};
+for (const k in L6) Object.assign(L[k], L6[k]);
 const $ = s => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 // Личный QR номера: ?r=номер&t=ключ. Общий QR отеля: ?h=ключ, номер гость вводит сам.
@@ -329,7 +337,7 @@ function render() {
       const st = (tickets[m.ticket] || 'new'), info = tinfo[m.ticket] || {};
       const s = document.createElement('div');
       s.className = 'st ' + st;
-      s.textContent = st === 'done' ? T('done') : st === 'accepted' ? (info.accepted_by ? T('acc')(info.accepted_by) : T('accepted')) : T('sent');
+      s.textContent = st === 'done' ? T('done') : st === 'accepted' ? (info.accepted_by ? T('acc')(info.accepted_by) : T('accepted')) : `${T('sent')} · ${T('eta')}`;
       d.append(s);
       // заявка выполнена: гость ставит 👍 / 👎 (один раз)
       if (st === 'done') {
@@ -509,6 +517,12 @@ $('#pick').onclick = async e => {
       const comment = ($('#pkText') || {}).value || '';
       try { await call({ action: 'feedback', stars: pk.stars, comment, lang: ui }); } catch (err) {}
       guestPushOff();
+      const links = [['2ГИС', card.review_2gis], ['Google', card.review_google]].filter(x => /^https:\/\//.test(x[1] || ''));
+      if (pk.stars === 5 && links.length) {
+        S.msgs.push({ k: 'bot', text: T('rateThanks') }); save(); render();
+        sheet(T('rvT'), `<p class="sub">${T('rvSub')}</p><div class="opts">${links.map(x => `<a class="bigbtn" style="display:block;text-align:center;text-decoration:none;margin:0 auto 10px" href="${x[1].replace(/"/g, '')}" target="_blank" rel="noopener">⭐ ${x[0]}</a>`).join('')}</div>`, false);
+        return;
+      }
       closeSheet(); S.msgs.push({ k: 'bot', text: T('rateThanks') }); save(); render();
     }
   }

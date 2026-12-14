@@ -7,7 +7,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { decide, INTENT_NAMES, STAFF, type Action } from "./rules.ts";
 import { admin } from "./admin.ts";
 import { review as aiReview, stats as analyticsStats } from "./analytics.ts";
-import { guestSubscribe, guestUnsubscribe, notifyGuest, notifyRoles, notifyTicket, pushKey, subscribe as pushSubscribe, test as pushTest } from "./push.ts";
+import { guestSubscribe, guestUnsubscribe, loginsWhere, notifyGuest, notifyLogins, notifyRoles, notifyTicket, pushKey, subscribe as pushSubscribe, test as pushTest } from "./push.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const KEY = Deno.env.get("ANTHROPIC_API_KEY");
@@ -126,12 +126,22 @@ function bishkekNow() {
   return new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
 }
 
+// Ответы на вопросы гостей, которые персонал добавил в справку из чата
+function kbText(raw: string | undefined) {
+  try {
+    const list = JSON.parse(raw || "[]") as { q: string; a: string }[];
+    if (!Array.isArray(list) || !list.length) return "";
+    return "\nОтветы персонала на частые вопросы гостей (тоже справка):\n" + list.slice(-60).map((x) => `- ${x.q} — ${x.a}`).join("\n");
+  } catch { return ""; }
+}
+
 async function understand(text: string, room: string, history: { role: string; text: string }[], s: Record<string, string>) {
   const system = `Ты — консьерж отеля ${s.hotel_name || "K Hotel"} (Бишкек). Гость пишет из номера со своего телефона на любом языке.
 Твоя задача: понять просьбу и вернуть JSON по схеме. Решение «можно или нельзя» принимают правила отеля после тебя, ты только понимаешь.
 
 Справка отеля (используй только её, ничего не придумывай):
 ${s.hotel_info || ""}
+${kbText(s.kb_learned)}
 
 Правила: ${s.rules || ""}
 Поздний выезд — не позже 18:00. Побудка — только в ближайшие 48 часов. Больше 10 штук за раз — через менеджера.
@@ -387,6 +397,85 @@ function background(p: Promise<unknown>) {
   if (rt?.waitUntil) rt.waitUntil(p);
 }
 
+// Проверка секрета для вызовов из базы и по расписанию
+async function hookOk(body: Record<string, unknown>) {
+  const { data: sec } = await db.from("settings").select("value").eq("key", "hook_secret").maybeSingle();
+  return !!sec && body.secret === sec.value;
+}
+
+const minsSince = (t: string) => (Date.now() - new Date(t).getTime()) / 60000;
+const taskText = (t: string) => String(t || "").replace(/^Номер\s+\S+\s+·\s*/, "");
+
+// Раз в минуту (pg_cron): заявку гостя никто не принял — сначала дежурному, потом владельцу.
+// Обычная: 10 и 20 минут, срочная: 3 и 5 минут. Уровень хранится в tickets.esc_level, чтобы не слать дважды.
+async function escalate(body: Record<string, unknown>) {
+  if (!(await hookOk(body))) return json({ error: "forbidden" }, 403);
+  const since = new Date(Date.now() - 24 * 3600e3).toISOString();
+  const { data: list } = await db.from("tickets").select("id,room,staff_role,task_ru,urgent,created_at,esc_level,reason")
+    .eq("status", "new").eq("demo", false).lt("esc_level", 2).gte("created_at", since);
+  let sent = 0;
+  for (const t of list || []) {
+    if (t.reason === "staff") continue; // поручения сотрудников не эскалируем
+    const age = minsSince(t.created_at), [l1, l2] = t.urgent ? [3, 5] : [10, 20];
+    const next = age >= l2 ? 2 : age >= l1 ? 1 : 0;
+    if (next <= t.esc_level) continue;
+    const { data: took } = await db.from("tickets").update({ esc_level: next }).eq("id", t.id).eq("esc_level", t.esc_level).eq("status", "new").select("id");
+    if (!took?.length) continue;
+    const who = next === 2 ? await loginsWhere(db, "owners") : await loginsWhere(db, "duty");
+    const m = Math.round(age);
+    sent += await notifyLogins(db, who, {
+      title: `${t.urgent ? "🔴 " : ""}⏰ Никто не принял ${m} мин · Номер ${t.room}`,
+      body: `${STAFF[t.staff_role] || t.staff_role}: ${taskText(t.task_ru)}`.slice(0, 180),
+      tag: `esc-${t.id}`,
+    }, true);
+  }
+  return json({ ok: true, checked: (list || []).length, sent });
+}
+
+// Каждое утро в 08:00 по Бишкеку (pg_cron): сводка за ночь владельцу + совет от ИИ
+async function digest(body: Record<string, unknown>) {
+  if (!(await hookOk(body))) return json({ error: "forbidden" }, 403);
+  const night = new Date(Date.now() - 12 * 3600e3).toISOString(), day = new Date(Date.now() - 24 * 3600e3).toISOString();
+  const [{ data: tk }, { data: open }, { data: fb }] = await Promise.all([
+    db.from("tickets").select("id,room,task_ru,status,urgent,created_at,accepted_at,guest_rating,reason").eq("demo", false).gte("created_at", night).or("reason.is.null,reason.neq.staff"),
+    db.from("tickets").select("id,room,task_ru,created_at").eq("demo", false).eq("status", "new").gte("created_at", new Date(Date.now() - 7 * 86400e3).toISOString()).or("reason.is.null,reason.neq.staff"),
+    db.from("guest_feedback").select("room,stars,comment").eq("demo", false).gte("created_at", day),
+  ]);
+  const all = (tk || []).filter((t) => t.status !== "cancelled");
+  const acc = all.filter((t) => t.accepted_at).map((t) => (new Date(t.accepted_at).getTime() - new Date(t.created_at).getTime()) / 60000);
+  const avg = acc.length ? Math.round(acc.reduce((a, b) => a + b, 0) / acc.length) : null;
+  const slow = acc.filter((m) => m >= 10).length;
+  const { data: down } = await db.from("tickets").select("room,task_ru").eq("demo", false).eq("guest_rating", -1).gte("done_at", day);
+  const low = (fb || []).filter((f) => f.stars <= 3);
+  const stats = {
+    night_requests: all.length, urgent: all.filter((t) => t.urgent).length, accept_avg_min: avg, accepted_slow: slow,
+    open_now: (open || []).map((t) => `№${t.room} ${taskText(t.task_ru)} (${Math.round(minsSince(t.created_at))} мин)`),
+    thumbs_down_24h: (down || []).map((t) => `№${t.room} ${taskText(t.task_ru)}`),
+    low_reviews_24h: low.map((f) => `№${f.room} ${f.stars}★ ${f.comment || ""}`.trim()),
+  };
+  let tip = "";
+  if (ai && (all.length || (open || []).length || low.length)) {
+    try {
+      // deno-lint-ignore no-explicit-any
+      const msg: any = await (ai.beta.messages.create as any)({
+        model: MODEL, max_tokens: 400, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default", output_config: { effort: "low" },
+        system: "Ты помощник владельца небольшого отеля в Бишкеке. По цифрам за ночь дай ОДИН конкретный совет на сегодня по-русски, одним предложением до 140 символов, без вступлений.",
+        messages: [{ role: "user", content: JSON.stringify(stats) }],
+      });
+      if (msg.stop_reason !== "refusal") tip = msg.content.filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("").trim();
+    } catch (e) { console.error("digest tip", e); }
+  }
+  const parts = [`Заявок за ночь: ${all.length}${avg != null ? `, принимали в среднем за ${avg} мин` : ""}.`];
+  if ((open || []).length) parts.push(`Не принято: ${(open || []).length}.`);
+  if ((down || []).length) parts.push(`👎: ${(down || []).length}.`);
+  if (low.length) parts.push(`Оценки 1–3★: ${low.length}.`);
+  if (tip) parts.push(tip);
+  const text = parts.join(" ");
+  await db.from("settings").update({ value: JSON.stringify({ at: new Date().toISOString(), text, stats }), updated_at: new Date().toISOString() }).eq("key", "last_digest");
+  const sent = await notifyLogins(db, await loginsWhere(db, "owners"), { title: "☀️ K Hotel: сводка за ночь", body: text.slice(0, 230), tag: "digest", url: "./staff.html#analytics" });
+  return json({ ok: true, sent, text });
+}
+
 // Вызов из базы (триггер tickets_status_hook): заявку приняли или выполнили → пуш гостю
 async function ticketHook(body: Record<string, unknown>) {
   const { data: sec } = await db.from("settings").select("value").eq("key", "hook_secret").maybeSingle();
@@ -435,6 +524,12 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return json({ error: "bad json" }, 400); }
   if (body.action === "ticket_hook") {
     try { return await ticketHook(body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
+  }
+  if (body.action === "escalate") {
+    try { return await escalate(body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
+  }
+  if (body.action === "digest") {
+    try { return await digest(body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
   }
   if (body.action === "hk_hook") {
     try { return await hkHook(body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
@@ -493,7 +588,12 @@ Deno.serve(async (req) => {
       const since = new Date(Date.now() - 3600e3).toISOString();
       const { count } = await db.from("guest_feedback").select("id", { count: "exact", head: true }).eq("room", body.room as string).gte("created_at", since);
       if ((count || 0) >= 3) return json({ ok: false });
-      await db.from("guest_feedback").insert({ room: body.room, lang: String(body.lang || "").slice(0, 5), stars, comment: String(body.comment || "").slice(0, 1000) || null });
+      const comment = String(body.comment || "").slice(0, 1000) || null;
+      await db.from("guest_feedback").insert({ room: body.room, lang: String(body.lang || "").slice(0, 5), stars, comment });
+      // плохая оценка — сразу владельцу, чтобы связаться с гостем до того, как он напишет отзыв публично
+      if (stars <= 3) background(notifyLogins(db, await loginsWhere(db, "owners"), {
+        title: `${"⭐".repeat(stars)} Номер ${body.room}: гость недоволен`, body: (comment || "Без комментария").slice(0, 180), tag: `fb-${body.room}`,
+      }, true));
       return json({ ok: true });
     }
     return json({ error: "action" }, 400);

@@ -139,6 +139,21 @@ table.log tr.day td{background:transparent!important;padding:18px 12px 6px;font-
 .wl-wait.bad{background:#ffe5e5;color:#d70015}
 @media(max-width:700px){.wl-h,.wl-r{grid-template-columns:56px minmax(0,1fr) 92px;gap:8px;padding:10px}}
 
+/* Справка из ответов персонала, ссылки для отзывов, утренняя сводка */
+.kbbox{background:var(--soft);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.kbbox label{font-size:12.5px;color:var(--muted);font-weight:600}
+.kbbox textarea{min-height:40px;resize:vertical}
+.kbok{font-size:13px;color:var(--green);font-weight:600}
+.kblist{margin:0;padding:0;list-style:none;border-radius:12px;overflow:hidden;border:0.5px solid #d1d1d6}
+.kblist li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start;padding:10px 14px;border-top:0.5px solid #e5e5ea;background:#fff;font-size:15px;line-height:1.4}
+.kblist li:first-child{border-top:0}
+.kblist li small{display:block;color:#8e8e93;font-size:12.5px;margin-top:2px}
+.kblist li button{border:0;background:none;color:#ff3b30;font:inherit;font-size:14px;cursor:pointer;padding:2px 4px}
+.links-grid{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px 12px;align-items:center}
+.links-grid label{font-size:14px;color:var(--muted);font-weight:600}
+.digest{background:linear-gradient(135deg,#fff7e6,#fff);border:0.5px solid #f0d9a8;border-radius:16px;padding:14px 16px;margin-bottom:16px;font-size:15px;line-height:1.5}
+.digest b{display:block;font-size:13px;color:#b25e00;margin-bottom:4px}
+
 /* Фильтры-переключатели */
 .f{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .seg{display:inline-flex;gap:4px;padding:4px;border-radius:12px;background:var(--soft);border:1px solid var(--line)}
@@ -365,6 +380,20 @@ th,td{padding:8px 6px}table{font-size:13px}table.log{font-size:15px}
       <textarea class="big" id="hotelRules" style="min-height:110px"></textarea>
       <div class="f"><button class="btn" id="saveInfo">Сохранить</button><span id="saveMsg" class="orig"></span></div>
     </div>
+    <div class="panel">
+      <h2>Ответы из чата</h2>
+      <p class="orig">Когда сотрудник отвечает гостю на вопрос, которого нет в справке, на карточке заявки появляется кнопка «Добавить в справку». Добавленные ответы консьерж дальше даёт сам. Неудачный ответ можно удалить.</p>
+      <ul class="kblist" id="kbList"></ul>
+    </div>
+    <div class="panel">
+      <h2>Ссылки для отзывов</h2>
+      <p class="orig">Гость, который при выезде поставил 5 звёзд, увидит кнопки «Оставить отзыв». Вставьте прямые ссылки на страницу отзыва об отеле. Пустое поле — кнопки не будет. Booking принимает отзывы только по своему письму после выезда, ссылкой туда не отправить.</p>
+      <div class="links-grid">
+        <label for="rv2gis">2ГИС</label><input id="rv2gis" placeholder="https://2gis.kg/bishkek/firm/…">
+        <label for="rvGoogle">Google Карты</label><input id="rvGoogle" placeholder="https://g.page/r/…/review">
+      </div>
+      <div class="f"><button class="btn" id="saveLinks">Сохранить ссылки</button><span id="linksMsg" class="orig"></span></div>
+    </div>
   </div>
 
   <div class="wrap hide" id="tab-users">
@@ -409,6 +438,7 @@ th,td{padding:8px 6px}table{font-size:13px}table.log{font-size:15px}
       <button class="btn" id="anAi">✨ Разбор ИИ</button>
       <span id="anInfo" class="orig"></span>
     </div>
+    <div class="digest hide" id="anDigest"></div>
     <div class="panel hide" id="anReview" style="margin-bottom:16px"><h2>Разбор ИИ</h2><div class="review" id="anReviewText"></div></div>
     <div class="kpis an-kpis" id="anKpis"></div>
     <div class="an-grid" id="anGrid"></div>
@@ -513,6 +543,7 @@ function render() {
         <button class="btn ghost" data-a="reply">Ответить гостю</button>
       </div>
       <div class="reply hide"><textarea placeholder="Напишите по-русски — гость получит на своём языке"></textarea><button class="btn" data-a="send">Отправить</button></div>
+      ${kbOffer(t)}
     </div>`;
   $('#list').innerHTML = COLS.map(([st, title, color, sub, pick]) => {
     const items = list.filter(pick).sort((a, b) => st === 'done'
@@ -523,6 +554,28 @@ function render() {
       ${items.map(card).join('') || '<div class="colempty">Пусто</div>'}
     </section>`;
   }).join('');
+}
+
+// «Добавить в справку»: заявка-вопрос, на который в справке не было ответа, и сотрудник уже ответил гостю
+const kbDone = new Set(JSON.parse(localStorage.getItem('kh-kb-done') || '[]'));
+function kbOffer(t) {
+  const m = msgs[t.id] || [];
+  if (!m.length || !/справк|прайс/.test(t.reason || '')) return '';
+  if (kbDone.has(t.id)) return '<div class="kbok">📚 Ответ добавлен в справку</div>';
+  const q = t.guest_text_ru || t.guest_text || '', a = m.at(-1).text_ru || '';
+  return `<button class="btn ghost" data-a="kb">📚 Добавить ответ в справку</button>
+    <div class="kbbox hide"><label>Вопрос гостя</label><textarea data-kb="q">${esc(q)}</textarea><label>Ответ для справки</label><textarea data-kb="a">${esc(a)}</textarea>
+    <div class="f"><button class="btn" data-a="kbsave">Сохранить в справку</button><span class="orig">Дальше консьерж будет отвечать на такой вопрос сам.</span></div></div>`;
+}
+async function kbSave(t, card, btn) {
+  const q = card.querySelector('[data-kb=q]').value.trim(), a = card.querySelector('[data-kb=a]').value.trim();
+  if (!q || !a) return;
+  btn.disabled = true;
+  const list = await readKb();
+  list.push({ q: q.slice(0, 300), a: a.slice(0, 600), by: me.name, at: new Date().toISOString(), ticket: t.id });
+  const { error } = await writeKb(list);
+  if (error) { alert('Не удалось: ' + error.message); btn.disabled = false; return; }
+  kbDone.add(t.id); localStorage.setItem('kh-kb-done', JSON.stringify([...kbDone].slice(-300))); render();
 }
 
 async function setStatus(id, status) {
@@ -553,8 +606,10 @@ $('#list').onclick = e => {
   if (b.dataset.a === 'accept') setStatus(id, 'accepted');
   if (b.dataset.a === 'done') setStatus(id, 'done');
   if (b.dataset.a === 'reopen') setStatus(id, 'accepted');
-  if (b.dataset.a === 'reply') { card.querySelector('.reply').classList.toggle('hide'); card.querySelector('textarea').focus(); }
-  if (b.dataset.a === 'send') { const v = card.querySelector('textarea').value.trim(); if (v) staffReply(t, v, b); }
+  if (b.dataset.a === 'reply') { card.querySelector('.reply').classList.toggle('hide'); card.querySelector('.reply textarea').focus(); }
+  if (b.dataset.a === 'send') { const v = card.querySelector('.reply textarea').value.trim(); if (v) staffReply(t, v, b); }
+  if (b.dataset.a === 'kb') { card.querySelector('.kbbox').classList.toggle('hide'); }
+  if (b.dataset.a === 'kbsave') kbSave(t, card, b);
 };
 // Перетаскивание карточек между колонками (мышью на компьютере)
 const board = $('#list');
@@ -594,7 +649,7 @@ $('#tabs').onclick = e => {
   if (b.dataset.t === 'info') loadInfo();
   if (b.dataset.t === 'log') loadLog();
   if (b.dataset.t === 'users') loadUsers();
-  if (b.dataset.t === 'analytics') loadAnalytics(false);
+  if (b.dataset.t === 'analytics') { loadAnalytics(false); loadDigest(); }
 };
 
 // ---- Аналитика (только владелец) ----
@@ -611,6 +666,14 @@ function mdReview(t) {
   }
   if (ul) out.push('</ul>');
   return out.join('');
+}
+async function loadDigest() {
+  const { data } = await sb.from('settings').select('value').eq('key', 'last_digest').maybeSingle();
+  let d = {}; try { d = JSON.parse((data && data.value) || '{}'); } catch (e) {}
+  if (!d.text) { $('#anDigest').classList.add('hide'); return; }
+  const at = new Date(d.at);
+  $('#anDigest').innerHTML = `<b>☀️ Сводка за ночь · ${at.getDate()}.${String(at.getMonth() + 1).padStart(2, '0')}, ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}</b>${esc(d.text)}`;
+  $('#anDigest').classList.remove('hide');
 }
 async function loadAnalytics(withAi) {
   $('#anInfo').textContent = withAi ? 'ИИ разбирает данные, это займёт до минуты…' : 'Считаю…';
@@ -703,7 +766,33 @@ async function loadInfo() {
   const { data } = await sb.from('settings').select('key,value');
   const s = Object.fromEntries((data || []).map(r => [r.key, r.value]));
   $('#hotelInfo').value = s.hotel_info || ''; $('#hotelRules').value = s.rules || '';
+  let gc = {}; try { gc = JSON.parse(s.guest_card || '{}'); } catch (e) {}
+  $('#rv2gis').value = gc.review_2gis || ''; $('#rvGoogle').value = gc.review_google || '';
+  drawKb(parseKb(s.kb_learned));
 }
+const parseKb = v => { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+const shortDate = t => { const d = new Date(t); return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}`; };
+function drawKb(list) {
+  $('#kbList').innerHTML = list.length ? list.map((x, i) => `<li><div>${esc(x.q)} — <b>${esc(x.a)}</b><small>${esc(x.by || '')}${x.at ? ', ' + shortDate(x.at) : ''}</small></div>${me && me.owner ? `<button data-kbdel="${i}">Удалить</button>` : ''}</li>`).join('')
+    : '<li><div class="orig">Пока пусто</div></li>';
+}
+async function readKb() { const { data } = await sb.from('settings').select('value').eq('key', 'kb_learned').maybeSingle(); return parseKb(data && data.value); }
+async function writeKb(list) { return sb.from('settings').update({ value: JSON.stringify(list), updated_at: new Date().toISOString() }).eq('key', 'kb_learned'); }
+$('#kbList').onclick = async e => {
+  const b = e.target.closest('[data-kbdel]'); if (!b || !confirm('Удалить этот ответ из справки?')) return;
+  const list = await readKb(); list.splice(+b.dataset.kbdel, 1);
+  const { error } = await writeKb(list); if (error) alert('Не удалось: ' + error.message); else drawKb(list);
+};
+$('#saveLinks').onclick = async () => {
+  const ok = v => !v || /^https:\/\//.test(v);
+  const a = $('#rv2gis').value.trim(), g = $('#rvGoogle').value.trim();
+  if (!ok(a) || !ok(g)) { $('#linksMsg').textContent = 'Ссылка должна начинаться с https://'; return; }
+  const { data } = await sb.from('settings').select('value').eq('key', 'guest_card').maybeSingle();
+  let gc = {}; try { gc = JSON.parse((data && data.value) || '{}'); } catch (e) {}
+  gc.review_2gis = a; gc.review_google = g;
+  const { error } = await sb.from('settings').update({ value: JSON.stringify(gc), updated_at: new Date().toISOString() }).eq('key', 'guest_card');
+  $('#linksMsg').textContent = error ? 'Ошибка: ' + error.message : 'Сохранено. Гости с 5★ увидят кнопки.';
+};
 $('#saveInfo').onclick = async () => {
   const now = new Date().toISOString();
   const a = await sb.from('settings').update({ value: $('#hotelInfo').value, updated_at: now }).eq('key', 'hotel_info');
@@ -816,6 +905,7 @@ async function start() {
   await loadTickets(); tickets.forEach(t => seen.add(t.id));
   // Ссылка staff.html#admin: владелец сразу попадает во вкладку «Сотрудники»
   if (location.hash === '#admin' && me.owner) $('#usersTab').click();
+  if (location.hash === '#analytics' && me.owner) $('#anTab').click();
   listen();
 }
 

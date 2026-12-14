@@ -95,6 +95,30 @@ export async function notifyRoles(db: SupabaseClient, roles: string[], msg: { ti
   }
 }
 
+// Уведомление конкретным сотрудникам (по логинам): эскалация, плохие оценки, утренняя сводка
+export async function notifyLogins(db: SupabaseClient, logins: string[], msg: { title: string; body: string; tag: string; url?: string }, urgent = false) {
+  try {
+    if (!logins.length) return 0;
+    await init(db);
+    const { data: subs } = await db.from("push_subscriptions").select("endpoint,sub").in("login", logins);
+    if (!subs?.length) return 0;
+    const payload = JSON.stringify({ url: "./staff.html", ...msg, urgent });
+    const res = await Promise.allSettled(subs.map((s) => sendOne(db, s, payload, urgent)));
+    return res.filter((r) => r.status === "fulfilled" && r.value).length;
+  } catch (e) {
+    console.error("notifyLogins", e);
+    return 0;
+  }
+}
+
+// Логины по признаку: владельцы или сотрудники службы
+export async function loginsWhere(db: SupabaseClient, who: "owners" | string) {
+  let q = db.from("staff").select("login").eq("active", true);
+  q = who === "owners" ? q.eq("owner", true) : q.eq("role", who);
+  const { data } = await q;
+  return (data || []).map((s) => s.login as string);
+}
+
 // Подписка телефона сотрудника и пробное уведомление
 export async function subscribe(db: SupabaseClient, login: string, sub: unknown, ua: string) {
   // deno-lint-ignore no-explicit-any
