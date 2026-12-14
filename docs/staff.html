@@ -89,6 +89,7 @@ select{cursor:pointer;font-weight:600}
 .an-grid table{font-size:15px}
 .an-grid .tw{overflow-x:auto;margin:0 -8px}
 .an-grid .panel{min-width:0}
+.an-grid .panel.wide{grid-column:1/-1}
 .an-list{margin:0;padding-left:18px;font-size:15px;line-height:1.5}
 .bars{display:flex;align-items:flex-end;gap:4px;height:120px;padding-top:8px}
 .bars div{flex:1;background:var(--blue);border-radius:6px 6px 0 0;min-height:2px;position:relative}
@@ -123,6 +124,19 @@ select{cursor:pointer;font-weight:600}
 .sw input:checked+i::after{transform:translateX(18px)}
 #lgInfo{font-size:13px;color:#8e8e93;margin-left:auto}
 table.log tr.day td{background:transparent!important;padding:18px 12px 6px;font-size:13px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:#8e8e93;font-family:-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif}
+
+/* «Ждут принятия» — iOS-список с колонками */
+.wl{border-radius:12px;overflow:hidden;background:#fff;border:0.5px solid #d1d1d6;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Helvetica,Arial,sans-serif}
+.wl-h,.wl-r{display:grid;grid-template-columns:72px minmax(0,1fr) 104px;gap:12px;align-items:center;padding:11px 14px}
+.wl-h{background:#f2f2f7;font-size:12px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:#8e8e93;padding-top:8px;padding-bottom:8px}
+.wl-h span:last-child,.wl-r .wl-wait{justify-self:end;text-align:right}
+.wl-r{font-size:15px;line-height:1.35;color:#1c1c1e;border-top:0.5px solid #e5e5ea}
+.wl-r:nth-child(even){background:#fafafc}
+.wl-room{font-weight:700;font-variant-numeric:tabular-nums;background:#eeeef0;border-radius:8px;padding:3px 0;text-align:center}
+.wl-wait{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;padding:3px 10px;border-radius:999px;background:#eeeef0;color:#3a3a3c}
+.wl-wait.warn{background:#fff4e0;color:#b25e00}
+.wl-wait.bad{background:#ffe5e5;color:#d70015}
+@media(max-width:700px){.wl-h,.wl-r{grid-template-columns:56px minmax(0,1fr) 92px;gap:8px;padding:10px}}
 
 /* Фильтры-переключатели */
 .f{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -578,6 +592,7 @@ $('#tabs').onclick = e => {
 
 // ---- Аналитика (только владелец) ----
 const fm = m => m == null ? '—' : m < 60 ? (Math.round(m * 10) / 10).toString().replace('.', ',') + ' мин' : Math.floor(m / 60) + ' ч ' + Math.round(m % 60) + ' мин';
+const fwait = m => m < 60 ? `${m} мин` : m < 1440 ? `${Math.floor(m / 60)} ч ${m % 60} мин` : `${Math.floor(m / 1440)} дн ${Math.floor(m % 1440 / 60)} ч`;
 const LANGN = { ru: 'русский', en: 'английский', zh: 'китайский', tr: 'турецкий', ky: 'кыргызский', kk: 'казахский', uz: 'узбекский', de: 'немецкий', fr: 'французский', ko: 'корейский', ar: 'арабский' };
 function mdReview(t) {
   const out = []; let ul = false;
@@ -606,7 +621,7 @@ async function loadAnalytics(withAi) {
     const maxN = Math.max(1, ...s.by_hour.map(x => x.n));
     const hours = Array.from({ length: 24 }, (_, h) => s.by_hour.find(x => x.h === h) || { h, n: 0, accept_avg: null });
     const panels = [
-      [`Ждут принятия сейчас${s.waiting.length ? ' · ' + s.waiting.length : ''}`, s.waiting.length ? '<ul class="an-list">' + [...s.waiting].sort((a, b) => b.min - a.min).slice(0, 8).map(w => `<li><b>№${esc(w.room)}</b> · ${esc(w.task.replace(/^Номер\s+\S+\s+·\s*/, ''))} — <span class="rt ${w.min >= s.slow_min ? 'slow' : ''}">ждёт ${fm(w.min)}</span></li>`).join('') + '</ul>' + (s.waiting.length > 8 ? `<p class="orig">…и ещё ${s.waiting.length - 8}. Все — во вкладке «Заявки».</p>` : '') : '<p class="orig">Все заявки приняты 👍</p>'],
+      [`Ждут принятия сейчас${s.waiting.length ? ' · ' + s.waiting.length : ''}`, s.waiting.length ? `<div class="wl"><div class="wl-h"><span>Номер</span><span>Просьба</span><span>Ждёт</span></div>${[...s.waiting].sort((a, b) => b.min - a.min).slice(0, 10).map(w => `<div class="wl-r"><span class="wl-room">${esc(w.room)}</span><span class="wl-task">${esc(w.task.replace(/^Номер\s+\S+\s+·\s*/, ''))}</span><span class="wl-wait ${w.min >= 60 ? 'bad' : w.min >= s.slow_min ? 'warn' : ''}">${fwait(w.min)}</span></div>`).join('')}</div>` + (s.waiting.length > 10 ? `<p class="orig" style="margin-top:8px">…и ещё ${s.waiting.length - 10}. Все — во вкладке «Заявки».</p>` : '') : '<p class="orig">Все заявки приняты 👍</p>'],
       ['По службам', tbl(['Служба', 'Заявок', 'Принимают', 'Выполняют', `Дольше ${s.slow_min} мин`, '👎'], s.by_role.map(r => `<tr><td>${esc(r.role)}</td><td>${r.n}</td><td>${fm(r.accept_avg)}</td><td>${fm(r.done_avg)}</td><td>${r.slow ? `<span class="rt slow">${r.slow}</span>` : 0}</td><td>${r.down}</td></tr>`))],
       ['По сотрудникам', tbl(['Сотрудник', 'Принял', 'Принимает', 'Выполняет', '👍', '👎'], s.by_staff.map(r => `<tr><td>${esc(r.name)}</td><td>${r.n}</td><td>${fm(r.accept_avg)}</td><td>${fm(r.done_avg)}</td><td>${r.up}</td><td>${r.down}</td></tr>`))],
       ['Заявки по часам', `<div class="bars">${hours.map(x => `<div class="${x.accept_avg >= s.slow_min ? 'slow' : ''}" style="height:${Math.round(x.n / maxN * 100)}%" title="${x.h}:00 — ${x.n} заявок, принимали за ${fm(x.accept_avg)}">${x.h % 3 === 0 ? `<span>${x.h}</span>` : ''}</div>`).join('')}</div><p class="orig" style="margin-top:22px">Красным — часы, когда заявки принимали дольше ${s.slow_min} минут.</p>`],
@@ -615,7 +630,7 @@ async function loadAnalytics(withAi) {
       ['Вопросы, на которые нет ответа в справке', s.unknown_questions.length ? '<ul class="an-list">' + s.unknown_questions.map(q => `<li>${esc(q)}</li>`).join('') + '</ul><p class="orig">Допишите ответы во вкладке «Справка отеля».</p>' : '<p class="orig">Таких вопросов не было</p>'],
       ['Отзывы гостей', (s.feedback_comments.length || s.disliked.length) ? '<ul class="an-list">' + s.disliked.map(d => `<li>👎 ${esc(d.task.replace(/^Номер\s+\S+\s+·\s*/, ''))}${d.by ? ' · ' + esc(d.by) : ''}</li>`).join('') + s.feedback_comments.map(c => `<li>${esc(c)}</li>`).join('') + '</ul>' : '<p class="orig">Отзывов пока нет</p>'],
     ];
-    $('#anGrid').innerHTML = panels.map(([h, b]) => `<div class="panel"><h2>${h}</h2>${b}</div>`).join('');
+    $('#anGrid').innerHTML = panels.map(([h, b], i) => `<div class="panel${i === 0 ? ' wide' : ''}"><h2>${h}</h2>${b}</div>`).join('');
     if (review) { $('#anReviewText').innerHTML = mdReview(review); $('#anReview').classList.remove('hide'); }
     $('#anInfo').textContent = segVal('#anSrc') === 'demo' ? 'Демо-неделя: смоделированные данные, настоящих гостей тут нет.' : s.tickets < 20 ? `Данных пока мало (${s.tickets} заявок) — выводы предварительные.` : '';
   } catch (e) { $('#anInfo').textContent = e.message; }
