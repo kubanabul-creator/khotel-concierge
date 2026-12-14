@@ -70,7 +70,8 @@ export function initHK({ sb, me, esc, root }) {
     const keys = Object.keys(floors).sort();
     q('#hkBoard').innerHTML = keys.length ? keys.map(f => `<section><h3>${f === '—' ? 'Другие' : f + ' этаж'}</h3><div class="hk-grid">${floors[f].map(rm => {
       const s = state[rm.number], [l, c] = label(s), td = today[rm.number] || {};
-      const tags = (td.status === 'Выезд' ? '<span class="td out">🧳 выезд сегодня</span>' : '') + (td.arr_guest ? `<span class="td in">➡️ ${esc(short(td.arr_guest))}${td.arr_pax ? ' · ' + td.arr_pax : ''}</span>` : '');
+      const late = td.status === 'Выезд' && td.check_out && td.check_out >= '2000' && td.date && td.check_out < td.date;
+      const tags = (td.status === 'Выезд' ? (late ? `<span class="td late">⚠️ выезд просрочен (${d(td.check_out)})</span>` : '<span class="td out">🧳 выезд сегодня</span>') : '') + (td.arr_guest ? `<span class="td in">➡️ ${esc(short(td.arr_guest))}${td.arr_pax ? ' · ' + td.arr_pax : ''}</span>` : '');
       return `<button class="hk-tile ${c}" data-room="${esc(rm.number)}"><span class="n">${esc(rm.number)}</span><span class="ty">${TYPES[rm.type] || ''}</span><span class="st">${l}</span>${tags}<span class="ic">${s.deep ? '🧽' : ''}${s.wish ? '💬' : ''}${td.breakfast && td.guest ? '☕' : ''}</span></button>`;
     }).join('')}</div></section>`).join('') : '<p class="orig">Нет номеров с таким статусом</p>';
   }
