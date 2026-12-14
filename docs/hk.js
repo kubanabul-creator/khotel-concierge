@@ -14,11 +14,13 @@ const TASKS = [
 const FILTERS = [['all', 'Все'], ['dirty', 'Грязные'], ['cleaning', 'Убираются'], ['cleaned', 'Проверить'], ['ready', 'Готовы'], ['occ', 'Заняты'], ['ooo', 'Не продаются']];
 
 export function initHK({ sb, me, esc, root }) {
-  let rooms = [], state = {}, items = [], filter = 'all', openRoom = null, login = '', chan = null, minibar = {};
+  let rooms = [], state = {}, today = {}, items = [], filter = 'all', openRoom = null, login = '', chan = null, minibar = {};
   const canInspect = () => me.owner || ['all', 'senior', 'duty'].includes(me.role);
   const canFront = () => me.owner || ['all', 'front', 'duty'].includes(me.role);
   const q = s => root.querySelector(s);
   const t = d => new Date(d).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const d = v => v && v >= '2000' ? v.slice(8, 10) + '.' + v.slice(5, 7) : '—';
+  const short = n => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 ? w[0] + ' ' + w[1][0] + '.' : w[0]; };
   const floor = n => /^\d{3}$/.test(n) ? n[0] : '—';
 
   root.innerHTML = `
@@ -30,12 +32,14 @@ export function initHK({ sb, me, esc, root }) {
     <div class="hk-sheet hide" id="hkSheet"><div class="hk-card" role="dialog" aria-modal="true"></div></div>`;
 
   async function load() {
-    const [{ data: r }, { data: s }, { data: mi }, sess] = await Promise.all([
+    const [{ data: r }, { data: s }, { data: mi }, sess, { data: td }] = await Promise.all([
       sb.from('rooms').select('number,type,active').eq('active', true).neq('number', 'TEST').order('number'),
       sb.from('room_state').select('*'),
       sb.from('minibar_items').select('*').eq('active', true).order('sort'),
       sb.auth.getSession(),
+      sb.from('room_today').select('*'),
     ]);
+    today = {}; (td || []).forEach(x => today[x.room] = x);
     rooms = r || []; items = mi || []; state = {};
     (s || []).forEach(x => state[x.room] = x);
     const email = sess.data.session?.user?.email || '';
@@ -46,6 +50,8 @@ export function initHK({ sb, me, esc, root }) {
     if (openRoom) drawRoom(openRoom);
     if (!chan) chan = sb.channel('hk').on('postgres_changes', { event: '*', schema: 'public', table: 'room_state' }, p => {
       if (p.new && p.new.room) { state[p.new.room] = p.new; render(); if (openRoom === p.new.room) drawRoom(openRoom); }
+    }).on('postgres_changes', { event: '*', schema: 'public', table: 'room_today' }, p => {
+      if (p.new && p.new.room) { today[p.new.room] = p.new; render(); if (openRoom === p.new.room) drawRoom(openRoom); }
     }).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'room_events' }, p => {
       if (openRoom && p.new.room === openRoom) drawRoom(openRoom);
     }).subscribe();
@@ -63,8 +69,9 @@ export function initHK({ sb, me, esc, root }) {
     for (const rm of rooms) { const s = state[rm.number]; if (!s || !match(s)) continue; (floors[floor(rm.number)] ||= []).push(rm); }
     const keys = Object.keys(floors).sort();
     q('#hkBoard').innerHTML = keys.length ? keys.map(f => `<section><h3>${f === '—' ? 'Другие' : f + ' этаж'}</h3><div class="hk-grid">${floors[f].map(rm => {
-      const s = state[rm.number], [l, c] = label(s);
-      return `<button class="hk-tile ${c}" data-room="${esc(rm.number)}"><span class="n">${esc(rm.number)}</span><span class="ty">${TYPES[rm.type] || ''}</span><span class="st">${l}</span><span class="ic">${s.deep ? '🧽' : ''}${s.wish ? '💬' : ''}</span></button>`;
+      const s = state[rm.number], [l, c] = label(s), td = today[rm.number] || {};
+      const tags = (td.status === 'Выезд' ? '<span class="td out">🧳 выезд сегодня</span>' : '') + (td.arr_guest ? `<span class="td in">➡️ ${esc(short(td.arr_guest))}${td.arr_pax ? ' · ' + td.arr_pax : ''}</span>` : '');
+      return `<button class="hk-tile ${c}" data-room="${esc(rm.number)}"><span class="n">${esc(rm.number)}</span><span class="ty">${TYPES[rm.type] || ''}</span><span class="st">${l}</span>${tags}<span class="ic">${s.deep ? '🧽' : ''}${s.wish ? '💬' : ''}${td.breakfast && td.guest ? '☕' : ''}</span></button>`;
     }).join('')}</div></section>`).join('') : '<p class="orig">Нет номеров с таким статусом</p>';
   }
 
@@ -107,6 +114,17 @@ export function initHK({ sb, me, esc, root }) {
     (data || []).forEach((d, i) => { if (d.signedUrl) { imgs[i].src = d.signedUrl; imgs[i].onclick = () => window.open(d.signedUrl, '_blank'); } });
   }
 
+  // Данные сводки ресепшна (таблица room_today, обновляется сама)
+  function guestBlock(room) {
+    const td = today[room]; if (!td) return '';
+    const rows = [];
+    if (td.guest) rows.push(`<div class="hk-kv"><span>Гость</span><b>${esc(td.guest)}${td.pax ? ` · ${td.pax} чел.` : ''}</b></div>`, `<div class="hk-kv"><span>Даты</span><b>${d(td.check_in)} → ${d(td.check_out)}</b></div>`, `<div class="hk-kv"><span>Завтрак</span><b>${td.breakfast ? '☕ да' : 'нет'}</b></div>`);
+    if (td.note) rows.push(`<div class="hk-kv"><span>Заметка</span><b>${esc(td.note)}</b></div>`);
+    if (td.arr_guest) rows.push(`<div class="hk-kv"><span>Заезд следом</span><b>${esc(td.arr_guest)}${td.arr_pax ? ` · ${td.arr_pax} чел.` : ''} · ${d(td.arr_in)} → ${d(td.arr_out)}</b></div>`);
+    if (!rows.length) rows.push('<p class="orig">Гостя нет</p>');
+    return `<div class="hk-grp"><h4>Сводка ресепшна · ${esc(td.status || '')}</h4>${rows.join('')}${td.loaded_at ? `<p class="orig">Обновлено ${t(td.loaded_at)}</p>` : ''}</div>`;
+  }
+
   async function drawRoom(room) {
     openRoom = room;
     const rm = rooms.find(r => r.number === room) || { number: room, type: 'std' }, s = state[room]; if (!s) return;
@@ -126,6 +144,7 @@ export function initHK({ sb, me, esc, root }) {
       ${me.owner ? `<div class="seg hk-type">${Object.entries(TYPES).map(([k, v]) => `<button data-type="${k}" class="${rm.type === k ? 'on' : ''}">${v}</button>`).join('')}</div>` : `<p class="orig">${TYPES[rm.type] || ''}${s.by_name ? ` · обновил(а) ${esc(s.by_name)}, ${t(s.updated_at)}` : ''}</p>`}
       <div class="hk-acts">${acts.map(([a, txt]) => `<button class="btn ${a === 'ok' || a === 'clean_done' || a === 'clean_start' ? '' : 'ghost'}" data-a="${a}" ${a ? '' : 'disabled'}>${txt}</button>`).join('')}</div>
 
+      ${guestBlock(room)}
       <div class="hk-grp"><h4>Пожелание гостя</h4>
         <div class="hk-row"><input id="hkWish" placeholder="Например: уборка после 12:00, аллергия на перо" value="${esc(s.wish || '')}"><button class="btn ghost" data-a="wish">Сохранить</button></div></div>
 
