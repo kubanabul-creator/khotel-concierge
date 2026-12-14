@@ -191,6 +191,13 @@ table.log tbody tr:nth-child(odd) td{background:#EEF0F5}
 table.log tbody tr:nth-child(even) td{background:#fff}
 table.log tbody td:first-child{border-radius:10px 0 0 10px}table.log tbody td:last-child{border-radius:0 10px 10px 0}
 table.log .orig{font-size:14px}
+.rate-b{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:3px 9px;border-radius:999px;font-size:12.5px;font-weight:700}
+.rate-b.up{background:#e3f6ec;color:var(--green)}.rate-b.down{background:#fdeaea;color:var(--red)}
+.fbw{margin-bottom:14px}.fbw h3{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:10px}.fbw h3 small{color:var(--muted);font-weight:500}
+.fbl{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.fb{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:var(--shadow)}
+.fb .st{color:#f5a623;font-size:16px;letter-spacing:1px}.fb .st i{color:#d6dae6;font-style:normal}
+.fb .mt{font-size:13px;color:var(--muted);margin-top:2px}.fb p{margin:6px 0 0;font-size:14.5px;line-height:1.45}
 .rt{white-space:nowrap;font-weight:600}.rt.slow{color:var(--red)}.rt.wait{color:var(--muted);font-weight:500}
 .scroll{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:8px;box-shadow:var(--shadow)}
 table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
@@ -373,6 +380,7 @@ th,td{padding:8px 6px}table{font-size:13px}table.log{font-size:15px}
       <label class="sw"><input type="checkbox" id="lgDemo"><i></i>Демо-неделя</label>
       <span id="lgInfo"></span>
     </div>
+    <div class="fbw hide" id="fbWrap"><h3>Отзывы гостей <small id="fbInfo"></small></h3><div class="fbl" id="fbList"></div></div>
     <div class="scroll"><table class="log"><thead><tr><th>Время</th><th>Номер</th><th>Язык</th><th>Гость</th><th>Решение</th><th>Ответ консьержа</th><th>Ответ персонала</th></tr></thead><tbody id="logBody"></tbody></table></div>
   </div>
 
@@ -477,7 +485,7 @@ function render() {
       <div class="guest"><b>Гость:</b> «${esc(t.guest_text)}»${t.guest_text_ru && t.lang !== 'ru' ? '<br><b>Перевод:</b> «' + esc(t.guest_text_ru) + '»' : ''}</div>
       ${t.reason ? `<div class="reason">Почему передано: ${esc(t.reason)}</div>` : ''}
       ${(msgs[t.id] || []).map(m => `<div class="sentmsg"><i>${esc(m.staff_name)} ответил(а), ${ago(m.created_at)}</i>${esc(m.text_ru)}${m.text_guest && m.text_guest !== m.text_ru ? '<i>Гость видит: ' + esc(m.text_guest) + '</i>' : ''}</div>`).join('')}
-      <div><span class="pill dot ${t.status}">${t.status === 'new' ? 'Новая' : t.status === 'accepted' ? 'В работе · ' + esc(t.accepted_by) : t.status === 'done' ? 'Сделано · ' + esc(t.accepted_by) : t.status}</span></div>
+      <div><span class="pill dot ${t.status}">${t.status === 'new' ? 'Новая' : t.status === 'accepted' ? 'В работе · ' + esc(t.accepted_by) : t.status === 'done' ? 'Сделано · ' + esc(t.accepted_by) : t.status}</span>${t.guest_rating === 1 ? '<span class="rate-b up" title="Оценка гостя">👍 гость доволен</span>' : t.guest_rating === -1 ? '<span class="rate-b down" title="Оценка гостя">👎 гость недоволен</span>' : ''}</div>
       <div class="btns">
         ${t.status === 'new' ? `<button class="btn" data-a="accept">Принять</button>` : ''}
         ${t.status === 'new' || t.status === 'accepted' ? `<button class="btn okb" data-a="done">Сделано</button>` : ''}
@@ -723,6 +731,7 @@ async function loadLog() {
   const room = $('#lgRoom').value.trim(); if (room) q = q.eq('room', room);
   const { data } = await q;
   $('#lgInfo').textContent = ($('#lgDemo').checked ? 'Демо-неделя (смоделированные данные). ' : '') + (logRange || $('#lgRoom').value.trim() ? `Найдено сообщений: ${(data || []).length}${(data || []).length >= 500 ? ' (показаны первые 500, сузьте время)' : ''}` : 'Показаны последние 100 сообщений');
+  loadFeedback(room);
   const ids = [...new Set((data || []).map(r => r.ticket_id).filter(Boolean))];
   const tk = {};
   if (ids.length) { const { data: ts } = await sb.from('tickets').select('id,status,accepted_by,created_at,accepted_at,done_at').in('id', ids); (ts || []).forEach(t => tk[t.id] = t); }
@@ -741,6 +750,18 @@ async function loadLog() {
   };
   let lastDay = ''; const dayRow = r => { const k = new Date(r.created_at).toDateString(); if (k === lastDay) return ''; lastDay = k; return `<tr class="day"><td colspan="7">${dayTitle(r.created_at)}</td></tr>`; };
   $('#logBody').innerHTML = (data || []).length ? (data || []).map(r => dayRow(r) + `<tr><td style="white-space:nowrap">${dt(r.created_at)}${Date.now() - new Date(r.created_at) < 3600e3 ? '<br><span class="orig">' + ago(r.created_at) + '</span>' : ''}</td><td>${esc(r.room)}</td><td>${esc(r.lang)}</td><td>${esc(r.guest_text)}${r.ai_json?.guest_text_ru && r.lang !== 'ru' ? '<br><span class="orig">' + esc(r.ai_json.guest_text_ru) + '</span>' : ''}</td><td>${esc(r.verdict)}${r.ai_json?.actions ? '<br><span class="orig">' + esc(r.ai_json.actions.map(a => a.i).join(', ')) + '</span>' : ''}${r.error ? '<br><span class="err">' + esc(r.error) + '</span>' : ''}</td><td>${esc(r.reply)}</td><td>${r.ticket_id ? staffCell(r.ticket_id) : '<span class="orig">—</span>'}</td></tr>`).join('') : '<tr><td colspan="7" class="orig" style="text-align:center;padding:28px">За это время сообщений нет</td></tr>';
+}
+
+async function loadFeedback(room) {
+  let q = sb.from('guest_feedback').select('room,lang,stars,comment,created_at').eq('demo', $('#lgDemo').checked).order('created_at', { ascending: false });
+  if (logRange) q = q.gte('created_at', logRange.from).lte('created_at', logRange.to).limit(200); else q = q.limit(30);
+  if (room) q = q.eq('room', room);
+  const { data } = await q; const fb = data || [];
+  $('#fbWrap').classList.toggle('hide', !fb.length);
+  if (!fb.length) return;
+  const avg = fb.reduce((s, f) => s + (f.stars || 0), 0) / fb.length;
+  $('#fbInfo').textContent = `${fb.length} · средняя ${avg.toFixed(1)} ★`;
+  $('#fbList').innerHTML = fb.map(f => `<div class="fb"><div class="st">${'★'.repeat(f.stars || 0)}<i>${'★'.repeat(5 - (f.stars || 0))}</i></div><div class="mt">Номер ${esc(f.room)} · ${esc(LANGS[f.lang] || f.lang || '')} · ${new Date(f.created_at).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>${f.comment ? '<p>' + esc(f.comment) + '</p>' : ''}</div>`).join('');
 }
 
 function listen() {
