@@ -40,6 +40,26 @@ async function sync(secret: string) {
   const mine = rows.filter((x) => known.has(x.room) && x.room !== "TEST");
   for (const x of rows) if (!known.has(x.room)) log.push(`номер ${x.room} не найден в rooms`);
 
+  // В сводке иногда пишут только число («15»), и таблица превращает его в 15.01.1900.
+  // Такое число считаем днём месяца листа; если вышло раньше заезда — днём следующего месяца.
+  const fixDate = (v: string | null, sheet: string, after: string | null) => {
+    if (!v || Number(v.slice(0, 4)) >= 2000) return v;
+    // 1900-01-15 — это «15»: берём день из даты-заглушки, только если она в январе 1900
+    if (!v.startsWith("1900-01-")) return null;
+    const serial = Number(v.slice(8, 10));
+    const [y, m] = sheet.split("-").map(Number);
+    let d = new Date(Date.UTC(y, m - 1, serial));
+    if (after && d.toISOString().slice(0, 10) < after) d = new Date(Date.UTC(y, m, serial));
+    return d.toISOString().slice(0, 10);
+  };
+  for (const x of mine) {
+    x.check_in = fixDate(x.check_in, x.date, null);
+    x.check_out = fixDate(x.check_out, x.date, x.check_in);
+    x.arr_in = fixDate(x.arr_in, x.date, null);
+    x.arr_out = fixDate(x.arr_out, x.date, x.arr_in);
+    // «Касса» ставит «Выезд», если дата выезда не позже дня листа; после исправления даты пересчитываем
+    if (x.status === "Выезд" && x.check_out && x.check_out > x.date && !/[сc]\s*\/\s*[оo]/i.test(x.note || "")) x.status = "Занят";
+  }
   const { error } = await db.from("room_today").upsert(mine.map((x) => ({ ...x, synced_at: new Date().toISOString() })), { onConflict: "room" });
   if (error) throw new Error("room_today: " + error.message);
 
