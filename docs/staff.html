@@ -979,7 +979,8 @@ async function start() {
   $('#meRole').textContent = me.owner ? 'Владелец' : (me.role === 'all' ? 'Все службы' : ROLES[me.role] || '');
   $('#usersTab').classList.toggle('hide', !me.owner);
   $('#anTab').classList.toggle('hide', !me.owner);
-  if (me.role && me.role !== 'all' && ROLES[me.role]) { role = me.role; $('#roleSel').value = role; }
+  // Ресепшн и дежурный менеджер координируют всех — видят все службы; остальные по умолчанию только свою
+  if (me.role && !['all', 'front', 'duty'].includes(me.role) && ROLES[me.role]) { role = me.role; $('#roleSel').value = role; }
   $('#loginBox').classList.add('hide'); $('#authWrap').classList.add('hide'); $('#app').classList.remove('hide');
   pushState();
   await loadTickets(); tickets.forEach(t => seen.add(t.id));
