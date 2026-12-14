@@ -216,16 +216,16 @@ table.log tr.day td{background:transparent!important;padding:18px 12px 6px;font-
 .qcard .say small{display:block;font-size:12.5px;font-weight:600;color:#6a7290;margin-top:2px}
 .qcard .mic{display:inline-grid;vertical-align:-4px;margin-right:6px;color:#3360f2}
 .qcard svg.l{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.qcard .ic{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 22px}
-.qcard .ic>div{text-align:center;font-size:13px;font-weight:800;line-height:1.25}
-.qcard .ic small{display:block;font-size:10.5px;font-weight:600;color:#6a7290}
+.qcard .qic{width:auto;height:auto;border-radius:0;color:inherit;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 22px}
+.qcard .qic>div{text-align:center;font-size:13px;font-weight:800;line-height:1.25}
+.qcard .qic small{display:block;font-size:10.5px;font-weight:600;color:#6a7290}
 .qcard .g{display:grid;place-items:center;width:42px;height:42px;margin:0 auto 5px;border-radius:13px;color:#fff}
 .qcard .g svg.l{width:22px;height:22px}
 .qcard .g.t{background:linear-gradient(150deg,#5b8cff,#3360f2)}.qcard .g.c{background:linear-gradient(150deg,#3ddc97,#17a463)}.qcard .g.q{background:linear-gradient(150deg,#ffb347,#f08a1c)}
 .qcard .foot{margin-top:auto;padding:8px 22px 10px;display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:#6a7290;font-weight:600;border-top:1px solid #e5e8f1}
 .qcard .rm{font-size:12px;color:#151b34;font-weight:800;text-align:right}.qcard .rm big{font-size:18px;margin-left:4px}
 .qcard.door .qh{font-size:27px}.qcard.door .tr{font-size:12.5px;line-height:1.35}.qcard.door .band{padding-bottom:12px}
-.qcard.door .qbox{width:132px;height:132px;margin-top:10px}.qcard.door .say{margin-top:6px}.qcard.door .ic{padding:8px 22px}
+.qcard.door .qbox{width:132px;height:132px;margin-top:10px}.qcard.door .say{margin-top:6px}.qcard.door .qic{padding:8px 22px}
 .qlab{font-size:13px;font-weight:700;color:var(--muted);text-align:center;padding:12px 10px 0}
 .qact{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:12px 10px}
 .qact .btn{padding:7px 10px;font-size:13px}
@@ -789,7 +789,7 @@ async function loadRooms() {
   const qrOpts = { width: 520, margin: 0, color: { dark: '#1d2a6b', light: '#ffffff' } };
   const L = d => `<svg class="l" viewBox="0 0 24 24">${d}</svg>`;
   const MIC = L('<path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/>');
-  const ICONS = `<div class="ic"><div><span class="g t">${L('<path d="M2 4h20"/><path d="M6 4v14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4"/><path d="M6 14h12"/><path d="M6 16.5h12"/>')}</span>Towels<small>Полотенца · 毛巾 · Havlu</small></div><div><span class="g c">${L('<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>')}</span>Cleaning<small>Уборка · 打扫 · Temizlik</small></div><div><span class="g q">${L('<path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/>')}</span>Questions<small>Вопросы · 咨询 · Sorular</small></div></div>`;
+  const ICONS = `<div class="qic"><div><span class="g t">${L('<path d="M2 4h20"/><path d="M6 4v14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4"/><path d="M6 14h12"/><path d="M6 16.5h12"/>')}</span>Towels<small>Полотенца · 毛巾 · Havlu</small></div><div><span class="g c">${L('<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>')}</span>Cleaning<small>Уборка · 打扫 · Temizlik</small></div><div><span class="g q">${L('<path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/>')}</span>Questions<small>Вопросы · 咨询 · Sorular</small></div></div>`;
   const SAY = `<div class="say"><span class="mic">${MIC}</span>Say it in your language<small>Скажите на своём языке · 用您的语言说<br>Kendi dilinizde söyleyin</small></div>`;
   const HEAD = {
     bed: `<div class="qh">Stay in bed.<br>We’ll bring it.</div><div class="tr">Не вставайте — мы принесём<br>不用起床，我们送到 · Yataktan kalkmayın, biz getirelim</div>`,
