@@ -7,7 +7,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { decide, INTENT_NAMES, STAFF, type Action } from "./rules.ts";
 import { admin } from "./admin.ts";
 import { review as aiReview, stats as analyticsStats } from "./analytics.ts";
-import { guestSubscribe, guestUnsubscribe, notifyGuest, notifyTicket, pushKey, subscribe as pushSubscribe, test as pushTest } from "./push.ts";
+import { guestSubscribe, guestUnsubscribe, notifyGuest, notifyRoles, notifyTicket, pushKey, subscribe as pushSubscribe, test as pushTest } from "./push.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const KEY = Deno.env.get("ANTHROPIC_API_KEY");
@@ -392,9 +392,39 @@ async function ticketHook(body: Record<string, unknown>) {
   const { data: sec } = await db.from("settings").select("value").eq("key", "hook_secret").maybeSingle();
   if (!sec || body.secret !== sec.value) return json({ error: "forbidden" }, 403);
   const id = Number(body.id);
-  const { data: t } = await db.from("tickets").select("id,room,status,guest_text").eq("id", id).maybeSingle();
+  const { data: t } = await db.from("tickets").select("id,room,status,guest_text,reason").eq("id", id).maybeSingle();
   if (!t || !["accepted", "done"].includes(t.status)) return json({ ok: false });
+  if (t.reason === "staff") return json({ ok: true, sent: 0 }); // поручение сотрудника, не просьба гостя
   const sent = await notifyGuest(db, t.room, t.status as "accepted" | "done", t.guest_text, `ticket-${t.id}`);
+  return json({ ok: true, sent });
+}
+
+// Вызов из базы (триггеры hk_events_hook и tickets_staff_hook): раздел «Номера» → пуши службам
+async function hkHook(body: Record<string, unknown>) {
+  const { data: sec } = await db.from("settings").select("value").eq("key", "hook_secret").maybeSingle();
+  if (!sec || body.secret !== sec.value) return json({ error: "forbidden" }, 403);
+  const id = Number(body.id);
+  if (body.table === "tickets") {
+    const { data: t } = await db.from("tickets").select("id,room,staff_role,task_ru,urgent,reason").eq("id", id).maybeSingle();
+    if (!t || t.reason !== "staff") return json({ ok: false });
+    return json({ ok: true, sent: await notifyTicket(db, t) });
+  }
+  const { data: e } = await db.from("room_events").select("*").eq("id", id).maybeSingle();
+  if (!e) return json({ ok: false });
+  const who = e.by_name || "сотрудник", r = e.room;
+  let roles: string[] = [], title = "", text = "";
+  if (e.kind === "status" && e.hk === "cleaned") { roles = ["senior", "duty"]; title = `🧹 Номер ${r} убран, проверьте`; text = `Убрал(а): ${who}`; }
+  else if (e.kind === "inspect" && e.ok === false) { roles = ["maid"]; title = `↩️ Номер ${r}: вернули на уборку`; text = e.text || `Вернул(а): ${who}`; }
+  else if (e.kind === "inspect" && e.ok) { roles = ["front"]; title = `✅ Номер ${r} готов к заселению`; text = `Проверил(а): ${who}`; }
+  else if (e.kind === "checkout") { roles = ["maid"]; title = `🚪 Номер ${r}: гость выехал`; text = "Нужна уборка"; }
+  else if (e.kind === "status" && e.hk === "ooo") { roles = ["front", "eng", "duty"]; title = `⛔ Номер ${r} снят с продажи`; text = e.text || who; }
+  else if (e.kind === "note") {
+    const t = String(e.text || "");
+    roles = t.startsWith("🔧") ? ["eng", "duty"] : t.startsWith("⚠️") ? ["duty", "front"] : t.startsWith("🧳") ? ["front"] : ["duty"];
+    title = `Номер ${r} · ${t.split(":")[0]}`; text = (t.includes(":") ? t.slice(t.indexOf(":") + 1).trim() : "") + (e.photo ? " 📷" : "") + ` (${who})`;
+  }
+  if (!roles.length) return json({ ok: true, sent: 0 });
+  const sent = await notifyRoles(db, roles, { title, body: text.slice(0, 180), tag: `hk-${r}-${e.kind}` }, e.by_login || "");
   return json({ ok: true, sent });
 }
 
@@ -405,6 +435,9 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return json({ error: "bad json" }, 400); }
   if (body.action === "ticket_hook") {
     try { return await ticketHook(body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
+  }
+  if (body.action === "hk_hook") {
+    try { return await hkHook(body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
   }
   if (body.action === "staff_reply") {
     try { return await staffReply(req, body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }

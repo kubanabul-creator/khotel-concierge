@@ -76,6 +76,25 @@ export async function notifyTicket(db: SupabaseClient, t: { id: number; room: st
   }
 }
 
+// Уведомление службам по разделу «Номера»: roles — службы, кому слать; «Все службы» получают всегда.
+// except — логин автора события, ему самому не шлём.
+export async function notifyRoles(db: SupabaseClient, roles: string[], msg: { title: string; body: string; tag: string }, except = "") {
+  try {
+    await init(db);
+    const { data: staff } = await db.from("staff").select("login,role").eq("active", true);
+    const logins = (staff || []).filter((s) => (s.role === "all" || roles.includes(s.role)) && s.login !== except).map((s) => s.login);
+    if (!logins.length) return 0;
+    const { data: subs } = await db.from("push_subscriptions").select("endpoint,sub").in("login", logins);
+    if (!subs?.length) return 0;
+    const payload = JSON.stringify({ ...msg, url: "./staff.html" });
+    const res = await Promise.allSettled(subs.map((s) => sendOne(db, s, payload, false)));
+    return res.filter((r) => r.status === "fulfilled" && r.value).length;
+  } catch (e) {
+    console.error("notifyRoles", e);
+    return 0;
+  }
+}
+
 // Подписка телефона сотрудника и пробное уведомление
 export async function subscribe(db: SupabaseClient, login: string, sub: unknown, ua: string) {
   // deno-lint-ignore no-explicit-any
