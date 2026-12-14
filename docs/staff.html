@@ -201,19 +201,32 @@ table.log tr.day td{background:transparent!important;padding:18px 12px 6px;font-
 .login a:hover{text-decoration:underline}
 
 /* QR, справка, таблицы */
-.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
+.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
 /* QR-карточки: те же стили идут в печать по одной */
 .qr{background:var(--panel);border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column}
-.qcard{background:linear-gradient(160deg,#3360f2 0%,#7b5cf5 100%);color:#fff;padding:20px 20px 22px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
-.qcard .qtop{display:flex;align-items:center;justify-content:space-between;width:100%;font-size:15px;font-weight:700;letter-spacing:.02em;opacity:.95}
-.qcard .qtop i{font-style:normal;background:rgba(255,255,255,.2);border-radius:999px;padding:4px 10px;font-size:13px}
-.qcard .qn{font-size:40px;font-weight:800;line-height:1;letter-spacing:-.02em}
-.qcard .qn small{display:block;font-size:14px;font-weight:600;opacity:.85;letter-spacing:.04em;margin-bottom:4px;text-transform:uppercase}
-.qcard .qimg{background:#fff;border-radius:18px;padding:12px;box-shadow:0 6px 18px rgba(20,20,60,.25)}
-.qcard .qimg img{width:190px;height:190px;display:block}
-.qcard .qcta{font-size:18px;font-weight:800;display:flex;align-items:center;gap:8px}
-.qcard .qlang{font-size:15px;line-height:1.5;opacity:.95}
-.qcard .qlang b{font-weight:700}
+.qcard{width:397px;height:560px;box-sizing:border-box;background:#fff;color:#151b34;display:flex;flex-direction:column;overflow:hidden;border-radius:18px;font-family:'Plus Jakarta Sans',-apple-system,Helvetica,Arial,"PingFang SC",sans-serif;zoom:.72;margin:12px auto 0;box-shadow:0 0 0 1px #e5e8f1;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.qcard .band{background:linear-gradient(160deg,#3360f2,#7b5cf5);color:#fff;padding:14px 22px}
+.qcard .top{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:15px}
+.qcard .top i{font-style:normal;font-weight:700;font-size:12.5px;background:rgba(255,255,255,.2);padding:4px 10px;border-radius:99px}
+.qcard .qh{margin:8px 0 0;font-size:29px;line-height:1.08;font-weight:800;letter-spacing:-.02em}
+.qcard .tr{margin-top:6px;font-size:13.5px;font-weight:600;line-height:1.4;opacity:.93}
+.qcard .qbox{margin:14px auto 0;width:150px;height:150px;border:3px solid #3360f2;border-radius:16px;padding:8px;box-sizing:content-box}
+.qcard .qbox img{width:100%;height:100%;display:block}
+.qcard .say{text-align:center;margin-top:10px;padding:0 22px;font-size:16px;font-weight:800}
+.qcard .say small{display:block;font-size:12.5px;font-weight:600;color:#6a7290;margin-top:2px}
+.qcard .mic{display:inline-grid;vertical-align:-4px;margin-right:6px;color:#3360f2}
+.qcard svg.l{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.qcard .ic{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 22px}
+.qcard .ic>div{text-align:center;font-size:13px;font-weight:800;line-height:1.25}
+.qcard .ic small{display:block;font-size:10.5px;font-weight:600;color:#6a7290}
+.qcard .g{display:grid;place-items:center;width:42px;height:42px;margin:0 auto 5px;border-radius:13px;color:#fff}
+.qcard .g svg.l{width:22px;height:22px}
+.qcard .g.t{background:linear-gradient(150deg,#5b8cff,#3360f2)}.qcard .g.c{background:linear-gradient(150deg,#3ddc97,#17a463)}.qcard .g.q{background:linear-gradient(150deg,#ffb347,#f08a1c)}
+.qcard .foot{margin-top:auto;padding:8px 22px 10px;display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:#6a7290;font-weight:600;border-top:1px solid #e5e8f1}
+.qcard .rm{font-size:12px;color:#151b34;font-weight:800;text-align:right}.qcard .rm big{font-size:18px;margin-left:4px}
+.qcard.door .qh{font-size:27px}.qcard.door .tr{font-size:12.5px;line-height:1.35}.qcard.door .band{padding-bottom:12px}
+.qcard.door .qbox{width:132px;height:132px;margin-top:10px}.qcard.door .say{margin-top:6px}.qcard.door .ic{padding:8px 22px}
+.qlab{font-size:13px;font-weight:700;color:var(--muted);text-align:center;padding:12px 10px 0}
 .qact{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:12px 10px}
 .qact .btn{padding:7px 10px;font-size:13px}
 .qr a.btn{text-decoration:none}
@@ -301,7 +314,7 @@ label.chk input{width:18px;height:18px;accent-color:var(--blue)}
 .adduser .btn{grid-column:1/-1}
 th,td{padding:8px 6px}table{font-size:13px}table.log{font-size:15px}
 }
-@media print{.side,.f,.noprint,.head,.qact{display:none!important}.kx{display:block}.qr{break-inside:avoid;box-shadow:none;border:0}.qcard{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+@media print{.side,.f,.noprint,.head,.qact{display:none!important}.kx{display:block}.qr{break-inside:avoid;box-shadow:none;border:0}.rooms{grid-template-columns:1fr 1fr}.qlab{display:none}.qcard{zoom:.85;box-shadow:none}}
 </style>
 </head>
 <body>
@@ -757,9 +770,9 @@ function printCard(key) {
     html,body{margin:0;font-family:Helvetica,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     body{display:flex;align-items:center;justify-content:center;min-height:100vh;background:#fff}
     ${css}
-    .qcard{width:105mm;height:148mm;box-sizing:border-box;justify-content:center;gap:14px;padding:10mm 8mm}
-    .qcard .qimg img{width:62mm;height:62mm}
-    .qcard .qn{font-size:52px}.qcard .qcta{font-size:22px}.qcard .qlang{font-size:16px}
+    @font-face{font-family:'Plus Jakarta Sans';font-weight:400 800;src:url(${new URL('fonts/jakarta-latin.woff2', location.href)}) format('woff2')}
+    @font-face{font-family:'Plus Jakarta Sans';font-weight:400 800;src:url(${new URL('fonts/jakarta-latin-ext.woff2', location.href)}) format('woff2');unicode-range:U+0100-024F}
+    .qcard{zoom:1;margin:0;width:105mm;height:148mm;border-radius:0;box-shadow:none}
   </style></head><body>${c.html}</body></html>`);
   w.document.close();
   let printed = false;
@@ -773,22 +786,32 @@ async function loadRooms() {
   const base = new URL('./', location.href).href;
   const out = [];
   qrCards = {};
-  const qrOpts = { width: 520, margin: 1, color: { dark: '#1d2a6b', light: '#ffffff' } };
-  const card = (key, label, num, cta, lang) => `<div class="qcard"><div class="qtop"><span>K Hotel</span><i>AI concierge</i></div><div class="qn"><small>${label}</small>${num}</div><div class="qimg"><img src="${qrCards[key].img}" alt="QR"></div><div class="qcta">🎤 ${cta}</div><div class="qlang">${lang}</div></div>`;
-  const LANGS = '<b>Concierge</b> · 礼宾服务 · Konsiyerj · Консьерж';
+  const qrOpts = { width: 520, margin: 0, color: { dark: '#1d2a6b', light: '#ffffff' } };
+  const L = d => `<svg class="l" viewBox="0 0 24 24">${d}</svg>`;
+  const MIC = L('<path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/>');
+  const ICONS = `<div class="ic"><div><span class="g t">${L('<path d="M2 4h20"/><path d="M6 4v14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4"/><path d="M6 14h12"/><path d="M6 16.5h12"/>')}</span>Towels<small>Полотенца · 毛巾 · Havlu</small></div><div><span class="g c">${L('<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>')}</span>Cleaning<small>Уборка · 打扫 · Temizlik</small></div><div><span class="g q">${L('<path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/>')}</span>Questions<small>Вопросы · 咨询 · Sorular</small></div></div>`;
+  const SAY = `<div class="say"><span class="mic">${MIC}</span>Say it in your language<small>Скажите на своём языке · 用您的语言说<br>Kendi dilinizde söyleyin</small></div>`;
+  const HEAD = {
+    bed: `<div class="qh">Stay in bed.<br>We’ll bring it.</div><div class="tr">Не вставайте — мы принесём<br>不用起床，我们送到 · Yataktan kalkmayın, biz getirelim</div>`,
+    door: `<div class="qh">Out of toiletries?<br>We’ll bring them.</div><div class="tr">Закончились ванные принадлежности? Мы вам принесём<br>洗漱用品用完了？我们给您送来<br>Banyo malzemeleriniz mi bitti? Size getirelim</div>` };
+  const card = (key, kind, roomHtml) => `<div class="qcard${kind === 'door' ? ' door' : ''}"><div class="band"><div class="top"><span>K Hotel</span><i>24/7 · no app</i></div>${HEAD[kind]}</div><div class="qbox"><img src="${qrCards[key].img}" alt="QR"></div>${SAY}${ICONS}<div class="foot"><div>K Hotel · AI concierge</div><div class="rm">${roomHtml}</div></div></div>`;
+  const block = (key, label, file, link) => `<div class="qr"><div class="qlab">${label}</div>${qrCards[key].html}<div class="qact"><button class="btn" data-print="${esc(key)}">🖨 Распечатать</button><a class="btn ghost" href="${qrCards[key].img}" download="${file}">QR-код</a><a class="btn ghost" href="${link}" target="_blank">Открыть</a></div></div>`;
   const { data: pt } = await sb.from('settings').select('value').eq('key', 'public_token').maybeSingle();
   if (pt) {
     const link = `${base}?h=${pt.value}`;
     qrCards.all = { img: await QRCode.toDataURL(link, qrOpts), name: 'Общий QR' };
-    qrCards.all.html = card('all', 'Любой номер', '★', 'Scan · speak · done', LANGS + '<br>Отсканируйте и введите номер комнаты');
-    out.push(`<div class="qr">${qrCards.all.html}<div class="qact"><button class="btn" data-print="all">🖨 Распечатать</button><a class="btn ghost" href="${qrCards.all.img}" download="khotel-qr-obshiy.png">Скачать</a><a class="btn ghost" href="${link}" target="_blank">Открыть</a></div></div>`);
+    qrCards.all.html = card('all', 'bed', 'Room no. · Номер: ____');
+    out.push(block('all', 'Общий QR · гость вводит номер сам', 'khotel-qr-obshiy.png', link));
   }
   for (const r of data || []) {
     const link = `${base}?r=${encodeURIComponent(r.number)}&t=${r.token}`;
-    const key = 'r' + r.number;
-    qrCards[key] = { img: await QRCode.toDataURL(link, qrOpts), name: 'Номер ' + r.number };
-    qrCards[key].html = card(key, 'Room · Номер', esc(r.number), 'Scan · speak · done', LANGS + '<br>Scan to chat with the hotel in your language');
-    out.push(`<div class="qr">${qrCards[key].html}<div class="qact"><button class="btn" data-print="${esc(key)}">🖨 Распечатать</button><a class="btn ghost" href="${qrCards[key].img}" download="khotel-qr-${esc(r.number)}.png">Скачать</a><a class="btn ghost" href="${link}" target="_blank">Открыть</a></div></div>`);
+    const img = await QRCode.toDataURL(link, qrOpts);
+    for (const [kind, label] of [['bed', 'у кровати'], ['door', 'дверь уборной']]) {
+      const key = kind + r.number;
+      qrCards[key] = { img, name: 'Номер ' + r.number + ' · ' + label };
+      qrCards[key].html = card(key, kind, 'ROOM<big>' + esc(r.number) + '</big>');
+      out.push(block(key, 'Номер ' + esc(r.number) + ' · ' + label, 'khotel-qr-' + r.number + '.png', link));
+    }
   }
   $('#rooms').innerHTML = out.join('') || '<div class="empty">Номеров нет. Добавьте строку в таблицу rooms в Supabase.</div>';
 }
