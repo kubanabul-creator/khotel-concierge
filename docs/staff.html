@@ -99,6 +99,31 @@ select{cursor:pointer;font-weight:600}
 .review ul{margin:0;padding-left:20px}.review li{margin:4px 0}
 @media(max-width:900px){.an-grid{grid-template-columns:1fr}}
 
+/* iOS-стиль: сегменты, «пилюли» даты и времени, переключатель */
+.ios-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:12px 14px;box-shadow:var(--shadow);margin-bottom:14px;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Helvetica,Arial,sans-serif}
+.seg{display:inline-flex;background:#eeeef0;border-radius:10px;padding:2px;gap:0}
+.seg button{border:0;background:transparent;font:inherit;font-size:14px;font-weight:600;color:#1c1c1e;padding:7px 14px;border-radius:8px;cursor:pointer;position:relative;white-space:nowrap}
+.seg button+button::before{content:"";position:absolute;left:0;top:25%;height:50%;width:1px;background:#c7c7cc}
+.seg button.on{background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.12),0 1px 1px rgba(0,0,0,.04)}
+.seg button.on::before,.seg button.on+button::before{opacity:0}
+.ios-pick{display:flex;gap:8px;flex-wrap:wrap}
+.pill{position:relative;display:inline-flex;align-items:center;gap:6px;background:#eeeef0;border-radius:9px;padding:7px 12px;font-size:15px;font-weight:600;color:#007aff;cursor:pointer;font-variant-numeric:tabular-nums}
+.pill svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2}
+.pill .pl{color:#8e8e93;font-weight:500}
+.pill input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;border:0;padding:0}
+.search{display:inline-flex;align-items:center;gap:6px;background:#eeeef0;border-radius:10px;padding:0 10px;color:#8e8e93}
+.search svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2}
+.search input{background:transparent;border:0;padding:8px 0;width:90px;font-size:15px;color:#1c1c1e}
+.search input:focus{outline:0}
+.sw{display:inline-flex;align-items:center;gap:8px;font-size:15px;color:#1c1c1e;cursor:pointer;user-select:none}
+.sw input{display:none}
+.sw i{width:44px;height:26px;border-radius:13px;background:#e9e9eb;position:relative;transition:background .2s;flex:none}
+.sw i::after{content:"";position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .2s}
+.sw input:checked+i{background:#34c759}
+.sw input:checked+i::after{transform:translateX(18px)}
+#lgInfo{font-size:13px;color:#8e8e93;margin-left:auto}
+table.log tr.day td{background:transparent!important;padding:18px 12px 6px;font-size:13px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:#8e8e93;font-family:-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif}
+
 /* Фильтры-переключатели */
 .f{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .seg{display:inline-flex;gap:4px;padding:4px;border-radius:12px;background:var(--soft);border:1px solid var(--line)}
@@ -335,24 +360,27 @@ th,td{padding:8px 6px}table{font-size:13px}table.log{font-size:15px}
   </div>
 
   <div class="wrap hide" id="tab-log">
-    <div class="f logf">
-      <label>Дата <input type="date" id="lgDate"></label>
-      <label>с <input type="time" id="lgFrom" value="00:00"></label>
-      <label>до <input type="time" id="lgTo" value="23:59"></label>
-      <label>Номер <input id="lgRoom" placeholder="все" style="width:90px"></label>
-      <button class="btn" id="lgShow">Показать</button>
-      <button class="btn ghost" id="lgLast">Последние 100</button>
+    <div class="ios-bar">
+      <div class="seg" id="lgSeg" role="tablist">
+        <button data-r="last" class="on">Последние</button><button data-r="today">Сегодня</button><button data-r="yest">Вчера</button><button data-r="week">7 дней</button><button data-r="day">Дата…</button>
+      </div>
+      <div class="ios-pick hide" id="lgPick">
+        <label class="pill"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span id="lgDateTxt"></span><input type="date" id="lgDate"></label>
+        <label class="pill"><span class="pl">с</span><span id="lgFromTxt">00:00</span><input type="time" id="lgFrom" value="00:00"></label>
+        <label class="pill"><span class="pl">до</span><span id="lgToTxt">23:59</span><input type="time" id="lgTo" value="23:59"></label>
+      </div>
+      <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="lgRoom" placeholder="Номер" inputmode="numeric" autocomplete="off"></label>
+      <label class="sw"><input type="checkbox" id="lgDemo"><i></i>Демо-неделя</label>
       <span id="lgInfo"></span>
     </div>
     <div class="scroll"><table class="log"><thead><tr><th>Время</th><th>Номер</th><th>Язык</th><th>Гость</th><th>Решение</th><th>Ответ консьержа</th><th>Ответ персонала</th></tr></thead><tbody id="logBody"></tbody></table></div>
   </div>
 
   <div class="wrap hide" id="tab-analytics">
-    <div class="f logf">
-      <label>Период <select id="anDays"><option value="1">Сегодня (24 ч)</option><option value="7" selected>7 дней</option><option value="30">30 дней</option><option value="90">90 дней</option></select></label>
-      <label class="chk"><input type="checkbox" id="anTest"> с тестовым номером</label>
-      <button class="btn ghost" id="anRefresh">Обновить</button>
-      <button class="btn" id="anAi">✨ Разбор ИИ: слабые места и что улучшить</button>
+    <div class="ios-bar">
+      <div class="seg" id="anDays"><button data-v="1">Сутки</button><button data-v="7" class="on">7 дней</button><button data-v="30">30 дней</button><button data-v="90">90 дней</button></div>
+      <div class="seg" id="anSrc"><button data-v="real" class="on">Реальные гости</button><button data-v="test">+ тестовый номер</button><button data-v="demo">Демо-неделя</button></div>
+      <button class="btn" id="anAi">✨ Разбор ИИ</button>
       <span id="anInfo" class="orig"></span>
     </div>
     <div class="panel hide" id="anReview" style="margin-bottom:16px"><h2>Разбор ИИ</h2><div class="review" id="anReviewText"></div></div>
@@ -401,10 +429,10 @@ function notify(t) {
 
 async function loadTickets() {
   const since = new Date(Date.now() - 3 * 24 * 3600e3).toISOString();
-  const { data, error } = await sb.from('tickets').select('*').gte('created_at', since).order('id', { ascending: false }).limit(300);
+  const { data, error } = await sb.from('tickets').select('*').gte('created_at', since).eq('demo', false).order('id', { ascending: false }).limit(300);
   if (error) { console.warn(error); return; }
   tickets = data;
-  const { data: gm } = await sb.from('guest_messages').select('*').gte('created_at', since).order('id');
+  const { data: gm } = await sb.from('guest_messages').select('*').gte('created_at', since).eq('demo', false).order('id');
   msgs = {};
   for (const m of gm || []) (msgs[m.ticket_id || 'room-' + m.room] ||= []).push(m);
   render();
@@ -557,7 +585,7 @@ async function loadAnalytics(withAi) {
   $('#anInfo').textContent = withAi ? 'ИИ разбирает данные, это займёт до минуты…' : 'Считаю…';
   $('#anAi').disabled = true;
   try {
-    const { stats: s, review } = await fn({ action: 'analytics', days: +$('#anDays').value, test: $('#anTest').checked, ai: withAi });
+    const { stats: s, review } = await fn({ action: 'analytics', days: +segVal('#anDays'), src: segVal('#anSrc'), ai: withAi });
     const k = (l, v, sub, cls = '') => `<div class="kpi"><span class="l">${l}</span><span class="v ${cls}">${v}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
     const rated = s.rating_up + s.rating_down;
     $('#anKpis').innerHTML =
@@ -580,13 +608,16 @@ async function loadAnalytics(withAi) {
     ];
     $('#anGrid').innerHTML = panels.map(([h, b]) => `<div class="panel"><h2>${h}</h2>${b}</div>`).join('');
     if (review) { $('#anReviewText').innerHTML = mdReview(review); $('#anReview').classList.remove('hide'); }
-    $('#anInfo').textContent = s.tickets < 20 ? `Данных пока мало (${s.tickets} заявок) — выводы предварительные.` : '';
+    $('#anInfo').textContent = segVal('#anSrc') === 'demo' ? 'Демо-неделя: смоделированные данные, настоящих гостей тут нет.' : s.tickets < 20 ? `Данных пока мало (${s.tickets} заявок) — выводы предварительные.` : '';
   } catch (e) { $('#anInfo').textContent = e.message; }
   $('#anAi').disabled = false;
 }
-$('#anRefresh').onclick = () => loadAnalytics(false);
-$('#anDays').onchange = () => { $('#anReview').classList.add('hide'); loadAnalytics(false); };
-$('#anTest').onchange = () => { $('#anReview').classList.add('hide'); loadAnalytics(false); };
+const segVal = sel => $(sel + ' button.on').dataset.v;
+for (const sel of ['#anDays', '#anSrc']) $(sel).onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  $(sel).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  $('#anReview').classList.add('hide'); loadAnalytics(false);
+};
 $('#anAi').onclick = () => loadAnalytics(true);
 
 let qrCards = {};
@@ -649,23 +680,49 @@ $('#saveInfo').onclick = async () => {
   $('#saveMsg').textContent = a.error || b.error ? 'Ошибка: ' + (a.error || b.error).message : 'Сохранено. Консьерж уже отвечает по новой справке.';
 };
 
-let logRange = null; // null — последние 100; иначе { from, to, room }
+let logRange = null; // null — последние 100; иначе { from, to }
 const pad = n => String(n).padStart(2, '0');
-const dt = t => { const d = new Date(t); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-$('#lgDate').value = (() => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; })();
-$('#lgShow').onclick = () => {
-  const day = $('#lgDate').value; if (!day) return;
-  const from = new Date(`${day}T${$('#lgFrom').value || '00:00'}:00`), to = new Date(`${day}T${$('#lgTo').value || '23:59'}:59`);
-  logRange = { from: from.toISOString(), to: to.toISOString(), room: $('#lgRoom').value.trim() };
+const dt = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const MON = ['янв.', 'февр.', 'мар.', 'апр.', 'мая', 'июн.', 'июл.', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.'];
+const DOW = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
+function dayTitle(d) {
+  const t = new Date(); t.setHours(0, 0, 0, 0); const x = new Date(d); x.setHours(0, 0, 0, 0);
+  const diff = Math.round((t - x) / 86400e3);
+  if (diff === 0) return 'Сегодня'; if (diff === 1) return 'Вчера';
+  return `${DOW[x.getDay()]}, ${x.getDate()} ${MON[x.getMonth()]}`;
+}
+function pickTxt() {
+  const d = $('#lgDate').value ? new Date($('#lgDate').value + 'T12:00') : new Date();
+  $('#lgDateTxt').textContent = `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()} г.`;
+  $('#lgFromTxt').textContent = $('#lgFrom').value || '00:00'; $('#lgToTxt').textContent = $('#lgTo').value || '23:59';
+}
+$('#lgDate').value = ymd(new Date()); pickTxt();
+function setRange(r) {
+  document.querySelectorAll('#lgSeg button').forEach(b => b.classList.toggle('on', b.dataset.r === r));
+  $('#lgPick').classList.toggle('hide', r !== 'day');
+  const day0 = n => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - n); return d; };
+  if (r === 'last') logRange = null;
+  else if (r === 'today') logRange = { from: day0(0).toISOString(), to: new Date(Date.now() + 60e3).toISOString() };
+  else if (r === 'yest') logRange = { from: day0(1).toISOString(), to: day0(0).toISOString() };
+  else if (r === 'week') logRange = { from: day0(6).toISOString(), to: new Date(Date.now() + 60e3).toISOString() };
+  else {
+    const day = $('#lgDate').value || ymd(new Date());
+    logRange = { from: new Date(`${day}T${$('#lgFrom').value || '00:00'}:00`).toISOString(), to: new Date(`${day}T${$('#lgTo').value || '23:59'}:59`).toISOString() };
+  }
   loadLog();
-};
-$('#lgLast').onclick = () => { logRange = null; $('#lgRoom').value = ''; loadLog(); };
+}
+$('#lgSeg').onclick = e => { const b = e.target.closest('button'); if (b) setRange(b.dataset.r); };
+for (const id of ['#lgDate', '#lgFrom', '#lgTo']) $(id).onchange = () => { pickTxt(); setRange('day'); };
+let roomT; $('#lgRoom').oninput = () => { clearTimeout(roomT); roomT = setTimeout(loadLog, 350); };
+$('#lgDemo').onchange = () => loadLog();
 async function loadLog() {
-  let q = sb.from('conversation_log').select('*').order('id', { ascending: false });
-  if (logRange) { q = q.gte('created_at', logRange.from).lte('created_at', logRange.to).limit(500); if (logRange.room) q = q.eq('room', logRange.room); }
+  let q = sb.from('conversation_log').select('*').eq('demo', $('#lgDemo').checked).order('id', { ascending: false });
+  if (logRange) q = q.gte('created_at', logRange.from).lte('created_at', logRange.to).limit(500);
   else q = q.limit(100);
+  const room = $('#lgRoom').value.trim(); if (room) q = q.eq('room', room);
   const { data } = await q;
-  $('#lgInfo').textContent = logRange ? `Найдено сообщений: ${(data || []).length}${(data || []).length >= 500 ? ' (показаны первые 500, сузьте время)' : ''}` : 'Показаны последние 100 сообщений';
+  $('#lgInfo').textContent = ($('#lgDemo').checked ? 'Демо-неделя (смоделированные данные). ' : '') + (logRange || $('#lgRoom').value.trim() ? `Найдено сообщений: ${(data || []).length}${(data || []).length >= 500 ? ' (показаны первые 500, сузьте время)' : ''}` : 'Показаны последние 100 сообщений');
   const ids = [...new Set((data || []).map(r => r.ticket_id).filter(Boolean))];
   const tk = {};
   if (ids.length) { const { data: ts } = await sb.from('tickets').select('id,status,accepted_by,created_at,accepted_at,done_at').in('id', ids); (ts || []).forEach(t => tk[t.id] = t); }
@@ -682,11 +739,13 @@ async function loadLog() {
     if (t.done_at) h += `<br><span class="orig">сделано через ${fmt(mins(t.created_at, t.done_at))}</span>`;
     return h;
   };
-  $('#logBody').innerHTML = (data || []).length ? (data || []).map(r => `<tr><td style="white-space:nowrap">${dt(r.created_at)}${Date.now() - new Date(r.created_at) < 3600e3 ? '<br><span class="orig">' + ago(r.created_at) + '</span>' : ''}</td><td>${esc(r.room)}</td><td>${esc(r.lang)}</td><td>${esc(r.guest_text)}${r.ai_json?.guest_text_ru && r.lang !== 'ru' ? '<br><span class="orig">' + esc(r.ai_json.guest_text_ru) + '</span>' : ''}</td><td>${esc(r.verdict)}${r.ai_json?.actions ? '<br><span class="orig">' + esc(r.ai_json.actions.map(a => a.i).join(', ')) + '</span>' : ''}${r.error ? '<br><span class="err">' + esc(r.error) + '</span>' : ''}</td><td>${esc(r.reply)}</td><td>${r.ticket_id ? staffCell(r.ticket_id) : '<span class="orig">—</span>'}</td></tr>`).join('') : '<tr><td colspan="7" class="orig" style="text-align:center;padding:28px">За это время сообщений нет</td></tr>';
+  let lastDay = ''; const dayRow = r => { const k = new Date(r.created_at).toDateString(); if (k === lastDay) return ''; lastDay = k; return `<tr class="day"><td colspan="7">${dayTitle(r.created_at)}</td></tr>`; };
+  $('#logBody').innerHTML = (data || []).length ? (data || []).map(r => dayRow(r) + `<tr><td style="white-space:nowrap">${dt(r.created_at)}${Date.now() - new Date(r.created_at) < 3600e3 ? '<br><span class="orig">' + ago(r.created_at) + '</span>' : ''}</td><td>${esc(r.room)}</td><td>${esc(r.lang)}</td><td>${esc(r.guest_text)}${r.ai_json?.guest_text_ru && r.lang !== 'ru' ? '<br><span class="orig">' + esc(r.ai_json.guest_text_ru) + '</span>' : ''}</td><td>${esc(r.verdict)}${r.ai_json?.actions ? '<br><span class="orig">' + esc(r.ai_json.actions.map(a => a.i).join(', ')) + '</span>' : ''}${r.error ? '<br><span class="err">' + esc(r.error) + '</span>' : ''}</td><td>${esc(r.reply)}</td><td>${r.ticket_id ? staffCell(r.ticket_id) : '<span class="orig">—</span>'}</td></tr>`).join('') : '<tr><td colspan="7" class="orig" style="text-align:center;padding:28px">За это время сообщений нет</td></tr>';
 }
 
 function listen() {
   sb.channel('tickets').on('postgres_changes', { event: '*', schema: 'public', table: 'tickets' }, p => {
+    if (p.new && p.new.demo) return; // демо-неделя не попадает на рабочую доску
     if (p.eventType === 'INSERT') { tickets.unshift(p.new); if (!seen.has(p.new.id)) { seen.add(p.new.id); notify(p.new); } }
     if (p.eventType === 'UPDATE') { const i = tickets.findIndex(t => t.id === p.new.id); if (i >= 0) tickets[i] = p.new; }
     render();

@@ -15,13 +15,14 @@ const median = (xs: number[]) => {
 // Час по Бишкеку (UTC+6)
 const hourBishkek = (t: string) => (new Date(t).getUTCHours() + 6) % 24;
 
-export async function stats(db: SupabaseClient, days: number, withTest = false) {
-  const skip = withTest ? "__none__" : "TEST";
+// src: real — настоящие гости; test — плюс тестовый номер; demo — смоделированная демо-неделя
+export async function stats(db: SupabaseClient, days: number, src = "real") {
+  const skip = src === "real" ? "TEST" : "__none__", demo = src === "demo";
   const since = new Date(Date.now() - days * 86400e3).toISOString();
   const [{ data: tk }, { data: log }, { data: fb }] = await Promise.all([
-    db.from("tickets").select("id,room,staff_role,task_ru,urgent,status,accepted_by,created_at,accepted_at,done_at,guest_rating").gte("created_at", since).neq("room", skip).order("id"),
-    db.from("conversation_log").select("id,room,lang,guest_text,ai_json,verdict,error,created_at").gte("created_at", since).neq("room", skip).order("id"),
-    db.from("guest_feedback").select("room,stars,comment,created_at").gte("created_at", since).neq("room", skip),
+    db.from("tickets").select("id,room,staff_role,task_ru,urgent,status,accepted_by,created_at,accepted_at,done_at,guest_rating").gte("created_at", since).neq("room", skip).eq("demo", demo).order("id"),
+    db.from("conversation_log").select("id,room,lang,guest_text,ai_json,verdict,error,created_at").gte("created_at", since).neq("room", skip).eq("demo", demo).order("id"),
+    db.from("guest_feedback").select("room,stars,comment,created_at").gte("created_at", since).neq("room", skip).eq("demo", demo),
   ]);
   const tickets = (tk || []).filter((t) => t.status !== "cancelled");
   const now = new Date().toISOString();

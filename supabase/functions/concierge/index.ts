@@ -197,7 +197,7 @@ async function ask(body: Record<string, unknown>) {
   if (!text) return json({ error: "empty" }, 400);
 
   const since = new Date(Date.now() - 3600e3).toISOString();
-  const { count } = await db.from("conversation_log").select("id", { count: "exact", head: true }).eq("room", room).gte("created_at", since);
+  const { count } = await db.from("conversation_log").select("id", { count: "exact", head: true }).eq("room", room).gte("created_at", since).eq("demo", false);
   if ((count || 0) >= PER_HOUR) return json({ reply: tr("busy", hint), lang: hint, verdict: "busy" });
 
   const s = await settings();
@@ -307,11 +307,11 @@ async function confirmDraft(body: Record<string, unknown>) {
 
 async function status(room: string, sinceMsg: number) {
   const since = new Date(Date.now() - 24 * 3600e3).toISOString();
-  const { data: rows } = await db.from("tickets").select("id,status,created_at,accepted_by,guest_rating").eq("room", room).gte("created_at", since).order("id");
+  const { data: rows } = await db.from("tickets").select("id,status,created_at,accepted_by,guest_rating").eq("room", room).gte("created_at", since).eq("demo", false).order("id");
   // гостю показываем только имя сотрудника, без фамилии
   const data = (rows || []).map((t) => ({ ...t, accepted_by: t.accepted_by ? String(t.accepted_by).trim().split(/\s+/)[0] : null }));
   const { data: msgs } = await db.from("guest_messages").select("id,text_guest,text_ru,created_at")
-    .eq("room", room).gt("id", sinceMsg).gte("created_at", since).order("id");
+    .eq("room", room).gt("id", sinceMsg).gte("created_at", since).eq("demo", false).order("id");
   return json({ tickets: data || [], messages: msgs || [] });
 }
 
@@ -368,7 +368,7 @@ async function staffReply(req: Request, body: Record<string, unknown>) {
   if (!room || !textRu) return json({ error: "empty" }, 400);
   let lang = typeof body.lang === "string" && body.lang ? body.lang : "";
   if (!lang) {
-    const { data: last } = await db.from("conversation_log").select("lang").eq("room", room).order("id", { ascending: false }).limit(1).maybeSingle();
+    const { data: last } = await db.from("conversation_log").select("lang").eq("room", room).eq("demo", false).order("id", { ascending: false }).limit(1).maybeSingle();
     lang = last?.lang || "en";
   }
   let textGuest = textRu;
@@ -414,7 +414,7 @@ Deno.serve(async (req) => {
       const st = await staffCaller(req);
       if (!st?.owner) return json({ error: "Только владелец" }, 403);
       const days = Math.min(365, Math.max(1, Number(body.days) || 7));
-      const s = await analyticsStats(db, days, body.test === true);
+      const s = await analyticsStats(db, days, ["real", "test", "demo"].includes(String(body.src)) ? String(body.src) : (body.test === true ? "test" : "real"));
       let review: string | null = null;
       if (body.ai) review = ai ? await aiReview(ai, MODEL, s) : "ИИ не подключён: нет ключа ANTHROPIC_API_KEY.";
       return json({ stats: s, review });
