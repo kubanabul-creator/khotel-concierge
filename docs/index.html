@@ -120,6 +120,13 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
 .opts{display:flex;flex-wrap:wrap;gap:8px}
 .opts button{flex:1 1 30%;min-width:90px;border:1.5px solid var(--line);background:var(--panel);border-radius:14px;padding:12px 8px;font:inherit;font-size:15px;font-weight:700;color:var(--ink);cursor:pointer}
 .opts button.on{border-color:var(--acc);background:var(--acc-s);color:var(--acc)}
+.svcl{display:flex;flex-direction:column;background:var(--bg);border-radius:16px;overflow:hidden}
+.svci{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.svci:last-child{border-bottom:0}
+.svci span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:15px}
+.svci small{font-size:13px;color:var(--mute);font-weight:600}
+.svci button{flex:none;border:0;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;font-weight:700;background:var(--acc-s);color:var(--acc);cursor:pointer}
+.svci button.on{background:var(--acc);color:#fff}
 .sheet .lbl{font-size:13px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
 .sheet input[type=time],.sheet textarea{width:100%;font:inherit;font-size:22px;font-weight:700;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);text-align:center}
 .sheet textarea{font-size:16px;font-weight:500;text-align:left;min-height:80px;resize:vertical}
@@ -206,7 +213,7 @@ const LPUSH = {
 };
 for (const k in LPUSH) Object.assign(L[k], LPUSH[k]);
 // Плитки, выбор вариантов, карточки (улучшения для гостя)
-const TILES = [['towels', '🛁'], ['water', '💧'], ['clean', '🧹'], ['dnd', '🔕'], ['taxi', '🚕'], ['wake', '⏰'], ['breakfast', '☕'], ['wifi', '📶'], ['driver', '📍'], ['checkout', '🧳']];
+const TILES = [['towels', '🛁'], ['water', '💧'], ['clean', '🧹'], ['dnd', '🔕'], ['taxi', '🚕'], ['wake', '⏰'], ['breakfast', '☕'], ['services', '🛎️'], ['wifi', '📶'], ['driver', '📍'], ['checkout', '🧳']];
 const pl = (n, a, b, c) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
 const L4 = {
   en: { tl: { towels: 'Towels', water: 'Water', clean: 'Cleaning', dnd: 'Do not disturb', taxi: 'Taxi', wake: 'Wake-up call', breakfast: 'Breakfast', wifi: 'Wi-Fi', driver: 'For taxi driver', checkout: 'Check-out' },
@@ -282,6 +289,14 @@ const L6 = { // срок ответа и отзывы на картах посл
   ky: { eta: 'адатта 10 мүнөткө чейин', rvT: 'Рахмат! Картага пикир калтырасызбы?', rvSub: 'Кыска пикир башка саякатчыларга бизди табууга жардам берет.', rvLater: 'Азыр эмес' },
 };
 for (const k in L6) Object.assign(L[k], L6[k]);
+const L7 = { // витрина платных услуг
+  en: { svcTile: 'Services', svcT: 'Hotel services', svcSub: 'Pay at check-out: we add it to your bill.', svcAdd: 'Order', svcOk: 'Confirm', svcDone: (n, p) => `Ordered: ${n} · ${p}. Added to your bill, staff will contact you.`, svcErr: 'Could not order. Please try again or write in the chat.' },
+  zh: { svcTile: '服务', svcT: '酒店服务', svcSub: '退房时付款，费用计入账单。', svcAdd: '预订', svcOk: '确认', svcDone: (n, p) => `已预订：${n} · ${p}。费用计入账单，工作人员会与您联系。`, svcErr: '预订失败，请重试或在聊天中留言。' },
+  tr: { svcTile: 'Hizmetler', svcT: 'Otel hizmetleri', svcSub: 'Ödeme çıkışta: hesabınıza ekleriz.', svcAdd: 'Sipariş', svcOk: 'Onayla', svcDone: (n, p) => `Sipariş verildi: ${n} · ${p}. Hesabınıza eklendi, personel sizinle iletişime geçecek.`, svcErr: 'Sipariş verilemedi. Tekrar deneyin veya sohbete yazın.' },
+  ru: { svcTile: 'Услуги', svcT: 'Услуги отеля', svcSub: 'Оплата при выезде — добавим к счёту.', svcAdd: 'Заказать', svcOk: 'Подтвердить', svcDone: (n, p) => `Заказано: ${n} · ${p}. Добавим к счёту, сотрудник свяжется с вами.`, svcErr: 'Не получилось заказать. Попробуйте ещё раз или напишите в чат.' },
+  ky: { svcTile: 'Кызматтар', svcT: 'Мейманкананын кызматтары', svcSub: 'Төлөм чыгарда — эсепке кошобуз.', svcAdd: 'Буйрутма', svcOk: 'Ырастоо', svcDone: (n, p) => `Буйрутма берилди: ${n} · ${p}. Эсепке кошобуз, кызматкер сиз менен байланышат.`, svcErr: 'Буйрутма берилген жок. Кайра аракет кылыңыз же чатка жазыңыз.' },
+};
+for (const k in L7) { Object.assign(L[k], L7[k]); L[k].tl.services = L7[k].svcTile; }
 const $ = s => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 // Личный QR номера: ?r=номер&t=ключ. Общий QR отеля: ?h=ключ, номер гость вводит сам.
@@ -300,6 +315,9 @@ const KEY = () => 'kh-chat-' + room;
 let S = load(KEY(), null);
 if (!S || Date.now() - S.ts > 24 * 3600e3) S = { ts: Date.now(), msgs: [], lastMsg: 0 };
 let tickets = {}, tinfo = {}, busy = false, card = {};
+let services = []; // платные услуги отеля из hello: [{id, ru, price, names}]
+const svcName = x => (x.names && x.names[ui]) || x.ru;
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const T = k => (L[ui] || L.en)[k];
 const save = () => { S.ts = Date.now(); S.msgs = S.msgs.slice(-60); store(KEY(), S); };
 
@@ -447,7 +465,7 @@ $('#chat').addEventListener('click', async e => {
 
 // Плитки быстрых просьб и выбор вариантов вместо ввода текста
 function tilesHtml() {
-  return `<div class="tiles">${TILES.map(([k, e]) => `<button class="tile" data-tile="${k}"><span class="e">${e}</span>${T('tl')[k]}</button>`).join('')}</div>`;
+  return `<div class="tiles">${TILES.filter(([k]) => k !== 'services' || services.length).map(([k, e]) => `<button class="tile" data-tile="${k}"><span class="e">${e}</span>${T('tl')[k]}</button>`).join('')}</div>`;
 }
 let pk = {};   // состояние открытого окна выбора
 const opt = (key, val, label) => `<button data-o="${key}" data-v="${val}" class="${pk[key] === val ? 'on' : ''}">${label}</button>`;
@@ -465,6 +483,7 @@ function drawPick() {
   else if (k === 'taxi') sheet(T('tl').taxi, `<div class="lbl">${T('where')}</div><div class="opts">${opt('w', 'airport', T('airport'))}${opt('w', 'center', T('center'))}${opt('w', 'other', T('other'))}</div>
       <div class="lbl">${T('when')}</div><div class="opts">${opt('t', 'now', T('now'))}${opt('t', '30', T('in30'))}${opt('t', 'time', T('atTime'))}</div>
       ${pk.t === 'time' ? `<input type="time" id="pkTime" value="${pk.time || nowPlus(60)}">` : ''}`, true);
+  else if (k === 'services') sheet('🛎️ ' + T('svcT'), `<p class="sub">${T('svcSub')}</p><div class="svcl">${services.map(x => `<div class="svci"><span><b>${esc(svcName(x))}</b><small>${esc(x.price)}</small></span><button data-svc="${esc(x.id)}" class="${pk.sel === x.id ? 'on' : ''}">${pk.sel === x.id ? T('svcOk') : T('svcAdd')}</button></div>`).join('')}</div>`, false);
   else if (k === 'wake') sheet(T('tl').wake, `<div class="lbl">${T('wakeT')}</div><input type="time" id="pkTime" value="${pk.time || '07:00'}">`, true);
   else if (k === 'checkout') sheet(T('coT'), `<p class="sub">${T('coSub')}</p><div class="opts">${['bill', 'bell', 'taxi'].map(x => `<button data-m="${x}" class="${(pk.m || []).includes(x) ? 'on' : ''}">${T({ bill: 'coBill', bell: 'coBell', taxi: 'coTaxi' }[x])}</button>`).join('')}</div>`, true);
   else if (k === 'rate') sheet(T('rateT'), `<div class="stars">${[1, 2, 3, 4, 5].map(n => `<button data-star="${n}" class="${(pk.stars || 0) >= n ? 'on' : ''}">★</button>`).join('')}</div><textarea id="pkText" placeholder="${T('ratePh')}">${pk.text || ''}</textarea>`, true);
@@ -496,6 +515,17 @@ $('#pick').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return;
   const R = T('req');
   if (b.dataset.copy != null) { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = T('copied'); } catch (err) {} return; }
+  if (b.dataset.svc) {
+    // первое нажатие — выбрать, второе — подтвердить заказ
+    if (pk.sel !== b.dataset.svc) { pk.sel = b.dataset.svc; drawPick(); return; }
+    const x = services.find(v => v.id === b.dataset.svc); b.disabled = true;
+    try {
+      const r = await call({ action: 'service_order', service: x.id, lang: ui });
+      closeSheet(); S.msgs.push({ k: 'bot', text: T('svcDone')(svcName(x), x.price), ticket: r.ticket || null });
+      if (r.ticket) tickets[r.ticket] = 'new';
+    } catch (err) { closeSheet(); if (err.message !== 'room') S.msgs.push({ k: 'bot', text: T('svcErr') }); }
+    save(); render(); return;
+  }
   if (b.dataset.star) { pk.stars = +b.dataset.star; pk.text = ($('#pkText') || {}).value || ''; drawPick(); return; }
   if (b.dataset.m) { pk.m = (pk.m || []).includes(b.dataset.m) ? pk.m.filter(x => x !== b.dataset.m) : [...(pk.m || []), b.dataset.m]; drawPick(); return; }
   if (b.dataset.o) {
@@ -602,7 +632,7 @@ function start() {
   if (!S || Date.now() - S.ts > 24 * 3600e3) S = { ts: Date.now(), msgs: [], lastMsg: 0 };
   document.querySelector('footer').style.display = '';
   render();
-  call({ action: 'hello' }).then(h => { card = (h && h.card) || {}; poll(); }).catch(() => {});
+  call({ action: 'hello' }).then(h => { card = (h && h.card) || {}; services = (h && h.services) || []; render(); poll(); }).catch(() => {});
   if (pushOk() && Notification.permission === 'granted') guestPush(false).catch(() => {});
   if (!started) { started = true; setInterval(poll, 5000); document.addEventListener('visibilitychange', poll); }
 }

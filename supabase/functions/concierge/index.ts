@@ -135,13 +135,51 @@ function kbText(raw: string | undefined) {
   } catch { return ""; }
 }
 
+// Проверка ответа по справке: цены, время и телефоны уходят гостю, только если эти цифры есть
+// в справке, в ответах персонала, в карточке отеля или в словах самого гостя. Иначе ИИ мог их придумать.
+const FACT_RE = [
+  /\+?\d[\d\s()-]{7,}\d/g, // телефон
+  /\b\d{1,2}[:.]\d{2}\b/g, // время 14:00
+  /\d[\d\s.,]*\s?(?:сом|som|kgs|сомов|руб|₽|\$|usd|долл|€|eur|元|tl|lira|лир)/gi, // цена
+];
+const digits = (s: string) => s.replace(/\D/g, "");
+export function unsupportedFacts(reply: string, sources: string) {
+  const known = new Set<string>();
+  for (const m of sources.matchAll(/\d[\d\s.,:()+-]*\d|\d/g)) {
+    const d = digits(m[0]);
+    known.add(d);
+    for (const part of m[0].split(/[\s.,:()+-]+/)) if (part) known.add(digits(part));
+  }
+  const bad: string[] = [];
+  for (const re of FACT_RE) {
+    for (const m of reply.matchAll(re)) {
+      const d = digits(m[0]);
+      if (!d) continue;
+      // «14:00» подтверждает и «14» в справке; «1 500 сом» — и «1500»
+      const ok = known.has(d) || (d.endsWith("00") && known.has(d.slice(0, -2))) || [...known].some((k) => k.length >= 7 && (k.endsWith(d) || d.endsWith(k)));
+      if (!ok) bad.push(m[0].trim());
+    }
+  }
+  return [...new Set(bad)];
+}
+
+// Платные услуги (settings.services): [{id, ru, price, role, names:{en,zh,tr,ky}}]
+type Service = { id: string; ru: string; price: string; role: string; names?: Record<string, string> };
+function parseServices(raw: string | undefined): Service[] {
+  try { const a = JSON.parse(raw || "[]"); return Array.isArray(a) ? a.filter((x) => x && x.id && x.ru) : []; } catch { return []; }
+}
+function servicesText(raw: string | undefined) {
+  const list = parseServices(raw);
+  return list.length ? "\nПлатные услуги (оплата при выезде, гость может заказать кнопкой «Услуги»):\n" + list.map((x) => `- ${x.ru} — ${x.price}`).join("\n") : "";
+}
+
 async function understand(text: string, room: string, history: { role: string; text: string }[], s: Record<string, string>) {
   const system = `Ты — консьерж отеля ${s.hotel_name || "K Hotel"} (Бишкек). Гость пишет из номера со своего телефона на любом языке.
 Твоя задача: понять просьбу и вернуть JSON по схеме. Решение «можно или нельзя» принимают правила отеля после тебя, ты только понимаешь.
 
 Справка отеля (используй только её, ничего не придумывай):
 ${s.hotel_info || ""}
-${kbText(s.kb_learned)}
+${kbText(s.kb_learned)}${servicesText(s.services)}
 
 Правила: ${s.rules || ""}
 Поздний выезд — не позже 18:00. Побудка — только в ближайшие 48 часов. Больше 10 штук за раз — через менеджера.
@@ -219,6 +257,7 @@ async function ask(body: Record<string, unknown>) {
   } else error = "no_api_key";
 
   let verdict, reply, lang = hint, ticket: Record<string, unknown> | null = null;
+  let direct = false; // вопрос без ответа в справке — сразу администратору, без подтверждения гостем
   if (!u) {
     // ИИ недоступен: передаём администратору как есть
     verdict = { v: "human", s: ["front"], why: "ИИ недоступен" };
@@ -239,10 +278,24 @@ async function ask(body: Record<string, unknown>) {
         reply = tr(/справке|прайсе/.test(verdict.why || "") ? "unknown" : "human", lang);
         ticket = { staff_role: staff, task_ru: task, urgent: false, reason: verdict.why };
         break;
-      case "ok":
+      case "ok": {
         reply = u.reply || tr("sent", lang);
         if (verdict.s.length) ticket = { staff_role: staff, task_ru: task, urgent: false, reason: null };
+        // цифр, которых нет в справке, гостю не называем
+        const sources = [s.hotel_info, s.kb_learned, s.guest_card, s.services, s.rules, text, history.map((h) => h.text).join(" "), room, bishkekNow(), "18:00 48 10"].join("\n");
+        const bad = unsupportedFacts(reply, sources);
+        if (bad.length) {
+          error = (error ? error + "; " : "") + "нет в справке: " + bad.join(", ");
+          if (ticket) reply = tr("sent", lang);
+          else {
+            verdict = { v: "human", s: ["front"], why: "в справке нет ответа" };
+            reply = tr("unknown", lang);
+            direct = true;
+            ticket = { staff_role: "front", task_ru: `Номер ${room} · гость спросил: ${u.guest_text_ru || text}`, urgent: false, reason: `в справке нет ответа (ИИ хотел назвать: ${bad.join(", ")})` };
+          }
+        }
         break;
+      }
       case "clarify":
         reply = u.clarify_question || tr("clarify", lang);
         break;
@@ -252,7 +305,7 @@ async function ask(body: Record<string, unknown>) {
   }
 
   let ticketId: number | null = null, draftId: string | null = null, summary: string | null = null;
-  if (ticket && ticket.urgent) {
+  if (ticket && (ticket.urgent || direct)) {
     // срочное — сразу сотрудникам, без подтверждения
     const r = await createTicket(room, lang, text, u?.guest_text_ru || null, ticket);
     ticketId = r.id; if (r.error) error = (error ? error + "; " : "") + "ticket: " + r.error;
@@ -388,6 +441,92 @@ async function staffReply(req: Request, body: Record<string, unknown>) {
   if (error) return json({ error: error.message }, 500);
   background(notifyGuest(db, room, "msg", textGuest, "msg-" + data.id));
   return json({ ok: true, id: data.id, text_guest: textGuest, lang });
+}
+
+// Владелец сохраняет список услуг: ИИ переводит названия на языки гостей
+async function servicesSave(req: Request, body: Record<string, unknown>) {
+  const st = await staffCaller(req);
+  if (!st?.owner) return json({ error: "Только владелец" }, 403);
+  const raw = Array.isArray(body.services) ? body.services.slice(0, 40) : [];
+  const old = parseServices((await db.from("settings").select("value").eq("key", "services").maybeSingle()).data?.value);
+  const list: Service[] = [];
+  for (const x of raw as Record<string, unknown>[]) {
+    const ru = String(x?.ru || "").trim().slice(0, 80), price = String(x?.price || "").trim().slice(0, 40), role = String(x?.role || "front");
+    if (!ru) continue;
+    if (!price) return json({ error: `Нет цены: ${ru}` }, 400);
+    if (!STAFF[role]) return json({ error: `Неизвестная служба: ${role}` }, 400);
+    const prev = old.find((o) => o.ru === ru);
+    list.push({ id: prev?.id || crypto.randomUUID().slice(0, 8), ru, price, role, names: prev?.names });
+  }
+  const need = list.filter((x) => !x.names?.en);
+  if (need.length && ai) {
+    try {
+      // deno-lint-ignore no-explicit-any
+      const msg: any = await (ai.beta.messages.create as any)({
+        model: MODEL, max_tokens: 3000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default", output_config: {
+          effort: "low",
+          format: { type: "json_schema", schema: { type: "object", additionalProperties: false, required: ["items"], properties: { items: { type: "array", items: { type: "object", additionalProperties: false, required: ["ru", "en", "zh", "tr", "ky"], properties: { ru: { type: "string" }, en: { type: "string" }, zh: { type: "string" }, tr: { type: "string" }, ky: { type: "string" } } } } } } },
+        },
+        system: "Translate hotel service names from Russian for a guest menu: en (English), zh (Simplified Chinese), tr (Turkish), ky (Kyrgyz, Cyrillic). Short and natural, as on a hotel menu. Keep ru exactly as given.",
+        messages: [{ role: "user", content: JSON.stringify(need.map((x) => x.ru)) }],
+      });
+      if (msg.stop_reason !== "refusal") {
+        const out = JSON.parse(msg.content.filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join(""));
+        for (const it of out.items || []) { const x = need.find((n) => n.ru === it.ru); if (x) x.names = { en: it.en, zh: it.zh, tr: it.tr, ky: it.ky }; }
+      }
+    } catch (e) { console.error("services translate", e); }
+  }
+  const value = JSON.stringify(list);
+  const { error } = await db.from("settings").upsert({ key: "services", value, updated_at: new Date().toISOString() });
+  if (error) return json({ error: error.message }, 500);
+  return json({ ok: true, services: list });
+}
+
+// Гость заказал услугу из витрины: заявку сразу службе, к счёту при выезде
+async function serviceOrder(body: Record<string, unknown>) {
+  const room = body.room as string, lang = String(body.lang || "en").slice(0, 5);
+  const svc = parseServices((await db.from("settings").select("value").eq("key", "services").maybeSingle()).data?.value).find((x) => x.id === body.service);
+  if (!svc) return json({ error: "service" }, 404);
+  const since = new Date(Date.now() - 3600e3).toISOString();
+  const { count } = await db.from("tickets").select("id", { count: "exact", head: true }).eq("room", room).eq("demo", false).like("task_ru", "%· Услуга:%").gte("created_at", since);
+  if ((count || 0) >= 10) return json({ error: "busy" }, 429);
+  const note = String(body.note || "").trim().slice(0, 200);
+  const r = await createTicket(room, lang, `Заказ услуги: ${svc.names?.[lang] || svc.ru}${note ? ` (${note})` : ""}`, `Заказ услуги: ${svc.ru}${note ? ` (${note})` : ""}`, {
+    staff_role: svc.role, task_ru: `Номер ${room} · Услуга: ${svc.ru} — ${svc.price}${note ? ` · ${note}` : ""}. Добавить к счёту`, urgent: false, reason: null,
+  });
+  if (!r.id) return json({ error: "ticket" }, 500);
+  await db.from("conversation_log").insert({ room, lang, guest_text: `[Услуги] ${svc.ru}`, verdict: "ok: заказ из витрины", reply: "", ticket_id: r.id, model: null, ms: 0 });
+  return json({ ok: true, ticket: r.id });
+}
+
+// Черновик ответа гостю для сотрудника: ИИ пишет по-русски, сотрудник правит и отправляет (перевод — при отправке)
+async function staffDraft(req: Request, body: Record<string, unknown>) {
+  const st = await staffCaller(req);
+  if (!st) return json({ error: "Войдите в панель" }, 401);
+  if (!ai) return json({ error: "ИИ не подключён" }, 503);
+  const id = Number(body.ticket);
+  const { data: t } = await db.from("tickets").select("id,room,guest_text,guest_text_ru,task_ru,reason,status,created_at").eq("id", id).maybeSingle();
+  if (!t) return json({ error: "Нет такой заявки" }, 404);
+  const s = await settings();
+  const { data: msgs } = await db.from("guest_messages").select("text_ru,staff_name").eq("room", t.room).eq("demo", false)
+    .gte("created_at", new Date(Date.now() - 24 * 3600e3).toISOString()).order("id").limit(10);
+  const system = `Ты помогаешь сотруднику отеля ${s.hotel_name || "K Hotel"} (Бишкек) ответить гостю. Напиши черновик ответа по-русски от имени отеля: 1–3 коротких вежливых предложения, без приветствия-шаблона и без подписи.
+Факты (цены, время, телефоны, условия) бери только из справки ниже. Если гость просит то, что решает сотрудник (скидка, поздний выезд, ранний заезд, спорная сумма, жалоба), ничего не обещай: напиши ответ так, чтобы сотрудник вписал решение в квадратные скобки, например «[во сколько]» или «[да/нет]». На жалобу — извинись и скажи, что уже занимаемся.
+Справка:
+${s.hotel_info || ""}
+${kbText(s.kb_learned)}${servicesText(s.services)}
+Правила: ${s.rules || ""}`;
+  const user = `Номер ${t.room}. Гость написал: ${t.guest_text_ru || t.guest_text}
+Заявка: ${t.task_ru}${t.reason ? `\nПочему передано сотруднику: ${t.reason}` : ""}${(msgs || []).length ? `\nУже ответили гостю:\n${(msgs || []).map((m) => `- ${m.text_ru}`).join("\n")}` : ""}
+Сотрудник: ${st.name}. Напиши только текст ответа.`;
+  // deno-lint-ignore no-explicit-any
+  const msg: any = await (ai.beta.messages.create as any)({
+    model: MODEL, max_tokens: 1000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default", output_config: { effort: "low" },
+    system, messages: [{ role: "user", content: user }],
+  });
+  if (msg.stop_reason === "refusal") return json({ error: "ИИ не смог написать черновик" }, 422);
+  const draft = msg.content.filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("").trim();
+  return json({ draft });
 }
 
 // Фоновая задача: гость или сотрудник не ждёт отправки пуша
@@ -533,6 +672,12 @@ Deno.serve(async (req) => {
   if (body.action === "hk_hook") {
     try { return await hkHook(body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
   }
+  if (body.action === "services_save") {
+    try { return await servicesSave(req, body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
+  }
+  if (body.action === "staff_draft") {
+    try { return await staffDraft(req, body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
+  }
   if (body.action === "staff_reply") {
     try { return await staffReply(req, body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
   }
@@ -570,8 +715,10 @@ Deno.serve(async (req) => {
       const s = await settings();
       let card = {};
       try { card = JSON.parse(s.guest_card || "{}"); } catch { /* пустая карточка */ }
-      return json({ ok: true, room: body.room, hotel: s.hotel_name || "K Hotel", card });
+      const services = parseServices(s.services).map((x) => ({ id: x.id, ru: x.ru, price: x.price, names: x.names || {} }));
+      return json({ ok: true, room: body.room, hotel: s.hotel_name || "K Hotel", card, services });
     }
+    if (body.action === "service_order") return await serviceOrder(body);
     if (body.action === "rate") {
       // 👍 / 👎 гостя к выполненной заявке своего номера, один раз
       const v = Number(body.value), id = Number(body.ticket);

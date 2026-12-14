@@ -151,6 +151,11 @@ table.log tr.day td{background:transparent!important;padding:18px 12px 6px;font-
 .kblist li button{border:0;background:none;color:#ff3b30;font:inherit;font-size:14px;cursor:pointer;padding:2px 4px}
 .links-grid{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px 12px;align-items:center}
 .links-grid label{font-size:14px;color:var(--muted);font-weight:600}
+.svc-head,.svc-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.3fr) 36px;gap:8px;align-items:center}
+.svc-head{font-size:13px;color:var(--muted);font-weight:600;margin-bottom:6px}
+.svc-row{margin-bottom:8px}
+.svc-row button{height:36px;border-radius:10px;border:0;background:transparent;color:var(--muted);font-size:18px;cursor:pointer}
+@media (max-width:640px){.svc-head{display:none}.svc-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px}.svc-row input:first-child{grid-column:1/-1}}
 .digest{background:linear-gradient(135deg,#fff7e6,#fff);border:0.5px solid #f0d9a8;border-radius:16px;padding:14px 16px;margin-bottom:16px;font-size:15px;line-height:1.5}
 .digest b{display:block;font-size:13px;color:#b25e00;margin-bottom:4px}
 
@@ -181,6 +186,7 @@ table.log tr.day td{background:transparent!important;padding:18px 12px 6px;font-
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
 .reply{display:flex;gap:8px}
 .reply textarea{flex:1;resize:vertical;min-height:44px}
+.replybtns{display:flex;flex-direction:column;gap:6px}
 .sentmsg{font-size:13.5px;background:var(--blue-s);border-radius:12px;padding:8px 12px;line-height:1.45}
 .sentmsg i{color:var(--muted);font-style:normal;display:block;font-size:12px}
 
@@ -394,6 +400,13 @@ th,td{padding:8px 6px}table{font-size:13px}table.log{font-size:15px}
       </div>
       <div class="f"><button class="btn" id="saveLinks">Сохранить ссылки</button><span id="linksMsg" class="orig"></span></div>
     </div>
+    <div class="panel">
+      <h2>Платные услуги</h2>
+      <p class="orig">Гость видит их на кнопке «Услуги» и заказывает одним нажатием, оплата при выезде. Заказ приходит выбранной службе как обычная заявка. Консьерж тоже знает эти цены. Названия пишите по-русски, на языки гостей их переведёт ИИ при сохранении.</p>
+      <div class="svc-head"><span>Услуга</span><span>Цена</span><span>Кому заявка</span><span></span></div>
+      <div id="svcList"></div>
+      <div class="f"><button class="btn ghost" id="svcAdd">+ Добавить услугу</button><button class="btn" id="svcSave">Сохранить услуги</button><span id="svcMsg" class="orig"></span></div>
+    </div>
   </div>
 
   <div class="wrap hide" id="tab-users">
@@ -542,7 +555,7 @@ function render() {
         ${t.status === 'done' ? `<button class="btn ghost" data-a="reopen">Вернуть в работу</button>` : ''}
         <button class="btn ghost" data-a="reply">Ответить гостю</button>
       </div>
-      <div class="reply hide"><textarea placeholder="Напишите по-русски — гость получит на своём языке"></textarea><button class="btn" data-a="send">Отправить</button></div>
+      <div class="reply hide"><textarea placeholder="Напишите по-русски — гость получит на своём языке"></textarea><div class="replybtns"><button class="btn ghost" data-a="draft" title="ИИ напишет черновик, вы поправите и отправите">✨ Черновик</button><button class="btn" data-a="send">Отправить</button></div></div>
       ${kbOffer(t)}
     </div>`;
   $('#list').innerHTML = COLS.map(([st, title, color, sub, pick]) => {
@@ -587,6 +600,22 @@ async function setStatus(id, status) {
   else { Object.assign(tickets.find(t => t.id === id) || {}, patch); render(); }
 }
 
+// Черновик ответа от ИИ: сотрудник правит текст и сам нажимает «Отправить»
+async function staffDraft(t, card, btn) {
+  const ta = card.querySelector('.reply textarea'), was = btn.textContent;
+  btn.disabled = true; btn.textContent = '…пишу';
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+      body: JSON.stringify({ action: 'staff_draft', ticket: t.id }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.status);
+    ta.value = j.draft; ta.focus();
+    const i = j.draft.indexOf('['); if (i >= 0) ta.setSelectionRange(i, j.draft.indexOf(']', i) + 1 || i);
+  } catch (e) { alert('Черновик не получился: ' + e.message); }
+  btn.disabled = false; btn.textContent = was;
+}
+
 async function staffReply(t, text, btn) {
   btn.disabled = true;
   const { data: { session } } = await sb.auth.getSession();
@@ -608,6 +637,7 @@ $('#list').onclick = e => {
   if (b.dataset.a === 'reopen') setStatus(id, 'accepted');
   if (b.dataset.a === 'reply') { card.querySelector('.reply').classList.toggle('hide'); card.querySelector('.reply textarea').focus(); }
   if (b.dataset.a === 'send') { const v = card.querySelector('.reply textarea').value.trim(); if (v) staffReply(t, v, b); }
+  if (b.dataset.a === 'draft') staffDraft(t, card, b);
   if (b.dataset.a === 'kb') { card.querySelector('.kbbox').classList.toggle('hide'); }
   if (b.dataset.a === 'kbsave') kbSave(t, card, b);
 };
@@ -769,6 +799,9 @@ async function loadInfo() {
   let gc = {}; try { gc = JSON.parse(s.guest_card || '{}'); } catch (e) {}
   $('#rv2gis').value = gc.review_2gis || ''; $('#rvGoogle').value = gc.review_google || '';
   drawKb(parseKb(s.kb_learned));
+  let sv = []; try { sv = JSON.parse(s.services || '[]'); } catch (e) {}
+  drawSvc(Array.isArray(sv) ? sv : []);
+  $('#svcSave').disabled = $('#svcAdd').disabled = !(me && me.owner);
 }
 const parseKb = v => { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
 const shortDate = t => { const d = new Date(t); return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}`; };
@@ -793,6 +826,29 @@ $('#saveLinks').onclick = async () => {
   const { error } = await sb.from('settings').update({ value: JSON.stringify(gc), updated_at: new Date().toISOString() }).eq('key', 'guest_card');
   $('#linksMsg').textContent = error ? 'Ошибка: ' + error.message : 'Сохранено. Гости с 5★ увидят кнопки.';
 };
+// Платные услуги: редактирует владелец; перевод названий и сохранение — на сервере (действие services_save)
+const svcRoleOpts = sel => Object.entries(ROLES).map(([k, v]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${v}</option>`).join('');
+function svcRow(x = {}) {
+  return `<div class="svc-row"><input class="svc-n" placeholder="Трансфер в аэропорт" value="${esc(x.ru || '')}"><input class="svc-p" placeholder="1 500 сом" value="${esc(x.price || '')}"><select class="svc-r">${svcRoleOpts(x.role || 'front')}</select><button data-svcdel title="Убрать">✕</button></div>`;
+}
+function drawSvc(list) { $('#svcList').innerHTML = (list.length ? list : [{}]).map(svcRow).join(''); }
+$('#svcAdd').onclick = () => $('#svcList').insertAdjacentHTML('beforeend', svcRow());
+$('#svcList').onclick = e => { const b = e.target.closest('[data-svcdel]'); if (b) b.closest('.svc-row').remove(); };
+$('#svcSave').onclick = async () => {
+  const list = [...document.querySelectorAll('.svc-row')].map(r => ({ ru: r.querySelector('.svc-n').value.trim(), price: r.querySelector('.svc-p').value.trim(), role: r.querySelector('.svc-r').value })).filter(x => x.ru);
+  if (list.some(x => !x.price)) { $('#svcMsg').textContent = 'Укажите цену у каждой услуги'; return; }
+  const btn = $('#svcSave'); btn.disabled = true; $('#svcMsg').textContent = 'Перевожу названия и сохраняю…';
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+      body: JSON.stringify({ action: 'services_save', services: list }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.status);
+    drawSvc(j.services); $('#svcMsg').textContent = j.services.length ? `Сохранено: ${j.services.length}. Гости уже видят кнопку «Услуги».` : 'Список пуст — кнопки «Услуги» у гостей нет.';
+  } catch (e) { $('#svcMsg').textContent = 'Ошибка: ' + e.message; }
+  btn.disabled = false;
+};
+
 $('#saveInfo').onclick = async () => {
   const now = new Date().toISOString();
   const a = await sb.from('settings').update({ value: $('#hotelInfo').value, updated_at: now }).eq('key', 'hotel_info');
