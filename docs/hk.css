@@ -1,0 +1,57 @@
+/* Раздел «Номера» (hk.js): плитки номеров, карточка номера снизу как iOS sheet */
+.hk-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.hk-top .hk-filter{display:flex;width:auto;max-width:100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.hk-top .hk-filter::-webkit-scrollbar{display:none}
+.hk-top .hk-filter button{flex:none!important;white-space:nowrap}
+.hk-filter span{font-weight:700;opacity:.6}
+.hk-board{display:flex;flex-direction:column;gap:18px}
+.hk-board h3{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 8px 4px}
+.hk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px}
+.hk-tile{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:12px 12px 10px;border-radius:16px;border:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow);cursor:pointer;border-left-width:5px}
+.hk-tile .n{font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.hk-tile .ty{font-size:12px;color:var(--muted)}
+.hk-tile .st{font-size:13px;font-weight:700;margin-top:4px}
+.hk-tile .ic{position:absolute;top:8px;right:10px;font-size:14px}
+.hk-tile.red{border-left-color:var(--red)}.hk-tile.red .st{color:var(--red)}
+.hk-tile.orange{border-left-color:var(--orange)}.hk-tile.orange .st{color:var(--orange)}
+.hk-tile.violet{border-left-color:var(--violet)}.hk-tile.violet .st{color:var(--violet)}
+.hk-tile.green{border-left-color:var(--green)}.hk-tile.green .st{color:var(--green)}
+.hk-tile.blue{border-left-color:var(--blue)}.hk-tile.blue .st{color:var(--blue)}
+.hk-tile.grey{border-left-color:#8e8e93;background:#f6f6f8}.hk-tile.grey .st{color:#636366}
+.hk-st{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--soft)}
+.hk-st.red{color:var(--red);background:#fdecec}.hk-st.orange{color:var(--orange);background:#fef2e4}.hk-st.violet{color:var(--violet);background:#f0ecfe}
+.hk-st.green{color:var(--green);background:#e5f6ee}.hk-st.blue{color:var(--blue);background:var(--blue-s)}.hk-st.grey{color:#636366;background:#eeeef0}
+
+.hk-sheet{position:fixed;inset:0;z-index:50;background:rgba(21,27,52,.35);display:flex;align-items:flex-end;justify-content:center}
+.hk-card{width:min(640px,100%);max-height:92vh;overflow-y:auto;background:#f2f2f7;border-radius:20px 20px 0 0;padding:18px 16px 28px;display:flex;flex-direction:column;gap:14px;box-shadow:0 -10px 40px rgba(0,0,0,.15)}
+@media (min-width:700px){.hk-sheet{align-items:center}.hk-card{border-radius:20px}}
+.hk-card>*{flex:none}
+.hk-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.hk-hd h2{font-size:24px;font-weight:800;letter-spacing:-.02em;margin:0 0 6px}
+.hk-x{border:0;background:#e5e5ea;color:#636366;width:30px;height:30px;border-radius:50%;font-size:15px;cursor:pointer;flex:none}
+.hk-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hk-acts .btn{white-space:normal;padding:12px 10px}
+.hk-grp{background:#fff;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.hk-grp h4{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#8e8e93;margin:0}
+.hk-grp input,.hk-grp textarea{width:100%;font:inherit;font-size:15px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fff;resize:vertical}
+.hk-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.hk-row input{flex:1 1 200px}
+.hk-file{cursor:pointer}
+.hk-type{width:100%;overflow-x:auto}
+.hk-type button{flex:1}
+.hk-cat{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.hk-cat button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 10px;font-size:14px;font-weight:600;cursor:pointer;text-align:left}
+.hk-cat button.on{border-color:var(--blue);background:var(--blue-s);color:var(--blue)}
+.hk-mb{display:flex;flex-direction:column}
+.hk-mbi{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #f0f0f3}
+.hk-mbi:last-child{border-bottom:0}
+.hk-mbi small{color:#8e8e93;margin-left:4px}
+.hk-cnt{display:inline-flex;align-items:center;gap:10px}
+.hk-cnt button{width:32px;height:32px;border-radius:50%;border:0;background:#eeeef0;font-size:18px;font-weight:700;cursor:pointer;color:var(--blue)}
+.hk-cnt b{min-width:16px;text-align:center}
+.hk-tasks{display:flex;flex-wrap:wrap;gap:8px}
+.hk-hist{display:flex;flex-direction:column;gap:8px;font-size:14px}
+.hk-ev{display:grid;grid-template-columns:92px 1fr;gap:8px}
+.hk-ev .tm{color:#8e8e93;font-size:12.5px;padding-top:2px}
+.hk-ev img{display:block;max-width:180px;max-height:140px;border-radius:10px;margin-top:6px;cursor:pointer;object-fit:cover;background:#eee}
+@media (max-width:560px){.hk-grid{grid-template-columns:repeat(3,1fr);gap:8px}.hk-tile{padding:10px 8px 8px}.hk-tile .n{font-size:19px}.hk-acts{grid-template-columns:1fr}}
