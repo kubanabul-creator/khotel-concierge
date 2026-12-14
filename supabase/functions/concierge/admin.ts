@@ -80,8 +80,25 @@ export async function admin(db: SupabaseClient, req: Request, body: Record<strin
     const { data: st } = await db.from("staff").select("login,user_id,owner").eq("login", login).maybeSingle();
     if (!st?.user_id) return json({ error: "Нет такого сотрудника" }, 404);
     const patch: Record<string, unknown> = {};
-    if (typeof body.name === "string" && body.name.trim()) patch.name = body.name.trim();
+    if (typeof body.name === "string") { if (!body.name.trim()) return json({ error: "Укажите имя" }, 400); patch.name = body.name.trim(); }
+    if (typeof body.owner === "boolean" && body.owner !== st.owner) {
+      if (!body.owner && login === me.login) return json({ error: "Нельзя снять права владельца с самого себя" }, 400);
+      patch.owner = body.owner;
+    }
     if (typeof body.role === "string") { if (body.role !== "all" && !STAFF[body.role]) return json({ error: "Неизвестная служба" }, 400); patch.role = body.role; }
+    let newLogin = login;
+    if (typeof body.new_login === "string" && body.new_login.trim().toLowerCase() !== login) {
+      newLogin = body.new_login.trim().toLowerCase();
+      if (!LOGIN_RE.test(newLogin)) return json({ error: "Логин: 3–32 символа, латинские буквы, цифры, точка, дефис" }, 400);
+      const { data: taken } = await db.from("staff").select("login").eq("login", newLogin).maybeSingle();
+      if (taken) return json({ error: "Такой логин уже есть" }, 400);
+    }
+    if (typeof body.password === "string" && body.password && body.password.length < 8) return json({ error: "Пароль: не короче 8 символов" }, 400);
+    if (newLogin !== login) {
+      const { error } = await db.auth.admin.updateUserById(st.user_id, { email: emailOf(newLogin), email_confirm: true });
+      if (error) return json({ error: /already been registered/i.test(error.message) ? "Такой логин уже есть" : error.message }, 400);
+      patch.login = newLogin; patch.email = emailOf(newLogin);
+    }
     if (typeof body.active === "boolean") {
       if (!body.active && login === me.login) return json({ error: "Нельзя отключить самого себя" }, 400);
       patch.active = body.active;
@@ -92,8 +109,11 @@ export async function admin(db: SupabaseClient, req: Request, body: Record<strin
       const { error } = await db.auth.admin.updateUserById(st.user_id, { password: body.password });
       if (error) return json({ error: error.message }, 400);
     }
-    if (Object.keys(patch).length) await db.from("staff").update(patch).eq("login", login);
-    return json({ ok: true });
+    if (Object.keys(patch).length) {
+      const { error } = await db.from("staff").update(patch).eq("login", login);
+      if (error) return json({ error: error.message }, 400);
+    }
+    return json({ ok: true, login: newLogin, self: login === me.login });
   }
   return json({ error: "action" }, 400);
 }

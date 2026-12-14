@@ -77,6 +77,28 @@ select{cursor:pointer;font-weight:600}
 .kpi .l{font-size:14px;color:var(--muted);font-weight:500}
 .kpi .v{font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.2;font-variant-numeric:tabular-nums}
 
+.logf{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px;box-shadow:var(--shadow);margin-bottom:14px}
+.logf label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted);font-weight:600}
+.logf input{padding:8px 10px}
+#lgInfo{font-size:14px;color:var(--muted)}
+.an-kpis .kpi{flex-direction:column;align-items:flex-start;gap:4px}
+.an-kpis .kpi small{font-size:13px;color:var(--muted)}
+.an-kpis .kpi .v.bad{color:var(--red)}.an-kpis .kpi .v.good{color:var(--green)}
+.an-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+.an-grid .panel h2{font-size:17px;margin:0}
+.an-grid table{font-size:15px}
+.an-grid .tw{overflow-x:auto;margin:0 -8px}
+.an-grid .panel{min-width:0}
+.an-list{margin:0;padding-left:18px;font-size:15px;line-height:1.5}
+.bars{display:flex;align-items:flex-end;gap:4px;height:120px;padding-top:8px}
+.bars div{flex:1;background:var(--blue);border-radius:6px 6px 0 0;min-height:2px;position:relative}
+.bars div.slow{background:var(--red)}
+.bars span{position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);font-size:11px;color:var(--muted)}
+.review{font-size:16px;line-height:1.55}
+.review h3{font-size:17px;margin:14px 0 6px}.review h3:first-child{margin-top:0}
+.review ul{margin:0;padding-left:20px}.review li{margin:4px 0}
+@media(max-width:900px){.an-grid{grid-template-columns:1fr}}
+
 /* Фильтры-переключатели */
 .f{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .seg{display:inline-flex;gap:4px;padding:4px;border-radius:12px;background:var(--soft);border:1px solid var(--line)}
@@ -118,15 +140,33 @@ select{cursor:pointer;font-weight:600}
 .login a:hover{text-decoration:underline}
 
 /* QR, справка, таблицы */
-.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
-.qr{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;text-align:center;box-shadow:var(--shadow)}
-.qr img{width:200px;height:200px;border-radius:12px;background:#fff;padding:6px}
-.qr .n{font-size:20px;font-weight:800;margin:8px 0 4px}
-.qr .h{font-size:13px;color:var(--muted);line-height:1.45;margin-bottom:8px}
-.qr a{font-size:13px;font-weight:600;color:var(--blue);text-decoration:none}
+.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
+/* QR-карточки: те же стили идут в печать по одной */
+.qr{background:var(--panel);border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column}
+.qcard{background:linear-gradient(160deg,#3360f2 0%,#7b5cf5 100%);color:#fff;padding:20px 20px 22px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
+.qcard .qtop{display:flex;align-items:center;justify-content:space-between;width:100%;font-size:15px;font-weight:700;letter-spacing:.02em;opacity:.95}
+.qcard .qtop i{font-style:normal;background:rgba(255,255,255,.2);border-radius:999px;padding:4px 10px;font-size:13px}
+.qcard .qn{font-size:40px;font-weight:800;line-height:1;letter-spacing:-.02em}
+.qcard .qn small{display:block;font-size:14px;font-weight:600;opacity:.85;letter-spacing:.04em;margin-bottom:4px;text-transform:uppercase}
+.qcard .qimg{background:#fff;border-radius:18px;padding:12px;box-shadow:0 6px 18px rgba(20,20,60,.25)}
+.qcard .qimg img{width:190px;height:190px;display:block}
+.qcard .qcta{font-size:18px;font-weight:800;display:flex;align-items:center;gap:8px}
+.qcard .qlang{font-size:15px;line-height:1.5;opacity:.95}
+.qcard .qlang b{font-weight:700}
+.qact{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:12px 10px}
+.qact .btn{padding:7px 10px;font-size:13px}
+.qr a.btn{text-decoration:none}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px}
 .panel h2{font-size:17px;font-weight:700;letter-spacing:-.01em}
 textarea.big{width:100%;min-height:320px;line-height:1.55;resize:vertical}
+table.log{font-size:16px;line-height:1.45}
+table.log th{font-size:14px}
+table.log td{border-bottom:0}
+table.log tbody tr:nth-child(odd) td{background:#EEF0F5}
+table.log tbody tr:nth-child(even) td{background:#fff}
+table.log tbody td:first-child{border-radius:10px 0 0 10px}table.log tbody td:last-child{border-radius:0 10px 10px 0}
+table.log .orig{font-size:14px}
+.rt{white-space:nowrap;font-weight:600}.rt.slow{color:var(--red)}.rt.wait{color:var(--muted);font-weight:500}
 .scroll{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:8px;box-shadow:var(--shadow)}
 table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
 th{font-weight:600;text-align:left;color:var(--muted);font-size:13px;padding:10px 12px;background:var(--soft);white-space:nowrap}
@@ -136,6 +176,10 @@ tbody tr:last-child td{border-bottom:0}
 #uBody td:last-child{white-space:nowrap;text-align:right}
 #uBody .btn{padding:7px 12px;font-size:13px}
 .adduser{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto auto;gap:10px;align-items:center}
+tr.editing td{vertical-align:middle}
+tr.editing input,tr.editing select{width:100%;min-width:110px}
+tr.editing input[type=checkbox]{width:18px;min-width:0;padding:0}
+.ubtns{display:flex;gap:6px;flex-wrap:nowrap;justify-content:flex-end}
 label.chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);white-space:nowrap}
 label.chk input{width:18px;height:18px;accent-color:var(--blue)}
 .hint{background:var(--blue-s);border-radius:14px;padding:12px 16px;font-size:14px;line-height:1.45}
@@ -185,9 +229,9 @@ label.chk input{width:18px;height:18px;accent-color:var(--blue)}
 .f select{width:100%}
 .adduser{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .adduser .btn{grid-column:1/-1}
-th,td{padding:8px 6px}table{font-size:13px}
+th,td{padding:8px 6px}table{font-size:13px}table.log{font-size:15px}
 }
-@media print{.side,.f,.noprint,.head{display:none!important}.kx{display:block}.qr{break-inside:avoid;box-shadow:none;border:1px solid #999}}
+@media print{.side,.f,.noprint,.head,.qact{display:none!important}.kx{display:block}.qr{break-inside:avoid;box-shadow:none;border:0}.qcard{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style>
 </head>
 <body>
@@ -225,6 +269,7 @@ th,td{padding:8px 6px}table{font-size:13px}
     <div class="tabsec">Работа</div>
     <button data-t="tickets" class="on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>Заявки<span class="tbadge hide" id="newCnt"></span></button>
     <button data-t="log"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>Журнал диалогов</button>
+    <button data-t="analytics" id="anTab" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Аналитика</button>
     <div class="tabsec">Отель</div>
     <button data-t="info"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="M8 7h8M8 11h6"/></svg>Справка отеля</button>
     <button data-t="rooms"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h3v-3"/></svg>Номера и QR</button>
@@ -255,7 +300,7 @@ th,td{padding:8px 6px}table{font-size:13px}
   </div>
 
   <div class="wrap hide" id="tab-rooms">
-    <div class="f noprint"><button class="btn" onclick="print()"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>Печать QR-кодов</button></div>
+    <div class="f noprint"><button class="btn" onclick="print()"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>Печать всех QR-кодов</button></div>
     <div class="rooms" id="rooms"></div>
   </div>
 
@@ -290,7 +335,29 @@ th,td{padding:8px 6px}table{font-size:13px}
   </div>
 
   <div class="wrap hide" id="tab-log">
-    <div class="scroll"><table><thead><tr><th>Время</th><th>Номер</th><th>Язык</th><th>Гость</th><th>Решение</th><th>Ответ</th><th>мс</th></tr></thead><tbody id="logBody"></tbody></table></div>
+    <div class="f logf">
+      <label>Дата <input type="date" id="lgDate"></label>
+      <label>с <input type="time" id="lgFrom" value="00:00"></label>
+      <label>до <input type="time" id="lgTo" value="23:59"></label>
+      <label>Номер <input id="lgRoom" placeholder="все" style="width:90px"></label>
+      <button class="btn" id="lgShow">Показать</button>
+      <button class="btn ghost" id="lgLast">Последние 100</button>
+      <span id="lgInfo"></span>
+    </div>
+    <div class="scroll"><table class="log"><thead><tr><th>Время</th><th>Номер</th><th>Язык</th><th>Гость</th><th>Решение</th><th>Ответ консьержа</th><th>Ответ персонала</th></tr></thead><tbody id="logBody"></tbody></table></div>
+  </div>
+
+  <div class="wrap hide" id="tab-analytics">
+    <div class="f logf">
+      <label>Период <select id="anDays"><option value="1">Сегодня (24 ч)</option><option value="7" selected>7 дней</option><option value="30">30 дней</option><option value="90">90 дней</option></select></label>
+      <label class="chk"><input type="checkbox" id="anTest"> с тестовым номером</label>
+      <button class="btn ghost" id="anRefresh">Обновить</button>
+      <button class="btn" id="anAi">✨ Разбор ИИ: слабые места и что улучшить</button>
+      <span id="anInfo" class="orig"></span>
+    </div>
+    <div class="panel hide" id="anReview" style="margin-bottom:16px"><h2>Разбор ИИ</h2><div class="review" id="anReviewText"></div></div>
+    <div class="kpis an-kpis" id="anKpis"></div>
+    <div class="an-grid" id="anGrid"></div>
   </div>
 </main>
 </div>
@@ -452,9 +519,10 @@ $('#soundBtn').onclick = () => { sound = !sound; $('#soundBtn').textContent = so
 
 const PAGES = {
   tickets: ['Заявки гостей', 'Новые просьбы появляются здесь сами, со звуком. Срочные — сверху и красным.'],
-  log: ['Журнал диалогов', 'Последние 100 сообщений гостей: что понял консьерж и что ответил. Здесь видно ошибки, чтобы дописать справку.'],
+  log: ['Журнал диалогов', 'Сообщения гостей: что понял консьерж, что ответил и через сколько минут ответил сотрудник. Выберите дату, чтобы посмотреть прошлые дни.'],
   info: ['Справка отеля', 'Консьерж отвечает гостям только по этой справке. Изменения действуют сразу после сохранения.'],
   rooms: ['Номера и QR', 'QR-коды для номеров. Общий код подходит для любого номера: гость сам вводит номер комнаты.'],
+  analytics: ['Аналитика', 'Как быстро персонал отвечает гостям, где задержки и что консьерж не понимает. Кнопка «Разбор ИИ» найдёт слабые места и предложит улучшения.'],
   users: ['Сотрудники', 'Логины и пароли выдаёт владелец. Отключённый сотрудник больше не войдёт в панель.'],
 };
 $('#menuBtn').onclick = () => { const o = $('#side').classList.toggle('open'); $('#menuBtn').setAttribute('aria-expanded', o); };
@@ -463,27 +531,108 @@ $('#tabs').onclick = e => {
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
   const pg = PAGES[b.dataset.t]; $('#pageTitle').textContent = pg[0]; $('#pageLede').textContent = pg[1]; $('#menuCur').textContent = pg[0];
   $('#side').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', false);
-  for (const t of ['tickets', 'rooms', 'info', 'log', 'users']) $('#tab-' + t).classList.toggle('hide', t !== b.dataset.t);
+  for (const t of ['tickets', 'rooms', 'info', 'log', 'users', 'analytics']) $('#tab-' + t).classList.toggle('hide', t !== b.dataset.t);
   if (b.dataset.t === 'rooms') loadRooms();
   if (b.dataset.t === 'info') loadInfo();
   if (b.dataset.t === 'log') loadLog();
   if (b.dataset.t === 'users') loadUsers();
+  if (b.dataset.t === 'analytics') loadAnalytics(false);
 };
+
+// ---- Аналитика (только владелец) ----
+const fm = m => m == null ? '—' : m < 60 ? (Math.round(m * 10) / 10).toString().replace('.', ',') + ' мин' : Math.floor(m / 60) + ' ч ' + Math.round(m % 60) + ' мин';
+const LANGN = { ru: 'русский', en: 'английский', zh: 'китайский', tr: 'турецкий', ky: 'кыргызский', kk: 'казахский', uz: 'узбекский', de: 'немецкий', fr: 'французский', ko: 'корейский', ar: 'арабский' };
+function mdReview(t) {
+  const out = []; let ul = false;
+  for (const line of t.split('\n')) {
+    const l = line.trim(); if (!l) continue;
+    if (/^#+\s/.test(l)) { if (ul) { out.push('</ul>'); ul = false; } out.push('<h3>' + esc(l.replace(/^#+\s*/, '')) + '</h3>'); }
+    else if (/^[-*•]\s/.test(l)) { if (!ul) { out.push('<ul>'); ul = true; } out.push('<li>' + esc(l.replace(/^[-*•]\s*/, '')).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>') + '</li>'); }
+    else { if (ul) { out.push('</ul>'); ul = false; } out.push('<p>' + esc(l).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>') + '</p>'); }
+  }
+  if (ul) out.push('</ul>');
+  return out.join('');
+}
+async function loadAnalytics(withAi) {
+  $('#anInfo').textContent = withAi ? 'ИИ разбирает данные, это займёт до минуты…' : 'Считаю…';
+  $('#anAi').disabled = true;
+  try {
+    const { stats: s, review } = await fn({ action: 'analytics', days: +$('#anDays').value, test: $('#anTest').checked, ai: withAi });
+    const k = (l, v, sub, cls = '') => `<div class="kpi"><span class="l">${l}</span><span class="v ${cls}">${v}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
+    const rated = s.rating_up + s.rating_down;
+    $('#anKpis').innerHTML =
+      k('Заявок', s.tickets, `${s.urgent} срочных · ${s.cancelled} отменено`) +
+      k('Принимают в среднем', fm(s.accept_avg), `медиана ${fm(s.accept_median)}`, s.accept_avg >= s.slow_min ? 'bad' : s.accept_avg != null ? 'good' : '') +
+      k(`Приняли быстрее ${s.slow_min} мин`, s.accept_fast_pct == null ? '—' : s.accept_fast_pct + '%', `выполняют в среднем за ${fm(s.done_avg)}`, s.accept_fast_pct != null && s.accept_fast_pct < 80 ? 'bad' : s.accept_fast_pct != null ? 'good' : '') +
+      k('Оценки гостей', rated ? `👍 ${s.rating_up} · 👎 ${s.rating_down}` : '—', s.feedback_n ? `при выезде ${String(s.feedback_avg).replace('.', ',')}★ (${s.feedback_n})` : 'оценок при выезде нет', s.rating_down ? 'bad' : '');
+    const tbl = (head, rows) => rows.length ? `<div class="tw"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>` : '<p class="orig">Пока нет данных</p>';
+    const maxN = Math.max(1, ...s.by_hour.map(x => x.n));
+    const hours = Array.from({ length: 24 }, (_, h) => s.by_hour.find(x => x.h === h) || { h, n: 0, accept_avg: null });
+    const panels = [
+      [`Ждут принятия сейчас${s.waiting.length ? ' · ' + s.waiting.length : ''}`, s.waiting.length ? '<ul class="an-list">' + [...s.waiting].sort((a, b) => b.min - a.min).slice(0, 8).map(w => `<li><b>№${esc(w.room)}</b> · ${esc(w.task.replace(/^Номер\s+\S+\s+·\s*/, ''))} — <span class="rt ${w.min >= s.slow_min ? 'slow' : ''}">ждёт ${fm(w.min)}</span></li>`).join('') + '</ul>' + (s.waiting.length > 8 ? `<p class="orig">…и ещё ${s.waiting.length - 8}. Все — во вкладке «Заявки».</p>` : '') : '<p class="orig">Все заявки приняты 👍</p>'],
+      ['По службам', tbl(['Служба', 'Заявок', 'Принимают', 'Выполняют', `Дольше ${s.slow_min} мин`, '👎'], s.by_role.map(r => `<tr><td>${esc(r.role)}</td><td>${r.n}</td><td>${fm(r.accept_avg)}</td><td>${fm(r.done_avg)}</td><td>${r.slow ? `<span class="rt slow">${r.slow}</span>` : 0}</td><td>${r.down}</td></tr>`))],
+      ['По сотрудникам', tbl(['Сотрудник', 'Принял', 'Принимает', 'Выполняет', '👍', '👎'], s.by_staff.map(r => `<tr><td>${esc(r.name)}</td><td>${r.n}</td><td>${fm(r.accept_avg)}</td><td>${fm(r.done_avg)}</td><td>${r.up}</td><td>${r.down}</td></tr>`))],
+      ['Заявки по часам', `<div class="bars">${hours.map(x => `<div class="${x.accept_avg >= s.slow_min ? 'slow' : ''}" style="height:${Math.round(x.n / maxN * 100)}%" title="${x.h}:00 — ${x.n} заявок, принимали за ${fm(x.accept_avg)}">${x.h % 3 === 0 ? `<span>${x.h}</span>` : ''}</div>`).join('')}</div><p class="orig" style="margin-top:22px">Красным — часы, когда заявки принимали дольше ${s.slow_min} минут.</p>`],
+      ['Самые долгие ответы', tbl(['№', 'Номер', 'Служба', 'Что', 'Принял', 'Через'], s.slowest.map(t => `<tr><td>${t.id}</td><td>${esc(t.room)}</td><td>${esc(t.role)}</td><td>${esc(t.task.replace(/^Номер\s+\S+\s+·\s*/, ''))}</td><td>${esc(t.by || '')}</td><td><span class="rt ${t.min >= s.slow_min ? 'slow' : ''}">${fm(t.min)}</span></td></tr>`))],
+      ['Консьерж: как понимает гостей', `<ul class="an-list"><li>Сообщений: <b>${s.messages}</b></li><li>Переспросил гостя: <b>${s.clarify}</b></li><li>Передал администратору (не смог решить сам): <b>${s.human}</b></li><li>Отказал по правилам: <b>${s.declined}</b></li><li>Ошибки ИИ: <b class="${s.errors ? 'rt slow' : ''}">${s.errors}</b></li><li>Языки: ${Object.entries(s.langs).sort((a, b) => b[1] - a[1]).map(([l, n]) => `${LANGN[l] || l} ${n}`).join(', ') || '—'}</li></ul>`],
+      ['Вопросы, на которые нет ответа в справке', s.unknown_questions.length ? '<ul class="an-list">' + s.unknown_questions.map(q => `<li>${esc(q)}</li>`).join('') + '</ul><p class="orig">Допишите ответы во вкладке «Справка отеля».</p>' : '<p class="orig">Таких вопросов не было</p>'],
+      ['Отзывы гостей', (s.feedback_comments.length || s.disliked.length) ? '<ul class="an-list">' + s.disliked.map(d => `<li>👎 ${esc(d.task.replace(/^Номер\s+\S+\s+·\s*/, ''))}${d.by ? ' · ' + esc(d.by) : ''}</li>`).join('') + s.feedback_comments.map(c => `<li>${esc(c)}</li>`).join('') + '</ul>' : '<p class="orig">Отзывов пока нет</p>'],
+    ];
+    $('#anGrid').innerHTML = panels.map(([h, b]) => `<div class="panel"><h2>${h}</h2>${b}</div>`).join('');
+    if (review) { $('#anReviewText').innerHTML = mdReview(review); $('#anReview').classList.remove('hide'); }
+    $('#anInfo').textContent = s.tickets < 20 ? `Данных пока мало (${s.tickets} заявок) — выводы предварительные.` : '';
+  } catch (e) { $('#anInfo').textContent = e.message; }
+  $('#anAi').disabled = false;
+}
+$('#anRefresh').onclick = () => loadAnalytics(false);
+$('#anDays').onchange = () => { $('#anReview').classList.add('hide'); loadAnalytics(false); };
+$('#anTest').onchange = () => { $('#anReview').classList.add('hide'); loadAnalytics(false); };
+$('#anAi').onclick = () => loadAnalytics(true);
+
+let qrCards = {};
+// Печать одной карточки: открываем отдельное окно только с ней (формат A6, 105×148 мм)
+function printCard(key) {
+  const c = qrCards[key]; if (!c) return;
+  const css = [...document.styleSheets].flatMap(sh => { try { return [...sh.cssRules].map(r => r.cssText); } catch { return []; } }).filter(t => /^\.(qcard|qr)\b/.test(t)).join('\n');
+  const w = window.open('', '_blank', 'width=520,height=760');
+  if (!w) { alert('Разрешите всплывающие окна для печати'); return; }
+  w.document.write(`<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>${c.name} — QR</title><style>
+    @page{size:105mm 148mm;margin:0}
+    html,body{margin:0;font-family:Helvetica,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    body{display:flex;align-items:center;justify-content:center;min-height:100vh;background:#fff}
+    ${css}
+    .qcard{width:105mm;height:148mm;box-sizing:border-box;justify-content:center;gap:14px;padding:10mm 8mm}
+    .qcard .qimg img{width:62mm;height:62mm}
+    .qcard .qn{font-size:52px}.qcard .qcta{font-size:22px}.qcard .qlang{font-size:16px}
+  </style></head><body>${c.html}</body></html>`);
+  w.document.close();
+  let printed = false;
+  const go = () => { if (printed) return; printed = true; try { w.focus(); w.print(); } catch {} };
+  w.onload = go; setTimeout(go, 700);
+}
+$('#rooms').addEventListener('click', e => { const b = e.target.closest('[data-print]'); if (b) printCard(b.dataset.print); });
 
 async function loadRooms() {
   const { data } = await sb.from('rooms').select('*').eq('active', true).order('number');
   const base = new URL('./', location.href).href;
   const out = [];
+  qrCards = {};
+  const qrOpts = { width: 520, margin: 1, color: { dark: '#1d2a6b', light: '#ffffff' } };
+  const card = (key, label, num, cta, lang) => `<div class="qcard"><div class="qtop"><span>K Hotel</span><i>AI concierge</i></div><div class="qn"><small>${label}</small>${num}</div><div class="qimg"><img src="${qrCards[key].img}" alt="QR"></div><div class="qcta">🎤 ${cta}</div><div class="qlang">${lang}</div></div>`;
+  const LANGS = '<b>Concierge</b> · 礼宾服务 · Konsiyerj · Консьерж';
   const { data: pt } = await sb.from('settings').select('value').eq('key', 'public_token').maybeSingle();
   if (pt) {
     const link = `${base}?h=${pt.value}`;
-    const img = await QRCode.toDataURL(link, { width: 400, margin: 1 });
-    out.push(`<div class="qr"><img src="${img}" alt="QR"><div class="n">Общий QR</div><div class="h">Concierge · 礼宾 · Konsiyerj · Консьерж<br>Гость сканирует и вводит номер комнаты</div><a href="${img}" download="khotel-concierge-qr.png" class="noprint">скачать картинку</a> · <a href="${link}" target="_blank" class="noprint">открыть как гость</a></div>`);
+    qrCards.all = { img: await QRCode.toDataURL(link, qrOpts), name: 'Общий QR' };
+    qrCards.all.html = card('all', 'Любой номер', '★', 'Scan · speak · done', LANGS + '<br>Отсканируйте и введите номер комнаты');
+    out.push(`<div class="qr">${qrCards.all.html}<div class="qact"><button class="btn" data-print="all">🖨 Распечатать</button><a class="btn ghost" href="${qrCards.all.img}" download="khotel-qr-obshiy.png">Скачать</a><a class="btn ghost" href="${link}" target="_blank">Открыть</a></div></div>`);
   }
   for (const r of data || []) {
     const link = `${base}?r=${encodeURIComponent(r.number)}&t=${r.token}`;
-    const img = await QRCode.toDataURL(link, { width: 400, margin: 1 });
-    out.push(`<div class="qr"><img src="${img}" alt="QR"><div class="n">${esc(r.number)}</div><div class="h">Concierge · 礼宾 · Konsiyerj · Консьерж<br>Scan to chat with the hotel in your language</div><a href="${link}" target="_blank" class="noprint">открыть как гость</a></div>`);
+    const key = 'r' + r.number;
+    qrCards[key] = { img: await QRCode.toDataURL(link, qrOpts), name: 'Номер ' + r.number };
+    qrCards[key].html = card(key, 'Room · Номер', esc(r.number), 'Scan · speak · done', LANGS + '<br>Scan to chat with the hotel in your language');
+    out.push(`<div class="qr">${qrCards[key].html}<div class="qact"><button class="btn" data-print="${esc(key)}">🖨 Распечатать</button><a class="btn ghost" href="${qrCards[key].img}" download="khotel-qr-${esc(r.number)}.png">Скачать</a><a class="btn ghost" href="${link}" target="_blank">Открыть</a></div></div>`);
   }
   $('#rooms').innerHTML = out.join('') || '<div class="empty">Номеров нет. Добавьте строку в таблицу rooms в Supabase.</div>';
 }
@@ -500,9 +649,40 @@ $('#saveInfo').onclick = async () => {
   $('#saveMsg').textContent = a.error || b.error ? 'Ошибка: ' + (a.error || b.error).message : 'Сохранено. Консьерж уже отвечает по новой справке.';
 };
 
+let logRange = null; // null — последние 100; иначе { from, to, room }
+const pad = n => String(n).padStart(2, '0');
+const dt = t => { const d = new Date(t); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+$('#lgDate').value = (() => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; })();
+$('#lgShow').onclick = () => {
+  const day = $('#lgDate').value; if (!day) return;
+  const from = new Date(`${day}T${$('#lgFrom').value || '00:00'}:00`), to = new Date(`${day}T${$('#lgTo').value || '23:59'}:59`);
+  logRange = { from: from.toISOString(), to: to.toISOString(), room: $('#lgRoom').value.trim() };
+  loadLog();
+};
+$('#lgLast').onclick = () => { logRange = null; $('#lgRoom').value = ''; loadLog(); };
 async function loadLog() {
-  const { data } = await sb.from('conversation_log').select('*').order('id', { ascending: false }).limit(100);
-  $('#logBody').innerHTML = (data || []).map(r => `<tr><td>${ago(r.created_at)}</td><td>${esc(r.room)}</td><td>${esc(r.lang)}</td><td>${esc(r.guest_text)}${r.ai_json?.guest_text_ru && r.lang !== 'ru' ? '<br><span class="orig">' + esc(r.ai_json.guest_text_ru) + '</span>' : ''}</td><td>${esc(r.verdict)}${r.ai_json?.actions ? '<br><span class="orig">' + esc(r.ai_json.actions.map(a => a.i).join(', ')) + '</span>' : ''}${r.error ? '<br><span class="err">' + esc(r.error) + '</span>' : ''}</td><td>${esc(r.reply)}</td><td>${r.ms ?? ''}</td></tr>`).join('');
+  let q = sb.from('conversation_log').select('*').order('id', { ascending: false });
+  if (logRange) { q = q.gte('created_at', logRange.from).lte('created_at', logRange.to).limit(500); if (logRange.room) q = q.eq('room', logRange.room); }
+  else q = q.limit(100);
+  const { data } = await q;
+  $('#lgInfo').textContent = logRange ? `Найдено сообщений: ${(data || []).length}${(data || []).length >= 500 ? ' (показаны первые 500, сузьте время)' : ''}` : 'Показаны последние 100 сообщений';
+  const ids = [...new Set((data || []).map(r => r.ticket_id).filter(Boolean))];
+  const tk = {};
+  if (ids.length) { const { data: ts } = await sb.from('tickets').select('id,status,accepted_by,created_at,accepted_at,done_at').in('id', ids); (ts || []).forEach(t => tk[t.id] = t); }
+  const mins = (a, b) => Math.max(0, Math.round((new Date(b) - new Date(a)) / 60000));
+  const fmt = m => m < 60 ? m + ' мин' : Math.floor(m / 60) + ' ч ' + (m % 60) + ' мин';
+  const staffCell = id => {
+    const t = tk[id]; if (!t) return '<span class="orig">—</span>';
+    if (t.status === 'cancelled') return '<span class="orig">отменена</span>';
+    if (!t.accepted_at && t.done_at) return `<span class="rt">сделано через ${fmt(mins(t.created_at, t.done_at))}</span>`;
+    if (!t.accepted_at) { const w = mins(t.created_at, Date.now()); return `<span class="rt ${w >= 10 ? 'slow' : 'wait'}">ждёт ${fmt(w)}</span>`; }
+    const a = mins(t.created_at, t.accepted_at);
+    let h = `<span class="rt ${a >= 10 ? 'slow' : ''}">принял через ${fmt(a)}</span>`;
+    if (t.accepted_by) h += '<br><span class="orig">' + esc(t.accepted_by) + '</span>';
+    if (t.done_at) h += `<br><span class="orig">сделано через ${fmt(mins(t.created_at, t.done_at))}</span>`;
+    return h;
+  };
+  $('#logBody').innerHTML = (data || []).length ? (data || []).map(r => `<tr><td style="white-space:nowrap">${dt(r.created_at)}${Date.now() - new Date(r.created_at) < 3600e3 ? '<br><span class="orig">' + ago(r.created_at) + '</span>' : ''}</td><td>${esc(r.room)}</td><td>${esc(r.lang)}</td><td>${esc(r.guest_text)}${r.ai_json?.guest_text_ru && r.lang !== 'ru' ? '<br><span class="orig">' + esc(r.ai_json.guest_text_ru) + '</span>' : ''}</td><td>${esc(r.verdict)}${r.ai_json?.actions ? '<br><span class="orig">' + esc(r.ai_json.actions.map(a => a.i).join(', ')) + '</span>' : ''}${r.error ? '<br><span class="err">' + esc(r.error) + '</span>' : ''}</td><td>${esc(r.reply)}</td><td>${r.ticket_id ? staffCell(r.ticket_id) : '<span class="orig">—</span>'}</td></tr>`).join('') : '<tr><td colspan="7" class="orig" style="text-align:center;padding:28px">За это время сообщений нет</td></tr>';
 }
 
 function listen() {
@@ -525,6 +705,7 @@ async function start() {
   $('#meAv').textContent = (me.name || '?').trim().charAt(0).toUpperCase();
   $('#meRole').textContent = me.owner ? 'Владелец' : (me.role === 'all' ? 'Все службы' : ROLES[me.role] || '');
   $('#usersTab').classList.toggle('hide', !me.owner);
+  $('#anTab').classList.toggle('hide', !me.owner);
   if (me.role && me.role !== 'all' && ROLES[me.role]) { role = me.role; $('#roleSel').value = role; }
   $('#loginBox').classList.add('hide'); $('#authWrap').classList.add('hide'); $('#app').classList.remove('hide');
   pushState();
@@ -557,11 +738,24 @@ $('#setupBtn').onclick = async () => {
 };
 
 $('#uRole').innerHTML = '<option value="all">Все службы</option>' + Object.entries(ROLES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+let usersCache = [];
+const roleOpts = sel => '<option value="all">Все службы</option>' + Object.entries(ROLES).map(([k, v]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${v}</option>`).join('');
+function editRow(tr) {
+  const u = usersCache.find(x => x.login === tr.dataset.l); if (!u) return;
+  tr.classList.add('editing');
+  tr.innerHTML = `<td><input data-f="name" value="${esc(u.name)}" placeholder="Имя"><label class="chk" style="margin-top:6px"><input type="checkbox" data-f="owner"${u.owner ? ' checked' : ''}> владелец</label></td>
+    <td><input data-f="login" value="${esc(u.login)}" autocapitalize="off" placeholder="Логин"></td>
+    <td><select data-f="role">${roleOpts(u.role)}</select></td>
+    <td><input data-f="pass" type="text" autocomplete="off" placeholder="Новый пароль" title="Оставьте пустым, чтобы не менять пароль"></td>
+    <td><div class="ubtns"><button class="btn" data-a="save">Сохранить</button> <button class="btn ghost" data-a="cancel">Отмена</button></div></td>`;
+  tr.querySelector('[data-f=name]').focus();
+}
 async function loadUsers() {
   try {
     const { users } = await fn({ action: 'users_list' });
     $('#uBody').innerHTML = users.map(u => `<tr data-l="${esc(u.login)}"><td><b>${esc(u.name)}</b>${u.owner ? ' <span class="pill new">владелец</span>' : ''}</td><td>${esc(u.login)}</td><td>${esc(u.role === 'all' ? 'Все службы' : ROLES[u.role] || u.role)}</td><td><span class="pill dot ${u.active ? 'done' : ''}">${u.active ? 'работает' : 'отключён'}</span></td>
-      <td><button class="btn ghost" data-a="pass">Новый пароль</button> <button class="btn ghost" data-a="${u.active ? 'off' : 'on'}">${u.active ? 'Отключить' : 'Включить'}</button></td></tr>`).join('');
+      <td><div class="ubtns"><button class="btn ghost" data-a="edit">Изменить</button> <button class="btn ghost" data-a="${u.active ? 'off' : 'on'}">${u.active ? 'Отключить' : 'Включить'}</button></div></td></tr>`).join('');
+    usersCache = users;
   } catch (e) { $('#uErr').textContent = e.message; }
 }
 $('#uAdd').onclick = async () => {
@@ -573,10 +767,21 @@ $('#uAdd').onclick = async () => {
   } catch (e) { $('#uErr').textContent = e.message; }
 };
 $('#uBody').onclick = async e => {
-  const b = e.target.closest('button'); if (!b) return;
+  const b = e.target.closest('button'); if (!b || !b.closest('#uBody')) return;
   const login = b.closest('tr').dataset.l;
   try {
-    if (b.dataset.a === 'pass') { const p = prompt('Новый пароль для ' + login + ' (от 8 символов):'); if (!p) return; await fn({ action: 'user_update', login, password: p }); alert('Пароль изменён'); }
+    if (b.dataset.a === 'edit') { $('#uErr').textContent = ''; editRow(b.closest('tr')); return; }
+    if (b.dataset.a === 'save') {
+      const tr = b.closest('tr'), v = f => tr.querySelector(`[data-f=${f}]`);
+      const body = { action: 'user_update', login, name: v('name').value, new_login: v('login').value, role: v('role').value, owner: v('owner').checked };
+      if (v('pass').value) body.password = v('pass').value;
+      $('#uErr').textContent = '';
+      b.disabled = true;
+      const r = await fn(body).finally(() => { b.disabled = false; });
+      if (r.self && r.login !== login) { alert('Ваш логин изменён на «' + r.login + '». Войдите заново с новым логином.'); await sb.auth.signOut(); location.reload(); return; }
+      if (r.self && body.password) { alert('Ваш пароль изменён. Войдите заново с новым паролем.'); await sb.auth.signOut(); location.reload(); return; }
+      if (body.password) alert('Сохранено. Новый пароль: передайте его сотруднику.');
+    }
     if (b.dataset.a === 'off') await fn({ action: 'user_update', login, active: false });
     if (b.dataset.a === 'on') await fn({ action: 'user_update', login, active: true });
     loadUsers();

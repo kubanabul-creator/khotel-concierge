@@ -1,0 +1,128 @@
+// Аналитика для владельца: как быстро персонал отвечает гостям, где слабые места, что понимает консьерж.
+// Цифры считаются здесь из заявок и журнала; по кнопке ИИ разбирает их и предлагает улучшения.
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { STAFF } from "./rules.ts";
+
+const SLOW_MIN = 10; // заявка, принятая позже 10 минут, считается медленной
+
+const mins = (a: string, b: string) => Math.max(0, (new Date(b).getTime() - new Date(a).getTime()) / 60000);
+const avg = (xs: number[]) => xs.length ? Math.round(xs.reduce((s, x) => s + x, 0) / xs.length * 10) / 10 : null;
+const median = (xs: number[]) => {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b), m = Math.floor(s.length / 2);
+  return Math.round((s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) * 10) / 10;
+};
+// Час по Бишкеку (UTC+6)
+const hourBishkek = (t: string) => (new Date(t).getUTCHours() + 6) % 24;
+
+export async function stats(db: SupabaseClient, days: number, withTest = false) {
+  const skip = withTest ? "__none__" : "TEST";
+  const since = new Date(Date.now() - days * 86400e3).toISOString();
+  const [{ data: tk }, { data: log }, { data: fb }] = await Promise.all([
+    db.from("tickets").select("id,room,staff_role,task_ru,urgent,status,accepted_by,created_at,accepted_at,done_at,guest_rating").gte("created_at", since).neq("room", skip).order("id"),
+    db.from("conversation_log").select("id,room,lang,guest_text,ai_json,verdict,error,created_at").gte("created_at", since).neq("room", skip).order("id"),
+    db.from("guest_feedback").select("room,stars,comment,created_at").gte("created_at", since).neq("room", skip),
+  ]);
+  const tickets = (tk || []).filter((t) => t.status !== "cancelled");
+  const now = new Date().toISOString();
+
+  const acc = tickets.filter((t) => t.accepted_at).map((t) => mins(t.created_at, t.accepted_at));
+  const done = tickets.filter((t) => t.done_at).map((t) => mins(t.created_at, t.done_at));
+  const waiting = tickets.filter((t) => t.status === "new").map((t) => ({ id: t.id, room: t.room, task: t.task_ru, min: Math.round(mins(t.created_at, now)) }));
+  const up = tickets.filter((t) => t.guest_rating === 1).length, down = tickets.filter((t) => t.guest_rating === -1).length;
+
+  // по службам
+  const byRole: Record<string, { role: string; n: number; acc: number[]; done: number[]; slow: number; down: number }> = {};
+  for (const t of tickets) {
+    const r = byRole[t.staff_role] ||= { role: STAFF[t.staff_role] || t.staff_role, n: 0, acc: [], done: [], slow: 0, down: 0 };
+    r.n++;
+    if (t.accepted_at) { const m = mins(t.created_at, t.accepted_at); r.acc.push(m); if (m >= SLOW_MIN) r.slow++; }
+    else if (t.status === "new" && mins(t.created_at, now) >= SLOW_MIN) r.slow++;
+    if (t.done_at) r.done.push(mins(t.created_at, t.done_at));
+    if (t.guest_rating === -1) r.down++;
+  }
+  // по сотрудникам
+  const byStaff: Record<string, { name: string; n: number; acc: number[]; done: number[]; up: number; down: number }> = {};
+  for (const t of tickets.filter((x) => x.accepted_by)) {
+    const s = byStaff[t.accepted_by] ||= { name: t.accepted_by, n: 0, acc: [], done: [], up: 0, down: 0 };
+    s.n++;
+    if (t.accepted_at) s.acc.push(mins(t.created_at, t.accepted_at));
+    if (t.done_at) s.done.push(mins(t.created_at, t.done_at));
+    if (t.guest_rating === 1) s.up++;
+    if (t.guest_rating === -1) s.down++;
+  }
+  // по часам: сколько заявок и как быстро принимали
+  const hours = Array.from({ length: 24 }, (_, h) => ({ h, n: 0, acc: [] as number[] }));
+  for (const t of tickets) {
+    const x = hours[hourBishkek(t.created_at)]; x.n++;
+    if (t.accepted_at) x.acc.push(mins(t.created_at, t.accepted_at));
+  }
+
+  // что понимает консьерж
+  const rows = log || [];
+  const intents: Record<string, number> = {};
+  const unknown: string[] = [];
+  let clarify = 0, human = 0, declined = 0, errors = 0;
+  const langs: Record<string, number> = {};
+  for (const r of rows) {
+    langs[r.lang || "?"] = (langs[r.lang || "?"] || 0) + 1;
+    if (r.error) errors++;
+    const v = String(r.verdict || "").replace(/^confirm\//, "");
+    if (v.startsWith("clarify")) clarify++;
+    if (v.startsWith("human")) human++;
+    if (v.startsWith("reject") || v.startsWith("deny")) declined++;
+    for (const a of r.ai_json?.actions || []) {
+      intents[a.i] = (intents[a.i] || 0) + 1;
+      if (a.known === false) unknown.push(r.ai_json?.guest_text_ru || r.guest_text);
+    }
+  }
+
+  const fbs = fb || [];
+  return {
+    days,
+    tickets: tickets.length,
+    cancelled: (tk || []).length - tickets.length,
+    urgent: tickets.filter((t) => t.urgent).length,
+    accept_avg: avg(acc), accept_median: median(acc),
+    accept_fast_pct: acc.length ? Math.round(acc.filter((m) => m < SLOW_MIN).length / acc.length * 100) : null,
+    done_avg: avg(done),
+    never_accepted: tickets.filter((t) => !t.accepted_at && !t.done_at).length,
+    waiting,
+    rating_up: up, rating_down: down,
+    by_role: Object.values(byRole).map((r) => ({ role: r.role, n: r.n, accept_avg: avg(r.acc), done_avg: avg(r.done), slow: r.slow, down: r.down })).sort((a, b) => b.n - a.n),
+    by_staff: Object.values(byStaff).map((s) => ({ name: s.name, n: s.n, accept_avg: avg(s.acc), done_avg: avg(s.done), up: s.up, down: s.down })).sort((a, b) => b.n - a.n),
+    by_hour: hours.filter((x) => x.n).map((x) => ({ h: x.h, n: x.n, accept_avg: avg(x.acc) })),
+    slowest: tickets.filter((t) => t.accepted_at).map((t) => ({ id: t.id, room: t.room, role: STAFF[t.staff_role] || t.staff_role, task: t.task_ru, by: t.accepted_by, min: Math.round(mins(t.created_at, t.accepted_at)) }))
+      .sort((a, b) => b.min - a.min).slice(0, 8),
+    disliked: tickets.filter((t) => t.guest_rating === -1).map((t) => ({ id: t.id, task: t.task_ru, by: t.accepted_by })).slice(0, 10),
+    messages: rows.length, clarify, human, declined, errors, langs,
+    top_intents: Object.entries(intents).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([i, n]) => ({ i, n })),
+    unknown_questions: [...new Set(unknown)].slice(0, 15),
+    feedback_avg: fbs.length ? avg(fbs.map((f) => f.stars)) : null,
+    feedback_n: fbs.length,
+    feedback_comments: fbs.filter((f) => f.comment).map((f) => `${f.stars}★ ${f.comment}`).slice(0, 15),
+    slow_min: SLOW_MIN,
+  };
+}
+
+// deno-lint-ignore no-explicit-any
+export async function review(ai: any, model: string, s: Awaited<ReturnType<typeof stats>>) {
+  const system = `Ты — аналитик сервиса небольшого отеля в Бишкеке. Гости просят что-то через ИИ-консьержа на своём телефоне, заявка уходит персоналу в веб-панель, сотрудник нажимает «Принять» и «Сделано», гость ставит 👍/👎 и оценку при выезде.
+По цифрам за период найди слабые места и предложи конкретные шаги. Пиши по-русски, коротко и по делу, для владельца отеля, без воды и без общих слов.
+Опирайся только на данные. Если данных мало (меньше ~20 заявок), прямо скажи это и дай выводы осторожно.
+Формат ответа — три раздела с заголовками, в каждом 3–6 пунктов, каждый пункт начинается с «- »:
+## Слабые места
+## Что улучшить в сервисе
+## Что улучшить в программе
+В разделе о программе думай о справке отеля (вопросы без ответа), уточнениях консьержа, ошибках ИИ, уведомлениях и удобстве панели.`;
+  // deno-lint-ignore no-explicit-any
+  const msg: any = await (ai.beta.messages.create as any)({
+    model, max_tokens: 3000,
+    betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+    output_config: { effort: "medium" },
+    system,
+    messages: [{ role: "user", content: "Данные (JSON, время в минутах):\n" + JSON.stringify(s) }],
+  });
+  if (msg.stop_reason === "refusal") return "ИИ не смог подготовить разбор. Попробуйте позже.";
+  return msg.content.filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("").trim();
+}

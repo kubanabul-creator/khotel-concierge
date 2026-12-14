@@ -6,6 +6,7 @@ import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { decide, INTENT_NAMES, STAFF, type Action } from "./rules.ts";
 import { admin } from "./admin.ts";
+import { review as aiReview, stats as analyticsStats } from "./analytics.ts";
 import { guestSubscribe, guestUnsubscribe, notifyGuest, notifyTicket, pushKey, subscribe as pushSubscribe, test as pushTest } from "./push.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -292,7 +293,14 @@ async function confirmDraft(body: Record<string, unknown>) {
   const { data: took } = await db.from("ticket_drafts").update({ state: "confirmed" }).eq("id", id).eq("state", "pending").select("id");
   if (!took?.length) return json({ state: "confirmed" });
   const r = await createTicket(room, d.lang, d.guest_text, d.guest_text_ru, d.ticket);
-  if (r.id) await db.from("ticket_drafts").update({ ticket_id: r.id }).eq("id", id);
+  if (r.id) {
+    await db.from("ticket_drafts").update({ ticket_id: r.id }).eq("id", id);
+    // связываем запись журнала с заявкой, чтобы в «Журнале диалогов» было видно время ответа персонала
+    const { data: lg } = await db.from("conversation_log").select("id").eq("room", room).eq("guest_text", d.guest_text)
+      .is("ticket_id", null).lte("created_at", new Date(new Date(d.created_at).getTime() + 60e3).toISOString())
+      .order("id", { ascending: false }).limit(1).maybeSingle();
+    if (lg) await db.from("conversation_log").update({ ticket_id: r.id }).eq("id", lg.id);
+  }
   else await db.from("ticket_drafts").update({ state: "pending" }).eq("id", id);
   return r.id ? json({ state: "confirmed", ticket: r.id, reply: d.reply }) : json({ error: "ticket" }, 500);
 }
@@ -330,7 +338,7 @@ async function staffCaller(req: Request) {
   const { data: who } = await db.auth.getUser(jwt);
   const email = who?.user?.email?.toLowerCase();
   if (!email) return null;
-  const { data: st } = await db.from("staff").select("login,name").ilike("email", email).eq("active", true).maybeSingle();
+  const { data: st } = await db.from("staff").select("login,name,owner").ilike("email", email).eq("active", true).maybeSingle();
   return st;
 }
 
@@ -400,6 +408,17 @@ Deno.serve(async (req) => {
   }
   if (body.action === "staff_reply") {
     try { return await staffReply(req, body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
+  }
+  if (body.action === "analytics") {
+    try {
+      const st = await staffCaller(req);
+      if (!st?.owner) return json({ error: "Только владелец" }, 403);
+      const days = Math.min(365, Math.max(1, Number(body.days) || 7));
+      const s = await analyticsStats(db, days, body.test === true);
+      let review: string | null = null;
+      if (body.ai) review = ai ? await aiReview(ai, MODEL, s) : "ИИ не подключён: нет ключа ANTHROPIC_API_KEY.";
+      return json({ stats: s, review });
+    } catch (e) { console.error(e); return json({ error: "server" }, 500); }
   }
   if (["push_key", "push_subscribe", "push_test"].includes(String(body.action))) {
     try { return await push(req, body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
