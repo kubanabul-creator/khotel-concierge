@@ -6,7 +6,8 @@ const HK = {
   inspected: ['Готов', 'green'], ooo: ['Не продаётся', 'grey'],
 };
 const TYPES = { std: 'Стандарт', sup: 'Улучшенный', lux: 'Люкс', fam: 'Семейный' };
-const NOTE_CAT = { damage: '🔧 Поломка', harm: '⚠️ Порча имущества', lost: '🧳 Забытые вещи', other: '📝 Другое' };
+const NOTE_CAT = { damage: 'Поломка', harm: 'Порча имущества', lost: 'Забытые вещи', other: 'Другое' };
+const NOTE_IC = { damage: 'wrench', harm: 'alert', lost: 'luggage', other: 'note' };
 const TASKS = [
   ['Утюг', 'maid'], ['Гладильная доска', 'maid'], ['Забрать вещи в прачечную', 'laundry'],
   ['Полотенца', 'maid'], ['Уборка по просьбе гостя', 'maid'],
@@ -26,7 +27,7 @@ export function initHK({ sb, me, esc, root }) {
   root.innerHTML = `
     <div class="hk-top">
       <div class="seg hk-filter" id="hkFilter">${FILTERS.map(([v, l]) => `<button data-v="${v}" class="${v === 'all' ? 'on' : ''}">${l}<span data-c="${v}"></span></button>`).join('')}</div>
-      <button class="btn ghost" id="hkShiftBtn">🗒 Сводка смены</button>
+      <button class="btn ghost" id="hkShiftBtn">${ic('clipboard')} Сводка смены</button>
     </div>
     <div id="hkBoard" class="hk-board"></div>
     <div class="hk-sheet hide" id="hkSheet"><div class="hk-card" role="dialog" aria-modal="true"></div></div>`;
@@ -71,8 +72,8 @@ export function initHK({ sb, me, esc, root }) {
     q('#hkBoard').innerHTML = keys.length ? keys.map(f => `<section><h3>${f === '—' ? 'Другие' : f + ' этаж'}</h3><div class="hk-grid">${floors[f].map(rm => {
       const s = state[rm.number], [l, c] = label(s), td = today[rm.number] || {};
       const late = td.status === 'Выезд' && td.check_out && td.check_out >= '2000' && td.date && td.check_out < td.date;
-      const tags = (td.status === 'Выезд' ? (late ? `<span class="td late">⚠️ выезд просрочен (${d(td.check_out)})</span>` : '<span class="td out">🧳 выезд сегодня</span>') : '') + (td.arr_guest ? `<span class="td in">➡️ ${esc(short(td.arr_guest))}${td.arr_pax ? ' · ' + td.arr_pax : ''}</span>` : '');
-      return `<button class="hk-tile ${c}" data-room="${esc(rm.number)}"><span class="n">${esc(rm.number)}</span><span class="ty">${TYPES[rm.type] || ''}</span><span class="st">${l}</span>${tags}<span class="ic">${s.deep ? '🧽' : ''}${s.wish ? '💬' : ''}${td.breakfast && td.guest ? '☕' : ''}</span></button>`;
+      const tags = (td.status === 'Выезд' ? (late ? `<span class="td late">${ic('alert')} выезд просрочен (${d(td.check_out)})</span>` : '<span class="td out">' + ic('luggage') + ' выезд сегодня</span>') : '') + (td.arr_guest ? `<span class="td in">${ic('arrowr')} ${esc(short(td.arr_guest))}${td.arr_pax ? ' · ' + td.arr_pax : ''}</span>` : '');
+      return `<button class="hk-tile ${c}" data-room="${esc(rm.number)}"><span class="n">${esc(rm.number)}</span><span class="ty">${TYPES[rm.type] || ''}</span><span class="st">${l}</span>${tags}<span class="ic">${s.deep ? ic('sparkles') : ''}${s.wish ? ic('chat') : ''}${td.breakfast && td.guest ? ic('coffee') : ''}</span></button>`;
     }).join('')}</div></section>`).join('') : '<p class="orig">Нет номеров с таким статусом</p>';
   }
 
@@ -100,13 +101,13 @@ export function initHK({ sb, me, esc, root }) {
     const who = e.by_name ? `<b>${esc(e.by_name)}</b> · ` : '';
     let x = '';
     if (e.kind === 'status') x = `→ ${HK[e.hk] ? HK[e.hk][0] : e.hk}${e.text ? ': ' + esc(e.text) : ''}`;
-    else if (e.kind === 'inspect') x = e.ok ? '✅ Проверка: принято' : `↩️ Вернула на уборку${e.text ? ': ' + esc(e.text) : ''}`;
-    else if (e.kind === 'minibar') x = `🍫 Мини-бар: ${(e.items || []).map(i => `${esc(i.name)} ×${i.n}`).join(', ')} = ${e.total} сом`;
-    else if (e.kind === 'note') x = `${esc(e.text || '')}`;
-    else if (e.kind === 'checkin') x = '👤 Гость заселился';
-    else if (e.kind === 'checkout') x = '🚪 Гость выехал, номер в уборку';
-    else if (e.kind === 'wish') x = `💬 Пожелание: ${esc(e.text || '—')}`;
-    else if (e.kind === 'handover') x = `🗒 ${esc(e.text || '')}`;
+    else if (e.kind === 'inspect') x = e.ok ? ic('checkc') + ' Проверка: принято' : `${ic('undo')} Вернула на уборку${e.text ? ': ' + esc(e.text) : ''}`;
+    else if (e.kind === 'minibar') x = `${ic('candy')} Мини-бар: ${(e.items || []).map(i => `${esc(i.name)} ×${i.n}`).join(', ')} = ${e.total} сом`;
+    else if (e.kind === 'note') { const k = Object.keys(NOTE_CAT).find(k => (e.text || '').startsWith(NOTE_CAT[k])); x = (k ? ic(NOTE_IC[k]) + ' ' : '') + esc(e.text || ''); }
+    else if (e.kind === 'checkin') x = ic('user') + ' Гость заселился';
+    else if (e.kind === 'checkout') x = ic('door') + ' Гость выехал, номер в уборку';
+    else if (e.kind === 'wish') x = `${ic('chat')} Пожелание: ${esc(e.text || '—')}`;
+    else if (e.kind === 'handover') x = `${ic('clipboard')} ${esc(e.text || '')}`;
     return `<div class="hk-ev"><span class="tm">${t(e.created_at)}</span><div>${who}${x}${e.photo ? `<img data-photo="${esc(e.photo)}" alt="фото">` : ''}</div></div>`;
   }
   async function photos(box) {
@@ -119,7 +120,7 @@ export function initHK({ sb, me, esc, root }) {
   function guestBlock(room) {
     const td = today[room]; if (!td) return '';
     const rows = [];
-    if (td.guest) rows.push(`<div class="hk-kv"><span>Гость</span><b>${esc(td.guest)}${td.pax ? ` · ${td.pax} чел.` : ''}</b></div>`, `<div class="hk-kv"><span>Даты</span><b>${d(td.check_in)} → ${d(td.check_out)}</b></div>`, `<div class="hk-kv"><span>Завтрак</span><b>${td.breakfast ? '☕ да' : 'нет'}</b></div>`);
+    if (td.guest) rows.push(`<div class="hk-kv"><span>Гость</span><b>${esc(td.guest)}${td.pax ? ` · ${td.pax} чел.` : ''}</b></div>`, `<div class="hk-kv"><span>Даты</span><b>${d(td.check_in)} → ${d(td.check_out)}</b></div>`, `<div class="hk-kv"><span>Завтрак</span><b>${td.breakfast ? ic('coffee') + ' да' : 'нет'}</b></div>`);
     if (td.note) rows.push(`<div class="hk-kv"><span>Заметка</span><b>${esc(td.note)}</b></div>`);
     if (td.arr_guest) rows.push(`<div class="hk-kv"><span>Заезд следом</span><b>${esc(td.arr_guest)}${td.arr_pax ? ` · ${td.arr_pax} чел.` : ''} · ${d(td.arr_in)} → ${d(td.arr_out)}</b></div>`);
     if (!rows.length) rows.push('<p class="orig">Гостя нет</p>');
@@ -132,16 +133,16 @@ export function initHK({ sb, me, esc, root }) {
     const [l, c] = label(s);
     const { data: evs } = await sb.from('room_events').select('*').eq('room', room).order('created_at', { ascending: false }).limit(40);
     const acts = [];
-    if (s.hk === 'dirty' || s.hk === 'inspected' && s.occupied) acts.push(['clean_start', '🧹 Начать уборку']);
-    if (s.hk === 'cleaning') acts.push(['clean_done', '✨ Убрано']);
-    if (s.hk === 'cleaned' && canInspect()) acts.push(['ok', '✅ Принять уборку'], ['back', '↩️ Вернуть на уборку']);
+    if (s.hk === 'dirty' || s.hk === 'inspected' && s.occupied) acts.push(['clean_start', ic('broom') + ' Начать уборку']);
+    if (s.hk === 'cleaning') acts.push(['clean_done', ic('sparkles') + ' Убрано']);
+    if (s.hk === 'cleaned' && canInspect()) acts.push(['ok', ic('checkc') + ' Принять уборку'], ['back', ic('undo') + ' Вернуть на уборку']);
     if (s.hk === 'cleaned' && !canInspect()) acts.push(['', '⏳ Ждёт проверки старшей горничной']);
-    if (canFront()) acts.push(s.occupied ? ['checkout', '🚪 Гость выехал'] : ['checkin', '👤 Гость заселился']);
-    acts.push(s.hk === 'ooo' ? ['ooo_off', '↩️ Вернуть в продажу'] : ['ooo', '⛔ Снять с продажи']);
-    acts.push([s.deep ? 'deep_off' : 'deep', s.deep ? '🧽 Генеральная уборка: снять' : '🧽 Нужна генеральная уборка']);
+    if (canFront()) acts.push(s.occupied ? ['checkout', ic('door') + ' Гость выехал'] : ['checkin', ic('user') + ' Гость заселился']);
+    acts.push(s.hk === 'ooo' ? ['ooo_off', ic('undo') + ' Вернуть в продажу'] : ['ooo', ic('ban') + ' Снять с продажи']);
+    acts.push([s.deep ? 'deep_off' : 'deep', s.deep ? ic('sparkles') + ' Генеральная уборка: снять' : ic('sparkles') + ' Нужна генеральная уборка']);
     const card = q('#hkSheet .hk-card');
     card.innerHTML = `
-      <div class="hk-hd"><div><h2>Номер ${esc(room)}</h2><span class="hk-st ${c}">${l}</span>${s.deep ? ' <span class="hk-st orange">генеральная</span>' : ''}</div><button class="hk-x" data-a="close" aria-label="Закрыть">✕</button></div>
+      <div class="hk-hd"><div><h2>Номер ${esc(room)}</h2><span class="hk-st ${c}">${l}</span>${s.deep ? ' <span class="hk-st orange">генеральная</span>' : ''}</div><button class="hk-x" data-a="close" aria-label="Закрыть">${ic('x')}</button></div>
       ${me.owner ? `<div class="seg hk-type">${Object.entries(TYPES).map(([k, v]) => `<button data-type="${k}" class="${rm.type === k ? 'on' : ''}">${v}</button>`).join('')}</div>` : `<p class="orig">${TYPES[rm.type] || ''}${s.by_name ? ` · обновил(а) ${esc(s.by_name)}, ${t(s.updated_at)}` : ''}</p>`}
       <div class="hk-acts">${acts.map(([a, txt]) => `<button class="btn ${a === 'ok' || a === 'clean_done' || a === 'clean_start' ? '' : 'ghost'}" data-a="${a}" ${a ? '' : 'disabled'}>${txt}</button>`).join('')}</div>
 
@@ -154,9 +155,9 @@ export function initHK({ sb, me, esc, root }) {
         <button class="btn ghost" data-a="minibar">Записать в мини-бар</button></div>
 
       <div class="hk-grp"><h4>Комментарий или фото</h4>
-        <div class="hk-cat">${Object.entries(NOTE_CAT).map(([k, v], i) => `<button data-cat="${k}" class="${i === 0 ? 'on' : ''}">${v}</button>`).join('')}</div>
+        <div class="hk-cat">${Object.entries(NOTE_CAT).map(([k, v], i) => `<button data-cat="${k}" class="${i === 0 ? 'on' : ''}">${ic(NOTE_IC[k])} ${v}</button>`).join('')}</div>
         <textarea id="hkNote" rows="2" placeholder="Что случилось: порвана штора, сломан фен, гость забыл зарядку…"></textarea>
-        <div class="hk-row"><label class="btn ghost hk-file">📷 Фото<input type="file" id="hkPhoto" accept="image/*" capture="environment" hidden></label><span id="hkPhotoName" class="orig"></span><button class="btn" data-a="note">Добавить</button></div></div>
+        <div class="hk-row"><label class="btn ghost hk-file">${ic('camera')} Фото<input type="file" id="hkPhoto" accept="image/*" capture="environment" hidden></label><span id="hkPhotoName" class="orig"></span><button class="btn" data-a="note">Добавить</button></div></div>
 
       <div class="hk-grp"><h4>Поручение по номеру</h4>
         <div class="hk-tasks">${TASKS.map(([n], i) => `<button class="btn ghost" data-task="${i}">${n}</button>`).join('')}</div>
@@ -222,13 +223,13 @@ export function initHK({ sb, me, esc, root }) {
     const li = a => a.length ? '<ul class="an-list">' + a.join('') + '</ul>' : '<p class="orig">—</p>';
     const card = q('#hkSheet .hk-card');
     card.innerHTML = `
-      <div class="hk-hd"><div><h2>Сводка смены</h2><span class="orig">с ${t(from)}</span></div><button class="hk-x" data-a="close" aria-label="Закрыть">✕</button></div>
+      <div class="hk-hd"><div><h2>Сводка смены</h2><span class="orig">с ${t(from)}</span></div><button class="hk-x" data-a="close" aria-label="Закрыть">${ic('x')}</button></div>
       <div class="seg" id="hkShiftSeg"><button data-h="0" class="${hours ? '' : 'on'}">Эта смена</button><button data-h="24" class="${hours === 24 ? 'on' : ''}">Сутки</button></div>
       <div class="hk-grp"><h4>Сейчас</h4><p>Готовы: <b>${st.filter(s => s.hk === 'inspected' && !s.occupied).length}</b> · Заняты: <b>${st.filter(s => s.occupied).length}</b> · Грязные: <b>${cnt('dirty')}</b> · Убираются: <b>${cnt('cleaning')}</b> · Ждут проверки: <b>${cnt('cleaned')}</b> · Не продаются: <b>${cnt('ooo')}</b></p></div>
       <div class="hk-grp"><h4>Убрано</h4>${li(Object.entries(cleaned).map(([w, r]) => `<li><b>${esc(w)}</b>: ${r.length} — ${r.map(esc).join(', ')}</li>`))}
         <p>Проверка: принято <b>${inspOk.length}</b>, возвращено <b>${inspBack.length}</b></p>${li(inspBack.map(e => `<li>${esc(e.room)}: ${esc(e.text || '')}</li>`))}</div>
       <div class="hk-grp"><h4>Мини-бар</h4>${li(mb.map(e => `<li>${esc(e.room)}: ${(e.items || []).map(i => `${esc(i.name)} ×${i.n}`).join(', ')} = <b>${e.total} сом</b></li>`))}</div>
-      <div class="hk-grp"><h4>Поломки, порча, забытые вещи</h4>${li(notes.map(e => `<li>${esc(e.room)}: ${esc(e.text || '')}${e.photo ? ' 📷' : ''}</li>`))}</div>
+      <div class="hk-grp"><h4>Поломки, порча, забытые вещи</h4>${li(notes.map(e => `<li>${esc(e.room)}: ${esc(e.text || '')}${e.photo ? ' ' + ic('camera') : ''}</li>`))}</div>
       <div class="hk-grp"><h4>Заявки и поручения</h4><p>Всего <b>${T.length}</b>, не закрыто <b>${open.length}</b></p>${li(open.map(x => `<li>${esc(x.task_ru)}${x.accepted_by ? ' · ' + esc(x.accepted_by) : ' · <b>никто не взял</b>'}</li>`))}</div>
       <div class="hk-grp"><h4>Передать следующей смене</h4><textarea id="hkHand" rows="3" placeholder="Что важно знать следующей смене"></textarea><button class="btn" data-a="handover">Сохранить</button>${li(hand.map(e => `<li>${t(e.created_at)} · <b>${esc(e.by_name || '')}</b>: ${esc(e.text || '')}</li>`))}</div>`;
     q('#hkSheet').classList.remove('hide'); openRoom = null;
@@ -251,7 +252,7 @@ export function initHK({ sb, me, esc, root }) {
     if (b.dataset.a === 'handover') { const x = q('#hkHand').value.trim(); if (!x) return; await log(null, { kind: 'handover', text: x }); drawShift(0); return; }
     b.disabled = true; try { await action(b.dataset.a, openRoom); } finally { b.disabled = false; }
   });
-  root.addEventListener('change', e => { if (e.target.id === 'hkPhoto') q('#hkPhotoName').textContent = e.target.files[0] ? '📎 ' + e.target.files[0].name : ''; });
+  root.addEventListener('change', e => { if (e.target.id === 'hkPhoto') q('#hkPhotoName').innerHTML = e.target.files[0] ? ic('clip') + ' ' + esc(e.target.files[0].name) : ''; });
 
   return { load };
 }

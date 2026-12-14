@@ -361,8 +361,8 @@ th,td{padding:8px 6px}table{font-size:13px}table.log{font-size:15px}
   </nav>
   <div class="me">
     <div class="who"><span class="av" id="meAv">K</span><div><b id="me"></b><small id="meRole"></small></div></div>
-    <button class="btn ghost" id="pushBtn">📲 Уведомления на телефон</button>
-    <button class="btn ghost" id="soundBtn">🔔 Звук вкл.</button>
+    <button class="btn ghost" id="pushBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg> Уведомления на телефон</button>
+    <button class="btn ghost" id="soundBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg> Звук вкл.</button>
     <button class="btn ghost" id="logout">Выйти</button>
   </div>
   </div>
@@ -370,7 +370,7 @@ th,td{padding:8px 6px}table{font-size:13px}table.log{font-size:15px}
 
 <main class="main">
   <div class="head"><div><h1 id="pageTitle">Заявки гостей</h1><p class="lede" id="pageLede">Новые просьбы появляются здесь сами, со звуком. Срочные — сверху и красным.</p></div></div>
-  <div class="hint hide" id="iosHint"><b>Уведомления на iPhone</b>Нажмите «Поделиться» ⎙ внизу Safari → «На экран «Домой»». Откройте приложение «K Персонал» с главного экрана, войдите и нажмите «📲 Уведомления на телефон».</div>
+  <div class="hint hide" id="iosHint"><b>Уведомления на iPhone</b>Нажмите «Поделиться» ⎙ внизу Safari → «На экран «Домой»». Откройте приложение «K Персонал» с главного экрана, войдите и нажмите «Уведомления на телефон».</div>
   <div class="hint hide" id="pushHint"></div>
 
   <div class="wrap" id="tab-tickets">
@@ -462,7 +462,7 @@ th,td{padding:8px 6px}table{font-size:13px}table.log{font-size:15px}
     <div class="ios-bar">
       <div class="seg" id="anDays"><button data-v="1">Сутки</button><button data-v="7" class="on">7 дней</button><button data-v="30">30 дней</button><button data-v="90">90 дней</button></div>
       <div class="seg" id="anSrc"><button data-v="real" class="on">Реальные гости</button><button data-v="test">+ тестовый номер</button><button data-v="demo">Демо-неделя</button></div>
-      <button class="btn" id="anAi">✨ Разбор ИИ</button>
+      <button class="btn" id="anAi"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></svg> Разбор ИИ</button>
       <span id="anInfo" class="orig"></span>
     </div>
     <div class="digest hide" id="anDigest"></div>
@@ -473,6 +473,7 @@ th,td{padding:8px 6px}table{font-size:13px}table.log{font-size:15px}
 </main>
 </div>
 
+<script src="icons.js"></script>
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { initHK } from './hk.js';
@@ -562,14 +563,14 @@ function render() {
       <div class="guest"><b>Гость:</b> «${esc(t.guest_text)}»${t.guest_text_ru && t.lang !== 'ru' ? '<br><b>Перевод:</b> «' + esc(t.guest_text_ru) + '»' : ''}</div>
       ${t.reason ? `<div class="reason">Почему передано: ${esc(t.reason)}</div>` : ''}
       ${(msgs[t.id] || []).map(m => `<div class="sentmsg"><i>${esc(m.staff_name)} ответил(а), ${ago(m.created_at)}</i>${esc(m.text_ru)}${m.text_guest && m.text_guest !== m.text_ru ? '<i>Гость видит: ' + esc(m.text_guest) + '</i>' : ''}</div>`).join('')}
-      <div><span class="pill dot ${t.status}">${t.status === 'new' ? 'Новая' : t.status === 'accepted' ? 'В работе · ' + esc(t.accepted_by) : t.status === 'done' ? 'Сделано · ' + esc(t.accepted_by) : t.status}</span>${t.guest_rating === 1 ? '<span class="rate-b up" title="Оценка гостя">👍 гость доволен</span>' : t.guest_rating === -1 ? '<span class="rate-b down" title="Оценка гостя">👎 гость недоволен</span>' : ''}</div>
+      <div><span class="pill dot ${t.status}">${t.status === 'new' ? 'Новая' : t.status === 'accepted' ? 'В работе · ' + esc(t.accepted_by) : t.status === 'done' ? 'Сделано · ' + esc(t.accepted_by) : t.status}</span>${t.guest_rating === 1 ? '<span class="rate-b up" title="Оценка гостя">' + ic('up') + ' гость доволен</span>' : t.guest_rating === -1 ? '<span class="rate-b down" title="Оценка гостя">' + ic('down') + ' гость недоволен</span>' : ''}</div>
       <div class="btns">
         ${t.status === 'new' ? `<button class="btn" data-a="accept">Принять</button>` : ''}
         ${t.status === 'new' || t.status === 'accepted' ? `<button class="btn okb" data-a="done">Сделано</button>` : ''}
         ${t.status === 'done' ? `<button class="btn ghost" data-a="reopen">Вернуть в работу</button>` : ''}
         <button class="btn ghost" data-a="reply">Ответить гостю</button>
       </div>
-      <div class="reply hide"><textarea placeholder="Напишите по-русски — гость получит на своём языке"></textarea><div class="replybtns"><button class="btn ghost" data-a="draft" title="ИИ напишет черновик, вы поправите и отправите">✨ Черновик</button><button class="btn" data-a="send">Отправить</button></div></div>
+      <div class="reply hide"><textarea placeholder="Напишите по-русски — гость получит на своём языке"></textarea><div class="replybtns"><button class="btn ghost" data-a="draft" title="ИИ напишет черновик, вы поправите и отправите">${ic('sparkles')} Черновик</button><button class="btn" data-a="send">Отправить</button></div></div>
       ${kbOffer(t)}
     </div>`;
   $('#list').innerHTML = COLS.map(([st, title, color, sub, pick]) => {
@@ -588,9 +589,9 @@ const kbDone = new Set(JSON.parse(localStorage.getItem('kh-kb-done') || '[]'));
 function kbOffer(t) {
   const m = msgs[t.id] || [];
   if (!m.length || !/справк|прайс/.test(t.reason || '')) return '';
-  if (kbDone.has(t.id)) return '<div class="kbok">📚 Ответ добавлен в справку</div>';
+  if (kbDone.has(t.id)) return '<div class="kbok">' + ic('book') + ' Ответ добавлен в справку</div>';
   const q = t.guest_text_ru || t.guest_text || '', a = m.at(-1).text_ru || '';
-  return `<button class="btn ghost" data-a="kb">📚 Добавить ответ в справку</button>
+  return `<button class="btn ghost" data-a="kb">${ic('book')} Добавить ответ в справку</button>
     <div class="kbbox hide"><label>Вопрос гостя</label><textarea data-kb="q">${esc(q)}</textarea><label>Ответ для справки</label><textarea data-kb="a">${esc(a)}</textarea>
     <div class="f"><button class="btn" data-a="kbsave">Сохранить в справку</button><span class="orig">Дальше консьерж будет отвечать на такой вопрос сам.</span></div></div>`;
 }
@@ -670,7 +671,7 @@ board.addEventListener('drop', e => {
 });
 $('#filters').onclick = e => { const s = e.target.dataset && e.target.dataset.s; if (!s) return; filter = s; document.querySelectorAll('#filters button').forEach(x => x.classList.toggle('on', x.dataset.s === s)); render(); };
 $('#roleSel').onchange = e => { role = e.target.value; render(); };
-$('#soundBtn').onclick = () => { sound = !sound; $('#soundBtn').textContent = sound ? '🔔 Звук вкл.' : '🔕 Звук выкл.'; if (sound) beep(); };
+$('#soundBtn').onclick = () => { sound = !sound; $('#soundBtn').innerHTML = sound ? ic('bell') + ' Звук вкл.' : ic('belloff') + ' Звук выкл.'; if (sound) beep(); };
 
 const PAGES = {
   tickets: ['Заявки гостей', 'Новые просьбы появляются здесь сами, со звуком. Срочные — сверху и красным.'],
@@ -716,7 +717,7 @@ async function loadDigest() {
   let d = {}; try { d = JSON.parse((data && data.value) || '{}'); } catch (e) {}
   if (!d.text) { $('#anDigest').classList.add('hide'); return; }
   const at = new Date(d.at);
-  $('#anDigest').innerHTML = `<b>☀️ Сводка за ночь · ${at.getDate()}.${String(at.getMonth() + 1).padStart(2, '0')}, ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}</b>${esc(d.text)}`;
+  $('#anDigest').innerHTML = `<b>${ic('sun')} Сводка за ночь · ${at.getDate()}.${String(at.getMonth() + 1).padStart(2, '0')}, ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}</b>${esc(d.text)}`;
   $('#anDigest').classList.remove('hide');
 }
 async function loadAnalytics(withAi) {
@@ -730,19 +731,19 @@ async function loadAnalytics(withAi) {
       k('Заявок', s.tickets, `${s.urgent} срочных · ${s.cancelled} отменено`) +
       k('Принимают в среднем', fm(s.accept_avg), `медиана ${fm(s.accept_median)}`, s.accept_avg >= s.slow_min ? 'bad' : s.accept_avg != null ? 'good' : '') +
       k(`Приняли быстрее ${s.slow_min} мин`, s.accept_fast_pct == null ? '—' : s.accept_fast_pct + '%', `выполняют в среднем за ${fm(s.done_avg)}`, s.accept_fast_pct != null && s.accept_fast_pct < 80 ? 'bad' : s.accept_fast_pct != null ? 'good' : '') +
-      k('Оценки гостей', rated ? `👍 ${s.rating_up} · 👎 ${s.rating_down}` : '—', s.feedback_n ? `при выезде ${String(s.feedback_avg).replace('.', ',')}★ (${s.feedback_n})` : 'оценок при выезде нет', s.rating_down ? 'bad' : '');
+      k('Оценки гостей', rated ? `${ic('up')} ${s.rating_up} · ${ic('down')} ${s.rating_down}` : '—', s.feedback_n ? `при выезде ${String(s.feedback_avg).replace('.', ',')}★ (${s.feedback_n})` : 'оценок при выезде нет', s.rating_down ? 'bad' : '');
     const tbl = (head, rows) => rows.length ? `<div class="tw"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>` : '<p class="orig">Пока нет данных</p>';
     const maxN = Math.max(1, ...s.by_hour.map(x => x.n));
     const hours = Array.from({ length: 24 }, (_, h) => s.by_hour.find(x => x.h === h) || { h, n: 0, accept_avg: null });
     const panels = [
-      [`Ждут принятия сейчас${s.waiting.length ? ' · ' + s.waiting.length : ''}`, s.waiting.length ? `<div class="wl"><div class="wl-h"><span>Номер</span><span>Просьба</span><span>Ждёт</span></div>${[...s.waiting].sort((a, b) => b.min - a.min).slice(0, 10).map(w => `<div class="wl-r"><span class="wl-room">${esc(w.room)}</span><span class="wl-task">${esc(w.task.replace(/^Номер\s+\S+\s+·\s*/, ''))}</span><span class="wl-wait ${w.min >= 60 ? 'bad' : w.min >= s.slow_min ? 'warn' : ''}">${fwait(w.min)}</span></div>`).join('')}</div>` + (s.waiting.length > 10 ? `<p class="orig" style="margin-top:8px">…и ещё ${s.waiting.length - 10}. Все — во вкладке «Заявки».</p>` : '') : '<p class="orig">Все заявки приняты 👍</p>'],
-      ['По службам', tbl(['Служба', 'Заявок', 'Принимают', 'Выполняют', `Дольше ${s.slow_min} мин`, '👎'], s.by_role.map(r => `<tr><td>${esc(r.role)}</td><td>${r.n}</td><td>${fm(r.accept_avg)}</td><td>${fm(r.done_avg)}</td><td>${r.slow ? `<span class="rt slow">${r.slow}</span>` : 0}</td><td>${r.down}</td></tr>`))],
-      ['По сотрудникам', tbl(['Сотрудник', 'Принял', 'Принимает', 'Выполняет', '👍', '👎'], s.by_staff.map(r => `<tr><td>${esc(r.name)}</td><td>${r.n}</td><td>${fm(r.accept_avg)}</td><td>${fm(r.done_avg)}</td><td>${r.up}</td><td>${r.down}</td></tr>`))],
+      [`Ждут принятия сейчас${s.waiting.length ? ' · ' + s.waiting.length : ''}`, s.waiting.length ? `<div class="wl"><div class="wl-h"><span>Номер</span><span>Просьба</span><span>Ждёт</span></div>${[...s.waiting].sort((a, b) => b.min - a.min).slice(0, 10).map(w => `<div class="wl-r"><span class="wl-room">${esc(w.room)}</span><span class="wl-task">${esc(w.task.replace(/^Номер\s+\S+\s+·\s*/, ''))}</span><span class="wl-wait ${w.min >= 60 ? 'bad' : w.min >= s.slow_min ? 'warn' : ''}">${fwait(w.min)}</span></div>`).join('')}</div>` + (s.waiting.length > 10 ? `<p class="orig" style="margin-top:8px">…и ещё ${s.waiting.length - 10}. Все — во вкладке «Заявки».</p>` : '') : '<p class="orig">Все заявки приняты ' + ic('checkc') + '</p>'],
+      ['По службам', tbl(['Служба', 'Заявок', 'Принимают', 'Выполняют', `Дольше ${s.slow_min} мин`, ic('down')], s.by_role.map(r => `<tr><td>${esc(r.role)}</td><td>${r.n}</td><td>${fm(r.accept_avg)}</td><td>${fm(r.done_avg)}</td><td>${r.slow ? `<span class="rt slow">${r.slow}</span>` : 0}</td><td>${r.down}</td></tr>`))],
+      ['По сотрудникам', tbl(['Сотрудник', 'Принял', 'Принимает', 'Выполняет', ic('up'), ic('down')], s.by_staff.map(r => `<tr><td>${esc(r.name)}</td><td>${r.n}</td><td>${fm(r.accept_avg)}</td><td>${fm(r.done_avg)}</td><td>${r.up}</td><td>${r.down}</td></tr>`))],
       ['Заявки по часам', `<div class="bars">${hours.map(x => `<div class="${x.accept_avg >= s.slow_min ? 'slow' : ''}" style="height:${Math.round(x.n / maxN * 100)}%" title="${x.h}:00 — ${x.n} заявок, принимали за ${fm(x.accept_avg)}">${x.h % 3 === 0 ? `<span>${x.h}</span>` : ''}</div>`).join('')}</div><p class="orig" style="margin-top:22px">Красным — часы, когда заявки принимали дольше ${s.slow_min} минут.</p>`],
       ['Самые долгие ответы', tbl(['№', 'Номер', 'Служба', 'Что', 'Принял', 'Через'], s.slowest.map(t => `<tr><td>${t.id}</td><td>${esc(t.room)}</td><td>${esc(t.role)}</td><td>${esc(t.task.replace(/^Номер\s+\S+\s+·\s*/, ''))}</td><td>${esc(t.by || '')}</td><td><span class="rt ${t.min >= s.slow_min ? 'slow' : ''}">${fm(t.min)}</span></td></tr>`))],
       ['Консьерж: как понимает гостей', `<ul class="an-list"><li>Сообщений: <b>${s.messages}</b></li><li>Переспросил гостя: <b>${s.clarify}</b></li><li>Передал администратору (не смог решить сам): <b>${s.human}</b></li><li>Отказал по правилам: <b>${s.declined}</b></li><li>Ошибки ИИ: <b class="${s.errors ? 'rt slow' : ''}">${s.errors}</b></li><li>Языки: ${Object.entries(s.langs).sort((a, b) => b[1] - a[1]).map(([l, n]) => `${LANGN[l] || l} ${n}`).join(', ') || '—'}</li></ul>`],
       ['Вопросы, на которые нет ответа в справке', s.unknown_questions.length ? '<ul class="an-list">' + s.unknown_questions.map(q => `<li>${esc(q)}</li>`).join('') + '</ul><p class="orig">Допишите ответы во вкладке «Справка отеля».</p>' : '<p class="orig">Таких вопросов не было</p>'],
-      ['Отзывы гостей', (s.feedback_comments.length || s.disliked.length) ? '<ul class="an-list">' + s.disliked.map(d => `<li>👎 ${esc(d.task.replace(/^Номер\s+\S+\s+·\s*/, ''))}${d.by ? ' · ' + esc(d.by) : ''}</li>`).join('') + s.feedback_comments.map(c => `<li>${esc(c)}</li>`).join('') + '</ul>' : '<p class="orig">Отзывов пока нет</p>'],
+      ['Отзывы гостей', (s.feedback_comments.length || s.disliked.length) ? '<ul class="an-list">' + s.disliked.map(d => `<li>${ic('down')} ${esc(d.task.replace(/^Номер\s+\S+\s+·\s*/, ''))}${d.by ? ' · ' + esc(d.by) : ''}</li>`).join('') + s.feedback_comments.map(c => `<li>${esc(c)}</li>`).join('') + '</ul>' : '<p class="orig">Отзывов пока нет</p>'],
     ];
     $('#anGrid').innerHTML = panels.map(([h, b], i) => `<div class="panel${i === 0 ? ' wide' : ''}"><h2>${h}</h2>${b}</div>`).join('');
     if (review) { $('#anReviewText').innerHTML = mdReview(review); $('#anReview').classList.remove('hide'); }
@@ -795,7 +796,7 @@ async function loadRooms() {
     bed: `<div class="qh">Stay in bed.<br>We’ll bring it.</div><div class="tr">Не вставайте — мы принесём<br>不用起床，我们送到 · Yataktan kalkmayın, biz getirelim</div>`,
     door: `<div class="qh">Out of toiletries?<br>We’ll bring them.</div><div class="tr">Закончились ванные принадлежности? Мы вам принесём<br>洗漱用品用完了？我们给您送来<br>Banyo malzemeleriniz mi bitti? Size getirelim</div>` };
   const card = (key, kind, roomHtml) => `<div class="qcard${kind === 'door' ? ' door' : ''}"><div class="band"><div class="top"><span>K Hotel</span><i>24/7 · no app</i></div>${HEAD[kind]}</div><div class="qbox"><img src="${qrCards[key].img}" alt="QR"></div>${SAY}${ICONS}<div class="foot"><div>K Hotel · AI concierge</div><div class="rm">${roomHtml}</div></div></div>`;
-  const block = (key, label, file, link) => `<div class="qr"><div class="qlab">${label}</div>${qrCards[key].html}<div class="qact"><button class="btn" data-print="${esc(key)}">🖨 Распечатать</button><a class="btn ghost" href="${qrCards[key].img}" download="${file}">QR-код</a><a class="btn ghost" href="${link}" target="_blank">Открыть</a></div></div>`;
+  const block = (key, label, file, link) => `<div class="qr"><div class="qlab">${label}</div>${qrCards[key].html}<div class="qact"><button class="btn" data-print="${esc(key)}">${ic('printer')} Распечатать</button><a class="btn ghost" href="${qrCards[key].img}" download="${file}">QR-код</a><a class="btn ghost" href="${link}" target="_blank">Открыть</a></div></div>`;
   const { data: pt } = await sb.from('settings').select('value').eq('key', 'public_token').maybeSingle();
   if (pt) {
     const link = `${base}?h=${pt.value}`;
@@ -853,7 +854,7 @@ $('#saveLinks').onclick = async () => {
 // Платные услуги: редактирует владелец; перевод названий и сохранение — на сервере (действие services_save)
 const svcRoleOpts = sel => Object.entries(ROLES).map(([k, v]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${v}</option>`).join('');
 function svcRow(x = {}) {
-  return `<div class="svc-row"><input class="svc-n" placeholder="Трансфер в аэропорт" value="${esc(x.ru || '')}"><input class="svc-p" placeholder="1 500 сом" value="${esc(x.price || '')}"><select class="svc-r">${svcRoleOpts(x.role || 'front')}</select><button data-svcdel title="Убрать">✕</button></div>`;
+  return `<div class="svc-row"><input class="svc-n" placeholder="Трансфер в аэропорт" value="${esc(x.ru || '')}"><input class="svc-p" placeholder="1 500 сом" value="${esc(x.price || '')}"><select class="svc-r">${svcRoleOpts(x.role || 'front')}</select><button data-svcdel title="Убрать">${ic('x')}</button></div>`;
 }
 function drawSvc(list) { $('#svcList').innerHTML = (list.length ? list : [{}]).map(svcRow).join(''); }
 $('#svcAdd').onclick = () => $('#svcList').insertAdjacentHTML('beforeend', svcRow());
@@ -1078,7 +1079,7 @@ async function pushState() {
   try {
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
-    if (sub && Notification.permission === 'granted') $('#pushBtn').textContent = '📲 Уведомления включены';
+    if (sub && Notification.permission === 'granted') $('#pushBtn').innerHTML = ic('smartphone') + ' Уведомления включены';
     else $('#pushCta').classList.remove('hide');
   } catch (e) {}
 }
@@ -1093,7 +1094,7 @@ $('#pushBtn').onclick = async () => {
     let sub = await reg.pushManager.getSubscription();
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) });
     const r = await fn({ action: 'push_subscribe', sub: sub.toJSON() });
-    $('#pushBtn').textContent = '📲 Уведомления включены';
+    $('#pushBtn').innerHTML = ic('smartphone') + ' Уведомления включены';
     $('#pushCta').classList.add('hide');
     pushHint(r.sent ? 'Готово: на этот телефон пришло пробное уведомление. Новые заявки будут приходить так же, даже когда панель закрыта.' : 'Подписка сохранена, но пробное уведомление не дошло. Напишите об этом, проверим.');
   } catch (e) { pushHint('Не получилось включить уведомления: ' + e.message); }

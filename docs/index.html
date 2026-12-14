@@ -108,7 +108,8 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
 .st.cancelled{color:var(--mute);text-decoration:line-through}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 6px}
 .tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:78px;padding:8px 4px;border-radius:16px;border:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow);font:inherit;font-size:12px;font-weight:700;color:var(--ink);line-height:1.2;text-align:center;cursor:pointer}
-.tile .e{font-size:24px;line-height:1}
+.tile .e{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;color:#fff;box-shadow:0 3px 8px rgba(20,30,60,.14)}.tile .e svg.ico{width:21px;height:21px;stroke-width:1.9}
+.e.blue{background:linear-gradient(150deg,#5b8cff,#3360f2)}.e.cyan{background:linear-gradient(150deg,#5fd3ff,#1a9be6)}.e.green{background:linear-gradient(150deg,#3ddc97,#17a463)}.e.indigo{background:linear-gradient(150deg,#8b7bff,#5b45e0)}.e.yellow{background:linear-gradient(150deg,#ffd54a,#f2a900)}.e.orange{background:linear-gradient(150deg,#ffb347,#f08a1c)}.e.brown{background:linear-gradient(150deg,#c99a6b,#8d5b34)}.e.violet{background:linear-gradient(150deg,#c17bff,#8e3ff0)}.e.teal{background:linear-gradient(150deg,#4fe0c8,#0fa596)}.e.red{background:linear-gradient(150deg,#ff7a7a,#e5383b)}.e.slate{background:linear-gradient(150deg,#94a0b8,#5d6880)}
 .pushcta{align-self:stretch;display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:18px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);font-size:14px;line-height:1.4}
 .pushcta .t{flex:1 1 200px}
 .pushcta button{order:3;flex:1 1 100%!important;border:none;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;font-weight:600;background:var(--acc);color:#fff;flex:none;cursor:pointer}
@@ -153,7 +154,7 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
   <div class="brand">K Hotel<small id="roomLbl"></small></div>
   <div class="langs" id="langs"></div>
 </header>
-<div class="install" id="install"><img src="icons/guest-192.png" alt=""><div class="t" id="instT"></div><button id="instBtn"></button><button class="x" id="instX" aria-label="close">✕</button></div>
+<div class="install" id="install"><img src="icons/guest-192.png" alt=""><div class="t" id="instT"></div><button id="instBtn"></button><button class="x" id="instX" aria-label="close"><svg class="ico" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
 <main id="chat"></main>
 <div class="sheetbg" id="guide" style="display:none"></div>
 <div class="pointer" id="pointer" style="display:none">⬇</div>
@@ -164,9 +165,10 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
   <div class="row">
     <button class="round ghost" id="svc" aria-label="services">⊞</button>
     <textarea id="text" rows="1"></textarea>
-    <button class="round" id="send" aria-label="send">➤</button>
+    <button class="round" id="send" aria-label="send"><svg class="ico" viewBox="0 0 24 24" style="stroke-width:2.2"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg></button>
   </div>
 </footer>
+<script src="icons.js"></script>
 <script>
 const FN = 'https://drbgghnbymqosxeijxhh.supabase.co/functions/v1/concierge';
 // Ключ общего QR отеля (он и так напечатан на QR-коде): без него иконка с экрана «Домой» показывала бы ошибку
@@ -205,15 +207,16 @@ for (const k in L2) Object.assign(L[k], L2[k]);
 for (const k in L3) Object.assign(L[k], L3[k]);
 // Уведомления гостю: заявку взяли, сделали, ответил ресепшн
 const LPUSH = {
-  en: { pushT: 'Get a notification when staff accept or finish your request, even if this page is closed.', pushBtn: '🔔 Notify me', pushOn: '🔔 Notifications are on. We will let you know when staff accept or finish your request.' },
-  zh: { pushT: '工作人员接单或完成时通知您，即使页面已关闭。', pushBtn: '🔔 通知我', pushOn: '🔔 通知已开启。工作人员接单或完成时我们会通知您。' },
-  tr: { pushT: 'Personel talebinizi aldığında veya tamamladığında, sayfa kapalı olsa bile bildirim alın.', pushBtn: '🔔 Bana bildir', pushOn: '🔔 Bildirimler açık. Personel talebinizi aldığında veya tamamladığında size haber vereceğiz.' },
-  ru: { pushT: 'Пришлём уведомление, когда сотрудник примет или выполнит заявку, даже если страница закрыта.', pushBtn: '🔔 Уведомлять меня', pushOn: '🔔 Уведомления включены. Сообщим, когда сотрудник примет или выполнит заявку.' },
-  ky: { pushT: 'Кызматкер өтүнүчүңүздү кабыл алганда же аткарганда, барак жабык болсо да билдирүү жиберебиз.', pushBtn: '🔔 Мага билдир', pushOn: '🔔 Билдирүүлөр күйгүзүлдү. Кызматкер өтүнүчүңүздү кабыл алганда же аткарганда кабарлайбыз.' },
+  en: { pushT: 'Get a notification when staff accept or finish your request, even if this page is closed.', pushBtn: 'Notify me', pushOn: 'Notifications are on. We will let you know when staff accept or finish your request.' },
+  zh: { pushT: '工作人员接单或完成时通知您，即使页面已关闭。', pushBtn: '通知我', pushOn: '通知已开启。工作人员接单或完成时我们会通知您。' },
+  tr: { pushT: 'Personel talebinizi aldığında veya tamamladığında, sayfa kapalı olsa bile bildirim alın.', pushBtn: 'Bana bildir', pushOn: 'Bildirimler açık. Personel talebinizi aldığında veya tamamladığında size haber vereceğiz.' },
+  ru: { pushT: 'Пришлём уведомление, когда сотрудник примет или выполнит заявку, даже если страница закрыта.', pushBtn: 'Уведомлять меня', pushOn: 'Уведомления включены. Сообщим, когда сотрудник примет или выполнит заявку.' },
+  ky: { pushT: 'Кызматкер өтүнүчүңүздү кабыл алганда же аткарганда, барак жабык болсо да билдирүү жиберебиз.', pushBtn: 'Мага билдир', pushOn: 'Билдирүүлөр күйгүзүлдү. Кызматкер өтүнүчүңүздү кабыл алганда же аткарганда кабарлайбыз.' },
 };
 for (const k in LPUSH) Object.assign(L[k], LPUSH[k]);
 // Плитки, выбор вариантов, карточки (улучшения для гостя)
-const TILES = [['towels', '🛁'], ['water', '💧'], ['clean', '🧹'], ['dnd', '🔕'], ['taxi', '🚕'], ['wake', '⏰'], ['breakfast', '☕'], ['services', '🛎️'], ['wifi', '📶'], ['driver', '📍'], ['checkout', '🧳']];
+// плитки: [ключ, иконка, цвет]
+const TILES = [['towels', 'towel', 'blue'], ['water', 'droplet', 'cyan'], ['clean', 'sparkles', 'green'], ['dnd', 'moon', 'indigo'], ['taxi', 'car', 'yellow'], ['wake', 'alarm', 'orange'], ['breakfast', 'coffee', 'brown'], ['services', 'concierge', 'violet'], ['wifi', 'wifi', 'teal'], ['driver', 'pin', 'red'], ['checkout', 'luggage', 'slate']];
 const pl = (n, a, b, c) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
 const L4 = {
   en: { tl: { towels: 'Towels', water: 'Water', clean: 'Cleaning', dnd: 'Do not disturb', taxi: 'Taxi', wake: 'Wake-up call', breakfast: 'Breakfast', wifi: 'Wi-Fi', driver: 'For taxi driver', checkout: 'Check-out' },
@@ -343,7 +346,7 @@ function render() {
       const sm = document.createElement('div'); sm.className = 'sum'; sm.textContent = m.summary; d.append(sm);
       if (m.state === 'pending') {
         const bx = document.createElement('div'); bx.className = 'cbtns';
-        bx.innerHTML = `<button class="yes" data-draft="${m.draft}" data-act="confirm">✓ ${T('yes')}</button><button class="no" data-draft="${m.draft}" data-act="cancel">${T('no')}</button>`;
+        bx.innerHTML = `<button class="yes" data-draft="${m.draft}" data-act="confirm" class="ico-t" style="justify-content:center">${ic('check')}${T('yes')}</button><button class="no" data-draft="${m.draft}" data-act="cancel">${T('no')}</button>`;
         d.append(bx);
       } else if (m.state === 'cancelled') {
         const st = document.createElement('div'); st.className = 'st cancelled'; st.textContent = T('cancelled'); d.append(st);
@@ -360,15 +363,15 @@ function render() {
       // заявка выполнена: гость ставит 👍 / 👎 (один раз)
       if (st === 'done') {
         const r = document.createElement('div'); r.className = 'rate';
-        r.innerHTML = info.guest_rating ? T('rated') : `${T('doneQ')} <button data-rate="1" data-t="${m.ticket}">👍</button><button data-rate="-1" data-t="${m.ticket}">👎</button>`;
+        r.innerHTML = info.guest_rating ? T('rated') : `${T('doneQ')} <button data-rate="1" data-t="${m.ticket}" aria-label="good">${ic('up')}</button><button data-rate="-1" data-t="${m.ticket}" aria-label="bad">${ic('down')}</button>`;
         d.append(r);
       }
     }
     c.append(d);
     // быстрые ответы под последним ответом консьержа
-    if (mi === lastBot && !busy && !m.draft) c.insertAdjacentHTML('beforeend', `<div class="qr2"><button data-q="thanks">🙏 ${T('thanks')}</button><button data-q="more">➕ ${T('more')}</button></div>`);
+    if (mi === lastBot && !busy && !m.draft) c.insertAdjacentHTML('beforeend', `<div class="qr2"><button data-q="thanks" class="ico-t">${ic('heart')}${T('thanks')}</button><button data-q="more" class="ico-t">${ic('plus')}${T('more')}</button></div>`);
   });
-  if (pushAsk() && S.msgs.some(m => m.ticket)) c.insertAdjacentHTML('beforeend', `<div class="pushcta"><div class="t">${T('pushT')}</div><button data-push="on">${T('pushBtn')}</button><button class="x" data-push="x" aria-label="close">✕</button></div>`);
+  if (pushAsk() && S.msgs.some(m => m.ticket)) c.insertAdjacentHTML('beforeend', `<div class="pushcta"><div class="t">${T('pushT')}</div><button data-push="on" class="ico-t" style="justify-content:center">${ic('bell')}${T('pushBtn')}</button><button class="x" data-push="x" aria-label="close">${ic('x')}</button></div>`);
   if ($('#install').classList.contains('on')) showInstall(deferredInstall ? 'android' : 'ios');
   if (busy) { const t = document.createElement('div'); t.className = 'typing'; t.textContent = T('think'); c.append(t); }
   c.scrollTop = c.scrollHeight;
@@ -465,7 +468,7 @@ $('#chat').addEventListener('click', async e => {
 
 // Плитки быстрых просьб и выбор вариантов вместо ввода текста
 function tilesHtml() {
-  return `<div class="tiles">${TILES.filter(([k]) => k !== 'services' || services.length).map(([k, e]) => `<button class="tile" data-tile="${k}"><span class="e">${e}</span>${T('tl')[k]}</button>`).join('')}</div>`;
+  return `<div class="tiles">${TILES.filter(([k]) => k !== 'services' || services.length).map(([k, e, c]) => `<button class="tile" data-tile="${k}"><span class="e ${c}">${ic(e)}</span>${T('tl')[k]}</button>`).join('')}</div>`;
 }
 let pk = {};   // состояние открытого окна выбора
 const opt = (key, val, label) => `<button data-o="${key}" data-v="${val}" class="${pk[key] === val ? 'on' : ''}">${label}</button>`;
@@ -483,13 +486,13 @@ function drawPick() {
   else if (k === 'taxi') sheet(T('tl').taxi, `<div class="lbl">${T('where')}</div><div class="opts">${opt('w', 'airport', T('airport'))}${opt('w', 'center', T('center'))}${opt('w', 'other', T('other'))}</div>
       <div class="lbl">${T('when')}</div><div class="opts">${opt('t', 'now', T('now'))}${opt('t', '30', T('in30'))}${opt('t', 'time', T('atTime'))}</div>
       ${pk.t === 'time' ? `<input type="time" id="pkTime" value="${pk.time || nowPlus(60)}">` : ''}`, true);
-  else if (k === 'services') sheet('🛎️ ' + T('svcT'), `<p class="sub">${T('svcSub')}</p><div class="svcl">${services.map(x => `<div class="svci"><span><b>${esc(svcName(x))}</b><small>${esc(x.price)}</small></span><button data-svc="${esc(x.id)}" class="${pk.sel === x.id ? 'on' : ''}">${pk.sel === x.id ? T('svcOk') : T('svcAdd')}</button></div>`).join('')}</div>`, false);
+  else if (k === 'services') sheet(`<span class="ico-t">${ic('concierge')}${T('svcT')}</span>`, `<p class="sub">${T('svcSub')}</p><div class="svcl">${services.map(x => `<div class="svci"><span><b>${esc(svcName(x))}</b><small>${esc(x.price)}</small></span><button data-svc="${esc(x.id)}" class="${pk.sel === x.id ? 'on' : ''}">${pk.sel === x.id ? T('svcOk') : T('svcAdd')}</button></div>`).join('')}</div>`, false);
   else if (k === 'wake') sheet(T('tl').wake, `<div class="lbl">${T('wakeT')}</div><input type="time" id="pkTime" value="${pk.time || '07:00'}">`, true);
   else if (k === 'checkout') sheet(T('coT'), `<p class="sub">${T('coSub')}</p><div class="opts">${['bill', 'bell', 'taxi'].map(x => `<button data-m="${x}" class="${(pk.m || []).includes(x) ? 'on' : ''}">${T({ bill: 'coBill', bell: 'coBell', taxi: 'coTaxi' }[x])}</button>`).join('')}</div>`, true);
   else if (k === 'rate') sheet(T('rateT'), `<div class="stars">${[1, 2, 3, 4, 5].map(n => `<button data-star="${n}" class="${(pk.stars || 0) >= n ? 'on' : ''}">★</button>`).join('')}</div><textarea id="pkText" placeholder="${T('ratePh')}">${pk.text || ''}</textarea>`, true);
   else if (k === 'wifi') {
     const row = (lbl, v) => `<div class="row"><span><small>${lbl}</small>${v}</span><button data-copy="${v.replace(/"/g, '&quot;')}">${T('copy')}</button></div>`;
-    sheet('📶 Wi-Fi', card.wifi_name ? `<div class="wifi">${row(T('wifiNet'), card.wifi_name)}${card.wifi_pass ? row(T('wifiPass'), card.wifi_pass) : ''}</div>`
+    sheet(`<span class="ico-t">${ic('wifi')}Wi-Fi</span>`, card.wifi_name ? `<div class="wifi">${row(T('wifiNet'), card.wifi_name)}${card.wifi_pass ? row(T('wifiPass'), card.wifi_pass) : ''}</div>`
       : `<p class="sub">${T('wifiNone')}</p><button class="bigbtn" data-x="askwifi">${T('askRec')}</button>`, false);
   }
 }
@@ -550,7 +553,7 @@ $('#pick').onclick = async e => {
       const links = [['2ГИС', card.review_2gis], ['Google', card.review_google]].filter(x => /^https:\/\//.test(x[1] || ''));
       if (pk.stars === 5 && links.length) {
         S.msgs.push({ k: 'bot', text: T('rateThanks') }); save(); render();
-        sheet(T('rvT'), `<p class="sub">${T('rvSub')}</p><div class="opts">${links.map(x => `<a class="bigbtn" style="display:block;text-align:center;text-decoration:none;margin:0 auto 10px" href="${x[1].replace(/"/g, '')}" target="_blank" rel="noopener">⭐ ${x[0]}</a>`).join('')}</div>`, false);
+        sheet(T('rvT'), `<p class="sub">${T('rvSub')}</p><div class="opts">${links.map(x => `<a class="bigbtn" style="display:block;text-align:center;text-decoration:none;margin:0 auto 10px" href="${x[1].replace(/"/g, '')}" target="_blank" rel="noopener"><span class="ico-t">${ic('star')}${x[0]}</span></a>`).join('')}</div>`, false);
         return;
       }
       closeSheet(); S.msgs.push({ k: 'bot', text: T('rateThanks') }); save(); render();
@@ -561,7 +564,7 @@ $('#pick').onclick = async e => {
 function openDriver() {
   const a = card.address_ru || 'Бишкек, ул. Аалы Токомбаева, 85, отель K Hotel', a2 = card.address_ky || '', ph = card.phone || '+996709966955';
   $('#driver').innerHTML = `<div class="s">${T('driverSub')}</div><div class="a">${a}</div>${a2 ? `<div class="a2">${a2}</div>` : ''}
-    <a class="call" href="tel:${ph.replace(/[^+\d]/g, '')}">📞 ${T('call')} · ${ph}</a><button class="bigbtn ghost" id="drvClose">${T('close')}</button>`;
+    <a class="call ico-t" style="justify-content:center" href="tel:${ph.replace(/[^+\d]/g, '')}">${ic('phone')}${T('call')} · ${ph}</a><button class="bigbtn ghost" id="drvClose">${T('close')}</button>`;
   $('#driver').style.display = 'flex';
   $('#drvClose').onclick = () => { $('#driver').style.display = 'none'; };
 }
@@ -610,7 +613,7 @@ function askRoom(err) {
   $('#roomLbl').textContent = '';
   $('#langs').innerHTML = ORDER.map(l => `<button data-l="${l}" class="${l === ui ? 'on' : ''}">${L[l].n}</button>`).join('');
   c.innerHTML = `<div class="hello"><b>${T('hi')}</b>${T('askRoom')}</div>
-    <div class="roomask"><input id="roomIn" inputmode="text" maxlength="8" placeholder="205" autocomplete="off"><button class="round" id="roomGo">➤</button></div>
+    <div class="roomask"><input id="roomIn" inputmode="text" maxlength="8" placeholder="205" autocomplete="off"><button class="round" id="roomGo">${ic('send')}</button></div>
     ${err ? `<div class="hello" style="color:var(--red)">${T('badRoom')}</div>` : ''}`;
   document.querySelector('footer').style.display = 'none';
   const go = async () => {
