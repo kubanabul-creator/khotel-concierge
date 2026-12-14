@@ -406,7 +406,7 @@ async function hookOk(body: Record<string, unknown>) {
 const minsSince = (t: string) => (Date.now() - new Date(t).getTime()) / 60000;
 const taskText = (t: string) => String(t || "").replace(/^Номер\s+\S+\s+·\s*/, "");
 
-// Раз в минуту (pg_cron): заявку гостя никто не принял — сначала дежурному, потом владельцу.
+// Раз в минуту (pg_cron): заявку гостя или поручение из панели никто не принял — сначала дежурному, потом владельцу.
 // Обычная: 10 и 20 минут, срочная: 3 и 5 минут. Уровень хранится в tickets.esc_level, чтобы не слать дважды.
 async function escalate(body: Record<string, unknown>) {
   if (!(await hookOk(body))) return json({ error: "forbidden" }, 403);
@@ -415,7 +415,6 @@ async function escalate(body: Record<string, unknown>) {
     .eq("status", "new").eq("demo", false).lt("esc_level", 2).gte("created_at", since);
   let sent = 0;
   for (const t of list || []) {
-    if (t.reason === "staff") continue; // поручения сотрудников не эскалируем
     const age = minsSince(t.created_at), [l1, l2] = t.urgent ? [3, 5] : [10, 20];
     const next = age >= l2 ? 2 : age >= l1 ? 1 : 0;
     if (next <= t.esc_level) continue;
