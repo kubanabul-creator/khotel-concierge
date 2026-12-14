@@ -717,7 +717,7 @@ for (const id of ['#lgDate', '#lgFrom', '#lgTo']) $(id).onchange = () => { pickT
 let roomT; $('#lgRoom').oninput = () => { clearTimeout(roomT); roomT = setTimeout(loadLog, 350); };
 $('#lgDemo').onchange = () => loadLog();
 async function loadLog() {
-  let q = sb.from('conversation_log').select('*').eq('demo', $('#lgDemo').checked).order('id', { ascending: false });
+  let q = sb.from('conversation_log').select('*').eq('demo', $('#lgDemo').checked).order('created_at', { ascending: false });
   if (logRange) q = q.gte('created_at', logRange.from).lte('created_at', logRange.to).limit(500);
   else q = q.limit(100);
   const room = $('#lgRoom').value.trim(); if (room) q = q.eq('room', room);
