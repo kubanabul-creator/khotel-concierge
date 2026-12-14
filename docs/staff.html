@@ -356,7 +356,7 @@ th,td{padding:8px 6px}table{font-size:13px}table.log{font-size:15px}
     <button data-t="analytics" id="anTab" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Аналитика</button>
     <div class="tabsec">Отель</div>
     <button data-t="info"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="M8 7h8M8 11h6"/></svg>Справка отеля</button>
-    <button data-t="rooms"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h3v-3"/></svg>QR-коды</button>
+    <button data-t="rooms" id="qrTab" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h3v-3"/></svg>QR-коды</button>
     <button data-t="users" id="usersTab" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 4.5a4 4 0 0 1 0 7M22 21a7 7 0 0 0-4-6.3"/></svg>Сотрудники</button>
   </nav>
   <div class="me">
@@ -689,7 +689,7 @@ $('#tabs').onclick = e => {
   $('#side').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', false);
   for (const t of ['tickets', 'hk', 'rooms', 'info', 'log', 'users', 'analytics']) $('#tab-' + t).classList.toggle('hide', t !== b.dataset.t);
   if (b.dataset.t === 'hk' && hk) hk.load();
-  if (b.dataset.t === 'rooms') loadRooms();
+  if (b.dataset.t === 'rooms' && me?.owner) loadRooms();
   if (b.dataset.t === 'info') loadInfo();
   if (b.dataset.t === 'log') loadLog();
   if (b.dataset.t === 'users') loadUsers();
@@ -979,6 +979,7 @@ async function start() {
   $('#meRole').textContent = me.owner ? 'Владелец' : (me.role === 'all' ? 'Все службы' : ROLES[me.role] || '');
   $('#usersTab').classList.toggle('hide', !me.owner);
   $('#anTab').classList.toggle('hide', !me.owner);
+  $('#qrTab').classList.toggle('hide', !me.owner);
   // Ресепшн и дежурный менеджер координируют всех — видят все службы; остальные по умолчанию только свою
   if (me.role && !['all', 'front', 'duty'].includes(me.role) && ROLES[me.role]) { role = me.role; $('#roleSel').value = role; }
   $('#loginBox').classList.add('hide'); $('#authWrap').classList.add('hide'); $('#app').classList.remove('hide');
