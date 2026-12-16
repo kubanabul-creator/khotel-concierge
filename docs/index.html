@@ -51,6 +51,32 @@ footer .row{display:flex;gap:8px;align-items:flex-end}
 .bigmic.rec{background:linear-gradient(135deg,#ff6b6f,#e5484d);box-shadow:0 8px 22px rgba(229,72,77,.35)}
 .bigmic.rec .ic{animation:p 1s infinite}
 .bigmic.wait{opacity:.75}.bigmic.wait .ic{animation:p 1s infinite}
+/* Голосовой режим на весь экран */
+.voice{display:none;position:fixed;inset:0;z-index:40;flex-direction:column;align-items:center;color:#fff;
+  background:radial-gradient(120% 80% at 50% 30%,#22306e 0%,#10163a 55%,#070a1f 100%);padding:max(18px,env(safe-area-inset-top)) 20px max(22px,env(safe-area-inset-bottom))}
+.voice.on{display:flex}
+.vtop{font-size:15px;opacity:.7;letter-spacing:.02em}.vtop b{font-weight:700}
+.vmid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;width:100%}
+.vorb{--lv:0;position:relative;width:200px;height:200px;border-radius:50%;cursor:pointer;
+  background:radial-gradient(circle at 35% 30%,#bfe0ff 0%,#6aa2ff 30%,#4b5bff 60%,#8a4dff 100%);
+  box-shadow:0 0 60px rgba(110,140,255,.55),inset 0 -12px 40px rgba(60,20,160,.45);transform:scale(calc(1 + var(--lv) * .22));transition:transform .08s linear}
+.vorb i{position:absolute;inset:-14px;border-radius:50%;border:2px solid rgba(160,190,255,.35);opacity:0}
+.voice.listen .vorb i{animation:ring 2.4s ease-out infinite}.voice.listen .vorb i:nth-child(2){animation-delay:.8s}.voice.listen .vorb i:nth-child(3){animation-delay:1.6s}
+@keyframes ring{0%{transform:scale(.9);opacity:.7}100%{transform:scale(1.45);opacity:0}}
+.voice.think .vorb{animation:think 1.2s ease-in-out infinite}
+@keyframes think{0%,100%{transform:scale(.9);filter:saturate(.7)}50%{transform:scale(1);filter:saturate(1.2)}}
+.voice.speak .vorb{animation:speak .7s ease-in-out infinite alternate}
+@keyframes speak{from{transform:scale(.96)}to{transform:scale(1.1)}}
+.vstate{font-size:22px;font-weight:800;letter-spacing:-.01em}
+.vhint{font-size:14.5px;opacity:.65;text-align:center;max-width:300px;line-height:1.4;min-height:20px}
+.vcap{width:100%;max-width:520px;min-height:96px;text-align:center;display:flex;flex-direction:column;gap:8px}
+.vcap p{margin:0;line-height:1.4;background:none;color:#fff;padding:0;max-width:none;align-self:center}.vcap .vme{font-size:15px;opacity:.65}.vcap .vbt{font-size:18px;font-weight:600}
+.vconfirm{display:flex;gap:10px;margin:10px 0 4px;min-height:0}
+.vconfirm button{display:flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:13px 22px;font:inherit;font-size:16px;font-weight:700;cursor:pointer;background:rgba(255,255,255,.14);color:#fff}
+.vconfirm button[data-v="yes"]{background:#fff;color:#1d2a6b}.vconfirm svg.ico{width:18px;height:18px}
+.vbot{display:flex;justify-content:center;width:100%;margin-top:14px}
+.vclose{width:64px;height:64px;border-radius:50%;border:0;background:rgba(255,255,255,.16);display:grid;place-items:center;cursor:pointer}
+.vclose svg{width:28px;height:28px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round}
 .round.ghost{background:var(--soft);border:1px solid var(--line);color:var(--ink);box-shadow:none;font-size:22px}
 #svc{background:var(--acc-s);border-color:#d3dcff;color:var(--acc)}#svc svg.ico{width:22px;height:22px;stroke-width:2.1}
 textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:22px;padding:11px 16px;font:inherit;font-size:16px;max-height:120px;background:var(--soft);color:var(--ink);outline:none}
@@ -181,6 +207,13 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
 <div class="pointer" id="pointer" style="display:none">⬇</div>
 <div class="sheetbg" id="pick" style="display:none"></div>
 <div class="driver" id="driver" style="display:none"></div>
+<div class="voice" id="voice">
+  <div class="vtop"><span>K Hotel · <b id="vTitle"></b></span></div>
+  <div class="vmid"><div class="vorb" id="vOrb"><i></i><i></i><i></i></div><div class="vstate" id="vState"></div><div class="vhint" id="vHint"></div></div>
+  <div class="vcap"><p class="vme" id="vMe"></p><p class="vbt" id="vBot"></p></div>
+  <div class="vconfirm" id="vConfirm"></div>
+  <div class="vbot"><button class="vclose" id="vClose" aria-label="close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+</div>
 <footer>
   <div class="dock">
   <div class="roomcard" id="roomCard"><b id="roomNo"></b><span id="roomLbl"></span></div>
@@ -316,11 +349,11 @@ const LL = {
 };
 for (const k in LL) { L[k].tl.laundry = LL[k].t; Object.assign(L[k], { lauQ: LL[k].q, lauWash: LL[k].w, lauIron: LL[k].i, lauBoth: LL[k].b }); L[k].req.laundry = LL[k].r; }
 const L5 = {
-  en:{micT:'Tap and speak',micS:'AI concierge understands your language',micRec:'Listening…',micRecS:'Tap again to send',micWait:'Recognizing…',micErr:'Could not catch that. Please say it again or type your request.',micDenied:'No access to the microphone. Allow it in your phone settings or type your request.',micNone:'I did not hear anything. Tap and speak again.'},
-  zh:{micT:'点击说话',micS:'AI 礼宾能听懂您的语言',micRec:'正在听…',micRecS:'再次点击即可发送',micWait:'正在识别…',micErr:'没听清楚，请再说一遍或直接输入。',micDenied:'无法使用麦克风。请在手机设置中允许访问，或直接输入。',micNone:'没有听到声音，请再点一下说话。'},
-  tr:{micT:'Dokunun ve konuşun',micS:'Yapay zekâ konsiyerj dilinizi anlar',micRec:'Dinliyorum…',micRecS:'Göndermek için tekrar dokunun',micWait:'Tanınıyor…',micErr:'Anlaşılamadı. Lütfen tekrar söyleyin veya yazın.',micDenied:'Mikrofona erişim yok. Telefon ayarlarından izin verin veya yazın.',micNone:'Bir şey duyamadım. Dokunup tekrar konuşun.'},
-  ru:{micT:'Нажмите и говорите',micS:'ИИ-консьерж понимает ваш язык',micRec:'Слушаю…',micRecS:'Нажмите ещё раз, чтобы отправить',micWait:'Распознаю…',micErr:'Не получилось разобрать. Скажите ещё раз или напишите текстом.',micDenied:'Нет доступа к микрофону. Разрешите его в настройках телефона или напишите текстом.',micNone:'Ничего не услышал. Нажмите и скажите ещё раз.'},
-  ky:{micT:'Басып сүйлөңүз',micS:'ЖИ-консьерж сиздин тилиңизди түшүнөт',micRec:'Угуп жатам…',micRecS:'Жөнөтүү үчүн кайра басыңыз',micWait:'Таанып жатам…',micErr:'Түшүнө албадым. Кайра айтыңыз же жазыңыз.',micDenied:'Микрофонго уруксат жок. Телефондун жөндөөлөрүнөн уруксат бериңиз же жазыңыз.',micNone:'Эч нерсе уккан жокмун. Басып, кайра айтыңыз.'},
+  en:{micT:'Tap and speak',micS:'AI concierge understands your language',micRec:'Listening…',micRecS:'Tap again to send',micWait:'Recognizing…',micErr:'Could not catch that. Please say it again or type your request.',micDenied:'No access to the microphone. Allow it in your phone settings or type your request.',micNone:'I did not hear anything. Tap and speak again.',vListen:'Listening…',vThink:'Thinking…',vSpeak:'Speaking…',vHint:'Speak — I am listening. I will answer by voice.',vTapDone:'Tap the circle when you finish'},
+  zh:{micT:'点击说话',micS:'AI 礼宾能听懂您的语言',micRec:'正在听…',micRecS:'再次点击即可发送',micWait:'正在识别…',micErr:'没听清楚，请再说一遍或直接输入。',micDenied:'无法使用麦克风。请在手机设置中允许访问，或直接输入。',micNone:'没有听到声音，请再点一下说话。',vListen:'正在听…',vThink:'正在思考…',vSpeak:'正在回答…',vHint:'请说话，我在听，会用语音回答您。',vTapDone:'说完后点一下圆圈'},
+  tr:{micT:'Dokunun ve konuşun',micS:'Yapay zekâ konsiyerj dilinizi anlar',micRec:'Dinliyorum…',micRecS:'Göndermek için tekrar dokunun',micWait:'Tanınıyor…',micErr:'Anlaşılamadı. Lütfen tekrar söyleyin veya yazın.',micDenied:'Mikrofona erişim yok. Telefon ayarlarından izin verin veya yazın.',micNone:'Bir şey duyamadım. Dokunup tekrar konuşun.',vListen:'Dinliyorum…',vThink:'Düşünüyorum…',vSpeak:'Yanıtlıyorum…',vHint:'Konuşun, dinliyorum. Sesli yanıt vereceğim.',vTapDone:'Bitirince daireye dokunun'},
+  ru:{micT:'Нажмите и говорите',micS:'ИИ-консьерж понимает ваш язык',micRec:'Слушаю…',micRecS:'Нажмите ещё раз, чтобы отправить',micWait:'Распознаю…',micErr:'Не получилось разобрать. Скажите ещё раз или напишите текстом.',micDenied:'Нет доступа к микрофону. Разрешите его в настройках телефона или напишите текстом.',micNone:'Ничего не услышал. Нажмите и скажите ещё раз.',vListen:'Слушаю…',vThink:'Думаю…',vSpeak:'Отвечаю…',vHint:'Говорите — я слушаю и отвечу голосом.',vTapDone:'Закончили — нажмите на круг'},
+  ky:{micT:'Басып сүйлөңүз',micS:'ЖИ-консьерж сиздин тилиңизди түшүнөт',micRec:'Угуп жатам…',micRecS:'Жөнөтүү үчүн кайра басыңыз',micWait:'Таанып жатам…',micErr:'Түшүнө албадым. Кайра айтыңыз же жазыңыз.',micDenied:'Микрофонго уруксат жок. Телефондун жөндөөлөрүнөн уруксат бериңиз же жазыңыз.',micNone:'Эч нерсе уккан жокмун. Басып, кайра айтыңыз.',vListen:'Угуп жатам…',vThink:'Ойлонуп жатам…',vSpeak:'Жооп берип жатам…',vHint:'Сүйлөңүз — угуп жатам, үн менен жооп берем.',vTapDone:'Бүткөндө тегеректи басыңыз'},
 };
 for (const k in L5) Object.assign(L[k], L5[k]);
 const L6 = { // срок ответа и отзывы на картах после 5★
@@ -522,8 +555,10 @@ const unlock = () => { document.removeEventListener('touchend', unlock, true); d
   try { if (!player.src) { player.src = silentWav(); player.play().catch(() => {}); } } catch (e) {} };
 document.addEventListener('touchend', unlock, true); document.addEventListener('click', unlock, true);
 // Звук идёт потоком: <audio> начинает играть с первых долей секунды, не дожидаясь всей фразы
-let ttsFails = 0, sayId = 0;
-async function say(text, lang) {
+let ttsFails = 0, sayId = 0, lastSay = Promise.resolve();
+// say() возвращает обещание «договорил» — голосовой режим ждёт конец фразы, прежде чем слушать снова
+function say(text, lang) { lastSay = sayImpl(text, lang); return lastSay; }
+async function sayImpl(text, lang) {
   if (!voice || !text) return;
   const id = ++sayId;
   try { speechSynthesis.cancel(); } catch (e) {}
@@ -538,15 +573,21 @@ async function say(text, lang) {
       player.play().catch(() => done(false));
     });
     if (id !== sayId) return;
-    if (ok) { ttsFails = 0; return; }
+    if (ok) {
+      ttsFails = 0;
+      await new Promise(res => { const end = () => { player.removeEventListener('ended', end); player.removeEventListener('pause', end); res(); };
+        player.addEventListener('ended', end); player.addEventListener('pause', end); });
+      return;
+    }
     player.pause();
     if (++ttsFails >= 2) ttsOff = true; // сервис не отвечает — дальше говорит телефон
   }
-  phoneSay(text, lang);
+  return phoneSay(text, lang);
 }
 function phoneSay(text, lang) {
-  if (!window.speechSynthesis) return;
-  try {
+  if (!window.speechSynthesis) return Promise.resolve();
+  return new Promise(res => { try {
+    const t = setTimeout(res, 30000);
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     let tag = (L[lang] || {}).speech || lang || 'en-US';
@@ -556,8 +597,9 @@ function phoneSay(text, lang) {
     u.lang = v ? v.lang : tag;
     if (v) u.voice = v;
     u.rate = 0.97;
+    u.onend = u.onerror = () => { clearTimeout(t); res(); };
     speechSynthesis.speak(u);
-  } catch (e) {}
+  } catch (e) { res(); } });
 }
 
 async function send(text) {
@@ -750,7 +792,7 @@ $('#pick').addEventListener('click', e => { const t = e.target.closest('[data-ti
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
 // Новую версию сайта не подгружаем, пока гость говорит, ждёт ответа или набирает текст
-window.khCanReload = () => !rec && !busy && !($('#text') && $('#text').value.trim());
+window.khCanReload = () => !vm && !rec && !busy && !($('#text') && $('#text').value.trim());
 // Голос гостя: пишем звук с микрофона и распознаём на сервере (функция stt, ElevenLabs Scribe).
 // Встроенная диктовка браузера не работает в приложении «на экране Домой» на iPhone и не знает кыргызского,
 // поэтому она только запасной вариант. Запись сама останавливается, когда гость замолчал.
@@ -776,58 +818,142 @@ function browserDictation() {
     rec = { stop: () => r.stop() }; r.start(); micLbl();
   } catch (e) { rec = null; micLbl(); micNote('micErr'); }
 }
-async function recordVoice() {
+// ── Голосовой режим, как в ChatGPT: экран с кругом, гость говорит — консьерж отвечает голосом — снова слушает ──
+let vm = null; // { on, ac, stopNow, state }
+const YES = /^(да|давай|подтвер|конечно|ага|угу|ок|окей|верно|отправ|yes|yeah|yep|sure|ok|okay|confirm|send|是|好|对|可以|确认|行|evet|tamam|onay|olur|ооба|макул|ырас|жөнөт)/i;
+const NO = /^(нет|не надо|не нужно|отмен|no|nope|cancel|don'?t|不|别|取消|hayır|iptal|istemiyorum|жок|керек эмес|жокко)/i;
+const yesNo = t => { const x = t.toLowerCase().replace(/^[\s,.!?¡¿"«»]+/, ''); return NO.test(x) ? 'no' : YES.test(x) ? 'yes' : null; };
+const pendingDraft = () => { const m = S.msgs[S.msgs.length - 1]; return m && m.draft && m.state === 'pending' ? m : null; };
+
+function vmDraw() {
+  if (!vm) return;
+  const st = vm.state, box = $('#voice');
+  box.className = 'voice on ' + st;
+  $('#vTitle').textContent = T('brandSub');
+  $('#vState').textContent = T({ listen: 'vListen', think: 'vThink', speak: 'vSpeak', idle: 'vListen' }[st] || 'vListen');
+  $('#vHint').textContent = st === 'listen' ? T('vHint') : '';
+  const d = pendingDraft();
+  $('#vConfirm').innerHTML = d && st !== 'think' ? `<button data-v="yes">${ic('check')}${T('yes')}</button><button data-v="no">${T('no')}</button>` : '';
+}
+function vmSay(who, text) { const el = $(who === 'me' ? '#vMe' : '#vBot'); el.textContent = text || ''; if (who === 'me') $('#vBot').textContent = ''; }
+function vmLevel(v) { $('#vOrb').style.setProperty('--lv', Math.min(1, v).toFixed(3)); }
+
+async function listenOnce() {
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
-  catch (e) { micNote(e && e.name === 'NotAllowedError' ? 'micDenied' : 'micErr'); return; }
-  try { player.pause(); speechSynthesis.cancel(); } catch (e) {}
+  catch (e) { return { error: e && e.name === 'NotAllowedError' ? 'micDenied' : 'micErr' }; }
+  if (!vm || !vm.on) { stream.getTracks().forEach(t => t.stop()); return null; }
   const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
   const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
-  const chunks = []; let heard = false, quietSince = 0, ac = null, timer = null;
-  mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  const chunks = []; mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  let heard = false, quietSince = 0, alive = false, timer = null, src = null;
+  const t0 = Date.now(); vm.stopNow = false;
   const stop = () => { if (mr.state !== 'inactive') mr.stop(); };
-  // Остановка по тишине: после речи 1,5 с тишины — отправляем; ничего не сказали за 8 с — отменяем
   try {
-    ac = new (window.AudioContext || window.webkitAudioContext)();
-    const an = ac.createAnalyser(); an.fftSize = 1024; ac.createMediaStreamSource(stream).connect(an);
-    const buf = new Uint8Array(an.fftSize), t0 = Date.now();
+    if (vm.ac.state !== 'running') await vm.ac.resume().catch(() => {});
+    const an = vm.ac.createAnalyser(); an.fftSize = 1024; src = vm.ac.createMediaStreamSource(stream); src.connect(an);
+    const buf = new Uint8Array(an.fftSize);
     timer = setInterval(() => {
       an.getByteTimeDomainData(buf);
-      let sum = 0; for (const v of buf) sum += (v - 128) * (v - 128);
-      const loud = Math.sqrt(sum / buf.length) > 6, now = Date.now();
+      let sum = 0; for (const v of buf) { if (v !== 128) alive = true; sum += (v - 128) * (v - 128); }
+      const rms = Math.sqrt(sum / buf.length), now = Date.now();
+      vmLevel(rms / 28);
+      const loud = rms > 6;
       if (loud) { heard = true; quietSince = 0; } else if (!quietSince) quietSince = now;
-      if (heard && quietSince && now - quietSince > 1500) stop();
-      if (!heard && now - t0 > 8000) stop();
-      if (now - t0 > 30000) stop();
-    }, 100);
+      // анализатор молчит (iPhone не дал звук) — не гадаем по тишине, гость сам нажимает на круг
+      const vad = alive || now - t0 < 1500;
+      if (vm.stopNow || !vm.on) stop();
+      else if (vad && heard && quietSince && now - quietSince > 1400) stop();
+      else if (vad && alive && !heard && now - t0 > 10000) stop();
+      else if (now - t0 > 30000) stop();
+      if (!alive && now - t0 > 1500 && vm.state === 'listen') $('#vHint').textContent = T('vTapDone');
+    }, 80);
   } catch (e) { timer = setTimeout(stop, 30000); }
-  mr.onstop = async () => {
-    clearInterval(timer); clearTimeout(timer); if (ac) ac.close().catch(() => {});
-    stream.getTracks().forEach(t => t.stop());
-    rec = null;
-    const blob = new Blob(chunks, { type: mr.mimeType || type || 'audio/mp4' });
-    if (!blob.size || !heard) { micLbl(); return; }
-    micBusy = true; micLbl();
-    try {
-      const fd = new FormData();
-      fd.append('room', room); fd.append('token', token); fd.append('lang', ui);
-      fd.append('file', blob, 'speech.' + (/webm/.test(blob.type) ? 'webm' : 'm4a'));
-      const r = await fetch(STT, { method: 'POST', body: fd });
-      const d = await r.json().catch(() => ({}));
-      micBusy = false; micLbl();
-      if (r.ok && d.text) { $('#text').value = ''; send(d.text); return; }
-      if (r.ok) { micNote('micNone'); return; }
-      if (d.error === 'stt_forbidden' || d.error === 'stt_off') { sttOff = true; browserDictation(); return; }
-      micNote('micErr');
-    } catch (e) { micBusy = false; micLbl(); micNote('micErr'); }
-  };
-  mr.start(250);
-  rec = { stop }; micLbl();
+  return await new Promise(res => {
+    mr.onstop = () => {
+      clearInterval(timer); clearTimeout(timer); try { src && src.disconnect(); } catch (e) {}
+      stream.getTracks().forEach(t => t.stop()); vmLevel(0);
+      const blob = new Blob(chunks, { type: mr.mimeType || type || 'audio/mp4' });
+      res({ blob, heard: heard || !alive || vm.stopNow });
+    };
+    mr.start(250);
+  });
 }
+async function recognize(blob) {
+  const fd = new FormData();
+  fd.append('room', room); fd.append('token', token); fd.append('lang', ui);
+  fd.append('file', blob, 'speech.' + (/webm/.test(blob.type) ? 'webm' : 'm4a'));
+  const r = await fetch(STT, { method: 'POST', body: fd });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(d.error || 'stt'); e.code = d.error; throw e; }
+  return d.text || '';
+}
+async function answerDraft(m, a) {
+  const b = document.querySelector(`button[data-draft="${m.draft}"][data-act="${a === 'yes' ? 'confirm' : 'cancel'}"]`);
+  if (!b) return;
+  const n = S.msgs.length;
+  b.click();
+  for (let i = 0; i < 100 && m.state === 'pending'; i++) await new Promise(r => setTimeout(r, 150));
+  if (a === 'yes') { for (let i = 0; i < 40 && S.msgs.length === n; i++) await new Promise(r => setTimeout(r, 150)); const last = S.msgs[S.msgs.length - 1]; vmSay('bot', last && last.text); }
+  else { vmSay('bot', T('cancelled')); await say(T('cancelled'), ui); }
+}
+async function voiceLoop() {
+  let silent = 0;
+  while (vm && vm.on) {
+    vm.state = 'listen'; vmDraw();
+    const rec = await listenOnce();
+    if (!vm || !vm.on) break;
+    if (!rec || rec.error) { closeVoice(); micNote(rec ? rec.error : 'micErr'); break; }
+    if (!rec.heard || !rec.blob.size) { if (++silent >= 2) { closeVoice(); break; } continue; }
+    silent = 0;
+    vm.state = 'think'; vmDraw();
+    let text = '';
+    try { text = await recognize(rec.blob); }
+    catch (e) {
+      if (e.code === 'stt_forbidden' || e.code === 'stt_off') { sttOff = true; closeVoice(); browserDictation(); break; }
+      vmSay('bot', T('micErr')); continue;
+    }
+    if (!vm || !vm.on) break;
+    if (!text) { vmSay('bot', T('micNone')); continue; }
+    vmSay('me', text);
+    const d = pendingDraft(), a = d && yesNo(text);
+    if (d && a) { vm.state = 'speak'; vmDraw(); await answerDraft(d, a); await lastSay; continue; }
+    while (busy) await new Promise(r => setTimeout(r, 150));
+    await send(text);
+    if (!vm || !vm.on) break;
+    const last = S.msgs[S.msgs.length - 1];
+    vmSay('bot', last && last.k !== 'me' ? (last.draft ? T('confirmQ') + ' ' + last.summary : last.text) : '');
+    vm.state = 'speak'; vmDraw();
+    await lastSay;
+  }
+}
+function openVoice() {
+  // всё, что требует касания (звук, анализатор), запускаем прямо в нажатии
+  let ac = null;
+  try { ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume().catch(() => {}); } catch (e) {}
+  try { speechSynthesis.cancel(); player.src = silentWav(); player.play().catch(() => {}); } catch (e) {}
+  vm = { on: true, ac, stopNow: false, state: 'listen' };
+  $('#vMe').textContent = ''; $('#vBot').textContent = '';
+  vmDraw(); voiceLoop();
+}
+function closeVoice() {
+  if (!vm) return;
+  vm.on = false; vm.stopNow = true;
+  try { vm.ac && vm.ac.close(); } catch (e) {}
+  try { player.pause(); speechSynthesis.cancel(); } catch (e) {}
+  vm = null; $('#voice').className = 'voice';
+}
+$('#vClose').onclick = closeVoice;
+$('#vOrb').onclick = () => { if (vm && vm.state === 'listen') vm.stopNow = true; else if (vm && vm.state === 'speak') { player.pause(); speechSynthesis.cancel(); } };
+$('#vConfirm').onclick = async e => {
+  const b = e.target.closest('button[data-v]'); const d = pendingDraft(); if (!b || !d || !vm) return;
+  vm.stopNow = true; // перестаём слушать, ответ выбран кнопкой
+  await answerDraft(d, b.dataset.v);
+};
 $('#mic').onclick = () => {
   if (micBusy) return;
   if (rec) { rec.stop(); return; }
-  if (canRecord && !sttOff && room && token) recordVoice(); else browserDictation();
+  if (canRecord && !sttOff && room && token) openVoice(); else browserDictation();
 };
 
 function grow() { const t = $('#text'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 120) + 'px'; }
