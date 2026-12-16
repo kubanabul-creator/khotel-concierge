@@ -423,11 +423,13 @@ async function staffCaller(req: Request) {
 }
 
 // Доступ по службе: владелец может всё, остальным — то, что владелец отметил в role_access
-async function canAccess(st: { owner?: boolean; role?: string } | null, item: string) {
+async function canAccess(st: { owner?: boolean; role?: string; login?: string } | null, item: string) {
   if (!st) return false;
   if (st.owner) return true;
-  const { data } = await db.from("role_access").select("items").eq("role", st.role || "").maybeSingle();
-  return Array.isArray(data?.items) && data.items.includes(item);
+  // своя настройка сотрудника (user:логин) важнее настройки его службы
+  const { data } = await db.from("role_access").select("role,items").in("role", [`user:${(st as { login?: string }).login || ""}`, st.role || ""]);
+  const row = (data || []).find((r) => r.role.startsWith("user:")) || (data || [])[0];
+  return Array.isArray(row?.items) && row.items.includes(item);
 }
 
 async function push(req: Request, body: Record<string, unknown>) {
