@@ -4,7 +4,7 @@
 // Без ключа консьерж всё равно работает: просьба уходит администратору как есть.
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { decide, INTENT_NAMES, STAFF, type Action } from "./rules.ts";
+import { decide, INTENT_NAMES, roleOk, STAFF, type Action } from "./rules.ts";
 import { admin } from "./admin.ts";
 import { review as aiReview, stats as analyticsStats } from "./analytics.ts";
 import { guestSubscribe, guestUnsubscribe, loginsWhere, notifyGuest, notifyLogins, notifyRoles, notifyTicket, pushKey, subscribe as pushSubscribe, test as pushTest } from "./push.ts";
@@ -454,7 +454,7 @@ async function servicesSave(req: Request, body: Record<string, unknown>) {
     const ru = String(x?.ru || "").trim().slice(0, 80), price = String(x?.price || "").trim().slice(0, 40), role = String(x?.role || "front");
     if (!ru) continue;
     if (!price) return json({ error: `Нет цены: ${ru}` }, 400);
-    if (!STAFF[role]) return json({ error: `Неизвестная служба: ${role}` }, 400);
+    if (!(await roleOk(db, role))) return json({ error: `Неизвестная служба: ${role}` }, 400);
     const prev = old.find((o) => o.ru === ru);
     list.push({ id: prev?.id || crypto.randomUUID().slice(0, 8), ru, price, role, names: prev?.names });
   }
@@ -647,7 +647,8 @@ async function hkHook(body: Record<string, unknown>) {
   else if (e.kind === "status" && e.hk === "ooo") { roles = ["front", "eng", "duty"]; title = `⛔ Номер ${r} снят с продажи`; text = e.text || who; }
   else if (e.kind === "note") {
     const t = String(e.text || "");
-    roles = t.startsWith("🔧") ? ["eng", "duty"] : t.startsWith("⚠️") ? ["duty", "front"] : t.startsWith("🧳") ? ["front"] : ["duty"];
+    // категория заметки: раньше с эмодзи в начале, теперь словом (иконки в панели рисуются отдельно)
+    roles = /^(🔧|Поломка)/.test(t) ? ["eng", "duty"] : /^(⚠️|Порча)/.test(t) ? ["duty", "front"] : /^(🧳|Забыт)/.test(t) ? ["front"] : ["duty"];
     title = `Номер ${r} · ${t.split(":")[0]}`; text = (t.includes(":") ? t.slice(t.indexOf(":") + 1).trim() : "") + (e.photo ? " 📷" : "") + ` (${who})`;
   }
   if (!roles.length) return json({ ok: true, sent: 0 });

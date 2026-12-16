@@ -1,7 +1,7 @@
 // Учётные записи сотрудников: логин и пароль выдаёт владелец, почта не нужна.
 // В Supabase Auth логин хранится как служебный адрес login@staff.khotel.internal (писем туда не бывает).
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { STAFF } from "./rules.ts";
+import { roleOk } from "./rules.ts";
 
 export const STAFF_DOMAIN = "staff.khotel.internal";
 const LOGIN_RE = /^[a-z0-9._-]{3,32}$/;
@@ -23,7 +23,6 @@ function checkNew(login: string, password: string, name: string, role: string) {
   if (!LOGIN_RE.test(login)) return "Логин: 3–32 символа, латинские буквы, цифры, точка, дефис";
   if (password.length < 8) return "Пароль: не короче 8 символов";
   if (!name) return "Укажите имя";
-  if (role !== "all" && !STAFF[role]) return "Неизвестная служба";
   return null;
 }
 
@@ -66,6 +65,7 @@ export async function admin(db: SupabaseClient, req: Request, body: Record<strin
     const name = String(body.name || "").trim(), role = String(body.role || "all");
     const bad = checkNew(login, password, name, role);
     if (bad) return json({ error: bad }, 400);
+    if (role !== "all" && !(await roleOk(db, role))) return json({ error: "Неизвестная служба" }, 400);
     const { data: exists } = await db.from("staff").select("login").eq("login", login).maybeSingle();
     if (exists) return json({ error: "Такой логин уже есть" }, 400);
     const { data: u, error } = await db.auth.admin.createUser({ email: emailOf(login), password, email_confirm: true });
@@ -85,7 +85,7 @@ export async function admin(db: SupabaseClient, req: Request, body: Record<strin
       if (!body.owner && login === me.login) return json({ error: "Нельзя снять права владельца с самого себя" }, 400);
       patch.owner = body.owner;
     }
-    if (typeof body.role === "string") { if (body.role !== "all" && !STAFF[body.role]) return json({ error: "Неизвестная служба" }, 400); patch.role = body.role; }
+    if (typeof body.role === "string") { if (body.role !== "all" && !(await roleOk(db, body.role))) return json({ error: "Неизвестная служба" }, 400); patch.role = body.role; }
     let newLogin = login;
     if (typeof body.new_login === "string" && body.new_login.trim().toLowerCase() !== login) {
       newLogin = body.new_login.trim().toLowerCase();

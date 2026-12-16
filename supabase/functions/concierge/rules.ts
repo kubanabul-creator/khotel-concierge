@@ -16,8 +16,16 @@ export const RULES = { maxQty: 10, lateCheckoutMax: 18, alarmMaxH: 48, spaMinAge
 // Роли сотрудников (как в веб-панели)
 export const STAFF: Record<string, string> = {
   front: 'Администратор', maid: 'Горничная', eng: 'Инженер', kitchen: 'Кухня', security: 'Охрана',
-  duty: 'Дежурный менеджер', laundry: 'Прачечная', bell: 'Носильщик', driver: 'Водитель', tours: 'Менеджер услуг',
+  duty: 'Дежурный менеджер', laundry: 'Прачечная', bell: 'Беллбой', driver: 'Водитель', tours: 'Менеджер услуг',
 };
+
+// Свои службы владельца: список названий в settings.custom_roles (ключ службы = её название)
+// deno-lint-ignore no-explicit-any
+export async function roleOk(db: any, r: string): Promise<boolean> {
+  if (STAFF[r]) return true;
+  const { data } = await db.from("settings").select("value").eq("key", "custom_roles").maybeSingle();
+  try { return (JSON.parse(data?.value || "[]") as string[]).includes(r); } catch { return false; }
+}
 
 type Def = { s: string[]; need?: string[]; urgent?: boolean; deny?: string; ck?: (a: Action) => Partial<Verdict> | null };
 const rej = (why: string) => ({ v: 'reject', why });

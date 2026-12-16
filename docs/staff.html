@@ -484,13 +484,49 @@ const URL_ = 'https://drbgghnbymqosxeijxhh.supabase.co';
 const KEY = 'sb_publishable_fedb9JJFupugI8qMRpQN1A__s9aHyCf';
 const FN = URL_ + '/functions/v1/concierge';
 const sb = createClient(URL_, KEY);
-const ROLES = { front: 'Администратор', maid: 'Горничная', eng: 'Инженер', kitchen: 'Кухня', security: 'Охрана', duty: 'Дежурный менеджер', laundry: 'Прачечная', bell: 'Носильщик', driver: 'Водитель', tours: 'Менеджер услуг' };
+const ROLES = { front: 'Администратор', maid: 'Горничная', eng: 'Инженер', kitchen: 'Кухня', security: 'Охрана', duty: 'Дежурный менеджер', laundry: 'Прачечная', bell: 'Беллбой', driver: 'Водитель', tours: 'Менеджер услуг' };
 const LANGS = { en: 'английский', zh: 'китайский', tr: 'турецкий', ru: 'русский', ky: 'кыргызский', de: 'немецкий', fr: 'французский', ko: 'корейский', ar: 'арабский', kk: 'казахский', uz: 'узбекский' };
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let me = null, tickets = [], msgs = {}, filter = 'active', role = '', sound = true, seen = new Set();
 
-$('#roleSel').innerHTML += Object.entries(ROLES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+// Свои службы владельца хранятся в settings.custom_roles (ключ = название)
+const NEW_ROLE = '<option value="__new">+ Своя служба…</option>';
+const newRoleOpt = () => me && me.owner ? NEW_ROLE : '';
+function fillRoleSels() {
+  const v = $('#roleSel').value;
+  $('#roleSel').innerHTML = '<option value="">Все службы</option>' + Object.entries(ROLES).map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('');
+  $('#roleSel').value = v;
+  const u = $('#uRole').value;
+  $('#uRole').innerHTML = '<option value="all">Все службы</option>' + Object.entries(ROLES).map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('') + newRoleOpt();
+  if (u && u !== '__new') $('#uRole').value = u;
+}
+let customRoles = [];
+async function loadCustomRoles() {
+  const { data } = await sb.from('settings').select('value').eq('key', 'custom_roles').maybeSingle();
+  try { customRoles = JSON.parse(data?.value || '[]'); } catch (e) { customRoles = []; }
+  customRoles.forEach(n => { if (!ROLES[n]) ROLES[n] = n; });
+  fillRoleSels();
+}
+// Выбор «+ Своя служба…» в любом списке служб: спросить название и сохранить
+document.addEventListener('change', async e => {
+  const sel = e.target;
+  if (sel.tagName !== 'SELECT' || sel.value !== '__new') return;
+  const name = (prompt('Название новой службы, например «Спа» или «Ресторан»:') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  const back = () => { sel.selectedIndex = 0; };
+  if (!name) return back();
+  const same = Object.entries(ROLES).find(([k, n]) => n.toLowerCase() === name.toLowerCase());
+  if (same) { sel.value = same[0]; return; }
+  const list = [...customRoles, name];
+  const { error } = await sb.from('settings').update({ value: JSON.stringify(list), updated_at: new Date().toISOString() }).eq('key', 'custom_roles');
+  if (error) { alert('Не сохранилось: ' + error.message); return back(); }
+  customRoles = list; ROLES[name] = name; fillRoleSels();
+  document.querySelectorAll('select[data-f=role], select.svc-r').forEach(x => {
+    const v = x === sel ? name : x.value;
+    x.innerHTML = x.classList.contains('svc-r') ? svcRoleOpts(v) : roleOpts(v);
+  });
+  sel.value = name;
+});
 
 function ago(t) {
   const m = Math.round((Date.now() - new Date(t)) / 60000);
@@ -852,7 +888,7 @@ $('#saveLinks').onclick = async () => {
   $('#linksMsg').textContent = error ? 'Ошибка: ' + error.message : 'Сохранено. Гости с 5★ увидят кнопки.';
 };
 // Платные услуги: редактирует владелец; перевод названий и сохранение — на сервере (действие services_save)
-const svcRoleOpts = sel => Object.entries(ROLES).map(([k, v]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${v}</option>`).join('');
+const svcRoleOpts = sel => Object.entries(ROLES).map(([k, v]) => `<option value="${esc(k)}"${k === sel ? ' selected' : ''}>${esc(v)}</option>`).join('') + newRoleOpt();
 function svcRow(x = {}) {
   return `<div class="svc-row"><input class="svc-n" placeholder="Трансфер в аэропорт" value="${esc(x.ru || '')}"><input class="svc-p" placeholder="1 500 сом" value="${esc(x.price || '')}"><select class="svc-r">${svcRoleOpts(x.role || 'front')}</select><button data-svcdel title="Убрать">${ic('x')}</button></div>`;
 }
@@ -982,6 +1018,7 @@ async function start() {
   $('#anTab').classList.toggle('hide', !me.owner);
   $('#qrTab').classList.toggle('hide', !me.owner);
   // Ресепшн и дежурный менеджер координируют всех — видят все службы; остальные по умолчанию только свою
+  await loadCustomRoles();
   if (me.role && !['all', 'front', 'duty'].includes(me.role) && ROLES[me.role]) { role = me.role; $('#roleSel').value = role; }
   $('#loginBox').classList.add('hide'); $('#authWrap').classList.add('hide'); $('#app').classList.remove('hide');
   pushState();
@@ -1014,9 +1051,9 @@ $('#setupBtn').onclick = async () => {
   } catch (e) { $('#setupErr').textContent = e.message; }
 };
 
-$('#uRole').innerHTML = '<option value="all">Все службы</option>' + Object.entries(ROLES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+fillRoleSels();
 let usersCache = [];
-const roleOpts = sel => '<option value="all">Все службы</option>' + Object.entries(ROLES).map(([k, v]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${v}</option>`).join('');
+const roleOpts = sel => '<option value="all">Все службы</option>' + Object.entries(ROLES).map(([k, v]) => `<option value="${esc(k)}"${k === sel ? ' selected' : ''}>${esc(v)}</option>`).join('') + newRoleOpt();
 function editRow(tr) {
   const u = usersCache.find(x => x.login === tr.dataset.l); if (!u) return;
   tr.classList.add('editing');
