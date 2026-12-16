@@ -69,11 +69,17 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
 .roomask input{width:160px;font:inherit;font-size:28px;font-weight:800;text-align:center;padding:10px;border-radius:16px;border:1px solid var(--line);background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
 .roomask input:focus{outline:2px solid var(--acc);outline-offset:1px}
 #roomLbl{cursor:default}
-/* Номер комнаты на месте логотипа: крупно, чтобы гость сразу видел, из какого он номера */
-.logo.num{width:auto;min-width:56px;height:44px;padding:0 10px;border-radius:13px}
-.logo.num svg{display:none}
-#roomNo{display:none;font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
-.logo.num #roomNo{display:block}
+/* Низ экрана: слева крупный номер комнаты, справа компактный микрофон — под большой палец */
+.dock{display:flex;gap:10px;align-items:stretch}
+.roomcard{flex:none;display:flex;align-items:center;gap:9px;padding:8px 12px 8px 8px;border-radius:22px;background:var(--soft);border:1px solid var(--line)}
+#roomNo{display:grid;place-items:center;min-width:62px;height:52px;padding:0 10px;border-radius:16px;background:linear-gradient(135deg,#5a7dff,#3360f2);color:#fff;font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums;box-shadow:0 4px 12px rgba(51,96,242,.3)}
+#roomLbl{font-size:16px;font-weight:700;line-height:1.2;color:var(--ink);max-width:64px}
+.dock .bigmic{flex:1;min-width:0;width:auto;gap:10px;padding:8px 14px 8px 8px;border-radius:22px}
+.dock .bigmic .ic{width:52px;height:52px}
+.dock .bigmic b{font-size:16px;line-height:1.2}
+.dock .bigmic small{display:none}
+.dock .bigmic .tx{min-width:0;overflow-wrap:anywhere;hyphens:auto}
+@media(max-width:370px){.dock{gap:8px}.roomcard{gap:7px;padding:6px 9px 6px 6px}#roomNo{min-width:52px;height:48px;font-size:23px;padding:0 8px}#roomLbl{font-size:13.5px;max-width:54px}.dock .bigmic{gap:8px;padding:6px 10px 6px 6px}.dock .bigmic .ic{width:46px;height:46px}.dock .bigmic b{font-size:14.5px}}
 .install{display:none;margin:10px 12px 0;padding:12px 14px;border-radius:18px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);align-items:center;gap:10px;font-size:14px;line-height:1.4}
 .install.on{display:flex}
 .install img{width:40px;height:40px;border-radius:11px;flex:none}
@@ -157,13 +163,13 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
 .driver .a2{font-size:22px;font-weight:700;line-height:1.35;color:var(--ink)}
 .driver a.call{display:block;width:100%;max-width:340px;border-radius:16px;padding:15px;font-size:17px;font-weight:800;background:var(--ok);color:#fff;text-decoration:none}
 @media(max-width:420px){header{gap:8px;padding-left:12px;padding-right:12px}.langs{flex-wrap:nowrap;gap:2px;padding:2px}.langs button{padding:5px 6px;font-size:12px}.brand{font-size:16px;white-space:nowrap}.brand small{overflow:hidden;text-overflow:ellipsis}.logo{width:32px;height:32px;border-radius:10px}}
-@media(max-width:350px){header{gap:6px}.langs button{padding:4px 4px;font-size:11.5px}.brand{font-size:15px}.logo{width:28px;height:28px}.logo svg{width:16px;height:16px}.logo.num{min-width:46px;height:38px;padding:0 8px}#roomNo{font-size:19px}}
+@media(max-width:350px){header{gap:6px}.langs button{padding:4px 4px;font-size:11.5px}.brand{font-size:15px}.logo{width:28px;height:28px}.logo svg{width:16px;height:16px}}
 </style>
 </head>
 <body>
 <header>
-  <span class="logo" id="logo"><b id="roomNo"></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16"/><path d="M2 21h20M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-4h4v4"/></svg></span>
-  <div class="brand">K Hotel<small id="roomLbl"></small></div>
+  <span class="logo" id="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16"/><path d="M2 21h20M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-4h4v4"/></svg></span>
+  <div class="brand">K Hotel<small id="brandSub"></small></div>
   <div class="langs" id="langs"></div>
 </header>
 <div class="install" id="install"><img src="icons/guest-192.png" alt=""><div class="t" id="instT"></div><button id="instBtn"></button><button class="x" id="instX" aria-label="close"><svg class="ico" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
@@ -173,7 +179,10 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
 <div class="sheetbg" id="pick" style="display:none"></div>
 <div class="driver" id="driver" style="display:none"></div>
 <footer>
+  <div class="dock">
+  <div class="roomcard" id="roomCard"><b id="roomNo"></b><span id="roomLbl"></span></div>
   <button class="bigmic" id="mic" aria-label="microphone"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span class="tx"><b id="micT"></b><small id="micS"></small></span></button>
+  </div>
   <div class="row">
     <button class="round ghost" id="svc" aria-label="services">⊞</button>
     <textarea id="text" rows="1"></textarea>
@@ -321,6 +330,8 @@ const LQ = {
   ky: { scanBtn: 'QR-кодду сканерлөө', scanHint: 'Камераны бөлмөдөгү QR-кодго багыттаңыз', camErr: 'Камера жеткиликсиз. Камерага уруксат бериңиз же QR-кодду телефондун камерасы менен сканерлеңиз.', notRoomQr: 'Бул бөлмөнүн QR-коду эмес' },
 };
 for (const k in LQ) Object.assign(L[k], LQ[k]);
+Object.assign(L.en, { brandSub: 'concierge' }); Object.assign(L.zh, { brandSub: '礼宾' }); Object.assign(L.tr, { brandSub: 'konsiyerj' });
+Object.assign(L.ru, { brandSub: 'консьерж' }); Object.assign(L.ky, { brandSub: 'консьерж' });
 const $ = s => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 // Личный QR номера: ?r=номер&t=ключ — консьерж сразу знает номер. Без него просим отсканировать QR в номере.
@@ -349,10 +360,11 @@ const save = () => { S.ts = Date.now(); S.msgs = S.msgs.slice(-60); store(KEY(),
 
 function render() {
   document.documentElement.lang = ui;
+  $('#brandSub').textContent = T('brandSub');
   $('#roomLbl').textContent = room ? T('yourRoom') : '';
   $('#roomNo').textContent = room || '';
-  $('#logo').classList.toggle('num', !!room);
-  $('#logo').setAttribute('aria-label', room ? T('room') + ' ' + room : 'K Hotel');
+  $('#roomCard').style.display = room ? '' : 'none';
+  $('#roomCard').setAttribute('aria-label', room ? T('room') + ' ' + room : '');
   $('#langs').innerHTML = ORDER.map(l => `<button data-l="${l}" class="${l === ui ? 'on' : ''}">${L[l].n}</button>`).join('');
   $('#text').placeholder = T('ph');
   $('#micT').textContent = rec ? T('micRec') : T('micT');
