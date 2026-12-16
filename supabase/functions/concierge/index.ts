@@ -11,7 +11,13 @@ import { guestSubscribe, guestUnsubscribe, loginsWhere, notifyGuest, notifyLogin
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const KEY = Deno.env.get("ANTHROPIC_API_KEY");
-const MODEL = Deno.env.get("CONCIERGE_MODEL") || "claude-opus-5-5";
+// Гостю отвечает быстрая Haiku 5.5 (без размышлений — ответ за ~1 с). Разбор аналитики для владельца — Opus.
+const MODEL = Deno.env.get("CONCIERGE_MODEL") || "claude-haiku-5-5";
+const SMART_MODEL = Deno.env.get("CONCIERGE_SMART_MODEL") || "claude-opus-5-5";
+// Haiku: размышления выключены ради скорости (у неё нет серверной замены при отказе); Opus/Sonnet: серверная замена при отказе
+const FAST = (m: string) => m.startsWith("claude-haiku")
+  ? { thinking: { type: "disabled" } }
+  : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" };
 const EFFORT = Deno.env.get("CONCIERGE_EFFORT") || "low";
 const ai = KEY ? new Anthropic({ apiKey: KEY }) : null;
 const PER_HOUR = 40;
@@ -92,11 +98,11 @@ const SCHEMA = {
         },
       },
     },
-    reply: { type: "string" },
-    reply_declined: { type: "string" },
-    clarify_question: { type: "string" },
+    reply: { type: "string", description: "In the guest's language (lang)" },
+    reply_declined: { type: "string", description: "In the guest's language (lang)" },
+    clarify_question: { type: "string", description: "In the guest's language (lang)" },
     staff_task_ru: { type: "string" },
-    order_summary: { type: "string" },
+    order_summary: { type: "string", description: "In the guest's language (lang), not Russian" },
   },
 };
 
@@ -173,7 +179,7 @@ function servicesText(raw: string | undefined) {
   return list.length ? "\nПлатные услуги (оплата при выезде, гость может заказать кнопкой «Услуги»):\n" + list.map((x) => `- ${x.ru} — ${x.price}`).join("\n") : "";
 }
 
-async function understand(text: string, room: string, history: { role: string; text: string }[], s: Record<string, string>) {
+async function understand(text: string, room: string, history: { role: string; text: string }[], s: Record<string, string>, hint = "") {
   const system = `Ты — консьерж отеля ${s.hotel_name || "K Hotel"} (Бишкек). Гость пишет из номера со своего телефона на любом языке.
 Твоя задача: понять просьбу и вернуть JSON по схеме. Решение «можно или нельзя» принимают правила отеля после тебя, ты только понимаешь.
 
@@ -196,10 +202,12 @@ ${INTENT_HELP}
 - reply_declined — вежливый отказ на языке гостя на случай, если правила отеля это запрещают (коротко, с причиной).
 - clarify_question — уточняющий вопрос на языке гостя, если не хватает данных (например, во сколько разбудить); иначе пустая строка.
 - staff_task_ru — заявка сотруднику по-русски, коротко: «Номер ${room} · что сделать». Пусто, если сотрудник не нужен.
-- order_summary — что именно сделают сотрудники, на языке гостя, одной короткой фразой без «я передал» (например: «Принести 2 полотенца и бутылку воды в номер»). Гость подтвердит её перед отправкой. Пусто, если сотрудник не нужен.`;
+- order_summary — что именно сделают сотрудники, на языке гостя, одной короткой фразой без «я передал» (например, гостю по-английски: «Bring 2 towels and a bottle of water to the room», по-китайски: «送2条毛巾和一瓶水到房间»). Гость подтвердит её перед отправкой. Пусто, если сотрудник не нужен.
+
+ВАЖНО: reply, reply_declined, clarify_question и order_summary гость читает сам — пиши их только на языке гостя (поле lang), никогда не по-русски, если гость пишет не по-русски. По-русски — только guest_text_ru и staff_task_ru.`;
 
   const dialog = history.slice(-6).map((h) => `${h.role === "guest" ? "Гость" : "Консьерж"}: ${h.text}`).join("\n");
-  const user = `Время в Бишкеке: ${bishkekNow()}. Номер: ${room}.
+  const user = `Время в Бишкеке: ${bishkekNow()}. Номер: ${room}.${hint ? ` Язык, выбранный гостем в приложении: ${LANG_NAMES[hint] || hint}.` : ""}
 ${dialog ? "Предыдущий диалог:\n" + dialog + "\n" : ""}Новое сообщение гостя:
 ${text}`;
 
@@ -207,8 +215,7 @@ ${text}`;
   const msg: any = await (ai!.beta.messages.create as any)({
     model: MODEL,
     max_tokens: 4000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
+    ...FAST(MODEL),
     system,
     messages: [{ role: "user", content: user }],
     output_config: { effort: EFFORT, format: { type: "json_schema", schema: SCHEMA } },
@@ -253,7 +260,7 @@ async function ask(body: Record<string, unknown>) {
   // deno-lint-ignore no-explicit-any
   let u: any = null, error: string | null = null;
   if (ai) {
-    try { u = await understand(text, room, history, s); } catch (e) { error = String((e as Error)?.message || e).slice(0, 300); }
+    try { u = await understand(text, room, history, s, hint); } catch (e) { error = String((e as Error)?.message || e).slice(0, 300); }
   } else error = "no_api_key";
 
   let verdict, reply, lang = hint, ticket: Record<string, unknown> | null = null;
@@ -312,6 +319,8 @@ async function ask(body: Record<string, unknown>) {
   } else if (ticket) {
     // обычный заказ — сначала черновик, гость подтверждает
     summary = (u?.order_summary || "").trim() || text;
+    // страховка: строку подтверждения гость читает сам — если ИИ написал её не на языке гостя, переводим
+    if (ai && u && !scriptOk(summary, lang)) { try { summary = await translate(summary, lang, true); } catch { /* оставляем как есть */ } }
     const { data, error: e } = await db.from("ticket_drafts").insert({
       room, lang, guest_text: text, guest_text_ru: u?.guest_text_ru || null, ticket, reply, summary,
     }).select("id").single();
@@ -380,14 +389,22 @@ async function status(room: string, sinceMsg: number) {
 
 const LANG_NAMES: Record<string, string> = { en: "English", zh: "Chinese (Simplified)", tr: "Turkish", ru: "Russian", ky: "Kyrgyz", de: "German", fr: "French", ko: "Korean", ar: "Arabic", fa: "Persian", kk: "Kazakh", uz: "Uzbek" };
 
-async function translate(textRu: string, lang: string) {
-  if (!ai || lang === "ru") return textRu;
+// Подходит ли письменность текста языку гостя: китайский — иероглифы, русский и кыргызский — кириллица, остальные — без них
+function scriptOk(t: string, lang: string) {
+  const cjk = /[\u4e00-\u9fff]/.test(t), cyr = /[\u0400-\u04ff]/.test(t);
+  if (lang.startsWith("zh")) return cjk;
+  if (["ru", "ky", "kk", "uk", "be"].includes(lang.slice(0, 2))) return cyr;
+  return !cjk && !cyr;
+}
+
+async function translate(textRu: string, lang: string, force = false) {
+  if (!ai || (lang === "ru" && !force)) return textRu;
   // deno-lint-ignore no-explicit-any
   const msg: any = await (ai.beta.messages.create as any)({
     model: MODEL, max_tokens: 2000,
-    betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+    ...FAST(MODEL),
     output_config: { effort: "low" },
-    system: "You translate messages from hotel staff to a hotel guest. Translate the Russian text into the requested language, keep it polite and natural. Output only the translation.",
+    system: "You translate messages from hotel staff to a hotel guest. Translate the text into the requested language, keep it polite and natural. Output only the translation.",
     messages: [{ role: "user", content: `Language: ${LANG_NAMES[lang] || lang}\n\n${textRu}` }],
   });
   if (msg.stop_reason === "refusal") return textRu;
@@ -463,7 +480,7 @@ async function servicesSave(req: Request, body: Record<string, unknown>) {
     try {
       // deno-lint-ignore no-explicit-any
       const msg: any = await (ai.beta.messages.create as any)({
-        model: MODEL, max_tokens: 3000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default", output_config: {
+        model: MODEL, max_tokens: 3000, ...FAST(MODEL), output_config: {
           effort: "low",
           format: { type: "json_schema", schema: { type: "object", additionalProperties: false, required: ["items"], properties: { items: { type: "array", items: { type: "object", additionalProperties: false, required: ["ru", "en", "zh", "tr", "ky"], properties: { ru: { type: "string" }, en: { type: "string" }, zh: { type: "string" }, tr: { type: "string" }, ky: { type: "string" } } } } } } },
         },
@@ -521,7 +538,7 @@ ${kbText(s.kb_learned)}${servicesText(s.services)}
 Сотрудник: ${st.name}. Напиши только текст ответа.`;
   // deno-lint-ignore no-explicit-any
   const msg: any = await (ai.beta.messages.create as any)({
-    model: MODEL, max_tokens: 1000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default", output_config: { effort: "low" },
+    model: MODEL, max_tokens: 1000, ...FAST(MODEL), output_config: { effort: "low" },
     system, messages: [{ role: "user", content: user }],
   });
   if (msg.stop_reason === "refusal") return json({ error: "ИИ не смог написать черновик" }, 422);
@@ -596,7 +613,7 @@ async function digest(body: Record<string, unknown>) {
     try {
       // deno-lint-ignore no-explicit-any
       const msg: any = await (ai.beta.messages.create as any)({
-        model: MODEL, max_tokens: 400, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default", output_config: { effort: "low" },
+        model: MODEL, max_tokens: 400, ...FAST(MODEL), output_config: { effort: "low" },
         system: "Ты помощник владельца небольшого отеля в Бишкеке. По цифрам за ночь дай ОДИН конкретный совет на сегодня по-русски, одним предложением до 140 символов, без вступлений.",
         messages: [{ role: "user", content: JSON.stringify(stats) }],
       });
@@ -689,7 +706,7 @@ Deno.serve(async (req) => {
       const days = Math.min(365, Math.max(1, Number(body.days) || 7));
       const s = await analyticsStats(db, days, ["real", "test", "demo"].includes(String(body.src)) ? String(body.src) : (body.test === true ? "test" : "real"));
       let review: string | null = null;
-      if (body.ai) review = ai ? await aiReview(ai, MODEL, s) : "ИИ не подключён: нет ключа ANTHROPIC_API_KEY.";
+      if (body.ai) review = ai ? await aiReview(ai, SMART_MODEL, s) : "ИИ не подключён: нет ключа ANTHROPIC_API_KEY.";
       return json({ stats: s, review });
     } catch (e) { console.error(e); return json({ error: "server" }, 500); }
   }
