@@ -50,6 +50,7 @@ footer .row{display:flex;gap:8px;align-items:flex-end}
 .bigmic.rec{background:linear-gradient(135deg,#ff6b6f,#e5484d);box-shadow:0 8px 22px rgba(229,72,77,.35)}
 .bigmic.rec .ic{animation:p 1s infinite}
 .round.ghost{background:var(--soft);border:1px solid var(--line);color:var(--ink);box-shadow:none;font-size:22px}
+#svc{background:var(--acc-s);border-color:#d3dcff;color:var(--acc)}#svc svg.ico{width:22px;height:22px;stroke-width:2.1}
 textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:22px;padding:11px 16px;font:inherit;font-size:16px;max-height:120px;background:var(--soft);color:var(--ink);outline:none}
 textarea:focus{border-color:var(--acc);background:var(--panel)}
 .round{flex:none;width:46px;height:46px;border-radius:50%;border:none;background:var(--acc);color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 12px rgba(51,96,242,.3)}
@@ -127,7 +128,7 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 6px}
 .tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:78px;padding:8px 4px;border-radius:16px;border:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow);font:inherit;font-size:12px;font-weight:700;color:var(--ink);line-height:1.2;text-align:center;cursor:pointer}
 .tile .e{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;color:#fff;box-shadow:0 3px 8px rgba(20,30,60,.14)}.tile .e svg.ico{width:21px;height:21px;stroke-width:1.9}
-.e.blue{background:linear-gradient(150deg,#5b8cff,#3360f2)}.e.cyan{background:linear-gradient(150deg,#5fd3ff,#1a9be6)}.e.green{background:linear-gradient(150deg,#3ddc97,#17a463)}.e.indigo{background:linear-gradient(150deg,#8b7bff,#5b45e0)}.e.yellow{background:linear-gradient(150deg,#ffd54a,#f2a900)}.e.orange{background:linear-gradient(150deg,#ffb347,#f08a1c)}.e.brown{background:linear-gradient(150deg,#c99a6b,#8d5b34)}.e.violet{background:linear-gradient(150deg,#c17bff,#8e3ff0)}.e.teal{background:linear-gradient(150deg,#4fe0c8,#0fa596)}.e.red{background:linear-gradient(150deg,#ff7a7a,#e5383b)}.e.slate{background:linear-gradient(150deg,#94a0b8,#5d6880)}
+.e.blue{background:linear-gradient(150deg,#5b8cff,#3360f2)}.e.cyan{background:linear-gradient(150deg,#5fd3ff,#1a9be6)}.e.green{background:linear-gradient(150deg,#3ddc97,#17a463)}.e.indigo{background:linear-gradient(150deg,#8b7bff,#5b45e0)}.e.yellow{background:linear-gradient(150deg,#ffd54a,#f2a900)}.e.orange{background:linear-gradient(150deg,#ffb347,#f08a1c)}.e.brown{background:linear-gradient(150deg,#c99a6b,#8d5b34)}.e.violet{background:linear-gradient(150deg,#c17bff,#8e3ff0)}.e.teal{background:linear-gradient(150deg,#4fe0c8,#0fa596)}.e.red{background:linear-gradient(150deg,#ff7a7a,#e5383b)}.e.slate{background:linear-gradient(150deg,#94a0b8,#5d6880)}.e.pink{background:linear-gradient(150deg,#ff8fc8,#e0458f)}
 .pushcta{align-self:stretch;display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:18px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);font-size:14px;line-height:1.4}
 .pushcta .t{flex:1 1 200px}
 .pushcta button{order:3;flex:1 1 100%!important;border:none;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;font-weight:600;background:var(--acc);color:#fff;flex:none;cursor:pointer}
@@ -184,7 +185,7 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
   <button class="bigmic" id="mic" aria-label="microphone"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span class="tx"><b id="micT"></b><small id="micS"></small></span></button>
   </div>
   <div class="row">
-    <button class="round ghost" id="svc" aria-label="services">⊞</button>
+    <button class="round ghost" id="svc" aria-label="menu"></button>
     <textarea id="text" rows="1"></textarea>
     <button class="round" id="send" aria-label="send"><svg class="ico" viewBox="0 0 24 24" style="stroke-width:2.2"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg></button>
   </div>
@@ -238,7 +239,7 @@ const LPUSH = {
 for (const k in LPUSH) Object.assign(L[k], LPUSH[k]);
 // Плитки, выбор вариантов, карточки (улучшения для гостя)
 // плитки: [ключ, иконка, цвет]
-const TILES = [['towels', 'towel', 'blue'], ['water', 'droplet', 'cyan'], ['clean', 'sparkles', 'green'], ['dnd', 'moon', 'indigo'], ['taxi', 'car', 'yellow'], ['wake', 'alarm', 'orange'], ['breakfast', 'coffee', 'brown'], ['services', 'concierge', 'violet'], ['wifi', 'wifi', 'teal'], ['driver', 'pin', 'red'], ['checkout', 'luggage', 'slate']];
+const TILES = [['towels', 'towel', 'blue'], ['water', 'droplet', 'cyan'], ['clean', 'sparkles', 'green'], ['laundry', 'washer', 'pink'], ['dnd', 'moon', 'indigo'], ['taxi', 'car', 'yellow'], ['wake', 'alarm', 'orange'], ['breakfast', 'coffee', 'brown'], ['services', 'concierge', 'violet'], ['wifi', 'wifi', 'teal'], ['driver', 'pin', 'red'], ['checkout', 'luggage', 'slate']];
 const pl = (n, a, b, c) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
 const L4 = {
   en: { tl: { towels: 'Towels', water: 'Water', clean: 'Cleaning', dnd: 'Do not disturb', taxi: 'Taxi', wake: 'Wake-up call', breakfast: 'Breakfast', wifi: 'Wi-Fi', driver: 'For taxi driver', checkout: 'Check-out' },
@@ -298,6 +299,20 @@ const L4 = {
       checkout: a => `Мен чыгып жатам. Сураныч: ${a.map(x => ({ bill: 'эсепти даярдаңыз', bell: 'жүгүмө жардам бериңиз', taxi: 'аэропортко такси чакырыңыз' })[x]).join(', ')}` } },
 };
 for (const k in L4) Object.assign(L[k], L4[k]);
+// Прачечная: стирка, глажка или всё вместе — заявка уходит службе «Прачечная»
+const LL = {
+  en: { t: 'Laundry', q: 'What do you need? We will pick up your clothes from the room.', w: 'Washing', i: 'Ironing', b: 'Wash & iron',
+    r: { wash: 'Please pick up my clothes from the room for laundry', iron: 'Please pick up my clothes from the room for ironing', both: 'Please pick up my clothes from the room for washing and ironing' } },
+  zh: { t: '洗衣', q: '需要什么服务？我们会到房间取衣物。', w: '洗衣', i: '熨烫', b: '洗衣和熨烫',
+    r: { wash: '请到我的房间取衣服去洗', iron: '请到我的房间取衣服去熨烫', both: '请到我的房间取衣服去洗和熨烫' } },
+  tr: { t: 'Çamaşır', q: 'Ne gerekiyor? Kıyafetlerinizi odadan alacağız.', w: 'Yıkama', i: 'Ütü', b: 'Yıkama ve ütü',
+    r: { wash: 'Lütfen kıyafetlerimi yıkamak için odadan alın', iron: 'Lütfen kıyafetlerimi ütülemek için odadan alın', both: 'Lütfen kıyafetlerimi yıkama ve ütü için odadan alın' } },
+  ru: { t: 'Прачечная', q: 'Что нужно? Мы заберём вещи из номера.', w: 'Стирка', i: 'Глажка', b: 'Стирка и глажка',
+    r: { wash: 'Заберите, пожалуйста, вещи из номера в стирку', iron: 'Заберите, пожалуйста, вещи из номера в глажку', both: 'Заберите, пожалуйста, вещи из номера в стирку и глажку' } },
+  ky: { t: 'Кир жуу', q: 'Эмне керек? Кийимдерди бөлмөдөн алып кетебиз.', w: 'Жуу', i: 'Үтүктөө', b: 'Жуу жана үтүктөө',
+    r: { wash: 'Кийимдеримди жууганга бөлмөдөн алып кетиңизчи', iron: 'Кийимдеримди үтүктөгөнгө бөлмөдөн алып кетиңизчи', both: 'Кийимдеримди жууп, үтүктөп берүү үчүн бөлмөдөн алып кетиңизчи' } },
+};
+for (const k in LL) { L[k].tl.laundry = LL[k].t; Object.assign(L[k], { lauQ: LL[k].q, lauWash: LL[k].w, lauIron: LL[k].i, lauBoth: LL[k].b }); L[k].req.laundry = LL[k].r; }
 const L5 = {
   en:{micT:'Tap and speak',micS:'AI concierge understands your language',micRec:'Listening…',micRecS:'Tap again to send'},
   zh:{micT:'点击说话',micS:'AI 礼宾能听懂您的语言',micRec:'正在听…',micRecS:'再次点击即可发送'},
@@ -628,6 +643,7 @@ function drawPick() {
   const k = pk.kind, R = T('req');
   if (k === 'towels' || k === 'water') sheet(T('tl')[k] + ' · ' + T('howMany'), `<div class="opts">${[1, 2, 3, 4].map(n => opt('n', n, n)).join('')}</div>`, false);
   else if (k === 'clean') sheet(T('tl').clean + ' · ' + T('when'), `<div class="opts">${opt('c', 'now', T('now'))}${opt('c', 'hour', T('cleanHour'))}${opt('c', 'away', T('cleanAway'))}</div>`, false);
+  else if (k === 'laundry') sheet(`<span class="ico-t">${ic('washer')}${T('tl').laundry}</span>`, `<p class="sub">${T('lauQ')}</p><div class="opts">${opt('l', 'wash', T('lauWash'))}${opt('l', 'iron', T('lauIron'))}${opt('l', 'both', T('lauBoth'))}</div>`, false);
   else if (k === 'dnd') sheet(T('tl').dnd, `<div class="opts">${opt('d', '12', T('dnd12'))}${opt('d', '18', T('dnd18'))}${opt('d', 'day', T('dndDay'))}</div>`, false);
   else if (k === 'taxi') sheet(T('tl').taxi, `<div class="lbl">${T('where')}</div><div class="opts">${opt('w', 'airport', T('airport'))}${opt('w', 'center', T('center'))}${opt('w', 'other', T('other'))}</div>
       <div class="lbl">${T('when')}</div><div class="opts">${opt('t', 'now', T('now'))}${opt('t', '30', T('in30'))}${opt('t', 'time', T('atTime'))}</div>
@@ -657,6 +673,7 @@ async function finishPick(o) {
   else if (k === 'water') text = R.water(+o.v);
   else if (k === 'clean') text = R.clean[o.v];
   else if (k === 'dnd') text = R.dnd[o.v];
+  else if (k === 'laundry') text = R.laundry[o.v];
   if (text) { closeSheet(); send(text); }
 }
 $('#pick').onclick = async e => {
@@ -680,7 +697,7 @@ $('#pick').onclick = async e => {
   if (b.dataset.o) {
     pk.time = ($('#pkTime') || {}).value || pk.time;
     pk[b.dataset.o] = b.dataset.v;
-    if (['towels', 'water', 'clean', 'dnd'].includes(pk.kind)) { finishPick({ v: b.dataset.v }); return; }
+    if (['towels', 'water', 'clean', 'dnd', 'laundry'].includes(pk.kind)) { finishPick({ v: b.dataset.v }); return; }
     drawPick(); return;
   }
   const x = b.dataset.x;
@@ -753,6 +770,8 @@ $('#text').addEventListener('input', grow);
 $('#text').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send($('#text').value); } });
 $('#send').onclick = () => send($('#text').value);
 $('#langs').onclick = e => { const l = e.target.dataset && e.target.dataset.l; if (l) { ui = l; store('kh-ui', ui); room && token ? render() : noRoom(); } };
+// Кнопка меню: значок «плитки» — все услуги одним экраном
+$('#svc').innerHTML = ic('grid');
 $('#svc').onclick = () => { pk = { kind: 'more' }; sheet(T('more'), tilesHtml(), false); };
 
 let started = false;
