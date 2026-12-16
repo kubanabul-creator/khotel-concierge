@@ -1078,6 +1078,7 @@ function showCreds(title, text) {
     const ok = await copyText(text); b.textContent = ok ? 'Скопировано ✓' : 'Выделите текст и скопируйте';
   };
   document.body.append(d); d.showModal();
+  const ta = d.querySelector('textarea'); ta.style.height = ta.scrollHeight + 2 + 'px';
 }
 const roleOpts = sel => '<option value="all">Все службы</option>' + Object.entries(ROLES).map(([k, v]) => `<option value="${esc(k)}"${k === sel ? ' selected' : ''}>${esc(v)}</option>`).join('') + newRoleOpt();
 function editRow(tr) {
