@@ -3,7 +3,6 @@
   "name": "K Hotel · Concierge",
   "short_name": "K Hotel",
   "description": "Concierge of K Hotel: ask anything in your language",
-  "start_url": "./?h=425333b0cd6b34f1c1",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",

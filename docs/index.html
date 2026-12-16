@@ -58,6 +58,13 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
 .typing{align-self:flex-start;color:var(--mute);font-size:14px;padding:4px 6px}
 .blocked{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:32px;color:var(--mute);line-height:1.5}
 .blocked b{display:block;color:var(--ink);font-size:22px;font-weight:800;margin-bottom:8px}
+.scanbtn{display:block;margin:22px auto 0;padding:14px 26px;border:none;border-radius:14px;background:var(--acc);color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(51,96,242,.3)}
+.scan{position:fixed;inset:0;z-index:50;background:#000;display:flex;align-items:center;justify-content:center}
+.scan video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.scan .frame{position:relative;width:min(68vw,300px);aspect-ratio:1;border:3px solid #fff;border-radius:24px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
+.scan .hint{position:absolute;left:24px;right:24px;bottom:calc(48px + env(safe-area-inset-bottom));text-align:center;color:#fff;font-size:17px;font-weight:600;line-height:1.4}
+.scan .hint.err{background:rgba(229,72,77,.9);padding:12px 14px;border-radius:12px}
+.scan .close{position:absolute;top:calc(14px + env(safe-area-inset-top));right:16px;width:44px;height:44px;border-radius:50%;border:none;background:rgba(255,255,255,.2);color:#fff;font-size:28px;line-height:1;cursor:pointer}
 .roomask{display:flex;gap:10px;justify-content:center;padding:16px}
 .roomask input{width:160px;font:inherit;font-size:28px;font-weight:800;text-align:center;padding:10px;border-radius:16px;border:1px solid var(--line);background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
 .roomask input:focus{outline:2px solid var(--acc);outline-offset:1px}
@@ -305,6 +312,15 @@ const L7 = { // витрина платных услуг
   ky: { svcTile: 'Кызматтар', svcT: 'Мейманкананын кызматтары', svcSub: 'Төлөм чыгарда — эсепке кошобуз.', svcAdd: 'Буйрутма', svcOk: 'Ырастоо', svcDone: (n, p) => `Буйрутма берилди: ${n} · ${p}. Эсепке кошобуз, кызматкер сиз менен байланышат.`, svcErr: 'Буйрутма берилген жок. Кайра аракет кылыңыз же чатка жазыңыз.' },
 };
 for (const k in L7) { Object.assign(L[k], L7[k]); L[k].tl.services = L7[k].svcTile; }
+// Сканер QR внутри приложения
+const LQ = {
+  en: { scanBtn: 'Scan QR code', scanHint: 'Point the camera at the QR code in your room', camErr: 'Camera is not available. Allow camera access or scan the QR with the phone camera.', notRoomQr: 'This is not a room QR code' },
+  zh: { scanBtn: '扫描二维码', scanHint: '将摄像头对准房间内的二维码', camErr: '无法使用摄像头。请允许访问摄像头，或用手机相机扫描二维码。', notRoomQr: '这不是房间二维码' },
+  tr: { scanBtn: 'QR kodu tara', scanHint: 'Kamerayı odanızdaki QR koda tutun', camErr: 'Kamera kullanılamıyor. Kamera iznini verin veya QR kodu telefon kamerasıyla okutun.', notRoomQr: 'Bu bir oda QR kodu değil' },
+  ru: { scanBtn: 'Сканировать QR-код', scanHint: 'Наведите камеру на QR-код в номере', camErr: 'Камера недоступна. Разрешите доступ к камере или отсканируйте QR обычной камерой телефона.', notRoomQr: 'Это не QR-код номера' },
+  ky: { scanBtn: 'QR-кодду сканерлөө', scanHint: 'Камераны бөлмөдөгү QR-кодго багыттаңыз', camErr: 'Камера жеткиликсиз. Камерага уруксат бериңиз же QR-кодду телефондун камерасы менен сканерлеңиз.', notRoomQr: 'Бул бөлмөнүн QR-коду эмес' },
+};
+for (const k in LQ) Object.assign(L[k], LQ[k]);
 const $ = s => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 // Личный QR номера: ?r=номер&t=ключ — консьерж сразу знает номер. Без него просим отсканировать QR в номере.
@@ -314,18 +330,8 @@ const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSO
 if (room && token) { store('kh-auth', { room, token }); }
 else if (hotel) { const a = load('kh-auth', {}); room = a.hotel === hotel ? a.room : null; token = null; store('kh-auth', { hotel, room }); }
 else { const a = load('kh-auth', null); if (a) { room = a.room; token = a.token; hotel = a.hotel; } if (!token && !hotel) hotel = DEFAULT_HOTEL; }
-// Иконка «На экран Домой» открывает тот номер, чей QR отсканировали (у iPhone у иконки своя пустая память)
-if (room && token) (async () => {
-  try {
-    const link = document.querySelector('link[rel="manifest"]');
-    const base = new URL('./', location.href).href;
-    const m = await (await fetch(link.href)).json();
-    m.start_url = `${base}?r=${encodeURIComponent(room)}&t=${encodeURIComponent(token)}`;
-    m.scope = base; m.id = base + 'khotel-guest';
-    m.icons = (m.icons || []).map(i => ({ ...i, src: new URL(i.src, base).href }));
-    link.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(m));
-  } catch (e) {}
-})();
+// Иконка «На экран Домой»: в манифесте нет start_url, поэтому iPhone и Android запоминают адрес страницы,
+// с которой её добавили, вместе с ?r=номер&t=ключ. У иконки на iPhone своя пустая память, номер берётся из адреса.
 
 const nav = (navigator.language || 'en').slice(0, 2).toLowerCase();
 let ui = load('kh-ui', ORDER.includes(nav) ? nav : 'en');
@@ -404,12 +410,53 @@ async function call(body) {
   return r.json();
 }
 
+const scanBtn = () => `<button class="scanbtn" id="scanGo">${T('scanBtn')}</button>`;
 function blocked() {
-  document.body.innerHTML = `<div class="blocked"><div><b>${T('badT')}</b>${T('bad')}</div></div>`;
+  document.body.innerHTML = `<div class="blocked"><div><b>${T('badT')}</b>${T('bad')}${scanBtn()}</div></div>`;
+  $('#scanGo').onclick = scanQR;
 }
 // Открыли без личного QR номера: номер вручную не спрашиваем, просим отсканировать QR в номере
 function noRoom() {
-  document.body.innerHTML = `<div class="blocked"><div><b>${T('scanT')}</b>${T('bad')}</div></div>`;
+  document.body.innerHTML = `<div class="blocked"><div><b>${T('scanT')}</b>${T('bad')}${scanBtn()}</div></div>`;
+  $('#scanGo').onclick = scanQR;
+}
+// Камера внутри приложения: читаем QR номера и открываем его ссылку (?r=&t=) — номер запоминается
+let jsQRload = null;
+async function scanQR() {
+  const box = document.createElement('div');
+  box.className = 'scan';
+  box.innerHTML = `<video playsinline muted autoplay></video><div class="frame"></div><div class="hint">${T('scanHint')}</div><button class="close" aria-label="close">×</button>`;
+  document.body.appendChild(box);
+  const video = box.querySelector('video'), hint = box.querySelector('.hint');
+  let stream = null, live = true;
+  const stop = () => { live = false; if (stream) stream.getTracks().forEach(t => t.stop()); box.remove(); };
+  box.querySelector('.close').onclick = stop;
+  try {
+    jsQRload = jsQRload || new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+    [stream] = await Promise.all([navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }), jsQRload]);
+  } catch (e) { jsQRload = null; hint.textContent = T('camErr'); hint.classList.add('err'); return; }
+  if (!live) { stream.getTracks().forEach(t => t.stop()); return; }
+  video.srcObject = stream; await video.play().catch(() => {});
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+  const base = new URL('./', location.href);
+  const tick = () => {
+    if (!live) return;
+    if (video.readyState >= 2 && video.videoWidth) {
+      const w = 480, h = Math.round(video.videoHeight * w / video.videoWidth);
+      cv.width = w; cv.height = h; cx.drawImage(video, 0, 0, w, h);
+      const code = window.jsQR(cx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
+      if (code && code.data) {
+        let u = null; try { u = new URL(code.data, location.href); } catch (e) {}
+        if (u && u.origin === base.origin && u.pathname.startsWith(base.pathname) && u.searchParams.get('r') && u.searchParams.get('t')) {
+          stop(); location.replace(u.pathname + '?r=' + encodeURIComponent(u.searchParams.get('r')) + '&t=' + encodeURIComponent(u.searchParams.get('t')));
+          return;
+        }
+        hint.textContent = T('notRoomQr');
+      }
+    }
+    setTimeout(tick, 150);
+  };
+  tick();
 }
 
 // Голос телефона: берём самый качественный из установленных (Premium/Enhanced/Natural/Google), а не первый попавшийся
