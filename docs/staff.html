@@ -515,7 +515,9 @@ const URL_ = 'https://drbgghnbymqosxeijxhh.supabase.co';
 const KEY = 'sb_publishable_fedb9JJFupugI8qMRpQN1A__s9aHyCf';
 const FN = URL_ + '/functions/v1/concierge';
 const sb = createClient(URL_, KEY);
-const ROLES = { front: 'Администратор', maid: 'Горничная', eng: 'Инженер', kitchen: 'Кухня', security: 'Охрана', duty: 'Дежурный менеджер', laundry: 'Прачечная', bell: 'Беллбой', driver: 'Водитель', tours: 'Менеджер услуг' };
+const ROLES = { front: 'Администратор', duty: 'Дежурный менеджер', senior: 'Старшая горничная', maid: 'Горничная', laundry: 'Прачечная', kitchen: 'Кухня', bell: 'Беллбой', eng: 'Инженер', security: 'Охрана', driver: 'Водитель', tours: 'Менеджер услуг' };
+// Старшая горничная видит и заявки горничных
+const ALSO_ROLES = { senior: ['maid'] };
 const LANGS = { en: 'английский', zh: 'китайский', tr: 'турецкий', ru: 'русский', ky: 'кыргызский', de: 'немецкий', fr: 'французский', ko: 'корейский', ar: 'арабский', kk: 'казахский', uz: 'узбекский' };
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -610,7 +612,7 @@ function render() {
     ['green', 'Сделано сегодня', k.d, '<path d="M20 6 9 17l-5-5"/>'],
   ].map(([c, l, v, ic]) => `<div class="kpi"><span class="ic ${c}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ic}</svg></span><div><div class="l">${l}</div><div class="v">${v}</div></div></div>`).join('');
   let list = tickets.filter(t => t.status !== 'cancelled');
-  if (role) list = list.filter(t => t.staff_role === role);
+  if (role) list = list.filter(t => t.staff_role === role || (role === me?.role && (ALSO_ROLES[role] || []).includes(t.staff_role)));
   const dayAgo = Date.now() - 24 * 3600e3;
   const COLS = [
     ['new', 'Новые', 'var(--blue)', '', t => t.status === 'new'],
@@ -1114,7 +1116,7 @@ function editRow(tr) {
   tr.querySelector('[data-f=name]').focus();
 }
 // ---- Доступы по службам ----
-const GROUP_NAMES = { all: 'Все службы', front: 'Ресепшн', duty: 'Дежурные менеджеры', maid: 'Горничные', laundry: 'Прачечная', kitchen: 'Кухня', bell: 'Беллбои', eng: 'Инженеры', security: 'Охрана', driver: 'Водители', tours: 'Менеджеры услуг' };
+const GROUP_NAMES = { all: 'Все службы', front: 'Ресепшн', duty: 'Дежурные менеджеры', senior: 'Старшая горничная', maid: 'Горничные', laundry: 'Прачечная', kitchen: 'Кухня', bell: 'Беллбои', eng: 'Инженеры', security: 'Охрана', driver: 'Водители', tours: 'Менеджеры услуг' };
 const ACC_TABS = [['tickets', 'Заявки'], ['hk', 'Номера'], ['log', 'Журнал диалогов'], ['analytics', 'Аналитика'], ['cafe', 'Кафе'], ['info', 'Справка отеля'], ['rooms', 'QR-коды']];
 const ACC_ACTS = [['tickets_all', 'Видит заявки всех служб', 'Выключено — только заявки своей службы'], ['hk_inspect', 'Принимает уборку номеров', 'Кнопки «Принять уборку» и «Вернуть на уборку»'], ['hk_front', 'Отмечает заселение и выезд', 'Кнопки «Гость заселился» и «Гость выехал»']];
 const ACC_BASE = ['tickets', 'hk', 'log', 'info'];

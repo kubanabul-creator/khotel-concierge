@@ -2,7 +2,7 @@
 // Ключи VAPID хранятся в settings.vapid_jwk (созданы раньше; сотрудникам не видны).
 import webpush from "npm:web-push@3.6.7";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { STAFF } from "./rules.ts";
+import { STAFF, ALSO } from "./rules.ts";
 
 const SUBJECT = "https://kubanabul-creator.github.io/khotel-concierge/";
 let ready = false, publicKey = "";
@@ -58,7 +58,7 @@ export async function notifyTicket(db: SupabaseClient, t: { id: number; room: st
     await init(db);
     const { data: staff } = await db.from("staff").select("login,role").eq("active", true);
     const logins = (staff || [])
-      .filter((s) => t.urgent || s.role === "all" || s.role === "front" || s.role === t.staff_role)
+      .filter((s) => t.urgent || s.role === "all" || s.role === "front" || s.role === t.staff_role || (ALSO[s.role] || []).includes(t.staff_role))
       .map((s) => s.login);
     if (!logins.length) return 0;
     const { data: subs } = await db.from("push_subscriptions").select("endpoint,sub").in("login", logins);
@@ -82,7 +82,7 @@ export async function notifyRoles(db: SupabaseClient, roles: string[], msg: { ti
   try {
     await init(db);
     const { data: staff } = await db.from("staff").select("login,role").eq("active", true);
-    const logins = (staff || []).filter((s) => (s.role === "all" || roles.includes(s.role)) && s.login !== except).map((s) => s.login);
+    const logins = (staff || []).filter((s) => (s.role === "all" || roles.includes(s.role) || (ALSO[s.role] || []).some((r) => roles.includes(r))) && s.login !== except).map((s) => s.login);
     if (!logins.length) return 0;
     const { data: subs } = await db.from("push_subscriptions").select("endpoint,sub").in("login", logins);
     if (!subs?.length) return 0;

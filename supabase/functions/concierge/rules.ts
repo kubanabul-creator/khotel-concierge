@@ -16,8 +16,11 @@ export const RULES = { maxQty: 10, lateCheckoutMax: 18, alarmMaxH: 48, spaMinAge
 // Роли сотрудников (как в веб-панели)
 export const STAFF: Record<string, string> = {
   front: 'Администратор', maid: 'Горничная', eng: 'Инженер', kitchen: 'Кухня', security: 'Охрана',
-  duty: 'Дежурный менеджер', laundry: 'Прачечная', bell: 'Беллбой', driver: 'Водитель', tours: 'Менеджер услуг',
+  duty: 'Дежурный менеджер', senior: 'Старшая горничная', laundry: 'Прачечная', bell: 'Беллбой', driver: 'Водитель', tours: 'Менеджер услуг',
 };
+
+// Старшая горничная получает и заявки горничных (уведомления и список)
+export const ALSO: Record<string, string[]> = { senior: ['maid'] };
 
 // Свои службы владельца: список названий в settings.custom_roles (ключ службы = её название)
 // deno-lint-ignore no-explicit-any
