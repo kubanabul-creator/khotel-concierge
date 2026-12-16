@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <meta name="color-scheme" content="light only">
 <link rel="manifest" href="manifest-guest.webmanifest">
@@ -19,6 +19,7 @@
 @font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:400 800;font-display:swap;src:url(fonts/jakarta-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 :root{--bg:#f4f6fb;--panel:#fff;--ink:#151b34;--mute:#6a7290;--line:#e5e8f1;--soft:#f0f3fb;--acc:#3360f2;--acc-s:#e7ecff;--red:#e5484d;--ok:#17a463;--shadow:0 1px 2px rgba(21,27,52,.04),0 6px 20px rgba(21,27,52,.05);color-scheme:light}
 *{box-sizing:border-box;margin:0;padding:0}
+html,body,button,textarea,input{touch-action:manipulation}
 html,body{height:100%}
 body{font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;-webkit-text-size-adjust:100%}
 header{padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:2;box-shadow:0 4px 16px rgba(21,27,52,.06)}
@@ -49,6 +50,7 @@ footer .row{display:flex;gap:8px;align-items:flex-end}
 .bigmic small{display:block;font-size:13px;font-weight:500;opacity:.85;margin-top:2px;line-height:1.3}
 .bigmic.rec{background:linear-gradient(135deg,#ff6b6f,#e5484d);box-shadow:0 8px 22px rgba(229,72,77,.35)}
 .bigmic.rec .ic{animation:p 1s infinite}
+.bigmic.wait{opacity:.75}.bigmic.wait .ic{animation:p 1s infinite}
 .round.ghost{background:var(--soft);border:1px solid var(--line);color:var(--ink);box-shadow:none;font-size:22px}
 #svc{background:var(--acc-s);border-color:#d3dcff;color:var(--acc)}#svc svg.ico{width:22px;height:22px;stroke-width:2.1}
 textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:22px;padding:11px 16px;font:inherit;font-size:16px;max-height:120px;background:var(--soft);color:var(--ink);outline:none}
@@ -79,7 +81,7 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
 .dock .bigmic .ic{width:52px;height:52px}
 .dock .bigmic b{font-size:16px;line-height:1.2}
 .dock .bigmic small{display:none}
-.dock .bigmic .tx{min-width:0;overflow-wrap:anywhere;hyphens:auto}
+.dock .bigmic .tx{min-width:0;overflow-wrap:break-word}
 @media(max-width:370px){.dock{gap:8px}.roomcard{gap:7px;padding:6px 9px 6px 6px}#roomNo{min-width:52px;height:48px;font-size:23px;padding:0 8px}#roomLbl{font-size:13.5px;max-width:54px}.dock .bigmic{gap:8px;padding:6px 10px 6px 6px}.dock .bigmic .ic{width:46px;height:46px}.dock .bigmic b{font-size:14.5px}}
 .install{display:none;margin:10px 12px 0;padding:12px 14px;border-radius:18px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);align-items:center;gap:10px;font-size:14px;line-height:1.4}
 .install.on{display:flex}
@@ -314,11 +316,11 @@ const LL = {
 };
 for (const k in LL) { L[k].tl.laundry = LL[k].t; Object.assign(L[k], { lauQ: LL[k].q, lauWash: LL[k].w, lauIron: LL[k].i, lauBoth: LL[k].b }); L[k].req.laundry = LL[k].r; }
 const L5 = {
-  en:{micT:'Tap and speak',micS:'AI concierge understands your language',micRec:'Listening…',micRecS:'Tap again to send'},
-  zh:{micT:'点击说话',micS:'AI 礼宾能听懂您的语言',micRec:'正在听…',micRecS:'再次点击即可发送'},
-  tr:{micT:'Dokunun ve konuşun',micS:'Yapay zekâ konsiyerj dilinizi anlar',micRec:'Dinliyorum…',micRecS:'Göndermek için tekrar dokunun'},
-  ru:{micT:'Нажмите и говорите',micS:'ИИ-консьерж понимает ваш язык',micRec:'Слушаю…',micRecS:'Нажмите ещё раз, чтобы отправить'},
-  ky:{micT:'Басып сүйлөңүз',micS:'ЖИ-консьерж сиздин тилиңизди түшүнөт',micRec:'Угуп жатам…',micRecS:'Жөнөтүү үчүн кайра басыңыз'},
+  en:{micT:'Tap and speak',micS:'AI concierge understands your language',micRec:'Listening…',micRecS:'Tap again to send',micWait:'Recognizing…',micErr:'Could not catch that. Please say it again or type your request.',micDenied:'No access to the microphone. Allow it in your phone settings or type your request.',micNone:'I did not hear anything. Tap and speak again.'},
+  zh:{micT:'点击说话',micS:'AI 礼宾能听懂您的语言',micRec:'正在听…',micRecS:'再次点击即可发送',micWait:'正在识别…',micErr:'没听清楚，请再说一遍或直接输入。',micDenied:'无法使用麦克风。请在手机设置中允许访问，或直接输入。',micNone:'没有听到声音，请再点一下说话。'},
+  tr:{micT:'Dokunun ve konuşun',micS:'Yapay zekâ konsiyerj dilinizi anlar',micRec:'Dinliyorum…',micRecS:'Göndermek için tekrar dokunun',micWait:'Tanınıyor…',micErr:'Anlaşılamadı. Lütfen tekrar söyleyin veya yazın.',micDenied:'Mikrofona erişim yok. Telefon ayarlarından izin verin veya yazın.',micNone:'Bir şey duyamadım. Dokunup tekrar konuşun.'},
+  ru:{micT:'Нажмите и говорите',micS:'ИИ-консьерж понимает ваш язык',micRec:'Слушаю…',micRecS:'Нажмите ещё раз, чтобы отправить',micWait:'Распознаю…',micErr:'Не получилось разобрать. Скажите ещё раз или напишите текстом.',micDenied:'Нет доступа к микрофону. Разрешите его в настройках телефона или напишите текстом.',micNone:'Ничего не услышал. Нажмите и скажите ещё раз.'},
+  ky:{micT:'Басып сүйлөңүз',micS:'ЖИ-консьерж сиздин тилиңизди түшүнөт',micRec:'Угуп жатам…',micRecS:'Жөнөтүү үчүн кайра басыңыз',micWait:'Таанып жатам…',micErr:'Түшүнө албадым. Кайра айтыңыз же жазыңыз.',micDenied:'Микрофонго уруксат жок. Телефондун жөндөөлөрүнөн уруксат бериңиз же жазыңыз.',micNone:'Эч нерсе уккан жокмун. Басып, кайра айтыңыз.'},
 };
 for (const k in L5) Object.assign(L[k], L5[k]);
 const L6 = { // срок ответа и отзывы на картах после 5★
@@ -383,8 +385,7 @@ function render() {
   $('#roomCard').setAttribute('aria-label', room ? T('room') + ' ' + room : '');
   $('#langs').innerHTML = ORDER.map(l => `<button data-l="${l}" class="${l === ui ? 'on' : ''}">${L[l].n}</button>`).join('');
   $('#text').placeholder = T('ph');
-  $('#micT').textContent = rec ? T('micRec') : T('micT');
-  $('#micS').textContent = rec ? T('micRecS') : T('micS');
+  micLbl();
   const c = $('#chat');
   c.innerHTML = `<div class="hello"><b>${T('hi')}</b>${T('hi2')}</div>`;
   if (!S.msgs.length) c.insertAdjacentHTML('beforeend', tilesHtml());
@@ -750,19 +751,83 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
 // Новую версию сайта не подгружаем, пока гость говорит, ждёт ответа или набирает текст
 window.khCanReload = () => !rec && !busy && !($('#text') && $('#text').value.trim());
-if (!SR) $('#mic').style.display = 'none';
-function micLbl() { $('#micT').textContent = rec ? T('micRec') : T('micT'); $('#micS').textContent = rec ? T('micRecS') : T('micS'); }
-$('#mic').onclick = () => {
-  if (rec) { rec.stop(); return; }
+// Голос гостя: пишем звук с микрофона и распознаём на сервере (функция stt, ElevenLabs Scribe).
+// Встроенная диктовка браузера не работает в приложении «на экране Домой» на iPhone и не знает кыргызского,
+// поэтому она только запасной вариант. Запись сама останавливается, когда гость замолчал.
+const STT = 'https://drbgghnbymqosxeijxhh.supabase.co/functions/v1/stt';
+const canRecord = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+let sttOff = false, micBusy = false;
+if (!canRecord && !SR) $('#mic').style.display = 'none';
+function micLbl() {
+  $('#micT').textContent = micBusy ? T('micWait') : rec ? T('micRec') : T('micT');
+  $('#micS').textContent = rec ? T('micRecS') : T('micS');
+  $('#mic').classList.toggle('rec', !!rec); $('#mic').classList.toggle('wait', micBusy);
+}
+function micNote(k) { S.msgs.push({ k: 'bot', text: T(k) }); save(); render(); }
+// Запасной путь: диктовка браузера (Safari, Chrome)
+function browserDictation() {
+  if (!SR) { micNote('micErr'); return; }
   try {
-    rec = new SR();
-    rec.lang = T('speech'); rec.interimResults = true; rec.continuous = false;
-    let finalText = '';
-    rec.onresult = e => { let t = ''; for (const r of e.results) t += r[0].transcript; finalText = t; $('#text').value = t; grow(); };
-    rec.onend = () => { $('#mic').classList.remove('rec'); rec = null; micLbl(); if (finalText.trim()) send(finalText); };
-    rec.onerror = () => { $('#mic').classList.remove('rec'); rec = null; micLbl(); };
-    rec.start(); $('#mic').classList.add('rec'); micLbl();
-  } catch (e) { rec = null; }
+    const r = new SR(); let finalText = '';
+    r.lang = T('speech'); r.interimResults = true; r.continuous = false;
+    r.onresult = e => { let t = ''; for (const x of e.results) t += x[0].transcript; finalText = t; $('#text').value = t; grow(); };
+    r.onend = () => { rec = null; micLbl(); if (finalText.trim()) send(finalText); };
+    r.onerror = e => { rec = null; micLbl(); if (e.error !== 'aborted' && e.error !== 'no-speech') micNote('micErr'); };
+    rec = { stop: () => r.stop() }; r.start(); micLbl();
+  } catch (e) { rec = null; micLbl(); micNote('micErr'); }
+}
+async function recordVoice() {
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch (e) { micNote(e && e.name === 'NotAllowedError' ? 'micDenied' : 'micErr'); return; }
+  try { player.pause(); speechSynthesis.cancel(); } catch (e) {}
+  const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+  const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+  const chunks = []; let heard = false, quietSince = 0, ac = null, timer = null;
+  mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  const stop = () => { if (mr.state !== 'inactive') mr.stop(); };
+  // Остановка по тишине: после речи 1,5 с тишины — отправляем; ничего не сказали за 8 с — отменяем
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    const an = ac.createAnalyser(); an.fftSize = 1024; ac.createMediaStreamSource(stream).connect(an);
+    const buf = new Uint8Array(an.fftSize), t0 = Date.now();
+    timer = setInterval(() => {
+      an.getByteTimeDomainData(buf);
+      let sum = 0; for (const v of buf) sum += (v - 128) * (v - 128);
+      const loud = Math.sqrt(sum / buf.length) > 6, now = Date.now();
+      if (loud) { heard = true; quietSince = 0; } else if (!quietSince) quietSince = now;
+      if (heard && quietSince && now - quietSince > 1500) stop();
+      if (!heard && now - t0 > 8000) stop();
+      if (now - t0 > 30000) stop();
+    }, 100);
+  } catch (e) { timer = setTimeout(stop, 30000); }
+  mr.onstop = async () => {
+    clearInterval(timer); clearTimeout(timer); if (ac) ac.close().catch(() => {});
+    stream.getTracks().forEach(t => t.stop());
+    rec = null;
+    const blob = new Blob(chunks, { type: mr.mimeType || type || 'audio/mp4' });
+    if (!blob.size || !heard) { micLbl(); return; }
+    micBusy = true; micLbl();
+    try {
+      const fd = new FormData();
+      fd.append('room', room); fd.append('token', token);
+      fd.append('file', blob, 'speech.' + (/webm/.test(blob.type) ? 'webm' : 'm4a'));
+      const r = await fetch(STT, { method: 'POST', body: fd });
+      const d = await r.json().catch(() => ({}));
+      micBusy = false; micLbl();
+      if (r.ok && d.text) { $('#text').value = ''; send(d.text); return; }
+      if (r.ok) { micNote('micNone'); return; }
+      if (d.error === 'stt_forbidden' || d.error === 'stt_off') { sttOff = true; browserDictation(); return; }
+      micNote('micErr');
+    } catch (e) { micBusy = false; micLbl(); micNote('micErr'); }
+  };
+  mr.start(250);
+  rec = { stop }; micLbl();
+}
+$('#mic').onclick = () => {
+  if (micBusy) return;
+  if (rec) { rec.stop(); return; }
+  if (canRecord && !sttOff && room && token) recordVoice(); else browserDictation();
 };
 
 function grow() { const t = $('#text'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 120) + 'px'; }
