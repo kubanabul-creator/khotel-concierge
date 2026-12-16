@@ -45,6 +45,9 @@ Deno.serve(async req => {
   out.append("model_id", MODEL);
   out.append("file", file, file.name || "speech");
   out.append("tag_audio_events", "false");
+  // Кыргызский без подсказки путается с турецким и казахским: если гость выбрал KG, подсказываем язык
+  const ui = fd.get("lang");
+  if (ui === "ky") out.append("language_code", "kir");
   const r = await fetch("https://api.elevenlabs.io/v1/speech-to-text", { method: "POST", headers: { "xi-api-key": KEY }, body: out });
   if (!r.ok) {
     const err = (await r.text()).slice(0, 300);

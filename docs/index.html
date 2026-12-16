@@ -810,7 +810,7 @@ async function recordVoice() {
     micBusy = true; micLbl();
     try {
       const fd = new FormData();
-      fd.append('room', room); fd.append('token', token);
+      fd.append('room', room); fd.append('token', token); fd.append('lang', ui);
       fd.append('file', blob, 'speech.' + (/webm/.test(blob.type) ? 'webm' : 'm4a'));
       const r = await fetch(STT, { method: 'POST', body: fd });
       const d = await r.json().catch(() => ({}));
