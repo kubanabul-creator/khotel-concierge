@@ -719,7 +719,7 @@ const PAGES = {
   log: ['Журнал диалогов', 'Сообщения гостей: что понял консьерж, что ответил и через сколько минут ответил сотрудник. Выберите дату, чтобы посмотреть прошлые дни.'],
   info: ['Справка отеля', 'Консьерж отвечает гостям только по этой справке. Изменения действуют сразу после сохранения.'],
   hk: ['Номера', 'Статусы уборки, проверка старшей горничной, мини-бар, комментарии и фото по номерам. Нажмите на номер, чтобы открыть его.'],
-  rooms: ['QR-коды', 'QR-коды для номеров. Общий код подходит для любого номера: гость сам вводит номер комнаты.'],
+  rooms: ['QR-коды', 'Таблички с QR-кодами: у каждого номера свой код. Гость сканирует, и консьерж сразу знает его номер, вводить ничего не нужно.'],
   analytics: ['Аналитика', 'Как быстро персонал отвечает гостям, где задержки и что консьерж не понимает. Кнопка «Разбор ИИ» найдёт слабые места и предложит улучшения.'],
   users: ['Сотрудники', 'Логины и пароли выдаёт владелец. Отключённый сотрудник больше не войдёт в панель.'],
 };
@@ -838,13 +838,7 @@ async function loadRooms() {
     door: `<div class="qh">Out of toiletries?<br>We’ll bring them.</div><div class="tr">Закончились ванные принадлежности? Мы вам принесём<br>洗漱用品用完了？我们给您送来<br>Banyo malzemeleriniz mi bitti? Size getirelim</div>` };
   const card = (key, kind, roomHtml) => `<div class="qcard${kind === 'door' ? ' door' : ''}"><div class="band"><div class="top"><span>K Hotel</span><i>24/7 · no app</i></div>${HEAD[kind]}</div><div class="qbox"><img src="${qrCards[key].img}" alt="QR"></div>${SAY}${ICONS}<div class="foot"><div>K Hotel · AI concierge</div><div class="rm">${roomHtml}</div></div></div>`;
   const block = (key, label, file, link) => `<div class="qr"><div class="qlab">${label}</div>${qrCards[key].html}<div class="qact"><button class="btn" data-print="${esc(key)}">${ic('printer')} Распечатать</button><a class="btn ghost" href="${qrCards[key].img}" download="${file}">QR-код</a><a class="btn ghost" href="${link}" target="_blank">Открыть</a></div></div>`;
-  const { data: pt } = await sb.from('settings').select('value').eq('key', 'public_token').maybeSingle();
-  if (pt) {
-    const link = `${base}?h=${pt.value}`;
-    qrCards.all = { img: await QRCode.toDataURL(link, qrOpts), name: 'Общий QR' };
-    qrCards.all.html = card('all', 'bed', 'Room no. · Номер: ____');
-    out.push(block('all', 'Общий QR · гость вводит номер сам', 'khotel-qr-obshiy.png', link));
-  }
+  // Общего QR нет: каждый QR привязан к своему номеру (в ссылке номер и его ключ)
   for (const r of data || []) {
     const link = `${base}?r=${encodeURIComponent(r.number)}&t=${r.token}`;
     const img = await QRCode.toDataURL(link, qrOpts);
