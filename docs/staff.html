@@ -315,6 +315,11 @@ label.chk input{width:18px;height:18px;accent-color:var(--blue)}
 th,td{padding:8px 6px}table{font-size:13px}table.log{font-size:15px}
 }
 @media print{.side,.f,.noprint,.head,.qact{display:none!important}.kx{display:block}.qr{break-inside:avoid;box-shadow:none;border:0}.rooms{grid-template-columns:1fr 1fr}.qlab{display:none}.qcard{zoom:.85;box-shadow:none}}
+dialog.creds{border:1px solid var(--line);border-radius:16px;padding:20px;width:min(440px,calc(100vw - 32px));color:var(--ink);background:#fff}
+dialog.creds::backdrop{background:rgba(10,14,30,.4)}
+dialog.creds h3{margin:0 0 10px;font-size:17px}
+dialog.creds textarea{width:100%;box-sizing:border-box;font:14px/1.5 ui-monospace,Menlo,monospace;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#f6f7fb;resize:none}
+dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
 </style>
 </head>
 <body>
@@ -1053,6 +1058,27 @@ $('#setupBtn').onclick = async () => {
 
 fillRoleSels();
 let usersCache = [];
+// Данные для входа одним текстом: владелец копирует и отправляет сотруднику
+const staffLink = () => new URL('staff.html', location.href).href;
+const credsText = (name, login, pass) => ['K Hotel — панель заявок для персонала' + (name ? ' (' + name + ')' : ''), 'Ссылка: ' + staffLink(),
+  'Логин: ' + login, 'Пароль: ' + (pass || 'тот, что вам выдали (если забыли — попросите владельца сменить)'),
+  'На телефоне: откройте ссылку, войдите и добавьте страницу на экран «Домой» — она будет работать как приложение.'].join('\n');
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {
+    const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (er) {} t.remove(); return ok;
+  }
+}
+function showCreds(title, text) {
+  const d = document.createElement('dialog'); d.className = 'creds';
+  d.innerHTML = `<h3>${esc(title)}</h3><textarea readonly rows="${text.split('\n').length + 1}">${esc(text)}</textarea><p>Скопируйте и отправьте сотруднику. Пароль хранится только в зашифрованном виде: после закрытия окна его будет не увидеть, только сменить.</p><div class="ubtns"><button class="btn" data-c="copy">Скопировать</button> <button class="btn ghost" data-c="close">Закрыть</button></div>`;
+  d.onclick = async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.c === 'close') { d.close(); d.remove(); return; }
+    const ok = await copyText(text); b.textContent = ok ? 'Скопировано ✓' : 'Выделите текст и скопируйте';
+  };
+  document.body.append(d); d.showModal();
+}
 const roleOpts = sel => '<option value="all">Все службы</option>' + Object.entries(ROLES).map(([k, v]) => `<option value="${esc(k)}"${k === sel ? ' selected' : ''}>${esc(v)}</option>`).join('') + newRoleOpt();
 function editRow(tr) {
   const u = usersCache.find(x => x.login === tr.dataset.l); if (!u) return;
@@ -1068,15 +1094,17 @@ async function loadUsers() {
   try {
     const { users } = await fn({ action: 'users_list' });
     $('#uBody').innerHTML = users.map(u => `<tr data-l="${esc(u.login)}"><td><b>${esc(u.name)}</b>${u.owner ? ' <span class="pill new">владелец</span>' : ''}</td><td>${esc(u.login)}</td><td>${esc(u.role === 'all' ? 'Все службы' : ROLES[u.role] || u.role)}</td><td><span class="pill dot ${u.active ? 'done' : ''}">${u.active ? 'работает' : 'отключён'}</span></td>
-      <td><div class="ubtns"><button class="btn ghost" data-a="edit">Изменить</button> <button class="btn ghost" data-a="${u.active ? 'off' : 'on'}">${u.active ? 'Отключить' : 'Включить'}</button></div></td></tr>`).join('');
+      <td><div class="ubtns"><button class="btn ghost" data-a="copy" title="Ссылка и логин одним текстом. Чтобы отправить и пароль, задайте новый через «Изменить»">Скопировать вход</button> <button class="btn ghost" data-a="edit">Изменить</button> <button class="btn ghost" data-a="${u.active ? 'off' : 'on'}">${u.active ? 'Отключить' : 'Включить'}</button></div></td></tr>`).join('');
     usersCache = users;
   } catch (e) { $('#uErr').textContent = e.message; }
 }
 $('#uAdd').onclick = async () => {
   $('#uErr').textContent = '';
   try {
-    await fn({ action: 'user_create', name: $('#uName').value, login: $('#uLogin').value, password: $('#uPass').value, role: $('#uRole').value, owner: $('#uOwner').checked });
+    const nu = { name: $('#uName').value.trim(), login: $('#uLogin').value.trim().toLowerCase(), pass: $('#uPass').value };
+    await fn({ action: 'user_create', name: nu.name, login: nu.login, password: nu.pass, role: $('#uRole').value, owner: $('#uOwner').checked });
     $('#uName').value = $('#uLogin').value = $('#uPass').value = ''; $('#uOwner').checked = false;
+    showCreds('Сотрудник «' + nu.name + '» добавлен', credsText(nu.name, nu.login, nu.pass));
     loadUsers();
   } catch (e) { $('#uErr').textContent = e.message; }
 };
@@ -1085,6 +1113,7 @@ $('#uBody').onclick = async e => {
   const login = b.closest('tr').dataset.l;
   try {
     if (b.dataset.a === 'edit') { $('#uErr').textContent = ''; editRow(b.closest('tr')); return; }
+    if (b.dataset.a === 'copy') { const u = usersCache.find(x => x.login === login); const ok = await copyText(credsText(u?.name, login, '')); b.textContent = ok ? 'Скопировано ✓' : 'Не скопировалось'; setTimeout(() => { b.textContent = 'Скопировать вход'; }, 2000); return; }
     if (b.dataset.a === 'save') {
       const tr = b.closest('tr'), v = f => tr.querySelector(`[data-f=${f}]`);
       const body = { action: 'user_update', login, name: v('name').value, new_login: v('login').value, role: v('role').value, owner: v('owner').checked };
@@ -1094,7 +1123,7 @@ $('#uBody').onclick = async e => {
       const r = await fn(body).finally(() => { b.disabled = false; });
       if (r.self && r.login !== login) { alert('Ваш логин изменён на «' + r.login + '». Войдите заново с новым логином.'); await sb.auth.signOut(); location.reload(); return; }
       if (r.self && body.password) { alert('Ваш пароль изменён. Войдите заново с новым паролем.'); await sb.auth.signOut(); location.reload(); return; }
-      if (body.password) alert('Сохранено. Новый пароль: передайте его сотруднику.');
+      if (body.password) showCreds('Пароль сменён', credsText(body.name, r.login || login, body.password));
     }
     if (b.dataset.a === 'off') await fn({ action: 'user_update', login, active: false });
     if (b.dataset.a === 'on') await fn({ action: 'user_update', login, active: true });
