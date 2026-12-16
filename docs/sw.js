@@ -1,13 +1,18 @@
 // Service worker K Hotel: делает страницы устанавливаемыми как приложение
 // и показывает пуш-уведомления о новых заявках на телефоне сотрудника.
-const VERSION = 'khotel-2';
+const VERSION = 'khotel-3';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
-// Сеть всегда в приоритете: страницы обновляются сразу, без старых копий.
+// Сеть всегда в приоритете, и мимо кэша браузера (GitHub Pages держит копию 10 минут):
+// каждое открытие приложения сверяется с сайтом и сразу получает новую версию.
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+  const req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const fresh = req.mode === 'navigate'
+    ? fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
+    : fetch(req, { cache: 'no-cache' });
+  e.respondWith(fresh.catch(() => caches.match(req)));
 });
 
 self.addEventListener('push', e => {

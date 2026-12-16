@@ -190,6 +190,7 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
   </div>
 </footer>
 <script src="icons.js"></script>
+<script src="pwa-refresh.js" defer></script>
 <script>
 const FN = 'https://drbgghnbymqosxeijxhh.supabase.co/functions/v1/concierge';
 // Ключ общего QR отеля (он и так напечатан на QR-коде): без него иконка с экрана «Домой» показывала бы ошибку
@@ -729,6 +730,8 @@ $('#pick').addEventListener('click', e => { const t = e.target.closest('[data-ti
 // Голос: распознавание речи браузера (Chrome, Safari)
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
+// Новую версию сайта не подгружаем, пока гость говорит, ждёт ответа или набирает текст
+window.khCanReload = () => !rec && !busy && !($('#text') && $('#text').value.trim());
 if (!SR) $('#mic').style.display = 'none';
 function micLbl() { $('#micT').textContent = rec ? T('micRec') : T('micT'); $('#micS').textContent = rec ? T('micRecS') : T('micS'); }
 $('#mic').onclick = () => {
