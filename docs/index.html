@@ -404,12 +404,39 @@ function noRoom() {
   document.body.innerHTML = `<div class="blocked"><div><b>${T('scanT')}</b>${T('bad')}</div></div>`;
 }
 
+// Голос телефона: берём самый качественный из установленных (Premium/Enhanced/Natural/Google), а не первый попавшийся
+let voices = [];
+const loadVoices = () => { try { voices = speechSynthesis.getVoices() || []; } catch (e) {} };
+if (window.speechSynthesis) { loadVoices(); speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', loadVoices); }
+const voiceScore = (v, tag) => {
+  const n = (v.name + ' ' + (v.voiceURI || '')).toLowerCase(), vl = (v.lang || '').toLowerCase().replace('_', '-');
+  let s = vl === tag ? 3 : 1;
+  // Названия голосов переведены на язык системы телефона, поэтому проверяем и латиницу, и кириллицу, и китайский
+  if (/premium|премиум|高级|yüksek kalite/.test(n)) s += 8;
+  if (/enhanced|natural|neural|online|wavenet|улучш|增强|gelişmiş/.test(n)) s += 6;
+  if (/google|siri|samantha|саманта|\bava\b|allison|susan|\bzoe\b|evan|nathan|milena|милена|yuri|юрий|katya|катя|tingting|тин-тин|婷婷|lili|meijia|yelda|ялда/.test(n)) s += 4;
+  if (/compact|espeak|robot|eloquence|novelty|bad news|good news|bells|bubbles|jester|whisper|zarvox|trinoids|albert|bahh|boing|cellos|organ|superstar|wobble|fred|junior|ralph|kathy|grandma|grandpa|reed|rocko|sandy|shelley|\bflo\b|eddy|альберт|бах|виолончель|воббл|джуниор|зарвокс|колокольчик|кэти|орган|плохие новости|хорошие новости|прыг-скок|пузырьки|ральф|суперзвезда|триноид|фред|шепот|шёпот|шутник/.test(n)) s -= 10;
+  if (v.default) s += 1;
+  return s;
+};
+function pickVoice(tag) {
+  if (!voices.length) loadVoices();
+  const t = tag.toLowerCase(), base = t.split('-')[0];
+  const ok = voices.filter(v => (v.lang || '').toLowerCase().replace('_', '-').split('-')[0] === base);
+  return ok.sort((a, b) => voiceScore(b, t) - voiceScore(a, t))[0] || null;
+}
 function say(text, lang) {
   if (!voice || !window.speechSynthesis) return;
   try {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = (L[lang] || {}).speech || lang || 'en-US';
+    let tag = (L[lang] || {}).speech || lang || 'en-US';
+    let v = pickVoice(tag);
+    // Кыргызского голоса на телефонах почти нет: читаем русским голосом, он справляется с кириллицей
+    if (!v && tag.startsWith('ky')) { tag = 'ru-RU'; v = pickVoice(tag); }
+    u.lang = v ? v.lang : tag;
+    if (v) u.voice = v;
+    u.rate = 0.97;
     speechSynthesis.speak(u);
   } catch (e) {}
 }
