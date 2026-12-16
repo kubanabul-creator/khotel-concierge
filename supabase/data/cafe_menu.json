@@ -1,0 +1,1132 @@
+{
+ "name": {
+  "ru": "Кофейня-пекарня «Хлеб»",
+  "en": "“Hleb” bakery café",
+  "zh": "“Hleb”咖啡面包坊",
+  "tr": "“Hleb” fırın-kafe",
+  "ky": "«Хлеб» кофейня-наабайканасы"
+ },
+ "note": {
+  "ru": "Хлеб собственного приготовления — комплимент к каждому блюду. Свежая выпечка — на витрине кафе.",
+  "en": "Homemade bread comes free with every dish. Fresh pastries are on display in the café.",
+  "zh": "每道菜均赠送自制面包。新鲜糕点请到咖啡厅橱窗选购。",
+  "tr": "Her yemeğe ev yapımı ekmek ikramdır. Taze hamur işleri kafenin vitrinindedir.",
+  "ky": "Ар бир тамакка үйдө бышкан нан белек. Жаңы бышырылган токочтор кафенин витринасында."
+ },
+ "sections": [
+  {
+   "id": "breakfast",
+   "n": {
+    "ru": "Завтраки",
+    "en": "Breakfast",
+    "zh": "早餐",
+    "tr": "Kahvaltı",
+    "ky": "Эртең мененки тамак"
+   },
+   "items": [
+    {
+     "id": "author",
+     "n": {
+      "ru": "Авторский завтрак",
+      "en": "Chef's breakfast",
+      "zh": "主厨特色早餐",
+      "tr": "Şefin kahvaltısı",
+      "ky": "Автордук эртең мененки тамак"
+     },
+     "p": 500
+    },
+    {
+     "id": "semolina",
+     "n": {
+      "ru": "Манная каша",
+      "en": "Semolina porridge",
+      "zh": "粗麦粉粥",
+      "tr": "İrmik lapası",
+      "ky": "Манна ботко"
+     },
+     "p": 300
+    },
+    {
+     "id": "syrniki",
+     "n": {
+      "ru": "Сырники",
+      "en": "Syrniki (cottage cheese pancakes)",
+      "zh": "俄式奶酪煎饼",
+      "tr": "Syrniki (lor peyniri pankeki)",
+      "ky": "Сырниктер"
+     },
+     "p": 300
+    },
+    {
+     "id": "oatmeal",
+     "n": {
+      "ru": "Овсяная каша",
+      "en": "Oatmeal",
+      "zh": "燕麦粥",
+      "tr": "Yulaf lapası",
+      "ky": "Сулу ботко"
+     },
+     "p": 300
+    }
+   ]
+  },
+  {
+   "id": "salads",
+   "n": {
+    "ru": "Салаты",
+    "en": "Salads",
+    "zh": "沙拉",
+    "tr": "Salatalar",
+    "ky": "Салаттар"
+   },
+   "items": [
+    {
+     "id": "veal",
+     "n": {
+      "ru": "Салат с телятиной",
+      "en": "Veal salad",
+      "zh": "小牛肉沙拉",
+      "tr": "Dana etli salata",
+      "ky": "Музоо этинен салат"
+     },
+     "p": 700
+    },
+    {
+     "id": "duck",
+     "n": {
+      "ru": "Салат с уткой",
+      "en": "Duck salad",
+      "zh": "鸭肉沙拉",
+      "tr": "Ördekli salata",
+      "ky": "Өрдөк этинен салат"
+     },
+     "p": 600
+    },
+    {
+     "id": "salmon_burrata",
+     "n": {
+      "ru": "Салат с лососем и бурратой",
+      "en": "Salmon and burrata salad",
+      "zh": "三文鱼布拉塔沙拉",
+      "tr": "Somonlu ve burratalı salata",
+      "ky": "Лосось жана буррата салаты"
+     },
+     "p": 700
+    },
+    {
+     "id": "veg_chicken",
+     "n": {
+      "ru": "Овощной салат с курицей",
+      "en": "Vegetable salad with chicken",
+      "zh": "鸡肉蔬菜沙拉",
+      "tr": "Tavuklu sebze salatası",
+      "ky": "Тоок эти кошулган жашылча салаты"
+     },
+     "p": 500
+    }
+   ]
+  },
+  {
+   "id": "bowls",
+   "n": {
+    "ru": "Боулы",
+    "en": "Bowls",
+    "zh": "能量碗",
+    "tr": "Bowl'lar",
+    "ky": "Боулдар"
+   },
+   "items": [
+    {
+     "id": "bowl_chicken",
+     "n": {
+      "ru": "Боул с курицей",
+      "en": "Chicken bowl",
+      "zh": "鸡肉碗",
+      "tr": "Tavuklu bowl",
+      "ky": "Тоок эти менен боул"
+     },
+     "p": 450,
+     "o": {
+      "n": {
+       "ru": "Основа",
+       "en": "Base",
+       "zh": "主食",
+       "tr": "Taban",
+       "ky": "Негизи"
+      },
+      "c": [
+       {
+        "id": "rice",
+        "n": {
+         "ru": "Рис",
+         "en": "Rice",
+         "zh": "米饭",
+         "tr": "Pilav",
+         "ky": "Күрүч"
+        }
+       },
+       {
+        "id": "quinoa",
+        "n": {
+         "ru": "Киноа",
+         "en": "Quinoa",
+         "zh": "藜麦",
+         "tr": "Kinoa",
+         "ky": "Киноа"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "bowl_salmon",
+     "n": {
+      "ru": "Боул с лососем",
+      "en": "Salmon bowl",
+      "zh": "三文鱼碗",
+      "tr": "Somonlu bowl",
+      "ky": "Лосось менен боул"
+     },
+     "p": 550,
+     "o": {
+      "n": {
+       "ru": "Основа",
+       "en": "Base",
+       "zh": "主食",
+       "tr": "Taban",
+       "ky": "Негизи"
+      },
+      "c": [
+       {
+        "id": "rice",
+        "n": {
+         "ru": "Рис",
+         "en": "Rice",
+         "zh": "米饭",
+         "tr": "Pilav",
+         "ky": "Күрүч"
+        }
+       },
+       {
+        "id": "quinoa",
+        "n": {
+         "ru": "Киноа",
+         "en": "Quinoa",
+         "zh": "藜麦",
+         "tr": "Kinoa",
+         "ky": "Киноа"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "soups",
+   "n": {
+    "ru": "Супы",
+    "en": "Soups",
+    "zh": "汤",
+    "tr": "Çorbalar",
+    "ky": "Шорполор"
+   },
+   "items": [
+    {
+     "id": "rassolnik",
+     "n": {
+      "ru": "Рассольник",
+      "en": "Rassolnik (pickle soup)",
+      "zh": "俄式酸黄瓜汤",
+      "tr": "Rassolnik (turşulu çorba)",
+      "ky": "Рассольник"
+     },
+     "p": 550
+    },
+    {
+     "id": "noodle",
+     "n": {
+      "ru": "Суп-лапша по-домашнему",
+      "en": "Homemade chicken noodle soup",
+      "zh": "家常鸡汤面",
+      "tr": "Ev yapımı erişte çorbası",
+      "ky": "Үй кесмеси шорпосу"
+     },
+     "p": 550
+    },
+    {
+     "id": "tomyam",
+     "n": {
+      "ru": "Том-ям с морепродуктами",
+      "en": "Tom yum with seafood",
+      "zh": "海鲜冬阴功汤",
+      "tr": "Deniz ürünlü tom yum",
+      "ky": "Деңиз азыктары менен том-ям"
+     },
+     "p": 700
+    }
+   ]
+  },
+  {
+   "id": "sandwiches",
+   "n": {
+    "ru": "Сэндвичи",
+    "en": "Sandwiches",
+    "zh": "三明治",
+    "tr": "Sandviçler",
+    "ky": "Сэндвичтер"
+   },
+   "items": [
+    {
+     "id": "brioche_chicken",
+     "n": {
+      "ru": "Бриошь с курицей",
+      "en": "Brioche with chicken",
+      "zh": "鸡肉布里欧修",
+      "tr": "Tavuklu brioş",
+      "ky": "Тоок эти менен бриошь"
+     },
+     "p": 500
+    },
+    {
+     "id": "brioche_salmon",
+     "n": {
+      "ru": "Бриошь с сёмгой",
+      "en": "Brioche with salmon",
+      "zh": "三文鱼布里欧修",
+      "tr": "Somonlu brioş",
+      "ky": "Сёмга менен бриошь"
+     },
+     "p": 600
+    },
+    {
+     "id": "croissant_salmon",
+     "n": {
+      "ru": "Круассан с сёмгой",
+      "en": "Croissant with salmon",
+      "zh": "三文鱼可颂",
+      "tr": "Somonlu kruvasan",
+      "ky": "Сёмга менен круассан"
+     },
+     "p": 600
+    },
+    {
+     "id": "croissant_chicken",
+     "n": {
+      "ru": "Круассан с курицей",
+      "en": "Croissant with chicken",
+      "zh": "鸡肉可颂",
+      "tr": "Tavuklu kruvasan",
+      "ky": "Тоок эти менен круассан"
+     },
+     "p": 500
+    }
+   ]
+  },
+  {
+   "id": "mains",
+   "n": {
+    "ru": "Основные блюда",
+    "en": "Main dishes",
+    "zh": "主菜",
+    "tr": "Ana yemekler",
+    "ky": "Негизги тамактар"
+   },
+   "items": [
+    {
+     "id": "pasta_sea",
+     "n": {
+      "ru": "Паста с морепродуктами в сливочном соусе",
+      "en": "Seafood pasta in cream sauce",
+      "zh": "奶油海鲜意面",
+      "tr": "Kremalı deniz ürünlü makarna",
+      "ky": "Каймак соусундагы деңиз азыктары менен паста"
+     },
+     "p": 800
+    },
+    {
+     "id": "pasta_chicken",
+     "n": {
+      "ru": "Паста с курицей в сливочном соусе",
+      "en": "Chicken pasta in cream sauce",
+      "zh": "奶油鸡肉意面",
+      "tr": "Kremalı tavuklu makarna",
+      "ky": "Каймак соусундагы тоок эти менен паста"
+     },
+     "p": 600
+    },
+    {
+     "id": "udon",
+     "n": {
+      "ru": "Удон с курицей",
+      "en": "Udon with chicken",
+      "zh": "鸡肉乌冬面",
+      "tr": "Tavuklu udon",
+      "ky": "Тоок эти менен удон"
+     },
+     "p": 600
+    },
+    {
+     "id": "teppan",
+     "n": {
+      "ru": "Тепан с курицей",
+      "en": "Teppan chicken",
+      "zh": "铁板鸡肉",
+      "tr": "Tavuklu teppan",
+      "ky": "Тоок эти менен тепан"
+     },
+     "p": 550
+    },
+    {
+     "id": "medallions",
+     "n": {
+      "ru": "Медальоны с картофелем по-деревенски",
+      "en": "Beef medallions with country potatoes",
+      "zh": "牛肉菲力配乡村土豆",
+      "tr": "Köy patatesli madalyon",
+      "ky": "Айылча картошка менен медальондор"
+     },
+     "p": 1300
+    },
+    {
+     "id": "ribeye",
+     "n": {
+      "ru": "Стейк рибай",
+      "en": "Ribeye steak",
+      "zh": "肉眼牛排",
+      "tr": "Antrikot (ribeye)",
+      "ky": "Рибай стейк"
+     },
+     "p": 1600,
+     "o": {
+      "n": {
+       "ru": "Гарнир",
+       "en": "Side dish",
+       "zh": "配菜",
+       "tr": "Garnitür",
+       "ky": "Гарнир"
+      },
+      "c": [
+       {
+        "id": "potato",
+        "n": {
+         "ru": "Картофель по-деревенски с пармезаном",
+         "en": "Country potatoes with parmesan",
+         "zh": "帕玛森乡村土豆",
+         "tr": "Parmesanlı köy patatesi",
+         "ky": "Пармезан кошулган айылча картошка"
+        }
+       },
+       {
+        "id": "veg",
+        "n": {
+         "ru": "Овощи гриль",
+         "en": "Grilled vegetables",
+         "zh": "烤蔬菜",
+         "tr": "Izgara sebze",
+         "ky": "Грилде бышкан жашылча"
+        }
+       },
+       {
+        "id": "quinoa",
+        "n": {
+         "ru": "Киноа",
+         "en": "Quinoa",
+         "zh": "藜麦",
+         "tr": "Kinoa",
+         "ky": "Киноа"
+        }
+       },
+       {
+        "id": "rice",
+        "n": {
+         "ru": "Рис",
+         "en": "Rice",
+         "zh": "米饭",
+         "tr": "Pilav",
+         "ky": "Күрүч"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "tbone",
+     "n": {
+      "ru": "Стейк тибон",
+      "en": "T-bone steak",
+      "zh": "T骨牛排",
+      "tr": "T-bone biftek",
+      "ky": "Тибон стейк"
+     },
+     "p": 1600,
+     "o": {
+      "n": {
+       "ru": "Гарнир",
+       "en": "Side dish",
+       "zh": "配菜",
+       "tr": "Garnitür",
+       "ky": "Гарнир"
+      },
+      "c": [
+       {
+        "id": "potato",
+        "n": {
+         "ru": "Картофель по-деревенски с пармезаном",
+         "en": "Country potatoes with parmesan",
+         "zh": "帕玛森乡村土豆",
+         "tr": "Parmesanlı köy patatesi",
+         "ky": "Пармезан кошулган айылча картошка"
+        }
+       },
+       {
+        "id": "veg",
+        "n": {
+         "ru": "Овощи гриль",
+         "en": "Grilled vegetables",
+         "zh": "烤蔬菜",
+         "tr": "Izgara sebze",
+         "ky": "Грилде бышкан жашылча"
+        }
+       },
+       {
+        "id": "quinoa",
+        "n": {
+         "ru": "Киноа",
+         "en": "Quinoa",
+         "zh": "藜麦",
+         "tr": "Kinoa",
+         "ky": "Киноа"
+        }
+       },
+       {
+        "id": "rice",
+        "n": {
+         "ru": "Рис",
+         "en": "Rice",
+         "zh": "米饭",
+         "tr": "Pilav",
+         "ky": "Күрүч"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "trout",
+     "n": {
+      "ru": "Стейк из форели",
+      "en": "Trout steak",
+      "zh": "鳟鱼排",
+      "tr": "Alabalık steak",
+      "ky": "Форель стейк"
+     },
+     "p": 1500,
+     "o": {
+      "n": {
+       "ru": "Гарнир",
+       "en": "Side dish",
+       "zh": "配菜",
+       "tr": "Garnitür",
+       "ky": "Гарнир"
+      },
+      "c": [
+       {
+        "id": "potato",
+        "n": {
+         "ru": "Картофель по-деревенски с пармезаном",
+         "en": "Country potatoes with parmesan",
+         "zh": "帕玛森乡村土豆",
+         "tr": "Parmesanlı köy patatesi",
+         "ky": "Пармезан кошулган айылча картошка"
+        }
+       },
+       {
+        "id": "veg",
+        "n": {
+         "ru": "Овощи гриль",
+         "en": "Grilled vegetables",
+         "zh": "烤蔬菜",
+         "tr": "Izgara sebze",
+         "ky": "Грилде бышкан жашылча"
+        }
+       },
+       {
+        "id": "quinoa",
+        "n": {
+         "ru": "Киноа",
+         "en": "Quinoa",
+         "zh": "藜麦",
+         "tr": "Kinoa",
+         "ky": "Киноа"
+        }
+       },
+       {
+        "id": "rice",
+        "n": {
+         "ru": "Рис",
+         "en": "Rice",
+         "zh": "米饭",
+         "tr": "Pilav",
+         "ky": "Күрүч"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "desserts",
+   "n": {
+    "ru": "Десерты",
+    "en": "Desserts",
+    "zh": "甜点",
+    "tr": "Tatlılar",
+    "ky": "Десерттер"
+   },
+   "items": [
+    {
+     "id": "tiramisu",
+     "n": {
+      "ru": "Тирамису",
+      "en": "Tiramisu",
+      "zh": "提拉米苏",
+      "tr": "Tiramisu",
+      "ky": "Тирамису"
+     },
+     "p": 350
+    },
+    {
+     "id": "cheesecake",
+     "n": {
+      "ru": "Чизкейк",
+      "en": "Cheesecake",
+      "zh": "芝士蛋糕",
+      "tr": "Cheesecake",
+      "ky": "Чизкейк"
+     },
+     "p": 350
+    },
+    {
+     "id": "nut_pie",
+     "n": {
+      "ru": "Ореховый пирог с карамелизированным яблоком",
+      "en": "Nut pie with caramelized apple",
+      "zh": "焦糖苹果坚果派",
+      "tr": "Karamelize elmalı cevizli turta",
+      "ky": "Карамелдештирилген алма менен жаңгак пирогу"
+     },
+     "p": 350
+    },
+    {
+     "id": "napoleon",
+     "n": {
+      "ru": "Наполеон",
+      "en": "Napoleon cake",
+      "zh": "拿破仑蛋糕",
+      "tr": "Napolyon pastası",
+      "ky": "Наполеон"
+     },
+     "p": 350
+    }
+   ]
+  },
+  {
+   "id": "coffee",
+   "n": {
+    "ru": "Кофе и горячие напитки",
+    "en": "Coffee and hot drinks",
+    "zh": "咖啡和热饮",
+    "tr": "Kahve ve sıcak içecekler",
+    "ky": "Кофе жана ысык суусундуктар"
+   },
+   "items": [
+    {
+     "id": "espresso",
+     "n": {
+      "ru": "Эспрессо",
+      "en": "Espresso",
+      "zh": "意式浓缩",
+      "tr": "Espresso",
+      "ky": "Эспрессо"
+     },
+     "p": 250
+    },
+    {
+     "id": "americano",
+     "n": {
+      "ru": "Американо",
+      "en": "Americano",
+      "zh": "美式咖啡",
+      "tr": "Americano",
+      "ky": "Американо"
+     },
+     "p": 250
+    },
+    {
+     "id": "cappuccino",
+     "n": {
+      "ru": "Капучино",
+      "en": "Cappuccino",
+      "zh": "卡布奇诺",
+      "tr": "Cappuccino",
+      "ky": "Капучино"
+     },
+     "p": 250
+    },
+    {
+     "id": "latte",
+     "n": {
+      "ru": "Латте",
+      "en": "Latte",
+      "zh": "拿铁",
+      "tr": "Latte",
+      "ky": "Латте"
+     },
+     "p": 250
+    },
+    {
+     "id": "flatwhite",
+     "n": {
+      "ru": "Флэт уайт",
+      "en": "Flat white",
+      "zh": "澳白",
+      "tr": "Flat white",
+      "ky": "Флэт уайт"
+     },
+     "p": 250
+    },
+    {
+     "id": "raf",
+     "n": {
+      "ru": "Раф",
+      "en": "Raf coffee",
+      "zh": "拉夫咖啡",
+      "tr": "Raf kahve",
+      "ky": "Раф"
+     },
+     "p": 250
+    },
+    {
+     "id": "mocha",
+     "n": {
+      "ru": "Мокко",
+      "en": "Mocha",
+      "zh": "摩卡",
+      "tr": "Mocha",
+      "ky": "Мокко"
+     },
+     "p": 250
+    },
+    {
+     "id": "cocoa",
+     "n": {
+      "ru": "Какао",
+      "en": "Cocoa",
+      "zh": "可可",
+      "tr": "Kakao",
+      "ky": "Какао"
+     },
+     "p": 250
+    },
+    {
+     "id": "hot_choc",
+     "n": {
+      "ru": "Горячий шоколад",
+      "en": "Hot chocolate",
+      "zh": "热巧克力",
+      "tr": "Sıcak çikolata",
+      "ky": "Ысык шоколад"
+     },
+     "p": 250
+    },
+    {
+     "id": "bumble",
+     "n": {
+      "ru": "Бамбл-кофе",
+      "en": "Bumble coffee",
+      "zh": "橙汁咖啡",
+      "tr": "Bumble kahve",
+      "ky": "Бамбл-кофе"
+     },
+     "p": 250
+    }
+   ]
+  },
+  {
+   "id": "tea",
+   "n": {
+    "ru": "Чай",
+    "en": "Tea",
+    "zh": "茶",
+    "tr": "Çay",
+    "ky": "Чай"
+   },
+   "items": [
+    {
+     "id": "tashkent",
+     "n": {
+      "ru": "Ташкентский чай",
+      "en": "Tashkent tea",
+      "zh": "塔什干茶",
+      "tr": "Taşkent çayı",
+      "ky": "Ташкент чайы"
+     },
+     "p": 350,
+     "v": [
+      {
+       "id": "pot",
+       "n": {
+        "ru": "Чайник",
+        "en": "Teapot",
+        "zh": "一壶",
+        "tr": "Demlik",
+        "ky": "Чайнек"
+       },
+       "p": 350
+      },
+      {
+       "id": "cup",
+       "n": {
+        "ru": "Кружка",
+        "en": "Cup",
+        "zh": "一杯",
+        "tr": "Bardak",
+        "ky": "Кружка"
+       },
+       "p": 150
+      }
+     ]
+    },
+    {
+     "id": "buckthorn",
+     "n": {
+      "ru": "Облепиховый чай",
+      "en": "Sea buckthorn tea",
+      "zh": "沙棘茶",
+      "tr": "Yaban mersini (iğde) çayı",
+      "ky": "Чычырканак чайы"
+     },
+     "p": 350,
+     "v": [
+      {
+       "id": "pot",
+       "n": {
+        "ru": "Чайник",
+        "en": "Teapot",
+        "zh": "一壶",
+        "tr": "Demlik",
+        "ky": "Чайнек"
+       },
+       "p": 350
+      },
+      {
+       "id": "cup",
+       "n": {
+        "ru": "Кружка",
+        "en": "Cup",
+        "zh": "一杯",
+        "tr": "Bardak",
+        "ky": "Кружка"
+       },
+       "p": 150
+      }
+     ]
+    },
+    {
+     "id": "berry_tea",
+     "n": {
+      "ru": "Ягодный чай",
+      "en": "Berry tea",
+      "zh": "莓果茶",
+      "tr": "Meyve çayı",
+      "ky": "Жемиш чайы"
+     },
+     "p": 350,
+     "v": [
+      {
+       "id": "pot",
+       "n": {
+        "ru": "Чайник",
+        "en": "Teapot",
+        "zh": "一壶",
+        "tr": "Demlik",
+        "ky": "Чайнек"
+       },
+       "p": 350
+      },
+      {
+       "id": "cup",
+       "n": {
+        "ru": "Кружка",
+        "en": "Cup",
+        "zh": "一杯",
+        "tr": "Bardak",
+        "ky": "Кружка"
+       },
+       "p": 150
+      }
+     ]
+    },
+    {
+     "id": "arabian",
+     "n": {
+      "ru": "Арабская ночь",
+      "en": "Arabian night tea",
+      "zh": "阿拉伯之夜茶",
+      "tr": "Arap gecesi çayı",
+      "ky": "Араб түнү чайы"
+     },
+     "p": 350,
+     "v": [
+      {
+       "id": "pot",
+       "n": {
+        "ru": "Чайник",
+        "en": "Teapot",
+        "zh": "一壶",
+        "tr": "Demlik",
+        "ky": "Чайнек"
+       },
+       "p": 350
+      },
+      {
+       "id": "cup",
+       "n": {
+        "ru": "Кружка",
+        "en": "Cup",
+        "zh": "一杯",
+        "tr": "Bardak",
+        "ky": "Кружка"
+       },
+       "p": 150
+      }
+     ]
+    },
+    {
+     "id": "spiced",
+     "n": {
+      "ru": "Пряный чай",
+      "en": "Spiced tea",
+      "zh": "香料茶",
+      "tr": "Baharatlı çay",
+      "ky": "Татымал чай"
+     },
+     "p": 350,
+     "v": [
+      {
+       "id": "pot",
+       "n": {
+        "ru": "Чайник",
+        "en": "Teapot",
+        "zh": "一壶",
+        "tr": "Demlik",
+        "ky": "Чайнек"
+       },
+       "p": 350
+      },
+      {
+       "id": "cup",
+       "n": {
+        "ru": "Кружка",
+        "en": "Cup",
+        "zh": "一杯",
+        "tr": "Bardak",
+        "ky": "Кружка"
+       },
+       "p": 150
+      }
+     ]
+    },
+    {
+     "id": "apple_cinnamon",
+     "n": {
+      "ru": "Яблоко с корицей",
+      "en": "Apple and cinnamon tea",
+      "zh": "苹果肉桂茶",
+      "tr": "Elma tarçın çayı",
+      "ky": "Алма жана корица чайы"
+     },
+     "p": 350,
+     "v": [
+      {
+       "id": "pot",
+       "n": {
+        "ru": "Чайник",
+        "en": "Teapot",
+        "zh": "一壶",
+        "tr": "Demlik",
+        "ky": "Чайнек"
+       },
+       "p": 350
+      },
+      {
+       "id": "cup",
+       "n": {
+        "ru": "Кружка",
+        "en": "Cup",
+        "zh": "一杯",
+        "tr": "Bardak",
+        "ky": "Кружка"
+       },
+       "p": 150
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lemonades",
+   "n": {
+    "ru": "Лимонады",
+    "en": "Lemonades",
+    "zh": "柠檬水",
+    "tr": "Limonatalar",
+    "ky": "Лимонаддар"
+   },
+   "items": [
+    {
+     "id": "mojito",
+     "n": {
+      "ru": "Мохито",
+      "en": "Mojito (non-alcoholic)",
+      "zh": "莫吉托（无酒精）",
+      "tr": "Mojito (alkolsüz)",
+      "ky": "Мохито"
+     },
+     "p": 550,
+     "v": [
+      {
+       "id": "jug",
+       "n": {
+        "ru": "Кувшин",
+        "en": "Jug",
+        "zh": "一壶",
+        "tr": "Sürahi",
+        "ky": "Кумура"
+       },
+       "p": 550
+      },
+      {
+       "id": "glass",
+       "n": {
+        "ru": "Стакан",
+        "en": "Glass",
+        "zh": "一杯",
+        "tr": "Bardak",
+        "ky": "Стакан"
+       },
+       "p": 200
+      }
+     ]
+    },
+    {
+     "id": "mango",
+     "n": {
+      "ru": "Манго-маракуйя",
+      "en": "Mango-passion fruit",
+      "zh": "芒果百香果",
+      "tr": "Mango-çarkıfelek",
+      "ky": "Манго-маракуйя"
+     },
+     "p": 550,
+     "v": [
+      {
+       "id": "jug",
+       "n": {
+        "ru": "Кувшин",
+        "en": "Jug",
+        "zh": "一壶",
+        "tr": "Sürahi",
+        "ky": "Кумура"
+       },
+       "p": 550
+      },
+      {
+       "id": "glass",
+       "n": {
+        "ru": "Стакан",
+        "en": "Glass",
+        "zh": "一杯",
+        "tr": "Bardak",
+        "ky": "Стакан"
+       },
+       "p": 200
+      }
+     ]
+    },
+    {
+     "id": "berry_lem",
+     "n": {
+      "ru": "Ягодный",
+      "en": "Berry",
+      "zh": "莓果",
+      "tr": "Meyveli",
+      "ky": "Жемиштүү"
+     },
+     "p": 550,
+     "v": [
+      {
+       "id": "jug",
+       "n": {
+        "ru": "Кувшин",
+        "en": "Jug",
+        "zh": "一壶",
+        "tr": "Sürahi",
+        "ky": "Кумура"
+       },
+       "p": 550
+      },
+      {
+       "id": "glass",
+       "n": {
+        "ru": "Стакан",
+        "en": "Glass",
+        "zh": "一杯",
+        "tr": "Bardak",
+        "ky": "Стакан"
+       },
+       "p": 200
+      }
+     ]
+    },
+    {
+     "id": "currant",
+     "n": {
+      "ru": "Смородиновый",
+      "en": "Blackcurrant",
+      "zh": "黑加仑",
+      "tr": "Frenk üzümü",
+      "ky": "Карагат"
+     },
+     "p": 550,
+     "v": [
+      {
+       "id": "jug",
+       "n": {
+        "ru": "Кувшин",
+        "en": "Jug",
+        "zh": "一壶",
+        "tr": "Sürahi",
+        "ky": "Кумура"
+       },
+       "p": 550
+      },
+      {
+       "id": "glass",
+       "n": {
+        "ru": "Стакан",
+        "en": "Glass",
+        "zh": "一杯",
+        "tr": "Bardak",
+        "ky": "Стакан"
+       },
+       "p": 200
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

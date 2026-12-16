@@ -1,0 +1,205 @@
+// Кафе при отеле: меню, корзина, сумма в сомах / долларах / рублях / юанях и заказ сотруднику кафе.
+// Подключается после icons.js; использует общие переменные страницы гостя: room, token, ui, S, tickets, save, render, esc, ic.
+// Меню и курсы (Нацбанк КР) приходят из функции cafe; цены при заказе пересчитывает сервер.
+(function () {
+  const CAFE = 'https://drbgghnbymqosxeijxhh.supabase.co/functions/v1/cafe';
+  Object.assign(window.IC || {}, {
+    utensils: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
+    bag: '<path d="M16 10a4 4 0 0 1-8 0"/><path d="M3.103 6.034h17.794"/><path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z"/>',
+    minus: '<path d="M5 12h14"/>',
+    back: '<path d="m15 18-6-6 6-6"/>',
+  });
+
+  const TX = {
+    en: { tile: 'Café', title: 'Café', cart: 'Cart', empty: 'Cart is empty', total: 'Total', order: 'Place order', note: 'Comment for the café (optional)', pay: 'You pay the café in som when the order arrives.', fx: d => `Other currencies are approximate, National Bank of Kyrgyzstan rate${d ? ' for ' + d : ''}.`, choose: 'Choose', done: (s) => `Order sent to the café: ${s}. Café staff will contact you.`, err: 'Could not send the order. Please try again or write in the chat.', busy: 'Too many orders from this room. Please call reception.', load: 'Loading menu…', noload: 'Menu is unavailable right now.', add: 'Add', items: n => n + (n === 1 ? ' item' : ' items'), cur: 'Currency', back: 'Menu' },
+    zh: { tile: '咖啡厅', title: '咖啡厅', cart: '购物车', empty: '购物车是空的', total: '合计', order: '下单', note: '给咖啡厅的备注（可选）', pay: '取餐时以索姆向咖啡厅付款。', fx: d => `其他货币为约数，按吉尔吉斯斯坦国家银行${d ? d + ' ' : ''}汇率换算。`, choose: '请选择', done: (s) => `订单已发送至咖啡厅：${s}。咖啡厅工作人员会与您联系。`, err: '订单发送失败，请重试或在聊天中留言。', busy: '此房间订单过多，请致电前台。', load: '正在加载菜单…', noload: '菜单暂时无法显示。', add: '添加', items: n => n + ' 件', cur: '货币', back: '菜单' },
+    tr: { tile: 'Kafe', title: 'Kafe', cart: 'Sepet', empty: 'Sepet boş', total: 'Toplam', order: 'Sipariş ver', note: 'Kafeye not (isteğe bağlı)', pay: 'Ödeme sipariş geldiğinde kafeye som olarak yapılır.', fx: d => `Diğer para birimleri yaklaşıktır, Kırgızistan Merkez Bankası kuru${d ? ' (' + d + ')' : ''}.`, choose: 'Seçin', done: (s) => `Sipariş kafeye iletildi: ${s}. Kafe personeli sizinle iletişime geçecek.`, err: 'Sipariş gönderilemedi. Tekrar deneyin veya sohbete yazın.', busy: 'Bu odadan çok fazla sipariş geldi. Lütfen resepsiyonu arayın.', load: 'Menü yükleniyor…', noload: 'Menü şu anda görüntülenemiyor.', add: 'Ekle', items: n => n + ' ürün', cur: 'Para birimi', back: 'Menü' },
+    ru: { tile: 'Кафе', title: 'Кафе', cart: 'Корзина', empty: 'Корзина пуста', total: 'Итого', order: 'Заказать', note: 'Комментарий для кафе (необязательно)', pay: 'Оплата — кафе в сомах при получении заказа.', fx: d => `Другие валюты — примерно, по курсу Нацбанка КР${d ? ' на ' + d : ''}.`, choose: 'Выберите', done: (s) => `Заказ передан в кафе: ${s}. Сотрудник кафе свяжется с вами.`, err: 'Не получилось отправить заказ. Попробуйте ещё раз или напишите в чат.', busy: 'Слишком много заказов из номера. Позвоните на ресепшн.', load: 'Загружаем меню…', noload: 'Меню сейчас недоступно.', add: 'Добавить', items: n => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'позиция' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'позиции' : 'позиций'), cur: 'Валюта', back: 'Меню' },
+    ky: { tile: 'Кафе', title: 'Кафе', cart: 'Себет', empty: 'Себет бош', total: 'Жалпы', order: 'Буйрутма берүү', note: 'Кафеге комментарий (милдеттүү эмес)', pay: 'Төлөм — буйрутманы алганда кафеге сом менен.', fx: d => `Башка валюталар болжолдуу, КР Улуттук банкынын курсу${d ? ' (' + d + ')' : ''}.`, choose: 'Тандаңыз', done: (s) => `Буйрутма кафеге жөнөтүлдү: ${s}. Кафенин кызматкери сиз менен байланышат.`, err: 'Буйрутма жөнөтүлгөн жок. Кайра аракет кылыңыз же чатка жазыңыз.', busy: 'Бөлмөдөн өтө көп буйрутма келди. Ресепшнге чалыңыз.', load: 'Меню жүктөлүүдө…', noload: 'Меню азыр жеткиликсиз.', add: 'Кошуу', items: n => n + ' даана', cur: 'Валюта', back: 'Меню' },
+  };
+  const tx = k => (TX[ui] || TX.en)[k];
+  const nm = n => (n && (n[ui] || n.en || n.ru)) || '';
+  const CURS = [['KGS', 'сом'], ['USD', '$'], ['RUB', '₽'], ['CNY', '¥']];
+
+  let menu = null, fx = null, cur = localStorage.getItem('kh-cafe-cur') || 'KGS', sec = null, view = 'menu', sending = false;
+  let cart = {}; // ключ id|v|o → {id, v, o, q}
+  const key = (id, v, o) => [id, v || '', o || ''].join('|');
+
+  const items = () => { const m = new Map(); (menu?.sections || []).forEach(s => s.items.forEach(i => m.set(i.id, i))); return m; };
+  const priceOf = (it, v) => (it.v && it.v.length ? (it.v.find(x => x.id === v) || it.v[0]).p : it.p);
+  const totalKgs = () => { const all = items(); return Object.values(cart).reduce((s, c) => { const it = all.get(c.id); return s + (it ? priceOf(it, c.v) * c.q : 0); }, 0); };
+  const count = () => Object.values(cart).reduce((s, c) => s + c.q, 0);
+  const rate = c => c === 'KGS' ? 1 : (fx && fx[c]) || null;
+  const grp = s => s.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  function money(kgs, c = cur) {
+    const r = rate(c); if (!r) c = 'KGS';
+    const v = kgs / (rate(c) || 1);
+    if (c === 'KGS') return grp(String(Math.round(v))) + ' сом';
+    if (c === 'RUB') return '≈ ' + grp(String(Math.round(v))) + ' ₽';
+    if (c === 'USD') return '≈ $' + v.toFixed(2);
+    return '≈ ¥' + v.toFixed(2);
+  }
+
+  // Оформление (iOS: сегменты, круглые кнопки ±, нижняя панель корзины)
+  const css = document.createElement('style');
+  css.textContent = `
+  .cafe{position:fixed;inset:0;z-index:30;background:var(--bg);display:none;flex-direction:column}
+  .cafe.on{display:flex}
+  .cafe .ch{background:var(--panel);border-bottom:1px solid var(--line);padding:max(10px,env(safe-area-inset-top)) 12px 10px;display:flex;flex-direction:column;gap:10px;box-shadow:0 4px 16px rgba(21,27,52,.06)}
+  .cafe .cht{display:flex;align-items:center;gap:8px}
+  .cafe .cht b{flex:1;font-size:18px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+  .cafe .cht b small{display:block;font-size:12.5px;font-weight:500;color:var(--mute);letter-spacing:0}
+  .cafe .xbtn{border:0;background:var(--soft);width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--ink);cursor:pointer;flex:none;font-size:18px}
+  .cafe .seg{display:flex;background:var(--soft);border:1px solid var(--line);border-radius:11px;padding:2px;gap:2px}
+  .cafe .seg button{flex:1;border:0;background:transparent;border-radius:9px;padding:6px 4px;font:inherit;font-size:14px;font-weight:700;color:var(--mute);cursor:pointer}
+  .cafe .seg button.on{background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
+  .cafe .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px}
+  .cafe .chips::-webkit-scrollbar{display:none}
+  .cafe .chips button{flex:none;border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:7px 13px;font:inherit;font-size:14px;font-weight:600;color:var(--ink);cursor:pointer;white-space:nowrap}
+  .cafe .chips button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+  .cafe .cb{flex:1;overflow-y:auto;padding:12px 12px 110px}
+  .cafe h3{font-size:13px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;margin:16px 6px 8px}
+  .cafe h3:first-child{margin-top:4px}
+  .cafe .grp{background:var(--panel);border-radius:16px;border:1px solid var(--line);overflow:hidden}
+  .cafe .row{display:flex;align-items:center;gap:10px;padding:12px 14px;border-top:1px solid var(--line)}
+  .cafe .row:first-child{border-top:0}
+  .cafe .row .t{flex:1;min-width:0}
+  .cafe .row .t b{display:block;font-size:15.5px;font-weight:600;line-height:1.3}
+  .cafe .row .t small{display:block;font-size:13.5px;color:var(--mute);margin-top:2px}
+  .cafe .row .t small.p{color:var(--ink);font-weight:700}
+  .cafe .stp{display:flex;align-items:center;gap:6px;flex:none}
+  .cafe .stp button{width:32px;height:32px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;font-size:16px;background:var(--acc-s);color:var(--acc)}
+  .cafe .stp button.add{background:var(--acc);color:#fff}
+  .cafe .stp span{min-width:18px;text-align:center;font-weight:800;font-size:15px}
+  .cafe .vars{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .cafe .vars button{border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:6px 10px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;color:var(--ink)}
+  .cafe .vars button i{font-style:normal;color:var(--acc);margin-left:4px}
+  .cafe .vars button.in{border-color:var(--acc);background:var(--acc-s)}
+  .cafe .opt{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+  .cafe .opt button{text-align:left;border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:9px 11px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;color:var(--ink)}
+  .cafe .foot{position:absolute;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}
+  .cafe .cartbtn{width:100%;display:flex;align-items:center;gap:12px;border:0;border-radius:18px;padding:14px 16px;background:linear-gradient(135deg,#5a7dff,#3360f2);color:#fff;font:inherit;cursor:pointer;box-shadow:0 8px 22px rgba(51,96,242,.32)}
+  .cafe .cartbtn:disabled{background:#b9c3e3;box-shadow:none}
+  .cafe .cartbtn .n{background:rgba(255,255,255,.22);border-radius:99px;padding:2px 9px;font-weight:800;font-size:14px}
+  .cafe .cartbtn b{flex:1;text-align:left;font-size:16.5px;font-weight:800}
+  .cafe .cartbtn span.s{font-weight:800;font-size:16.5px}
+  .cafe .note{color:var(--mute);font-size:13px;line-height:1.45;padding:12px 6px 0}
+  .cafe textarea{width:100%;border:1px solid var(--line);border-radius:14px;padding:11px 12px;font:inherit;font-size:15px;resize:none;background:var(--panel);margin-top:12px}
+  .cafe .tot{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px;display:flex;flex-direction:column;gap:4px}
+  .cafe .tot .big{display:flex;justify-content:space-between;font-size:20px;font-weight:800}
+  .cafe .tot small{color:var(--mute);font-size:13.5px;text-align:right}
+  .cafe .msgc{padding:40px 16px;text-align:center;color:var(--mute)}
+  `;
+  document.head.appendChild(css);
+  const box = document.createElement('div'); box.className = 'cafe'; document.body.appendChild(box);
+
+  async function api(body) {
+    const r = await fetch(CAFE, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, token, ...body }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(j.error || 'http'), { code: j.error });
+    return j;
+  }
+
+  window.openCafe = async function () {
+    view = 'menu'; box.classList.add('on');
+    try { cart = JSON.parse(sessionStorage.getItem('kh-cart') || '{}'); } catch (e) { cart = {}; }
+    if (!menu) {
+      box.innerHTML = head() + `<div class="cb"><div class="msgc">${tx('load')}</div></div>`;
+      try { const r = await api({ action: 'menu' }); menu = r.menu; fx = r.fx; } catch (e) { menu = null; }
+      if (!menu) { box.innerHTML = head() + `<div class="cb"><div class="msgc">${tx('noload')}</div></div>`; return; }
+      sec = menu.sections[0].id;
+    }
+    draw();
+  };
+  const close = () => { box.classList.remove('on'); };
+  const keep = () => sessionStorage.setItem('kh-cart', JSON.stringify(cart));
+
+  function head() {
+    const back = view === 'cart' ? `<button class="xbtn" data-c="back" aria-label="back">${ic('back')}</button>` : '';
+    const title = view === 'cart' ? tx('cart') : (menu ? nm(menu.name) : tx('title'));
+    return `<div class="ch"><div class="cht">${back}<b>${esc(title)}</b><button class="xbtn" data-c="close" aria-label="close">${ic('x')}</button></div>
+      <div class="seg">${CURS.filter(([c]) => rate(c)).map(([c, s]) => `<button data-cur="${c}" class="${c === cur ? 'on' : ''}">${s === 'сом' ? (ui === 'ru' || ui === 'ky' ? 'сом' : 'KGS') : s + ' ' + c}</button>`).join('')}</div>
+      ${view === 'menu' && menu ? `<div class="chips">${menu.sections.map(s => `<button data-sec="${s.id}" class="${s.id === sec ? 'on' : ''}">${esc(nm(s.n))}</button>`).join('')}</div>` : ''}</div>`;
+  }
+
+  function qtyIn(id) { return Object.values(cart).filter(c => c.id === id).reduce((s, c) => s + c.q, 0); }
+  function itemRow(it) {
+    const q = qtyIn(it.id);
+    let extra = '';
+    if (it.v && it.v.length) {
+      extra = `<div class="vars">${it.v.map(v => { const k = key(it.id, v.id); const n = cart[k]?.q || 0; return `<button data-addv="${it.id}" data-v="${v.id}" class="${n ? 'in' : ''}">${esc(nm(v.n))} <i>${money(v.p)}</i>${n ? ` · ${n}` : ''}</button>`; }).join('')}</div>`;
+    } else if (it.o && pickOpt === it.id) {
+      extra = `<div class="opt"><small style="color:var(--mute)">${tx('choose')}: ${esc(nm(it.o.n))}</small>${it.o.c.map(c => `<button data-addo="${it.id}" data-o="${c.id}">${esc(nm(c.n))}</button>`).join('')}</div>`;
+    }
+    const step = it.v && it.v.length ? (q ? `<div class="stp"><span>${q}</span></div>` : '')
+      : `<div class="stp">${q ? `<button data-dec="${it.id}" aria-label="-">${ic('minus')}</button><span>${q}</span>` : ''}<button class="add" data-inc="${it.id}" aria-label="+">${ic('plus')}</button></div>`;
+    const priceTxt = it.v && it.v.length ? it.v.map(v => `${nm(v.n)} ${money(v.p)}`).join(' · ') : money(it.p);
+    return `<div class="row"><div class="t"><b>${esc(nm(it.n))}</b><small class="p">${esc(priceTxt)}</small>${extra}</div>${step}</div>`;
+  }
+  let pickOpt = null;
+
+  function draw() {
+    if (view === 'cart') return drawCart();
+    const s = menu.sections.find(x => x.id === sec) || menu.sections[0];
+    const n = count(), t = totalKgs();
+    box.innerHTML = head() + `<div class="cb"><h3>${esc(nm(s.n))}</h3><div class="grp">${s.items.map(itemRow).join('')}</div>
+      ${menu.note ? `<p class="note">${esc(nm(menu.note))}</p>` : ''}</div>
+      <div class="foot"><button class="cartbtn" data-c="cart" ${n ? '' : 'disabled'}>${ic('bag')}<b>${n ? tx('cart') : tx('empty')}</b>${n ? `<span class="n">${n}</span><span class="s">${money(t)}</span>` : ''}</button></div>`;
+  }
+
+  function drawCart() {
+    const all = items(), lines = Object.entries(cart).filter(([, c]) => all.get(c.id));
+    const t = totalKgs();
+    const rows = lines.map(([k, c]) => {
+      const it = all.get(c.id), v = it.v?.find(x => x.id === c.v), o = it.o?.c.find(x => x.id === c.o);
+      const sub = [v && nm(v.n), o && nm(o.n)].filter(Boolean).join(', ');
+      return `<div class="row"><div class="t"><b>${esc(nm(it.n))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}<small class="p">${money(priceOf(it, c.v) * c.q)}</small></div>
+        <div class="stp"><button data-kdec="${esc(k)}" aria-label="-">${ic('minus')}</button><span>${c.q}</span><button class="add" data-kinc="${esc(k)}" aria-label="+">${ic('plus')}</button></div></div>`;
+    }).join('');
+    const kgs = money(t, 'KGS');
+    box.innerHTML = head() + `<div class="cb">${lines.length ? `<div class="grp">${rows}</div>
+      <textarea id="cafeNote" rows="2" maxlength="200" placeholder="${esc(tx('note'))}">${esc(sessionStorage.getItem('kh-cart-note') || '')}</textarea>
+      <div class="tot"><div class="big"><span>${tx('total')}</span><span>${money(t)}</span></div>${cur !== 'KGS' && rate(cur) ? `<small>= ${kgs}</small>` : ''}</div>
+      <p class="note">${tx('pay')}${cur !== 'KGS' ? ' ' + tx('fx')(fx && fx.date) : ''}</p>` : `<div class="msgc">${tx('empty')}</div>`}</div>
+      <div class="foot"><button class="cartbtn" data-c="order" ${lines.length && !sending ? '' : 'disabled'}>${ic('send')}<b>${tx('order')}</b><span class="s">${money(t)}</span></button></div>`;
+  }
+
+  function add(id, v, o) { const k = key(id, v, o); cart[k] = cart[k] || { id, v: v || null, o: o || null, q: 0 }; cart[k].q = Math.min(20, cart[k].q + 1); keep(); }
+  function dec(k) { if (!cart[k]) return; cart[k].q--; if (cart[k].q <= 0) delete cart[k]; keep(); }
+
+  box.addEventListener('input', e => { if (e.target.id === 'cafeNote') sessionStorage.setItem('kh-cart-note', e.target.value); });
+  box.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const d = b.dataset, all = items();
+    if (d.c === 'close') return close();
+    if (d.c === 'back') { view = 'menu'; return draw(); }
+    if (d.c === 'cart') { view = 'cart'; return draw(); }
+    if (d.cur) { cur = d.cur; localStorage.setItem('kh-cafe-cur', cur); return draw(); }
+    if (d.sec) { sec = d.sec; pickOpt = null; draw(); box.querySelector('.cb').scrollTop = 0; return; }
+    if (d.inc) { const it = all.get(d.inc); if (it.o) { pickOpt = pickOpt === it.id ? null : it.id; return draw(); } add(it.id); return draw(); }
+    if (d.addo) { add(d.addo, null, d.o); pickOpt = null; return draw(); }
+    if (d.addv) { add(d.addv, d.v); return draw(); }
+    if (d.dec) { const ks = Object.keys(cart).filter(k => cart[k].id === d.dec); if (ks.length) dec(ks[ks.length - 1]); return draw(); }
+    if (d.kinc) { cart[d.kinc].q = Math.min(20, cart[d.kinc].q + 1); keep(); return draw(); }
+    if (d.kdec) { dec(d.kdec); return draw(); }
+    if (d.c === 'order' && !sending) {
+      sending = true; drawCart();
+      const note = (sessionStorage.getItem('kh-cart-note') || '').trim();
+      try {
+        const r = await api({ action: 'order', lang: ui, currency: cur, note, items: Object.values(cart).map(c => ({ id: c.id, v: c.v, o: c.o, q: c.q })) });
+        const summary = r.lines.map(l => `${l.name} ×${l.qty}`).join(', ') + ` — ${money(r.total_kgs)}${cur !== 'KGS' && rate(cur) ? ` (${money(r.total_kgs, 'KGS')})` : ''}`;
+        cart = {}; keep(); sessionStorage.removeItem('kh-cart-note');
+        if (typeof S !== 'undefined' && S && S.msgs) {
+          S.msgs.push({ k: 'bot', text: tx('done')(summary), ticket: r.ticket });
+          if (typeof tickets !== 'undefined') tickets[r.ticket] = 'new';
+          try { save(); render(); } catch (er) {}
+        }
+        close();
+      } catch (er) {
+        alert(er.code === 'busy' ? tx('busy') : tx('err'));
+      }
+      sending = false; if (box.classList.contains('on')) draw();
+    }
+  });
+  window.cafeTileLabel = () => tx('tile');
+})();

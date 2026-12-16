@@ -359,6 +359,7 @@ dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
     <button data-t="hk"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6"/><path d="M3 21h18"/></svg>Номера</button>
     <button data-t="log"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>Журнал диалогов</button>
     <button data-t="analytics" id="anTab" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Аналитика</button>
+    <button data-t="cafe" id="cafeTab" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>Кафе</button>
     <div class="tabsec">Отель</div>
     <button data-t="info"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="M8 7h8M8 11h6"/></svg>Справка отеля</button>
     <button data-t="rooms" id="qrTab" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h3v-3"/></svg>QR-коды</button>
@@ -463,6 +464,8 @@ dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
     <div class="scroll"><table class="log"><thead><tr><th>Время</th><th>Номер</th><th>Язык</th><th>Гость</th><th>Решение</th><th>Ответ консьержа</th><th>Ответ персонала</th></tr></thead><tbody id="logBody"></tbody></table></div>
   </div>
 
+  <div class="wrap hide" id="tab-cafe"></div>
+
   <div class="wrap hide" id="tab-analytics">
     <div class="ios-bar">
       <div class="seg" id="anDays"><button data-v="1">Сутки</button><button data-v="7" class="on">7 дней</button><button data-v="30">30 дней</button><button data-v="90">90 дней</button></div>
@@ -483,7 +486,8 @@ dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { initHK } from './hk.js';
-let hk = null;
+import { initCafe } from './cafe-admin.js';
+let hk = null, cafe = null;
 import QRCode from 'https://esm.sh/qrcode@1.5.4';
 
 const URL_ = 'https://drbgghnbymqosxeijxhh.supabase.co';
@@ -722,6 +726,7 @@ const PAGES = {
   hk: ['Номера', 'Статусы уборки, проверка старшей горничной, мини-бар, комментарии и фото по номерам. Нажмите на номер, чтобы открыть его.'],
   rooms: ['QR-коды', 'Таблички с QR-кодами: у каждого номера свой код. Гость сканирует, и консьерж сразу знает его номер, вводить ничего не нужно.'],
   analytics: ['Аналитика', 'Как быстро персонал отвечает гостям, где задержки и что консьерж не понимает. Кнопка «Разбор ИИ» найдёт слабые места и предложит улучшения.'],
+  cafe: ['Кафе', 'Заказы гостей в кафе при отеле: что заказали, на какую сумму и принял ли их сотрудник кафе. Заказы приходят сотрудникам со службой «Кафе».'],
   users: ['Сотрудники', 'Логины и пароли выдаёт владелец. Отключённый сотрудник больше не войдёт в панель.'],
 };
 $('#menuBtn').onclick = () => { const o = $('#side').classList.toggle('open'); $('#menuBtn').setAttribute('aria-expanded', o); };
@@ -730,13 +735,14 @@ $('#tabs').onclick = e => {
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
   const pg = PAGES[b.dataset.t]; $('#pageTitle').textContent = pg[0]; $('#pageLede').textContent = pg[1]; $('#menuCur').textContent = pg[0];
   $('#side').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', false);
-  for (const t of ['tickets', 'hk', 'rooms', 'info', 'log', 'users', 'analytics']) $('#tab-' + t).classList.toggle('hide', t !== b.dataset.t);
+  for (const t of ['tickets', 'hk', 'rooms', 'info', 'log', 'users', 'analytics', 'cafe']) $('#tab-' + t).classList.toggle('hide', t !== b.dataset.t);
   if (b.dataset.t === 'hk' && hk) hk.load();
   if (b.dataset.t === 'rooms' && me?.owner) loadRooms();
   if (b.dataset.t === 'info') loadInfo();
   if (b.dataset.t === 'log') loadLog();
   if (b.dataset.t === 'users') loadUsers();
   if (b.dataset.t === 'analytics') { loadAnalytics(false); loadDigest(); }
+  if (b.dataset.t === 'cafe' && cafe) cafe.load();
 };
 
 // ---- Аналитика (только владелец) ----
@@ -1011,11 +1017,13 @@ async function start() {
   if (!data || !data.active) { $('#loginErr').textContent = 'Нет доступа. Обратитесь к владельцу.'; await sb.auth.signOut(); $('#authWrap').classList.remove('hide'); $('#loginBox').classList.remove('hide'); return; }
   me = data;
   hk = initHK({ sb, me, esc, root: $('#tab-hk') });
+  cafe = initCafe({ sb, esc, root: $('#tab-cafe') });
   $('#me').textContent = me.name;
   $('#meAv').textContent = (me.name || '?').trim().charAt(0).toUpperCase();
   $('#meRole').textContent = me.owner ? 'Владелец' : (me.role === 'all' ? 'Все службы' : ROLES[me.role] || '');
   $('#usersTab').classList.toggle('hide', !me.owner);
   $('#anTab').classList.toggle('hide', !me.owner);
+  $('#cafeTab').classList.toggle('hide', !(me.owner || ['all', 'front', 'duty', 'Кафе'].includes(me.role)));
   $('#qrTab').classList.toggle('hide', !me.owner);
   // Ресепшн и дежурный менеджер координируют всех — видят все службы; остальные по умолчанию только свою
   await loadCustomRoles();

@@ -226,6 +226,7 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
   </div>
 </footer>
 <script src="icons.js"></script>
+<script src="cafe.js"></script>
 <script src="pwa-refresh.js" defer></script>
 <script>
 const FN = 'https://drbgghnbymqosxeijxhh.supabase.co/functions/v1/concierge';
@@ -274,7 +275,7 @@ const LPUSH = {
 for (const k in LPUSH) Object.assign(L[k], LPUSH[k]);
 // Плитки, выбор вариантов, карточки (улучшения для гостя)
 // плитки: [ключ, иконка, цвет]
-const TILES = [['towels', 'towel', 'blue'], ['water', 'droplet', 'cyan'], ['clean', 'sparkles', 'green'], ['laundry', 'washer', 'pink'], ['dnd', 'moon', 'indigo'], ['taxi', 'car', 'yellow'], ['wake', 'alarm', 'orange'], ['breakfast', 'coffee', 'brown'], ['services', 'concierge', 'violet'], ['wifi', 'wifi', 'teal'], ['driver', 'pin', 'red'], ['checkout', 'luggage', 'slate']];
+const TILES = [['towels', 'towel', 'blue'], ['water', 'droplet', 'cyan'], ['clean', 'sparkles', 'green'], ['laundry', 'washer', 'pink'], ['dnd', 'moon', 'indigo'], ['taxi', 'car', 'yellow'], ['wake', 'alarm', 'orange'], ['breakfast', 'coffee', 'brown'], ['cafe', 'utensils', 'orange'], ['services', 'concierge', 'violet'], ['wifi', 'wifi', 'teal'], ['driver', 'pin', 'red'], ['checkout', 'luggage', 'slate']];
 const pl = (n, a, b, c) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
 const L4 = {
   en: { tl: { towels: 'Towels', water: 'Water', clean: 'Cleaning', dnd: 'Do not disturb', taxi: 'Taxi', wake: 'Wake-up call', breakfast: 'Breakfast', wifi: 'Wi-Fi', driver: 'For taxi driver', checkout: 'Check-out' },
@@ -372,6 +373,9 @@ const L7 = { // витрина платных услуг
   ky: { svcTile: 'Кызматтар', svcT: 'Мейманкананын кызматтары', svcSub: 'Төлөм чыгарда — эсепке кошобуз.', svcAdd: 'Буйрутма', svcOk: 'Ырастоо', svcDone: (n, p) => `Буйрутма берилди: ${n} · ${p}. Эсепке кошобуз, кызматкер сиз менен байланышат.`, svcErr: 'Буйрутма берилген жок. Кайра аракет кылыңыз же чатка жазыңыз.' },
 };
 for (const k in L7) { Object.assign(L[k], L7[k]); L[k].tl.services = L7[k].svcTile; }
+// Кафе при отеле (меню и корзина — в cafe.js)
+const LCAFE = { en: 'Café', zh: '咖啡厅', tr: 'Kafe', ru: 'Кафе', ky: 'Кафе' };
+for (const k in LCAFE) if (L[k]) L[k].tl.cafe = LCAFE[k];
 // Сканер QR внутри приложения
 const LQ = {
   en: { scanBtn: 'Scan QR code', scanHint: 'Point the camera at the QR code in your room', camErr: 'Camera is not available. Allow camera access or scan the QR with the phone camera.', notRoomQr: 'This is not a room QR code' },
@@ -705,6 +709,7 @@ function openTile(k) {
   const R = T('req');
   if (k === 'breakfast') { send(R.breakfast); return; }
   if (k === 'driver') { openDriver(); return; }
+  if (k === 'cafe') { openCafe(); return; }
   pk = { kind: k, m: k === 'checkout' ? ['bill'] : [] };
   drawPick();
 }
