@@ -309,6 +309,18 @@ const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSO
 if (room && token) { store('kh-auth', { room, token }); }
 else if (hotel) { const a = load('kh-auth', {}); room = a.hotel === hotel ? a.room : null; token = null; store('kh-auth', { hotel, room }); }
 else { const a = load('kh-auth', null); if (a) { room = a.room; token = a.token; hotel = a.hotel; } if (!token && !hotel) hotel = DEFAULT_HOTEL; }
+// Иконка «На экран Домой» открывает тот номер, чей QR отсканировали (у iPhone у иконки своя пустая память)
+if (room && token) (async () => {
+  try {
+    const link = document.querySelector('link[rel="manifest"]');
+    const base = new URL('./', location.href).href;
+    const m = await (await fetch(link.href)).json();
+    m.start_url = `${base}?r=${encodeURIComponent(room)}&t=${encodeURIComponent(token)}`;
+    m.scope = base; m.id = base + 'khotel-guest';
+    m.icons = (m.icons || []).map(i => ({ ...i, src: new URL(i.src, base).href }));
+    link.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(m));
+  } catch (e) {}
+})();
 
 const nav = (navigator.language || 'en').slice(0, 2).toLowerCase();
 let ui = load('kh-ui', ORDER.includes(nav) ? nav : 'en');
