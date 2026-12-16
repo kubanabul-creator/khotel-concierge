@@ -433,8 +433,42 @@ function pickVoice(tag) {
   const ok = voices.filter(v => (v.lang || '').toLowerCase().replace('_', '-').split('-')[0] === base);
   return ok.sort((a, b) => voiceScore(b, t) - voiceScore(a, t))[0] || null;
 }
-function say(text, lang) {
-  if (!voice || !window.speechSynthesis) return;
+// Живой голос ElevenLabs через функцию tts. Нет ключа, нет связи или ошибка — говорит голос телефона.
+const TTS = 'https://drbgghnbymqosxeijxhh.supabase.co/functions/v1/tts';
+const player = new Audio(); player.preload = 'auto';
+let ttsOff = false, ttsCtl = null, ttsUrl = null;
+// iPhone разрешает звук только после касания: при первом касании «разблокируем» плеер тишиной
+const silentWav = () => { const b = new ArrayBuffer(46), d = new DataView(b), w = (o, s) => [...s].forEach((c, i) => d.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); d.setUint32(4, 38, true); w(8, 'WAVE'); w(12, 'fmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+  d.setUint32(24, 8000, true); d.setUint32(28, 16000, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); w(36, 'data'); d.setUint32(40, 2, true);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' })); };
+const unlock = () => { document.removeEventListener('touchend', unlock, true); document.removeEventListener('click', unlock, true);
+  try { if (!player.src) { player.src = silentWav(); player.play().catch(() => {}); } } catch (e) {} };
+document.addEventListener('touchend', unlock, true); document.addEventListener('click', unlock, true);
+async function say(text, lang) {
+  if (!voice || !text) return;
+  if (ttsCtl) ttsCtl.abort();
+  try { speechSynthesis.cancel(); } catch (e) {}
+  if (!ttsOff && room && token) {
+    const ctl = ttsCtl = new AbortController();
+    try {
+      const r = await fetch(TTS, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ room, token, text, lang: (lang || ui || '').slice(0, 2) }) });
+      if (r.status === 503) ttsOff = true;
+      if (r.ok) {
+        const blob = await r.blob();
+        if (ctl !== ttsCtl) return;
+        if (ttsUrl) URL.revokeObjectURL(ttsUrl);
+        player.pause(); player.src = ttsUrl = URL.createObjectURL(blob);
+        await player.play();
+        return;
+      }
+    } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  phoneSay(text, lang);
+}
+function phoneSay(text, lang) {
+  if (!window.speechSynthesis) return;
   try {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
