@@ -119,6 +119,18 @@ select{cursor:pointer;font-weight:600}
 .search input:focus{outline:0}
 .sw{display:inline-flex;align-items:center;gap:8px;font-size:15px;color:#1c1c1e;cursor:pointer;user-select:none}
 .sw input{display:none}
+table tr.ugrp td{background:transparent!important;padding:22px 12px 8px;border-top:1px solid var(--line);font-size:13px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:#8e8e93}
+table tr.ugrp:first-child td{border-top:0;padding-top:10px}
+table tr.ugrp small{font-weight:500;text-transform:none;letter-spacing:0;margin-left:6px}
+.acc-top{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 4px}
+.acc-top select{flex:1 1 200px;min-width:0}
+.acc-sec{font-size:13px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:#8e8e93;margin:18px 4px 6px}
+.acc-list{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.acc-list .sw{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;border-top:1px solid var(--line)}
+.acc-list .sw:first-child{border-top:0}
+.acc-list .sw span{display:flex;flex-direction:column;gap:2px}
+.acc-list .sw small{font-size:13px;color:#8e8e93}
+.acc-list .sw.lock{cursor:default;opacity:.55}
 .sw i{width:44px;height:26px;border-radius:13px;background:#e9e9eb;position:relative;transition:background .2s;flex:none}
 .sw i::after{content:"";position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .2s}
 .sw input:checked+i{background:#34c759}
@@ -258,6 +270,7 @@ td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
 tbody tr:last-child td{border-bottom:0}
 #uBody td:last-child{white-space:nowrap;text-align:right}
 #uBody .btn{padding:7px 12px;font-size:13px}
+#uBody tr.ugrp td{text-align:left}
 .adduser{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto auto;gap:10px;align-items:center}
 tr.editing td{vertical-align:middle}
 tr.editing input,tr.editing select{width:100%;min-width:110px}
@@ -444,6 +457,14 @@ dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
       <span class="err" id="uErr"></span>
     </div>
     <div class="scroll"><table><thead><tr><th>Имя</th><th>Логин</th><th>Служба</th><th>Статус</th><th></th></tr></thead><tbody id="uBody"></tbody></table></div>
+    <div class="panel" id="accPanel" style="margin-top:16px">
+      <h2>Доступы по службам</h2>
+      <p class="orig">Выберите службу и включите, что её сотрудники видят и могут делать. Изменения сохраняются сразу и у сотрудников появляются без перезагрузки. Владелец видит всё.</p>
+      <div class="acc-top"><select id="accRole"></select><button class="btn ghost" id="accNew">+ Новая служба</button><button class="btn ghost hide" id="accDel">Удалить службу</button></div>
+      <div class="acc-sec">Разделы панели</div><div class="acc-list" id="accTabs"></div>
+      <div class="acc-sec">Действия</div><div class="acc-list" id="accActs"></div>
+      <span class="err" id="accErr"></span>
+    </div>
   </div>
 
   <div class="wrap hide" id="tab-log">
@@ -737,10 +758,10 @@ $('#tabs').onclick = e => {
   $('#side').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', false);
   for (const t of ['tickets', 'hk', 'rooms', 'info', 'log', 'users', 'analytics', 'cafe']) $('#tab-' + t).classList.toggle('hide', t !== b.dataset.t);
   if (b.dataset.t === 'hk' && hk) hk.load();
-  if (b.dataset.t === 'rooms' && me?.owner) loadRooms();
+  if (b.dataset.t === 'rooms' && can('rooms')) loadRooms();
   if (b.dataset.t === 'info') loadInfo();
   if (b.dataset.t === 'log') loadLog();
-  if (b.dataset.t === 'users') loadUsers();
+  if (b.dataset.t === 'users') { loadUsers(); renderAccess(); }
   if (b.dataset.t === 'analytics') { loadAnalytics(false); loadDigest(); }
   if (b.dataset.t === 'cafe' && cafe) cafe.load();
 };
@@ -1016,25 +1037,23 @@ async function start() {
   const { data } = await sb.from('staff').select('name,role,owner,active').ilike('email', session.user.email).maybeSingle();
   if (!data || !data.active) { $('#loginErr').textContent = 'Нет доступа. Обратитесь к владельцу.'; await sb.auth.signOut(); $('#authWrap').classList.remove('hide'); $('#loginBox').classList.remove('hide'); return; }
   me = data;
-  hk = initHK({ sb, me, esc, root: $('#tab-hk') });
+  hk = initHK({ sb, me, esc, root: $('#tab-hk'), can });
   cafe = initCafe({ sb, esc, root: $('#tab-cafe') });
   $('#me').textContent = me.name;
   $('#meAv').textContent = (me.name || '?').trim().charAt(0).toUpperCase();
   $('#meRole').textContent = me.owner ? 'Владелец' : (me.role === 'all' ? 'Все службы' : ROLES[me.role] || '');
-  $('#usersTab').classList.toggle('hide', !me.owner);
-  $('#anTab').classList.toggle('hide', !me.owner);
-  $('#cafeTab').classList.toggle('hide', !(me.owner || ['all', 'front', 'duty', 'Кафе'].includes(me.role)));
-  $('#qrTab').classList.toggle('hide', !me.owner);
-  // Ресепшн и дежурный менеджер координируют всех — видят все службы; остальные по умолчанию только свою
+  // Что видит сотрудник, решает владелец во вкладке «Сотрудники» → «Доступы по службам»
   await loadCustomRoles();
-  if (me.role && !['all', 'front', 'duty'].includes(me.role) && ROLES[me.role]) { role = me.role; $('#roleSel').value = role; }
+  await loadAccess();
+  applyAccess();
   $('#loginBox').classList.add('hide'); $('#authWrap').classList.add('hide'); $('#app').classList.remove('hide');
   pushState();
   await loadTickets(); tickets.forEach(t => seen.add(t.id));
   // Ссылка staff.html#admin: владелец сразу попадает во вкладку «Сотрудники»
   if (location.hash === '#admin' && me.owner) $('#usersTab').click();
-  if (location.hash === '#analytics' && me.owner) $('#anTab').click();
+  if (location.hash === '#analytics' && can('analytics')) $('#anTab').click();
   listen();
+  sb.channel('access').on('postgres_changes', { event: '*', schema: 'public', table: 'role_access' }, async () => { await loadAccess(); applyAccess(); if (me.owner) renderAccess(); }).subscribe();
 }
 
 const STAFF_DOMAIN = 'staff.khotel.internal';
@@ -1094,11 +1113,85 @@ function editRow(tr) {
     <td><div class="ubtns"><button class="btn" data-a="save">Сохранить</button> <button class="btn ghost" data-a="cancel">Отмена</button></div></td>`;
   tr.querySelector('[data-f=name]').focus();
 }
+// ---- Доступы по службам ----
+const GROUP_NAMES = { all: 'Все службы', front: 'Ресепшн', duty: 'Дежурные менеджеры', maid: 'Горничные', laundry: 'Прачечная', kitchen: 'Кухня', bell: 'Беллбои', eng: 'Инженеры', security: 'Охрана', driver: 'Водители', tours: 'Менеджеры услуг' };
+const ACC_TABS = [['tickets', 'Заявки'], ['hk', 'Номера'], ['log', 'Журнал диалогов'], ['analytics', 'Аналитика'], ['cafe', 'Кафе'], ['info', 'Справка отеля'], ['rooms', 'QR-коды']];
+const ACC_ACTS = [['tickets_all', 'Видит заявки всех служб', 'Выключено — только заявки своей службы'], ['hk_inspect', 'Принимает уборку номеров', 'Кнопки «Принять уборку» и «Вернуть на уборку»'], ['hk_front', 'Отмечает заселение и выезд', 'Кнопки «Гость заселился» и «Гость выехал»']];
+const ACC_BASE = ['tickets', 'hk', 'log', 'info'];
+let ACCESS = {}, accRole = 'front';
+const accOf = r => ACCESS[r] || new Set(ACC_BASE);
+function can(item) { return !!me && (me.owner || accOf(me.role).has(item)); }
+async function loadAccess() {
+  const { data } = await sb.from('role_access').select('role,items');
+  ACCESS = {}; (data || []).forEach(r => { ACCESS[r.role] = new Set(r.items || []); });
+}
+function applyAccess() {
+  document.querySelectorAll('#tabs button[data-t]').forEach(b => b.classList.toggle('hide', b.dataset.t === 'users' ? !me.owner : !can(b.dataset.t)));
+  const cur = $('#tabs button.on');
+  if (!cur || cur.classList.contains('hide')) { const first = [...document.querySelectorAll('#tabs button[data-t]')].find(b => !b.classList.contains('hide')); if (first) first.click(); }
+  const all = me.owner || can('tickets_all');
+  if (!all && me.role && me.role !== 'all') { role = me.role; $('#roleSel').value = role; }
+  else if ($('#roleSel').disabled) { role = ''; $('#roleSel').value = ''; }
+  $('#roleSel').disabled = !all;
+  if (typeof render === 'function') render();
+}
+function renderAccess() {
+  if (!me?.owner) return;
+  const roles = [['all', 'Все службы'], ...Object.keys(ROLES).map(k => [k, GROUP_NAMES[k] ? `${GROUP_NAMES[k]} · ${ROLES[k]}` : ROLES[k]])];
+  if (!roles.some(r => r[0] === accRole)) accRole = 'front';
+  $('#accRole').innerHTML = roles.map(([k, n]) => `<option value="${esc(k)}"${k === accRole ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  const set = accOf(accRole);
+  const row = ([k, n, hint]) => `<label class="sw"><span>${esc(n)}${hint ? `<small>${esc(hint)}</small>` : ''}</span><input type="checkbox" data-acc="${k}"${set.has(k) ? ' checked' : ''}><i></i></label>`;
+  $('#accTabs').innerHTML = ACC_TABS.map(row).join('') + `<label class="sw lock"><span>Сотрудники и доступы<small>Только владелец</small></span><input type="checkbox" disabled><i></i></label>`;
+  $('#accActs').innerHTML = ACC_ACTS.map(row).join('');
+  $('#accDel').classList.toggle('hide', !customRoles.includes(accRole));
+}
+$('#accRole').onchange = e => { accRole = e.target.value; $('#accErr').textContent = ''; renderAccess(); };
+$('#accPanel').addEventListener('change', async e => {
+  const k = e.target.dataset && e.target.dataset.acc; if (!k) return;
+  const next = new Set(accOf(accRole)); e.target.checked ? next.add(k) : next.delete(k);
+  $('#accErr').textContent = '';
+  const { error } = await sb.from('role_access').upsert({ role: accRole, items: [...next], updated_at: new Date().toISOString() });
+  if (error) { e.target.checked = !e.target.checked; $('#accErr').textContent = 'Не сохранилось: ' + error.message; return; }
+  ACCESS[accRole] = next;
+});
+$('#accNew').onclick = async () => {
+  const name = (prompt('Название новой службы, например «Спа» или «Ресторан»:') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  if (!name) return;
+  const same = Object.entries(ROLES).find(([k, n]) => n.toLowerCase() === name.toLowerCase());
+  if (same) { accRole = same[0]; return renderAccess(); }
+  const list = [...customRoles, name];
+  const { error } = await sb.from('settings').update({ value: JSON.stringify(list), updated_at: new Date().toISOString() }).eq('key', 'custom_roles');
+  if (error) { $('#accErr').textContent = 'Не сохранилось: ' + error.message; return; }
+  customRoles = list; ROLES[name] = name; fillRoleSels();
+  await sb.from('role_access').upsert({ role: name, items: ACC_BASE });
+  ACCESS[name] = new Set(ACC_BASE); accRole = name; renderAccess();
+};
+$('#accDel').onclick = async () => {
+  const name = accRole; if (!customRoles.includes(name)) return;
+  const { data: busy } = await sb.from('staff').select('name').eq('role', name);
+  if (busy && busy.length) { $('#accErr').textContent = `В службе «${name}» работают: ${busy.map(x => x.name).join(', ')}. Сначала переведите их в другую службу.`; return; }
+  const { data: sv } = await sb.from('settings').select('value').eq('key', 'services').maybeSingle();
+  let svc = []; try { svc = JSON.parse(sv?.value || '[]'); } catch (e) {}
+  const used = svc.filter(x => x && x.role === name).map(x => x.ru);
+  if (used.length) { $('#accErr').textContent = `Услуги «${used.join('», «')}» отправляются в эту службу. Сначала поменяйте их в «Справке отеля».`; return; }
+  if (!confirm(`Удалить службу «${name}»?`)) return;
+  const list = customRoles.filter(x => x !== name);
+  const { error } = await sb.from('settings').update({ value: JSON.stringify(list), updated_at: new Date().toISOString() }).eq('key', 'custom_roles');
+  if (error) { $('#accErr').textContent = 'Не удалилось: ' + error.message; return; }
+  await sb.from('role_access').delete().eq('role', name);
+  customRoles = list; delete ROLES[name]; delete ACCESS[name]; fillRoleSels(); accRole = 'front'; renderAccess();
+};
 async function loadUsers() {
   try {
-    const { users } = await fn({ action: 'users_list' });
-    $('#uBody').innerHTML = users.map(u => `<tr data-l="${esc(u.login)}"><td><b>${esc(u.name)}</b>${u.owner ? ' <span class="pill new">владелец</span>' : ''}</td><td>${esc(u.login)}</td><td>${esc(u.role === 'all' ? 'Все службы' : ROLES[u.role] || u.role)}</td><td><span class="pill dot ${u.active ? 'done' : ''}">${u.active ? 'работает' : 'отключён'}</span></td>
-      <td><div class="ubtns"><button class="btn ghost" data-a="copy" title="Ссылка и логин одним текстом. Чтобы отправить и пароль, задайте новый через «Изменить»">Скопировать вход</button> <button class="btn ghost" data-a="edit">Изменить</button> <button class="btn ghost" data-a="${u.active ? 'off' : 'on'}">${u.active ? 'Отключить' : 'Включить'}</button></div></td></tr>`).join('');
+    let { users } = await fn({ action: 'users_list' });
+    const order = ['all', ...Object.keys(ROLES)];
+    const rank = u => { const i = order.indexOf(u.role); return i < 0 ? 999 : i; };
+    users = [...users].sort((a, b) => (b.owner - a.owner) || rank(a) - rank(b) || String(a.name).localeCompare(String(b.name), 'ru'));
+    const grp = u => u.owner ? 'Владелец' : (GROUP_NAMES[u.role] || ROLES[u.role] || u.role || 'Без службы');
+    let last = null;
+    $('#uBody').innerHTML = users.map(u => { const g = grp(u), head = g !== last ? `<tr class="ugrp"><td colspan="5">${esc(g)}<small>${users.filter(x => grp(x) === g).length}</small></td></tr>` : ''; last = g; return head + `<tr data-l="${esc(u.login)}"><td><b>${esc(u.name)}</b>${u.owner ? ' <span class="pill new">владелец</span>' : ''}</td><td>${esc(u.login)}</td><td>${esc(u.role === 'all' ? 'Все службы' : ROLES[u.role] || u.role)}</td><td><span class="pill dot ${u.active ? 'done' : ''}">${u.active ? 'работает' : 'отключён'}</span></td>
+      <td><div class="ubtns"><button class="btn ghost" data-a="copy" title="Ссылка и логин одним текстом. Чтобы отправить и пароль, задайте новый через «Изменить»">Скопировать вход</button> <button class="btn ghost" data-a="edit">Изменить</button> <button class="btn ghost" data-a="${u.active ? 'off' : 'on'}">${u.active ? 'Отключить' : 'Включить'}</button></div></td></tr>`; }).join('');
     usersCache = users;
   } catch (e) { $('#uErr').textContent = e.message; }
 }

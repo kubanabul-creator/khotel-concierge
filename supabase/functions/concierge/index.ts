@@ -418,8 +418,16 @@ async function staffCaller(req: Request) {
   const { data: who } = await db.auth.getUser(jwt);
   const email = who?.user?.email?.toLowerCase();
   if (!email) return null;
-  const { data: st } = await db.from("staff").select("login,name,owner").ilike("email", email).eq("active", true).maybeSingle();
+  const { data: st } = await db.from("staff").select("login,name,owner,role").ilike("email", email).eq("active", true).maybeSingle();
   return st;
+}
+
+// Доступ по службе: владелец может всё, остальным — то, что владелец отметил в role_access
+async function canAccess(st: { owner?: boolean; role?: string } | null, item: string) {
+  if (!st) return false;
+  if (st.owner) return true;
+  const { data } = await db.from("role_access").select("items").eq("role", st.role || "").maybeSingle();
+  return Array.isArray(data?.items) && data.items.includes(item);
 }
 
 async function push(req: Request, body: Record<string, unknown>) {
@@ -702,7 +710,7 @@ Deno.serve(async (req) => {
   if (body.action === "analytics") {
     try {
       const st = await staffCaller(req);
-      if (!st?.owner) return json({ error: "Только владелец" }, 403);
+      if (!(await canAccess(st, "analytics"))) return json({ error: "Нет доступа к аналитике" }, 403);
       const days = Math.min(365, Math.max(1, Number(body.days) || 7));
       const s = await analyticsStats(db, days, ["real", "test", "demo"].includes(String(body.src)) ? String(body.src) : (body.test === true ? "test" : "real"));
       let review: string | null = null;

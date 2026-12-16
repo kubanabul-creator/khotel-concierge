@@ -14,10 +14,10 @@ const TASKS = [
 ];
 const FILTERS = [['all', 'Все'], ['dirty', 'Грязные'], ['cleaning', 'Убираются'], ['cleaned', 'Проверить'], ['ready', 'Готовы'], ['occ', 'Заняты'], ['ooo', 'Не продаются']];
 
-export function initHK({ sb, me, esc, root }) {
+export function initHK({ sb, me, esc, root, can }) {
   let rooms = [], state = {}, today = {}, items = [], filter = 'all', openRoom = null, login = '', chan = null, minibar = {};
-  const canInspect = () => me.owner || ['all', 'senior', 'duty'].includes(me.role);
-  const canFront = () => me.owner || ['all', 'front', 'duty'].includes(me.role);
+  const canInspect = () => can ? can('hk_inspect') : me.owner || ['all', 'senior', 'duty'].includes(me.role);
+  const canFront = () => can ? can('hk_front') : me.owner || ['all', 'front', 'duty'].includes(me.role);
   const q = s => root.querySelector(s);
   const t = d => new Date(d).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const d = v => v && v >= '2000' ? v.slice(8, 10) + '.' + v.slice(5, 7) : '—';
