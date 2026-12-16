@@ -797,7 +797,7 @@ $('#pick').addEventListener('click', e => { const t = e.target.closest('[data-ti
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
 // Новую версию сайта не подгружаем, пока гость говорит, ждёт ответа или набирает текст
-window.khCanReload = () => !vm && !rec && !busy && !($('#text') && $('#text').value.trim());
+window.khCanReload = () => !vm && !rec && !busy && !($('#text') && $('#text').value.trim()) && !document.querySelector('.cafe.on'); // открыто меню кафе — не перезагружаем
 // Голос гостя: пишем звук с микрофона и распознаём на сервере (функция stt, ElevenLabs Scribe).
 // Встроенная диктовка браузера не работает в приложении «на экране Домой» на iPhone и не знает кыргызского,
 // поэтому она только запасной вариант. Запись сама останавливается, когда гость замолчал.
