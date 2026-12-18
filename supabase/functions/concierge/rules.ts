@@ -66,6 +66,8 @@ export const INTENTS: Record<string, Def> = {
   cameras: { s: [], deny: 'камерами управляет только охрана' },
   rude: { s: [] },
   translate_staff: { s: ['front'] },
+  // гость отвечает сотруднику по уже открытой заявке: новая заявка не нужна, ответ уходит в переписку
+  staff_answer: { s: [] },
   other_request: { s: ['front'] },
 };
 

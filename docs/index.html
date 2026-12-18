@@ -153,6 +153,8 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
 .cbtns .no{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
 .cbtns button:disabled{opacity:.6}
 .st.cancelled{color:var(--mute);text-decoration:line-through}
+.tcancel{display:block;margin-top:6px;border:0;background:none;padding:4px 0;font:inherit;font-size:13px;font-weight:600;color:var(--mute);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.tcancel.arm{color:#e5484d}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 6px}
 .tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:78px;padding:8px 4px;border-radius:16px;border:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow);font:inherit;font-size:12px;font-weight:700;color:var(--ink);line-height:1.2;text-align:center;cursor:pointer}
 .tile .e{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;color:#fff;box-shadow:0 3px 8px rgba(20,30,60,.14)}.tile .e svg.ico{width:21px;height:21px;stroke-width:1.9}
@@ -385,6 +387,15 @@ const LQ = {
   ky: { scanBtn: 'QR-кодду сканерлөө', scanHint: 'Камераны бөлмөдөгү QR-кодго багыттаңыз', camErr: 'Камера жеткиликсиз. Камерага уруксат бериңиз же QR-кодду телефондун камерасы менен сканерлеңиз.', notRoomQr: 'Бул бөлмөнүн QR-коду эмес' },
 };
 for (const k in LQ) Object.assign(L[k], LQ[k]);
+// Переписка с сотрудником и отмена просьбы
+const LTH = {
+  en: { staffBy: 'hotel staff', yourReq: 'Your request', cancelReq: 'Cancel request', cancelSure: 'Tap again to cancel', reqCancelled: 'Request cancelled', cancelLate: 'Staff is already on it — please write here if you no longer need it.' },
+  zh: { staffBy: '酒店员工', yourReq: '您的请求', cancelReq: '取消请求', cancelSure: '再点一次即可取消', reqCancelled: '请求已取消', cancelLate: '工作人员已在处理——如不再需要，请在此留言。' },
+  tr: { staffBy: 'otel personeli', yourReq: 'Talebiniz', cancelReq: 'Talebi iptal et', cancelSure: 'İptal için tekrar dokunun', reqCancelled: 'Talep iptal edildi', cancelLate: 'Personel zaten ilgileniyor — artık gerekmiyorsa lütfen buraya yazın.' },
+  ru: { staffBy: 'сотрудник отеля', yourReq: 'Ваша просьба', cancelReq: 'Отменить просьбу', cancelSure: 'Нажмите ещё раз для отмены', reqCancelled: 'Просьба отменена', cancelLate: 'Сотрудник уже занимается — если больше не нужно, напишите здесь.' },
+  ky: { staffBy: 'мейманкана кызматкери', yourReq: 'Сиздин өтүнүчүңүз', cancelReq: 'Өтүнүчтү жокко чыгаруу', cancelSure: 'Жокко чыгаруу үчүн дагы бир басыңыз', reqCancelled: 'Өтүнүч жокко чыгарылды', cancelLate: 'Кызматкер аткарып жатат — кереги жок болсо, ушул жерге жазыңыз.' },
+};
+for (const k in LTH) Object.assign(L[k], LTH[k]);
 Object.assign(L.en, { brandSub: 'concierge' }); Object.assign(L.zh, { brandSub: '礼宾' }); Object.assign(L.tr, { brandSub: 'konsiyerj' });
 Object.assign(L.ru, { brandSub: 'консьерж' }); Object.assign(L.ky, { brandSub: 'консьерж' });
 const $ = s => document.querySelector(s);
@@ -406,12 +417,18 @@ const KEY = () => 'kh-chat-' + room;
 // state: {ts, msgs:[{k:'me'|'bot'|'staff', text, ticket?, name?}], lastMsg}
 let S = load(KEY(), null);
 if (!S || Date.now() - S.ts > 24 * 3600e3) S = { ts: Date.now(), msgs: [], lastMsg: 0 };
-let tickets = {}, tinfo = {}, busy = false, card = {};
+let tickets = {}, tinfo = {}, busy = false, card = {}, cancelArm = null, cancelArmT = null;
+// статусы заявок переживают перезагрузку страницы (до первого ответа сервера показываем последние известные)
+for (const id in (S.tk || {})) { tickets[id] = S.tk[id].status; tinfo[id] = S.tk[id]; }
 let services = []; // платные услуги отеля из hello: [{id, ru, price, names}]
 const svcName = x => (x.names && x.names[ui]) || x.ru;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const T = k => (L[ui] || L.en)[k];
-const save = () => { S.ts = Date.now(); S.msgs = S.msgs.slice(-60); store(KEY(), S); };
+const save = () => {
+  S.ts = Date.now(); S.msgs = S.msgs.slice(-60);
+  S.tk = {}; for (const m of S.msgs) if (m.ticket && tickets[m.ticket]) S.tk[m.ticket] = { ...(tinfo[m.ticket] || {}), status: tickets[m.ticket] };
+  store(KEY(), S);
+};
 
 function render() {
   document.documentElement.lang = ui;
@@ -430,15 +447,15 @@ function render() {
   S.msgs.forEach((m, mi) => {
     const d = document.createElement('div');
     d.className = 'msg ' + m.k;
-    if (m.k === 'staff') { const b = document.createElement('b'); b.textContent = T('staff'); d.append(b); }
+    if (m.k === 'staff') { const b = document.createElement('b'); b.textContent = m.name ? m.name + ' · ' + T('staffBy') : T('staff'); d.append(b); }
     if (m.draft) {
       // черновик заявки: гость подтверждает, что именно уйдёт сотрудникам
       d.classList.add('draft');
-      const q = document.createElement('b'); q.className = 'q'; q.textContent = T('confirmQ'); d.append(q);
+      const q = document.createElement('b'); q.className = 'q'; q.textContent = m.state === 'confirmed' ? T('yourReq') : T('confirmQ'); d.append(q);
       const sm = document.createElement('div'); sm.className = 'sum'; sm.textContent = m.summary; d.append(sm);
       if (m.state === 'pending') {
         const bx = document.createElement('div'); bx.className = 'cbtns';
-        bx.innerHTML = `<button class="yes" data-draft="${m.draft}" data-act="confirm" class="ico-t" style="justify-content:center">${ic('check')}${T('yes')}</button><button class="no" data-draft="${m.draft}" data-act="cancel">${T('no')}</button>`;
+        bx.innerHTML = `<button class="yes ico-t" data-draft="${m.draft}" data-act="confirm" style="justify-content:center">${ic('check')}${T('yes')}</button><button class="no" data-draft="${m.draft}" data-act="cancel">${T('no')}</button>`;
         d.append(bx);
       } else if (m.state === 'cancelled') {
         const st = document.createElement('div'); st.className = 'st cancelled'; st.textContent = T('cancelled'); d.append(st);
@@ -450,8 +467,13 @@ function render() {
       const st = (tickets[m.ticket] || 'new'), info = tinfo[m.ticket] || {};
       const s = document.createElement('div');
       s.className = 'st ' + st;
-      s.textContent = st === 'done' ? T('done') : st === 'accepted' ? (info.accepted_by ? T('acc')(info.accepted_by) : T('accepted')) : `${T('sent')} · ${T('eta')}`;
+      s.textContent = st === 'cancelled' ? T('reqCancelled') : st === 'done' ? T('done') : st === 'accepted' ? (info.accepted_by ? T('acc')(info.accepted_by) : T('accepted')) : `${T('sent')} · ${T('eta')}`;
       d.append(s);
+      // пока заявку никто не принял, гость может её отменить (два нажатия, чтобы не случайно)
+      if (st === 'new') {
+        const x = document.createElement('button'); x.className = 'tcancel' + (cancelArm === m.ticket ? ' arm' : ''); x.dataset.cancelT = m.ticket;
+        x.textContent = cancelArm === m.ticket ? T('cancelSure') : T('cancelReq'); d.append(x);
+      }
       // заявка выполнена: гость ставит 👍 / 👎 (один раз)
       if (st === 'done') {
         const r = document.createElement('div'); r.className = 'rate';
@@ -609,7 +631,7 @@ function phoneSay(text, lang) {
 async function send(text) {
   text = (text || '').trim();
   if (!text || busy) return;
-  const historyForAi = S.msgs.slice(-6).map(m => ({ role: m.k === 'me' ? 'guest' : 'concierge', text: m.text }));
+  const historyForAi = S.msgs.slice(-6).map(m => ({ role: m.k === 'me' ? 'guest' : m.k === 'staff' ? 'staff' : 'concierge', text: m.text }));
   S.msgs.push({ k: 'me', text });
   busy = true; save(); render();
   $('#text').value = ''; grow();
@@ -644,13 +666,27 @@ async function poll() {
     for (const m of r.messages) {
       if (m.id <= (S.lastMsg || 0)) continue;
       S.lastMsg = m.id;
-      S.msgs.push({ k: 'staff', text: m.text_guest || m.text_ru });
+      S.msgs.push({ k: 'staff', text: m.text_guest || m.text_ru, name: m.by || '' });
       say(m.text_guest || m.text_ru, ui);
       changed = true;
     }
     if (changed) { save(); render(); }
   } catch (e) {}
 }
+
+// Отмена ещё не принятой просьбы: первое нажатие «взводит» кнопку, второе отменяет
+$('#chat').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-cancel-t]'); if (!b) return;
+  const id = +b.dataset.cancelT;
+  if (cancelArm !== id) { cancelArm = id; clearTimeout(cancelArmT); cancelArmT = setTimeout(() => { cancelArm = null; render(); }, 4000); render(); return; }
+  clearTimeout(cancelArmT); cancelArm = null; b.disabled = true;
+  try {
+    const r = await call({ action: 'guest_cancel', ticket: id });
+    if (r.ok) tickets[id] = 'cancelled';
+    else { await poll(); if (tickets[id] !== 'cancelled') S.msgs.push({ k: 'bot', text: T('cancelLate') }); }
+  } catch (err) {}
+  save(); render();
+});
 
 // Гость нажал «Подтвердить» или «Отмена» под черновиком
 $('#chat').addEventListener('click', async e => {
@@ -1086,7 +1122,7 @@ $('#guide').onclick = async e => {
 // Инструкция показывается один раз, сразу после выбора языка и номера комнаты (не на компьютере и не в установленном приложении)
 function maybeGuide() {
   if (standalone || platform === 'desktop' || load('kh-guide', false)) return;
-  setTimeout(openGuide, 400);
+  setTimeout(openGuide, 3500);
 }
 
 // Первый экран: выбор языка

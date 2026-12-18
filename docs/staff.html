@@ -217,6 +217,22 @@ table.log tr.day td{background:transparent!important;padding:18px 12px 6px;font-
 .replybtns{display:flex;flex-direction:column;gap:6px}
 .sentmsg{font-size:13.5px;background:var(--blue-s);border-radius:12px;padding:8px 12px;line-height:1.45}
 .sentmsg i{color:var(--muted);font-style:normal;display:block;font-size:12px}
+/* Переписка по заявке: ответы гостя, быстрые ответы, ожидание, всплывающая плашка */
+.gmsg{font-size:13.5px;background:#fff4e0;border-radius:12px;padding:8px 12px;line-height:1.45;margin-right:28px}
+.gmsg i{color:#9a5b00;font-style:normal;display:block;font-size:12px}
+.sentmsg{margin-left:28px}
+.card.answer{box-shadow:inset 4px 0 0 var(--orange),var(--shadow)}
+.pill.ans{color:#fff;background:var(--orange)}
+.pill.wait{font-variant-numeric:tabular-nums}
+.pill.wait.warn{color:#b25e00;background:#fff4e0}
+.pill.wait.bad{color:#d70015;background:#ffe5e5}
+.qchips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.qchips::-webkit-scrollbar{display:none}
+.qchips button{flex:none;border:1px solid var(--line);background:var(--soft);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer;white-space:nowrap}
+.replybox{display:flex;flex-direction:column;gap:8px}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translate(-50%,-140%);z-index:80;max-width:min(92vw,420px);background:rgba(28,28,30,.94);color:#fff;border-radius:16px;padding:12px 16px;font-size:14.5px;line-height:1.35;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:transform .3s cubic-bezier(.2,.9,.3,1);pointer-events:none}
+.toast.on{transform:translate(-50%,0)}
+.toast b{display:block;font-size:13px;opacity:.75;font-weight:600}
 
 /* Вход */
 .authwrap{min-height:100vh;display:grid;place-items:center;padding:24px}
@@ -343,6 +359,20 @@ label.chk input{width:18px;height:18px;accent-color:var(--blue)}
 .adduser .btn{grid-column:1/-1}
 th,td{padding:8px 6px}table{font-size:13px}table.log{font-size:15px}
 }
+/* Телефон: вместо трёх колонок вбок — переключатель «Новые / В работе / Сделано», заявки сразу под шапкой */
+.mseg{display:none}
+.mseg button b{font-weight:800;margin-left:4px}
+.mseg button i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--orange);margin-left:5px;vertical-align:middle}
+@media(max-width:640px){
+body[data-tab=tickets] .lede,body[data-tab=tickets] #kpis,body[data-tab=tickets] #dndHint{display:none}
+body[data-tab=tickets] .main{padding-top:14px;gap:12px}
+body[data-tab=tickets] h1{margin:0;font-size:22px}
+.mseg{display:flex;position:sticky;top:58px;z-index:30;box-shadow:0 6px 14px rgba(21,27,52,.08)}
+.board{display:block;overflow:visible;margin:0;padding:0}
+.board .col{display:none;background:transparent;border:0;padding:0;min-height:0}
+.board[data-col=new] .col[data-s=new],.board[data-col=accepted] .col[data-s=accepted],.board[data-col=done] .col[data-s=done]{display:flex}
+.board .colh{display:none}
+}
 @media print{.side,.f,.noprint,.head,.qact{display:none!important}.kx{display:block}.qr{break-inside:avoid;box-shadow:none;border:0}.rooms{grid-template-columns:1fr 1fr}.qlab{display:none}.qcard{zoom:.85;box-shadow:none}}
 dialog.creds{border:1px solid var(--line);border-radius:16px;padding:20px;width:min(440px,calc(100vw - 32px));color:var(--ink);background:#fff}
 dialog.creds::backdrop{background:rgba(10,14,30,.4)}
@@ -351,7 +381,7 @@ dialog.creds textarea{width:100%;box-sizing:border-box;font:14px/1.5 ui-monospac
 dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
 </style>
 </head>
-<body>
+<body data-tab="tickets">
 <div class="authwrap hide" id="authWrap">
 <div id="loginBox" class="login hide">
   <div class="brand"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16"/><path d="M2 21h20M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-4h4v4"/></svg></span><div><b>K Hotel</b><small>Консьерж · персонал</small></div></div>
@@ -416,7 +446,8 @@ dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
       <select id="roleSel"><option value="">Все службы</option></select>
       <span class="orig" id="dndHint">Перетаскивайте карточки между колонками или жмите кнопки на карточке.</span>
     </div>
-    <div class="board" id="list"></div>
+    <div class="seg mseg" id="mSeg" role="tablist"></div>
+    <div class="board" id="list" data-col="new"></div>
   </div>
 
   <div class="wrap hide" id="tab-hk"></div>
@@ -596,13 +627,15 @@ function beep() {
 }
 
 function notify(t) {
+  if (!mine(t)) return; // чужие службы не дёргаем звуком
   beep();
   try { if (Notification.permission === 'granted') new Notification((t.urgent ? '🔴 СРОЧНО · ' : '') + 'Номер ' + t.room, { body: t.task_ru }); } catch (e) {}
 }
 
 async function loadTickets() {
   const since = new Date(Date.now() - 3 * 24 * 3600e3).toISOString();
-  const { data, error } = await sb.from('tickets').select('*').gte('created_at', since).eq('demo', false).order('id', { ascending: false }).limit(300);
+  // открытые заявки показываем, сколько бы они ни висели; закрытые — за 3 дня
+  const { data, error } = await sb.from('tickets').select('*').or(`created_at.gte."${since}",status.in.(new,accepted)`).eq('demo', false).order('id', { ascending: false }).limit(300);
   if (error) { console.warn(error); return; }
   tickets = data;
   const { data: gm } = await sb.from('guest_messages').select('*').gte('created_at', since).eq('demo', false).order('id');
@@ -611,14 +644,38 @@ async function loadTickets() {
   render();
 }
 
+// Заявка «моя»: её я вижу на доске и о ней мне нужен звук
+const mine = t => !!me && (me.owner || me.role === 'all' || can('tickets_all') || t.urgent || t.staff_role === me.role || (ALSO_ROLES[me.role] || []).includes(t.staff_role));
+const isOpen = t => t.status === 'new' || t.status === 'accepted';
+// Гость написал последним в переписке по открытой заявке — ждёт ответа сотрудника
+const awaiting = t => { const m = msgs[t.id]; return !!(m && m.length && m.at(-1).from_guest && isOpen(t)); };
+function waitPill(t) {
+  if (t.status !== 'new') return '';
+  const m = Math.max(0, Math.round((Date.now() - new Date(t.created_at)) / 60000));
+  if (m < 1) return '';
+  const [w, b] = t.urgent ? [2, 3] : [5, 10];
+  return `<span class="pill wait ${m >= b ? 'bad' : m >= w ? 'warn' : ''}">ждёт ${fwait(m)}</span>`;
+}
+let toastT;
+function toast(title, text) {
+  let el = $('#toast'); if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; document.body.append(el); }
+  el.innerHTML = `<b>${esc(title)}</b>${esc(text)}`; el.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 5000);
+}
+// Набранный ответ и открытое поле ответа переживают перерисовку доски
+const replyOpen = new Set(), replyText = {};
+const QUICK = ['Уже идём к вам', 'Будет через 10 минут', 'Будет через 20–30 минут', 'К сожалению, сейчас это недоступно'];
+
+let mCol = 'new'; // какая колонка открыта на телефоне
 let renderLater = false;
 function render() {
   const ae = document.activeElement;
   if (ae && ae.tagName === 'TEXTAREA' && ae.closest('#list')) { renderLater = true; return; }
   renderLater = false;
   const nNew = tickets.filter(t => t.status === 'new').length;
-  $('#newCnt').textContent = nNew; $('#newCnt').classList.toggle('hide', !nNew);
-  document.title = (nNew ? `(${nNew}) ` : '') + 'K Hotel · Панель персонала';
+  const nBadge = tickets.filter(t => mine(t) && (t.status === 'new' || awaiting(t))).length;
+  $('#newCnt').textContent = nBadge; $('#newCnt').classList.toggle('hide', !nBadge);
+  document.title = (nBadge ? `(${nBadge}) ` : '') + 'K Hotel · Панель персонала';
   const today = new Date().toDateString();
   const k = { n: nNew, a: tickets.filter(t => t.status === 'accepted').length,
     u: tickets.filter(t => t.urgent && t.status !== 'done' && t.status !== 'cancelled').length,
@@ -638,18 +695,22 @@ function render() {
     ['done', 'Сделано', 'var(--green)', 'за сутки', t => t.status === 'done' && new Date(t.done_at || t.created_at) > dayAgo],
   ];
   const card = t => `
-    <div class="card ${t.urgent ? 'urgent' : ''} ${t.status === 'new' ? 'new' : ''}" data-id="${t.id}" draggable="true">
+    <div class="card ${t.urgent ? 'urgent' : ''} ${t.status === 'new' ? 'new' : ''} ${awaiting(t) ? 'answer' : ''}" data-id="${t.id}" draggable="true">
       <div class="top">
         <span class="room">Номер ${esc(t.room)}</span>
         ${t.urgent ? '<span class="pill red">СРОЧНО</span>' : ''}
+        ${awaiting(t) ? '<span class="pill ans">Гость ответил</span>' : ''}
+        ${waitPill(t)}
         <span class="pill">${esc(ROLES[t.staff_role] || t.staff_role)}</span>
         <span class="pill">${esc(LANGS[t.lang] || t.lang || '?')}</span>
         <span class="time">${ago(t.created_at)} · #${t.id}</span>
       </div>
-      <div class="task">${esc(t.task_ru)}</div>
+      <div class="task">${esc(String(t.task_ru || '').replace(/^Номер\s+\S+\s+·\s*/, ''))}</div>
       <div class="guest"><b>Гость:</b> «${esc(t.guest_text)}»${t.guest_text_ru && t.lang !== 'ru' ? '<br><b>Перевод:</b> «' + esc(t.guest_text_ru) + '»' : ''}</div>
       ${t.reason ? `<div class="reason">Почему передано: ${esc(t.reason)}</div>` : ''}
-      ${(msgs[t.id] || []).map(m => `<div class="sentmsg"><i>${esc(m.staff_name)} ответил(а), ${ago(m.created_at)}</i>${esc(m.text_ru)}${m.text_guest && m.text_guest !== m.text_ru ? '<i>Гость видит: ' + esc(m.text_guest) + '</i>' : ''}</div>`).join('')}
+      ${(msgs[t.id] || []).map(m => m.from_guest
+        ? `<div class="gmsg"><i>Гость, ${ago(m.created_at)}</i>${esc(m.text_ru)}${m.text_guest && m.text_guest !== m.text_ru ? '<i>В оригинале: ' + esc(m.text_guest) + '</i>' : ''}</div>`
+        : `<div class="sentmsg"><i>${esc(m.staff_name)} ответил(а), ${ago(m.created_at)}</i>${esc(m.text_ru)}${m.text_guest && m.text_guest !== m.text_ru ? '<i>Гость видит: ' + esc(m.text_guest) + '</i>' : ''}</div>`).join('')}
       <div><span class="pill dot ${t.status}">${t.status === 'new' ? 'Новая' : t.status === 'accepted' ? 'В работе · ' + esc(t.accepted_by) : t.status === 'done' ? 'Сделано · ' + esc(t.accepted_by) : t.status}</span>${t.guest_rating === 1 ? '<span class="rate-b up" title="Оценка гостя">' + ic('up') + ' гость доволен</span>' : t.guest_rating === -1 ? '<span class="rate-b down" title="Оценка гостя">' + ic('down') + ' гость недоволен</span>' : ''}</div>
       <div class="btns">
         ${t.status === 'new' ? `<button class="btn" data-a="accept">Принять</button>` : ''}
@@ -657,13 +718,16 @@ function render() {
         ${t.status === 'done' ? `<button class="btn ghost" data-a="reopen">Вернуть в работу</button>` : ''}
         <button class="btn ghost" data-a="reply">Ответить гостю</button>
       </div>
-      <div class="reply hide"><textarea placeholder="Напишите по-русски — гость получит на своём языке"></textarea><div class="replybtns"><button class="btn ghost" data-a="draft" title="ИИ напишет черновик, вы поправите и отправите">${ic('sparkles')} Черновик</button><button class="btn" data-a="send">Отправить</button></div></div>
+      <div class="replybox ${replyOpen.has(t.id) ? '' : 'hide'}"><div class="qchips">${QUICK.map(q => `<button type="button" data-a="quick">${q}</button>`).join('')}</div>
+      <div class="reply"><textarea placeholder="Напишите по-русски — гость получит на своём языке">${esc(replyText[t.id] || '')}</textarea><div class="replybtns"><button class="btn ghost" data-a="draft" title="ИИ напишет черновик, вы поправите и отправите">${ic('sparkles')} Черновик</button><button class="btn" data-a="send">Отправить</button></div></div></div>
       ${kbOffer(t)}
     </div>`;
+  $('#mSeg').innerHTML = COLS.map(([st, title, , , pick]) => { const it = list.filter(pick); return `<button data-c="${st}" class="${st === mCol ? 'on' : ''}">${title}<b>${it.length}</b>${it.some(awaiting) ? '<i title="гость ответил"></i>' : ''}</button>`; }).join('');
+  $('#list').dataset.col = mCol;
   $('#list').innerHTML = COLS.map(([st, title, color, sub, pick]) => {
     const items = list.filter(pick).sort((a, b) => st === 'done'
       ? new Date(b.done_at || b.created_at) - new Date(a.done_at || a.created_at)
-      : (b.urgent - a.urgent) || (b.id - a.id));
+      : (b.urgent - a.urgent) || (awaiting(b) - awaiting(a)) || (b.id - a.id));
     return `<section class="col" data-s="${st}">
       <div class="colh"><i style="background:${color}"></i>${title}${sub ? ' <small>' + sub + '</small>' : ''}<span class="n">${items.length}</span></div>
       ${items.map(card).join('') || '<div class="colempty">Пусто</div>'}
@@ -693,13 +757,23 @@ async function kbSave(t, card, btn) {
   kbDone.add(t.id); localStorage.setItem('kh-kb-done', JSON.stringify([...kbDone].slice(-300))); render();
 }
 
-async function setStatus(id, status) {
+async function setStatus(id, status, quiet = false) {
+  const cur = tickets.find(t => t.id === id);
   const patch = status === 'new' ? { status, accepted_by: null, accepted_at: null, done_at: null } : { status, accepted_by: me.name };
   if (status === 'accepted') patch.accepted_at = new Date().toISOString();
   if (status === 'done') patch.done_at = new Date().toISOString();
-  const { error } = await sb.from('tickets').update(patch).eq('id', id);
-  if (error) alert('Не удалось: ' + error.message);
-  else { Object.assign(tickets.find(t => t.id === id) || {}, patch); render(); }
+  // «Принять» срабатывает только у первого нажавшего; отменённую гостем заявку не воскрешаем
+  let q = sb.from('tickets').update(patch).eq('id', id).neq('status', 'cancelled');
+  if (status === 'accepted' && cur && cur.status === 'new') q = q.eq('status', 'new');
+  const { data, error } = await q.select('*');
+  if (error) { alert('Не удалось: ' + error.message); return; }
+  if (!data || !data.length) {
+    await loadTickets();
+    const now = tickets.find(t => t.id === id);
+    if (!quiet) alert(!now || now.status === 'cancelled' ? 'Гость отменил эту просьбу.' : 'Заявку уже принял(а) ' + (now.accepted_by || 'другой сотрудник') + '.');
+    return;
+  }
+  Object.assign(cur || {}, data[0]); render();
 }
 
 // Черновик ответа от ИИ: сотрудник правит текст и сам нажимает «Отправить»
@@ -712,12 +786,18 @@ async function staffDraft(t, card, btn) {
       body: JSON.stringify({ action: 'staff_draft', ticket: t.id }) });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || r.status);
-    ta.value = j.draft; ta.focus();
+    ta.value = j.draft; replyText[t.id] = j.draft; ta.focus();
     const i = j.draft.indexOf('['); if (i >= 0) ta.setSelectionRange(i, j.draft.indexOf(']', i) + 1 || i);
   } catch (e) { alert('Черновик не получился: ' + e.message); }
   btn.disabled = false; btn.textContent = was;
 }
 
+// Сообщение переписки в память панели (без повторов: своё сообщение приходит ещё и по realtime)
+function addMsg(m) {
+  const list = (msgs[m.ticket_id || 'room-' + m.room] ||= []);
+  if (m.id && list.some(x => x.id === m.id)) return false;
+  list.push(m); return true;
+}
 async function staffReply(t, text, btn) {
   btn.disabled = true;
   const { data: { session } } = await sb.auth.getSession();
@@ -726,18 +806,21 @@ async function staffReply(t, text, btn) {
       body: JSON.stringify({ action: 'staff_reply', room: t.room, ticket: t.id, lang: t.lang, text }) });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || r.status);
-    (msgs[t.id] ||= []).push({ staff_name: me.name, text_ru: text, text_guest: j.text_guest, created_at: new Date().toISOString() });
-    if (t.status === 'new') await setStatus(t.id, 'accepted'); else render();
+    addMsg({ id: j.id, ticket_id: t.id, room: t.room, staff_name: me.name, text_ru: text, text_guest: j.text_guest, from_guest: false, created_at: new Date().toISOString() });
+    delete replyText[t.id]; replyOpen.delete(t.id);
+    if (t.status === 'new') await setStatus(t.id, 'accepted', true); else render();
   } catch (e) { alert('Не отправилось: ' + e.message); btn.disabled = false; }
 }
 
+$('#mSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; mCol = b.dataset.c; render(); window.scrollTo({ top: 0 }); };
 $('#list').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   const card = b.closest('.card'), id = +card.dataset.id, t = tickets.find(x => x.id === id);
   if (b.dataset.a === 'accept') setStatus(id, 'accepted');
   if (b.dataset.a === 'done') setStatus(id, 'done');
   if (b.dataset.a === 'reopen') setStatus(id, 'accepted');
-  if (b.dataset.a === 'reply') { card.querySelector('.reply').classList.toggle('hide'); card.querySelector('.reply textarea').focus(); }
+  if (b.dataset.a === 'reply') { const open = card.querySelector('.replybox').classList.toggle('hide') === false; open ? replyOpen.add(id) : replyOpen.delete(id); if (open) card.querySelector('.reply textarea').focus(); }
+  if (b.dataset.a === 'quick') { const ta = card.querySelector('.reply textarea'); ta.value = b.textContent; replyText[id] = ta.value; ta.focus(); }
   if (b.dataset.a === 'send') { const v = card.querySelector('.reply textarea').value.trim(); if (v) staffReply(t, v, b); }
   if (b.dataset.a === 'draft') staffDraft(t, card, b);
   if (b.dataset.a === 'kb') { card.querySelector('.kbbox').classList.toggle('hide'); }
@@ -745,7 +828,9 @@ $('#list').onclick = e => {
 };
 // Перетаскивание карточек между колонками (мышью на компьютере)
 const board = $('#list');
-board.addEventListener('focusout', () => setTimeout(() => { if (renderLater) render(); }, 0));
+// перерисовку откладываем: иначе нажатие «Отправить» сразу после набора текста терялось вместе с текстом
+board.addEventListener('focusout', () => setTimeout(() => { if (renderLater) render(); }, 500));
+board.addEventListener('input', e => { const c = e.target.closest('.card'); if (c && e.target.matches('.reply textarea')) replyText[+c.dataset.id] = e.target.value; });
 board.addEventListener('mousedown', e => { const c = e.target.closest('.card'); if (c) c.draggable = !e.target.closest('textarea,button,input,a'); });
 board.addEventListener('dragstart', e => { const c = e.target.closest('.card'); if (!c) return; e.dataTransfer.setData('text/plain', c.dataset.id); e.dataTransfer.effectAllowed = 'move'; c.classList.add('dragging'); });
 board.addEventListener('dragend', e => { const c = e.target.closest('.card'); if (c) c.classList.remove('dragging'); board.querySelectorAll('.col.over').forEach(x => x.classList.remove('over')); });
@@ -775,6 +860,7 @@ $('#menuBtn').onclick = () => { const o = $('#side').classList.toggle('open'); $
 $('#tabs').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.body.dataset.tab = b.dataset.t;
   const pg = PAGES[b.dataset.t]; $('#pageTitle').textContent = pg[0]; $('#pageLede').textContent = pg[1]; $('#menuCur').textContent = pg[0];
   $('#side').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', false);
   for (const t of ['tickets', 'hk', 'rooms', 'info', 'log', 'users', 'access', 'analytics', 'cafe']) $('#tab-' + t).classList.toggle('hide', t !== b.dataset.t);
@@ -1046,7 +1132,23 @@ function listen() {
   sb.channel('tickets').on('postgres_changes', { event: '*', schema: 'public', table: 'tickets' }, p => {
     if (p.new && p.new.demo) return; // демо-неделя не попадает на рабочую доску
     if (p.eventType === 'INSERT') { tickets.unshift(p.new); if (!seen.has(p.new.id)) { seen.add(p.new.id); notify(p.new); } }
-    if (p.eventType === 'UPDATE') { const i = tickets.findIndex(t => t.id === p.new.id); if (i >= 0) tickets[i] = p.new; }
+    if (p.eventType === 'UPDATE') {
+      const i = tickets.findIndex(t => t.id === p.new.id);
+      if (i >= 0) {
+        const was = tickets[i]; tickets[i] = p.new;
+        if (p.new.status === 'cancelled' && was.status !== 'cancelled' && mine(p.new)) toast('Гость отменил просьбу', 'Номер ' + p.new.room + ' · ' + String(p.new.task_ru || '').replace(/^Номер\s+\S+\s+·\s*/, ''));
+      }
+    }
+    render();
+  }).subscribe();
+  // переписка по заявкам: ответ гостя или коллеги появляется сразу
+  sb.channel('gmsgs').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'guest_messages' }, p => {
+    const m = p.new; if (!m || m.demo || !addMsg(m)) return;
+    const t = tickets.find(x => x.id === m.ticket_id);
+    if (m.from_guest && t && mine(t)) {
+      beep(); toast('Номер ' + m.room + ' ответил', m.text_ru || '');
+      try { if (Notification.permission === 'granted') new Notification('💬 Номер ' + m.room + ' ответил', { body: m.text_ru }); } catch (e) {}
+    }
     render();
   }).subscribe();
   setInterval(loadTickets, 60000);   // подстраховка, если realtime отвалился

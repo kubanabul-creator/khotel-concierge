@@ -53,7 +53,7 @@ async function sendOne(db: SupabaseClient, row: { endpoint: string; sub: any }, 
 
 // Новая заявка: уведомляем службу заявки, администраторов (ресепшн координирует всё) и тех, кто видит всё.
 // Срочное — всем.
-export async function notifyTicket(db: SupabaseClient, t: { id: number; room: string; staff_role: string; task_ru: string; urgent: boolean }) {
+export async function notifyTicket(db: SupabaseClient, t: { id: number; room: string; staff_role: string; task_ru: string; urgent: boolean }, note = "") {
   try {
     await init(db);
     const { data: staff } = await db.from("staff").select("login,role").eq("active", true);
@@ -64,11 +64,11 @@ export async function notifyTicket(db: SupabaseClient, t: { id: number; room: st
     const { data: subs } = await db.from("push_subscriptions").select("endpoint,sub").in("login", logins);
     if (!subs?.length) return 0;
     const payload = JSON.stringify({
-      title: (t.urgent ? "🔴 СРОЧНО · " : "") + `Номер ${t.room} · ${STAFF[t.staff_role] || t.staff_role}`,
+      title: (note ? note + " · " : t.urgent ? "🔴 СРОЧНО · " : "") + `Номер ${t.room} · ${STAFF[t.staff_role] || t.staff_role}`,
       body: t.task_ru.replace(/^Номер\s+\S+\s+·\s*/, ""),
-      tag: "ticket-" + t.id, urgent: t.urgent, url: "./staff.html",
+      tag: "ticket-" + t.id, urgent: t.urgent && !note, url: "./staff.html",
     });
-    const res = await Promise.allSettled(subs.map((s) => sendOne(db, s, payload, t.urgent)));
+    const res = await Promise.allSettled(subs.map((s) => sendOne(db, s, payload, t.urgent && !note)));
     return res.filter((r) => r.status === "fulfilled" && r.value).length;
   } catch (e) {
     console.error("notifyTicket", e);
@@ -109,6 +109,13 @@ export async function notifyLogins(db: SupabaseClient, logins: string[], msg: { 
     console.error("notifyLogins", e);
     return 0;
   }
+}
+
+// Логины сотрудников по имени (кто писал гостю по заявке)
+export async function loginsByName(db: SupabaseClient, name: string) {
+  if (!name) return [];
+  const { data } = await db.from("staff").select("login").eq("active", true).eq("name", name);
+  return (data || []).map((s) => s.login as string);
 }
 
 // Логины по признаку: владельцы или сотрудники службы
