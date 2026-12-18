@@ -576,7 +576,7 @@ dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
 
   <div class="wrap hide" id="tab-hk"></div>
   <div class="wrap hide" id="tab-rooms">
-    <div class="f noprint"><button class="btn" onclick="print()"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>Печать всех QR-кодов</button></div>
+    <div class="f noprint"><button class="btn" onclick="print()"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>Печать всех QR-кодов</button><button class="btn ghost" id="qrZip"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>Скачать все (ZIP)</button></div>
     <div class="rooms" id="rooms"></div>
   </div>
 
@@ -1351,7 +1351,47 @@ function printCard(key) {
   const go = () => { if (printed) return; printed = true; try { w.focus(); w.print(); } catch {} };
   w.onload = go; setTimeout(go, 700);
 }
-$('#rooms').addEventListener('click', e => { const b = e.target.closest('[data-print]'); if (b) printCard(b.dataset.print); });
+// Скачивание: табличка целиком (PNG, ~300 dpi для A6), только QR-код, или все таблички одним ZIP
+function saveBlob(blob, name) {
+  const u = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = u; a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 5000);
+}
+async function cardBlob(key) {
+  const { toBlob } = await import('https://esm.sh/html-to-image@1.11.11');
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:-10000px;top:0';
+  box.innerHTML = qrCards[key].html;
+  const el = box.firstElementChild;
+  Object.assign(el.style, { zoom: '1', margin: '0', borderRadius: '0', boxShadow: 'none' });
+  document.body.append(box);
+  try {
+    await document.fonts.ready;
+    const opt = { pixelRatio: 3.1, backgroundColor: '#ffffff' };
+    await toBlob(el, opt); // первый проход прогревает шрифты и картинки (иначе Safari рисует пусто)
+    return await toBlob(el, opt);
+  } finally { box.remove(); }
+}
+async function busy(b, fn) {
+  const t = b.innerHTML; b.disabled = true; b.textContent = 'Готовлю…';
+  try { await fn(); } catch (e) { alert('Не удалось скачать: ' + (e.message || e)); } finally { b.disabled = false; b.innerHTML = t; }
+}
+$('#rooms').addEventListener('click', e => {
+  const p = e.target.closest('[data-print]'); if (p) return printCard(p.dataset.print);
+  const d = e.target.closest('[data-dl]');
+  if (d) return busy(d, async () => saveBlob(await cardBlob(d.dataset.dl), qrCards[d.dataset.dl].file));
+  const q = e.target.closest('[data-dlqr]');
+  if (q) return busy(q, async () => { const c = qrCards[q.dataset.dlqr]; saveBlob(await (await fetch(c.img)).blob(), c.qrFile); });
+});
+$('#qrZip').onclick = e => busy(e.currentTarget, async () => {
+  const { default: JSZip } = await import('https://esm.sh/jszip@3.10.1');
+  const zip = new JSZip(), keys = Object.keys(qrCards);
+  for (let i = 0; i < keys.length; i++) {
+    $('#qrZip').textContent = `Готовлю ${i + 1} из ${keys.length}…`;
+    zip.file(qrCards[keys[i]].file, await cardBlob(keys[i]));
+  }
+  saveBlob(await zip.generateAsync({ type: 'blob' }), 'khotel-qr-tablichki.zip');
+});
 
 async function loadRooms() {
   const { data } = await sb.from('rooms').select('*').eq('active', true).order('number');
@@ -1367,14 +1407,14 @@ async function loadRooms() {
     bed: `<div class="qh">Stay in bed.<br>We’ll bring it.</div><div class="tr">Не вставайте — мы принесём<br>不用起床，我们送到 · Yataktan kalkmayın, biz getirelim</div>`,
     door: `<div class="qh">Out of toiletries?<br>We’ll bring them.</div><div class="tr">Закончились ванные принадлежности? Мы вам принесём<br>洗漱用品用完了？我们给您送来<br>Banyo malzemeleriniz mi bitti? Size getirelim</div>` };
   const card = (key, kind, roomHtml) => `<div class="qcard${kind === 'door' ? ' door' : ''}"><div class="band"><div class="top"><span>K Hotel</span><i>24/7 · no app</i></div>${HEAD[kind]}</div><div class="qbox"><img src="${qrCards[key].img}" alt="QR"></div>${SAY}${ICONS}<div class="foot"><div>K Hotel · AI concierge</div><div class="rm">${roomHtml}</div></div></div>`;
-  const block = (key, label, file, link) => `<div class="qr"><div class="qlab">${label}</div>${qrCards[key].html}<div class="qact"><button class="btn" data-print="${esc(key)}">${ic('printer')} Распечатать</button><a class="btn ghost" href="${qrCards[key].img}" download="${file}">QR-код</a><a class="btn ghost" href="${link}" target="_blank">Открыть</a></div></div>`;
+  const block = (key, label, file, link) => `<div class="qr"><div class="qlab">${label}</div>${qrCards[key].html}<div class="qact"><button class="btn" data-print="${esc(key)}">${ic('printer')} Распечатать</button><button class="btn ghost" data-dl="${esc(key)}">${ic('download')} Скачать</button><button class="btn ghost" data-dlqr="${esc(key)}">Только QR</button><a class="btn ghost" href="${link}" target="_blank">Открыть</a></div></div>`;
   // Общего QR нет: каждый QR привязан к своему номеру (в ссылке номер и его ключ)
   for (const r of data || []) {
     const link = `${base}?r=${encodeURIComponent(r.number)}&t=${r.token}`;
     const img = await QRCode.toDataURL(link, qrOpts);
     for (const [kind, label] of [['bed', 'у кровати'], ['door', 'дверь уборной']]) {
       const key = kind + r.number;
-      qrCards[key] = { img, name: 'Номер ' + r.number + ' · ' + label };
+      qrCards[key] = { img, name: 'Номер ' + r.number + ' · ' + label, file: 'khotel-' + r.number + '-' + (kind === 'bed' ? 'krovat' : 'dver') + '.png', qrFile: 'khotel-qr-' + r.number + '.png' };
       qrCards[key].html = card(key, kind, 'ROOM<big>' + esc(r.number) + '</big>');
       out.push(block(key, 'Номер ' + esc(r.number) + ' · ' + label, 'khotel-qr-' + r.number + '.png', link));
     }

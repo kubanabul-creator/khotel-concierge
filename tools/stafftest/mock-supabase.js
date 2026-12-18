@@ -54,6 +54,8 @@ if (new URLSearchParams(location.search).get('as') === 'maid') {
   Object.assign(DB.staff[0], { login: 'gulnara', email: 'gulnara@staff.khotel.internal', name: 'Гульнара Тестова', role: 'maid' });
   DB.role_access.push({ role: 'maid', items: ['tickets', 'hk', 'log', 'info'], name: null });
 }
+// ?as=owner — войти владельцем: видит всё, включая QR-коды номеров
+if (new URLSearchParams(location.search).get('as') === 'owner') Object.assign(DB.staff[0], { owner: true });
 window.__LOG = [];
 function q(table) {
   const filters = []; let single = false, op = 'select', patch = null;
