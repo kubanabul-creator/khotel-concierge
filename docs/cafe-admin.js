@@ -144,7 +144,7 @@ export function initCafe({ sb, esc, root, canReport = () => true }) {
   .cf-mi .nm{font-size:16px;font-weight:600;line-height:1.3;color:var(--ink)}
   .cf-mi .tr{margin-top:2px;font-size:13px;color:#8e8e93;line-height:1.35}
   .cf-mi .ds{margin-top:4px;font-size:14px;color:#3a3a3c;line-height:1.4}
-  .cf-mi .ops{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+  .cf-mi .ops{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:-6px}
   .cf-op{display:inline-flex;align-items:center;gap:6px;background:#f2f2f7;border-radius:8px;padding:4px 9px;font-size:13.5px;color:#3a3a3c}
   .cf-op b{font-weight:700;color:var(--ink)}
   .cf-op.lbl{background:transparent;padding-left:0;color:#8e8e93}
@@ -318,6 +318,7 @@ export function initCafe({ sb, esc, root, canReport = () => true }) {
       if (!fx || !fx.USD) fx = null;
     }
     info.textContent = fx && fx.date ? `Курс Нацбанка на ${fx.date}` : '';
+    $('#cfCur').hidden = !fx; if (!fx) cur = 'KGS';
     drawMenu();
   }
   function drawMenu() {
@@ -341,7 +342,7 @@ export function initCafe({ sb, esc, root, canReport = () => true }) {
         const ps = it.v && it.v.length ? it.v.map(v => v.p) : [it.p];
         const lo = Math.min(...ps), hi = Math.max(...ps);
         const pr = lo === hi ? price(lo) : `от ${som(lo)}${cur !== 'KGS' && fx ? `<small>${fmtCur(lo, cur)}</small>` : ''}`;
-        return `<div class="cf-mi"><div><div class="nm">${hl(nm(it.n, 'ru'))}</div>${trl ? `<div class="tr">${trl}</div>` : ''}${ds ? `<div class="ds">${esc(ds)}</div>` : ''}${ops ? `<div class="ops">${ops}</div>` : ''}</div><div class="pr">${pr}</div></div>`;
+        return `<div class="cf-mi"><div><div class="nm">${hl(nm(it.n, 'ru'))}</div>${trl ? `<div class="tr">${trl}</div>` : ''}${ds ? `<div class="ds">${esc(ds)}</div>` : ''}</div><div class="pr">${pr}</div>${ops ? `<div class="ops">${ops}</div>` : ''}</div>`;
       }).join('');
       secs += `<div class="cf-card cf-msec" id="cfsec-${esc(s.id)}"><h2><span class="cf-ic ${col}">${I(ic)}</span>${esc(nm(s.n, 'ru'))}${tr && s.n.en ? `<small>${esc(s.n.en)}</small>` : `<small>${items.length}</small>`}</h2>${rows}</div>`;
     }
