@@ -237,9 +237,13 @@ table.log tr.day td{background:transparent!important;padding:18px 12px 6px;font-
 .chat-win.open{display:flex}
 .chat-pane{flex:1;min-height:0;display:flex;flex-direction:column}
 .chat-win.inroom .chat-list-pane,.chat-win:not(.inroom) .chat-room-pane{display:none}
-.cw-h{flex:none;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;min-height:52px;padding:4px 6px;background:rgba(249,249,249,.94);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid rgba(60,60,67,.29)}
-.cw-h b{display:block;font-size:17px;font-weight:600;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cw-h small{display:block;text-align:center;font-size:12px;color:#8e8e93;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cw-h{flex:none;display:grid;grid-template-columns:40px minmax(0,1fr) 44px;align-items:center;gap:4px;min-height:56px;padding:4px 6px;background:#F6F6F6;border-bottom:.5px solid rgba(60,60,67,.2)}
+.chat-list-pane .cw-h{grid-template-columns:44px minmax(0,1fr) 44px}
+.chat-list-pane .cw-h b{text-align:center;font-size:17px;font-weight:600}
+#chatTtl{display:flex;align-items:center;gap:10px;min-width:0}
+#chatTtl .cl-av{width:38px;height:38px;font-size:13px}
+#chatTtl b{display:block;font-size:17px;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#chatTtl small{display:block;font-size:13px;color:#667781;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cw-b{width:44px;height:44px;border:0;background:none;color:#007aff;display:grid;place-items:center;cursor:pointer;border-radius:50%}
 .cw-b:hover{background:rgba(118,118,128,.12)}
 .cw-b svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -247,57 +251,69 @@ table.log tr.day td{background:transparent!important;padding:18px 12px 6px;font-
 .cl-find svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;flex:none}
 .cl-find input{flex:1;border:0;background:transparent;padding:0;border-radius:0;font:17px/1.2 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;color:#000}
 .cl-find input:focus{outline:0}
-.cl{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
-.cl-r{display:grid;grid-template-columns:16px 46px minmax(0,1fr);gap:0 10px;align-items:center;width:100%;border:0;background:none;text-align:left;padding:0 0 0 4px;cursor:pointer;color:inherit}
-.cl-r:hover{background:rgba(118,118,128,.08)}
-.cl-dot{display:block;width:10px;height:10px;border-radius:50%;background:#007aff;margin:0 auto}
-.cl-av{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:600;font-size:16px;background:linear-gradient(180deg,#a8acb8,#858996);font-variant-numeric:tabular-nums}
-.cl-av.sm{font-size:12px}
-.cl-m{display:flex;flex-direction:column;justify-content:center;gap:1px;min-height:68px;padding:9px 16px 9px 0;border-bottom:.5px solid rgba(60,60,67,.2)}
+.cl{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#fff}
+/* список чатов как в «Ватсапе»: аватар, имя и время, ниже последнее сообщение и зелёный счётчик */
+.cl-r{display:grid;grid-template-columns:52px minmax(0,1fr);gap:0 12px;align-items:center;width:100%;border:0;background:#fff;text-align:left;padding:0 0 0 16px;cursor:pointer;color:inherit}
+.cl-r:hover{background:#F5F6F6}
+.cl-av{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:600;font-size:17px;background:#A9B1BA;font-variant-numeric:tabular-nums}
+.cl-av.sm{font-size:13px}
+.cl-m{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:76px;padding:10px 16px 10px 0;border-bottom:.5px solid rgba(60,60,67,.18)}
 .cl-r:last-child .cl-m{border-bottom:0}
 .cl-t{display:flex;align-items:baseline;gap:8px}
-.cl-t b{font-size:17px;font-weight:600;white-space:nowrap}
-.cl-t span{flex:1;font-size:15px;color:#8e8e93;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cl-t time{font-size:15px;color:#8e8e93;white-space:nowrap}
-.cl-p{font-size:15px;color:#8e8e93;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-.cl-r.un .cl-p{color:#3c3c43}
-.cl-r.new .cl-p{color:#007aff}
-.cl-sec{padding:18px 16px 6px;font-size:13px;text-transform:uppercase;letter-spacing:.02em;color:#8e8e93}
+.cl-t b{font-size:17px;font-weight:600;white-space:nowrap;color:#111B21}
+.cl-t span{flex:1;font-size:15px;color:#667781;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cl-t time{font-size:14px;color:#667781;white-space:nowrap}
+.cl-r.un .cl-t time{color:#1DAA61;font-weight:600}
+.cl-pr{display:flex;align-items:flex-start;gap:8px}
+.cl-p{flex:1;font-size:15px;line-height:1.3;color:#667781;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.cl-p .tick{vertical-align:-1px;margin-right:3px}
+.cl-n{flex:none;min-width:22px;height:22px;padding:0 7px;border-radius:11px;background:#1DAA61;color:#fff;font-size:13px;font-weight:600;line-height:22px;text-align:center;font-variant-numeric:tabular-nums;margin-top:1px}
+.cl-r.new .cl-p{color:#008069}
+.cl-sec{padding:18px 16px 6px;font-size:13px;text-transform:uppercase;letter-spacing:.02em;color:#8e8e93;background:#F6F6F6}
 .cl-empty{padding:44px 24px;text-align:center;color:#8e8e93;font-size:15px;line-height:1.4}
-.cr-s{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:10px 12px 14px;display:flex;flex-direction:column;gap:3px;background:#fff}
-.cr-t{align-self:center;font-size:12px;font-weight:500;color:#8e8e93;margin:10px 0 4px}
+/* переписка как в «Ватсапе»: бежевый фон, белые и зелёные пузыри с хвостиком, время и галочки внутри */
+.cr-s{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:8px 14px 14px;display:flex;flex-direction:column;gap:2px;background:#EFEAE2}
+.cr-t{align-self:center;margin:10px 0 6px;padding:5px 12px;border-radius:8px;background:#fff;box-shadow:0 1px .5px rgba(11,20,26,.13);font-size:12.5px;font-weight:500;color:#54656F}
 .cr-t::first-letter{text-transform:uppercase}
-.bw{display:flex;flex-direction:column;max-width:80%}
+.bw{display:flex;flex-direction:column;max-width:82%}
 .bw.g{align-self:flex-start;align-items:flex-start}
 .bw.s,.bw.ai{align-self:flex-end;align-items:flex-end}
-.bw.first{margin-top:7px}
-.by{font-size:12px;color:#8e8e93;margin:0 12px 2px}
-.b{padding:7px 12px;border-radius:18px;font-size:16px;line-height:1.32;white-space:pre-wrap;overflow-wrap:anywhere}
-.bw.g .b{background:#e9e9eb;color:#000}
-.bw.s .b{background:#007aff;color:#fff}
-.bw.ai .b{background:#f1edff;color:#1c1c1e}
-.b small{display:block;margin-top:5px;padding-top:4px;font-size:13px;line-height:1.3;border-top:.5px solid rgba(0,0,0,.14);opacity:.72}
-.bw.s .b small{border-top-color:rgba(255,255,255,.4);opacity:.88}
-.ev{align-self:center;font-size:12.5px;color:#8e8e93;text-align:center;margin:3px 0}
-.tk{align-self:center;width:min(100%,330px);margin:8px 0 4px;padding:10px 12px;border:0;border-radius:14px;background:#f2f2f7;text-align:left;cursor:pointer;color:inherit;display:flex;flex-direction:column;gap:3px}
-.tk:hover{background:#ebebf0}
-.tk i{font-style:normal;font-size:12px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:#8e8e93}
-.tk b{font-size:15px;font-weight:600;line-height:1.3}
-.tk span{font-size:13px;font-weight:500;color:#8e8e93}
-.tk span.new{color:#007aff}.tk span.accepted{color:#b25e00}.tk span.done{color:#248a3d}
-.tk.urgent{background:#ffecea}.tk.urgent i{color:#d70015}
-.cr-ai{align-self:center;border:0;background:rgba(118,118,128,.12);color:#007aff;font-size:13px;font-weight:500;padding:6px 12px;border-radius:14px;cursor:pointer;margin-bottom:6px;display:inline-flex;align-items:center;gap:5px}
-.cr-empty{margin:auto;max-width:290px;text-align:center;color:#8e8e93;font-size:15px;line-height:1.4}
-.cr-f{flex:none;background:rgba(249,249,249,.94);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid rgba(60,60,67,.29);padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
-.cr-f .qchips button{background:#fff;border:.5px solid #c7c7cc;font-weight:500;font-size:14px;color:#007aff;padding:6px 12px}
+.bw.first{margin-top:8px}
+.b{position:relative;padding:6px 8px 7px 9px;border-radius:8px;font-size:16px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;color:#111B21;box-shadow:0 1px .5px rgba(11,20,26,.13)}
+.bw.g .b{background:#fff}
+.bw.s .b{background:#D9FDD3}
+.bw.ai .b{background:#EFEAFE}
+.bw.first.g .b{border-top-left-radius:0}
+.bw.first.s .b,.bw.first.ai .b{border-top-right-radius:0}
+.bw.first.g .b::before{content:"";position:absolute;top:0;left:-8px;border-right:8px solid #fff;border-bottom:10px solid transparent}
+.bw.first.s .b::before{content:"";position:absolute;top:0;right:-8px;border-left:8px solid #D9FDD3;border-bottom:10px solid transparent}
+.bw.first.ai .b::before{content:"";position:absolute;top:0;right:-8px;border-left:8px solid #EFEAFE;border-bottom:10px solid transparent}
+.b .who{display:block;font-size:13px;font-weight:600;line-height:1.3;color:#008069;margin-bottom:1px;white-space:normal}
+.bw.ai .b .who{color:#6B4FD8}
+.b small{display:block;margin-top:3px;font-size:13.5px;line-height:1.3;color:#667781;white-space:normal}
+.meta{float:right;display:inline-flex;align-items:center;gap:3px;margin:8px 0 -5px 12px;font-size:11.5px;line-height:1;color:#667781;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tick{display:inline-block;width:18px;height:12px;fill:none;stroke:#8696A0;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tick.read{stroke:#53BDEB}
+.ev{align-self:center;margin:4px 0;padding:5px 12px;border-radius:8px;background:#FFF5C4;font-size:12.5px;color:#54656F;text-align:center;box-shadow:0 1px .5px rgba(11,20,26,.1)}
+.tk{align-self:center;width:min(100%,330px);margin:8px 0 4px;padding:10px 12px;border:0;border-radius:8px;background:#fff;box-shadow:0 1px .5px rgba(11,20,26,.13);text-align:left;cursor:pointer;color:inherit;display:flex;flex-direction:column;gap:3px;border-left:4px solid #00A884}
+.tk:hover{background:#F7F8FA}
+.tk i{font-style:normal;font-size:12px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:#667781}
+.tk b{font-size:15px;font-weight:600;line-height:1.3;color:#111B21}
+.tk span{font-size:13px;font-weight:500;color:#667781}
+.tk span.new{color:#007aff}.tk span.accepted{color:#b25e00}.tk span.done{color:#1DAA61}
+.tk.urgent{border-left-color:#ff3b30}.tk.urgent i{color:#d70015}
+.cr-ai{align-self:center;border:0;background:#fff;box-shadow:0 1px .5px rgba(11,20,26,.13);color:#008069;font-size:13px;font-weight:500;padding:6px 12px;border-radius:8px;cursor:pointer;margin:2px 0 6px;display:inline-flex;align-items:center;gap:5px}
+.cr-empty{margin:auto;max-width:290px;padding:10px 14px;border-radius:8px;background:#FFF5C4;text-align:center;color:#54656F;font-size:14px;line-height:1.4}
+.cr-f{flex:none;background:#F6F6F6;border-top:.5px solid rgba(60,60,67,.2);padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+.cr-f .qchips button{background:#fff;border:.5px solid #D1D7DB;font-weight:500;font-size:14px;color:#008069;padding:6px 12px}
 .cr-in{display:flex;align-items:flex-end;gap:8px}
-.cr-in textarea{flex:1;resize:none;border:.5px solid #c7c7cc;border-radius:19px;background:#fff;padding:8px 14px;font:16px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;height:38px;min-height:38px;max-height:118px;color:#000}
-.cr-in textarea:focus{outline:0;border-color:#007aff}
+.cr-in textarea{flex:1;resize:none;border:.5px solid #D1D7DB;border-radius:19px;background:#fff;padding:8px 14px;font:16px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;height:38px;min-height:38px;max-height:118px;color:#111B21}
+.cr-in textarea:focus{outline:0;border-color:#00A884}
 .cr-ib,.cr-send{flex:none;width:38px;height:38px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer}
-.cr-ib{background:rgba(118,118,128,.12);color:#007aff}
+.cr-ib{background:transparent;color:#008069}
 .cr-ib:disabled{opacity:.5}
-.cr-send{background:#007aff;color:#fff}
-.cr-send:disabled{background:#c7c7cc;cursor:default}
+.cr-send{background:#00A884;color:#fff}
+.cr-send:disabled{background:#B7C3C9;cursor:default}
 .cr-ib svg,.cr-send svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 /* последняя строка переписки на карточке заявки: по нажатию открывается чат номера */
 .lastmsg{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;border:0;border-radius:12px;padding:8px 12px;background:var(--blue-s);cursor:pointer;font-size:13.5px;line-height:1.45}
@@ -312,6 +328,7 @@ table.log tr.day td{background:transparent!important;padding:18px 12px 6px;font-
 #tab-chat .cl{flex:none;overflow:visible;background:#fff;border-radius:14px;box-shadow:var(--shadow)}
 #tab-chat .cl-r:first-child{border-radius:14px 14px 0 0}#tab-chat .cl-r:last-child{border-radius:0 0 14px 14px}
 #tab-chat .cl-sec{background:var(--bg)}
+#tab-chat .cl-r{padding-left:14px}
 @media(min-width:1000px){#tabs button[data-t=chat]{display:none}}
 @media(max-width:999px){
 .chat-fab{display:none}
@@ -661,7 +678,7 @@ dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
     <div class="cr-s" id="chatScroll"></div>
     <div class="cr-f">
       <div class="qchips" id="chatQuick"></div>
-      <div class="cr-in"><button type="button" class="cr-ib" id="chatAiBtn" title="ИИ напишет черновик, вы поправите и отправите" aria-label="Черновик ответа от ИИ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg></button><textarea id="chatText" rows="1" placeholder="Напишите по-русски" aria-label="Сообщение гостю"></textarea><button type="button" class="cr-send" id="chatSend" aria-label="Отправить" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div>
+      <div class="cr-in"><button type="button" class="cr-ib" id="chatAiBtn" title="ИИ напишет черновик, вы поправите и отправите" aria-label="Черновик ответа от ИИ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg></button><textarea id="chatText" rows="1" placeholder="Напишите по-русски" aria-label="Сообщение гостю"></textarea><button type="button" class="cr-send" id="chatSend" aria-label="Отправить" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-4 16-4-7-8-1z"/><path d="m12 13 8-9"/></svg></button></div>
     </div>
   </div>
 </section>
@@ -912,6 +929,8 @@ const myRole = t => t.staff_role === me.role || (ALSO_ROLES[me.role] || []).incl
 const first = n => String(n || '').trim().split(/\s+/)[0] || '';
 const shortName = n => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 ? w[0] + ' ' + w[1][0] + '.' : w[0]; };
 const taskText = t => String(t.task_ru || '').replace(/^Номер\s+\S+\s+·\s*/, '');
+// галочки: две серые — доставлено, но не прочитано; две синие — прочитано
+const TICK = read => `<svg class="tick${read ? ' read' : ''}" viewBox="0 0 18 12" aria-label="${read ? 'прочитано' : 'доставлено'}"><path d="M1 6.5l3.5 3.5L12 2"/><path d="M7.6 10 16 2"/></svg>`;
 const nmsg = n => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'сообщение' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'сообщения' : 'сообщений');
 // Чат начинается с последнего заезда или выезда: следующий гость не видит и не продолжает чужую переписку
 const inStay = (room, at) => !stayFrom[room] || new Date(at) > new Date(stayFrom[room]);
@@ -953,7 +972,7 @@ function buildChats() {
     c.unread = c.unreadIds.size;
     const ev = [];
     const lm = c.ms.at(-1);
-    if (lm) ev.push([+new Date(lm.created_at), (lm.from_guest ? 'Гость: ' : (lm.staff_name === me.name ? 'Вы: ' : first(lm.staff_name) + ': ')) + (lm.text_ru || '')]);
+    if (lm) ev.push([+new Date(lm.created_at), (lm.from_guest ? 'Гость: ' : (lm.staff_name === me.name ? 'Вы: ' : first(lm.staff_name) + ': ')) + (lm.text_ru || ''), lm.from_guest ? null : !!lm.seen_at]);
     for (const t of c.tks) {
       const what = taskText(t), staffTask = t.reason === 'staff';
       ev.push([+new Date(t.created_at), (staffTask ? 'Поручение: ' : t.status === 'cancelled' ? 'Гость отменил: ' : 'Заявка: ') + what]);
@@ -961,7 +980,7 @@ function buildChats() {
       if (t.done_at && t.status === 'done') ev.push([+new Date(t.done_at), 'Сделано: ' + what]);
     }
     ev.sort((a, b) => a[0] - b[0]);
-    const l = ev.at(-1); if (l) { c.lastAt = l[0]; c.last = l[1]; }
+    const l = ev.at(-1); if (l) { c.lastAt = l[0]; c.last = l[1]; c.lastTick = l[2] ?? null; }
     // язык гостя — по его последним словам; если гость ещё не писал, по языку последнего перевода
     const gl = [...c.tks.filter(t => t.reason !== 'staff' && t.lang).map(t => [+new Date(t.created_at), t.lang]), ...c.ms.filter(m => m.from_guest && m.lang).map(m => [+new Date(m.created_at), m.lang])].sort((a, b) => a[0] - b[0]).at(-1);
     c.lang = gl ? gl[1] : (c.ms.filter(m => m.lang).at(-1) || {}).lang || '';
@@ -972,7 +991,8 @@ function buildChats() {
 
 function chatRow(c, cls = '', sub = '') {
   const g = guestOf(c.room);
-  return `<button type="button" class="cl-r ${c.unread ? 'un' : ''} ${cls}" data-room="${esc(c.room)}"><span>${c.unread ? '<i class="cl-dot"></i>' : ''}</span><span class="cl-av ${String(c.room).length > 3 ? 'sm' : ''}">${esc(c.room)}</span><span class="cl-m"><span class="cl-t"><b>Номер ${esc(c.room)}</b><span>${g ? esc(shortName(g.guest)) : ''}</span><time>${c.lastAt ? clock(c.lastAt) : ''}</time></span><span class="cl-p">${esc(sub || c.last)}</span></span></button>`;
+  const tick = !sub && c.lastTick != null ? TICK(c.lastTick) : '';
+  return `<button type="button" class="cl-r ${c.unread ? 'un' : ''} ${cls}" data-room="${esc(c.room)}"><span class="cl-av ${String(c.room).length > 3 ? 'sm' : ''}">${esc(c.room)}</span><span class="cl-m"><span class="cl-t"><b>Номер ${esc(c.room)}</b><span>${g ? esc(shortName(g.guest)) : ''}</span><time>${c.lastAt ? clock(c.lastAt) : ''}</time></span><span class="cl-pr"><span class="cl-p">${tick}${esc(sub || c.last)}</span>${c.unread ? `<span class="cl-n">${c.unread}</span>` : ''}</span></span></button>`;
 }
 function chatListHtml() {
   const q = chatQuery.trim().toLowerCase();
@@ -1008,7 +1028,7 @@ function chatItems(c) {
   for (const m of c.ms) {
     const tr = m.text_guest && m.text_guest !== m.text_ru;
     if (m.from_guest) { if (!inLog(m.text_guest, m.created_at, 120e3)) it.push({ at: +new Date(m.created_at), k: 'g', text: m.text_ru, sub: tr ? m.text_guest : '' }); }
-    else it.push({ at: +new Date(m.created_at), k: 's', text: m.text_ru, sub: tr ? 'Гость видит: ' + m.text_guest : '', by: m.staff_name === me.name ? '' : first(m.staff_name) });
+    else it.push({ at: +new Date(m.created_at), k: 's', text: m.text_ru, sub: tr ? 'Гость видит: ' + m.text_guest : '', by: m.staff_name === me.name ? '' : first(m.staff_name), tick: !!m.seen_at });
   }
   for (const l of log) {
     if (/^\[Услуги\]/.test(l.guest_text || '')) continue;
@@ -1022,20 +1042,24 @@ function drawRoom() {
   const room = chatRoom, c = CH[room] || { room, tks: [], ms: [], lang: '' };
   const g = guestOf(room);
   const sub = [g ? shortName(g.guest) : '', g && dm(g.check_out) ? 'до ' + dm(g.check_out) : '', LANGS[c.lang] || ''].filter(Boolean).join(' · ');
-  $('#chatTtl').innerHTML = `<b>Номер ${esc(room)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}`;
+  $('#chatTtl').innerHTML = `<span class="cl-av ${String(room).length > 3 ? 'sm' : ''}">${esc(room)}</span><div style="min-width:0"><b>Номер ${esc(room)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>`;
   const items = chatItems(c);
   let h = seeAll() && can('log') ? `<button type="button" class="cr-ai" data-c="ai">${ic('sparkles')} ${chatAi.has(room) ? 'Скрыть разговор с консьержем' : 'Показать разговор с консьержем'}</button>` : '';
-  let prevAt = 0, prevK = '';
+  let prevAt = 0, prevK = '', prevBy = '';
   for (const x of items) {
-    if (x.at - prevAt > 20 * 60e3 || new Date(x.at).toDateString() !== new Date(prevAt).toDateString()) { h += `<div class="cr-t">${dayTitle(x.at)} ${dt(x.at)}</div>`; prevK = ''; }
+    // как в «Ватсапе»: плашка с днём, время — внутри каждого сообщения
+    if (new Date(x.at).toDateString() !== new Date(prevAt).toDateString()) { h += `<div class="cr-t">${dayTitle(x.at)}</div>`; prevK = ''; }
     prevAt = x.at;
     if (x.k === 'tk') {
       const t = x.t, wait = Math.max(0, Math.round((Date.now() - new Date(t.created_at)) / 60000));
       const st = t.status === 'new' ? 'Новая' + (wait >= 1 ? ' · ждёт ' + fwait(wait) : '') : t.status === 'accepted' ? 'В работе · ' + esc(first(t.accepted_by)) : t.status === 'done' ? 'Сделано' : t.status === 'cancelled' ? 'Гость отменил' : esc(t.status);
       h += `<button type="button" class="tk ${t.urgent && isOpen(t) ? 'urgent' : ''}" data-tk="${t.id}" title="Показать заявку на доске"><i>${t.urgent ? 'Срочно · ' : ''}${t.reason === 'staff' ? 'Поручение' : 'Заявка'} #${t.id} · ${esc(ROLES[t.staff_role] || t.staff_role)}</i><b>${esc(taskText(t))}</b><span class="${t.status}">${st}</span></button>`;
     } else if (x.k === 'ev') h += `<div class="ev">${esc(x.text)} · ${dt(x.at)}</div>`;
-    else h += `<div class="bw ${x.k} ${prevK !== x.k ? 'first' : ''}">${x.by && prevK !== x.k ? `<span class="by">${esc(x.by)}</span>` : ''}<div class="b">${esc(x.text)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</div></div>`;
-    prevK = x.k;
+    else {
+      const fst = prevK !== x.k || prevBy !== (x.by || '');
+      h += `<div class="bw ${x.k} ${fst ? 'first' : ''}"><div class="b">${x.by && fst ? `<span class="who">${esc(x.by)}</span>` : ''}${esc(x.text)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}<span class="meta">${dt(x.at)}${x.k === 's' ? TICK(x.tick) : ''}</span></div></div>`;
+    }
+    prevK = x.k; prevBy = x.by || '';
   }
   if (!items.length) h += `<div class="cr-empty">Сообщений пока нет. Напишите гостю по-русски — он получит перевод на своём языке, когда откроет консьерж по QR-коду. Если гость ещё не пользовался консьержем, надёжнее позвонить в номер.</div>`;
   const sc = $('#chatScroll'), fresh = chatShown !== room, stick = fresh || sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80;
@@ -1049,6 +1073,7 @@ function renderChat() {
     const max = allMsgs.reduce((a, m) => m.room === chatRoom && m.id > a ? m.id : a, 0);
     if (max > (chatSeen[chatRoom] || 0)) { chatSeen[chatRoom] = max; try { localStorage.setItem(seenKey(), JSON.stringify(chatSeen)); } catch (e) {} }
   }
+  if (chatRoom && document.visibilityState === 'visible') markRead(chatRoom);
   CH = buildChats();
   const n = Object.values(CH).filter(c => c.unread).length, ok = can('tickets');
   for (const id of ['chatFabN', 'chatTopN', 'chatTabN']) { const el = document.getElementById(id); el.textContent = n; el.classList.toggle('hide', !n); }
@@ -1065,6 +1090,17 @@ function renderChat() {
 }
 // недописанное сообщение гостю не теряем: пока оно в поле, страница сама не перезагружается
 window.khCanReload = () => !$('#chatText').value.trim();
+// Сотрудник открыл чат номера: у гостя галочки под его сообщениями станут синими
+const readSent = {};
+function markRead(room) {
+  const ms = allMsgs.filter(m => m.room === room && m.from_guest && !m.seen_at && m.id && inStay(room, m.created_at));
+  if (!ms.length) return;
+  const upto = Math.max(...ms.map(m => m.id));
+  if ((readSent[room] || 0) >= upto) return;
+  readSent[room] = upto;
+  const now = new Date().toISOString(); ms.forEach(m => { m.seen_at = now; });
+  fn({ action: 'chat_seen', room, upto }).catch(() => { readSent[room] = 0; });
+}
 // На телефоне чат во весь экран; при открытой клавиатуре подгоняем высоту, чтобы поле ввода не уезжало под неё
 function fitChat() {
   const w = $('#chatWin'), vv = window.visualViewport;
@@ -1202,7 +1238,7 @@ const PAGES = {
   hk: ['Номера', 'Статусы уборки, проверка старшей горничной, мини-бар, комментарии и фото по номерам. Нажмите на номер, чтобы открыть его.'],
   rooms: ['QR-коды', 'Таблички с QR-кодами: у каждого номера свой код. Гость сканирует, и консьерж сразу знает его номер, вводить ничего не нужно.'],
   analytics: ['Аналитика', 'Как быстро персонал отвечает гостям, где задержки и что консьерж не понимает. Кнопка «Разбор ИИ» найдёт слабые места и предложит улучшения.'],
-  cafe: ['Кафе', 'Заказы гостей в кафе при отеле: что заказали, на какую сумму и принял ли их сотрудник кафе. Заказы приходят сотрудникам со службой «Кафе».'],
+  cafe: ['Кафе', 'Меню кафе при отеле с ценами — его видят все сотрудники. Владельцу и тем, кому открыт раздел, здесь же видны заказы гостей: что заказали, на какую сумму и принял ли их сотрудник кафе.'],
   access: ['Доступы', 'Что видит каждая служба и каждый сотрудник. Изменения применяются у сотрудников сразу после сохранения.'],
   users: ['Сотрудники', 'Логины и пароли выдаёт владелец. Отключённый сотрудник больше не войдёт в панель.'],
 };
@@ -1504,6 +1540,10 @@ function listen() {
       try { if (Notification.permission === 'granted') new Notification('💬 Номер ' + m.room + ' ответил', { body: m.text_ru }); } catch (e) {}
     }
   }).subscribe();
+  sb.channel('gmsgs-read').on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'guest_messages' }, p => {
+    const m = p.new && allMsgs.find(x => x.id === p.new.id);
+    if (m && m.seen_at !== p.new.seen_at) { m.seen_at = p.new.seen_at; renderChat(); }
+  }).subscribe();
   // гость заехал или выехал — чат номера начинается заново; обновилась сводка ресепшна — имя гостя в чате
   sb.channel('stays').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'room_events' }, p => {
     const e = p.new; if (!e || !['checkin', 'checkout'].includes(e.kind)) return;
@@ -1524,7 +1564,7 @@ async function start() {
   me = data;
   try { chatSeen = JSON.parse(localStorage.getItem(seenKey()) || '{}') || {}; } catch (e) { chatSeen = {}; }
   hk = initHK({ sb, me, esc, root: $('#tab-hk'), can, chat: openChat, canChat: () => can('tickets') && seeAll() });
-  cafe = initCafe({ sb, esc, root: $('#tab-cafe') });
+  cafe = initCafe({ sb, esc, root: $('#tab-cafe'), canReport: () => can('cafe') });
   $('#me').textContent = me.name;
   $('#meAv').textContent = (me.name || '?').trim().charAt(0).toUpperCase();
   $('#meRole').textContent = me.owner ? 'Владелец' : (me.role === 'all' ? 'Все службы' : ROLES[me.role] || '');
@@ -1604,7 +1644,7 @@ function editRow(tr) {
 }
 // ---- Доступы (как в кассе): службы с разделами + сотрудники со службой или своей настройкой ----
 const GROUP_NAMES = { all: 'Все службы', front: 'Ресепшн', duty: 'Дежурные менеджеры', senior: 'Старшая горничная', maid: 'Горничные', laundry: 'Прачечная', kitchen: 'Кухня', bell: 'Беллбои', eng: 'Инженеры', security: 'Охрана', driver: 'Водители', tours: 'Менеджеры услуг' };
-const ACC_TABS = [['tickets', 'Заявки'], ['hk', 'Номера'], ['log', 'Журнал диалогов'], ['analytics', 'Аналитика'], ['cafe', 'Кафе'], ['info', 'Справка отеля'], ['rooms', 'QR-коды']];
+const ACC_TABS = [['tickets', 'Заявки'], ['hk', 'Номера'], ['log', 'Журнал диалогов'], ['analytics', 'Аналитика'], ['cafe', 'Кафе: заказы и отчёт'], ['info', 'Справка отеля'], ['rooms', 'QR-коды']];
 const ACC_ACTS = [['tickets_all', 'Видит заявки всех служб', 'Иначе только заявки своей службы'], ['hk_inspect', 'Принимает уборку номеров', '«Принять уборку», «Вернуть на уборку»'], ['hk_front', 'Отмечает заселение и выезд', '«Гость заселился», «Гость выехал»']];
 const ACC_NAME = new Map([...ACC_TABS, ...ACC_ACTS.map(x => [x[0], x[1]])]);
 const ACC_BASE = ['tickets', 'hk', 'log', 'info'];
@@ -1619,7 +1659,7 @@ async function loadAccess() {
 }
 const roleName = k => ACC_NAMES[k] || (k === 'all' ? 'Все службы' : GROUP_NAMES[k] || ROLES[k] || k);
 function applyAccess() {
-  document.querySelectorAll('#tabs button[data-t]').forEach(b => b.classList.toggle('hide', ['users', 'access'].includes(b.dataset.t) ? !me.owner : !can(b.dataset.t === 'chat' ? 'tickets' : b.dataset.t)));
+  document.querySelectorAll('#tabs button[data-t]').forEach(b => b.classList.toggle('hide', ['users', 'access'].includes(b.dataset.t) ? !me.owner : b.dataset.t === 'cafe' ? false : !can(b.dataset.t === 'chat' ? 'tickets' : b.dataset.t)));
   const cur = $('#tabs button.on');
   if (!cur || cur.classList.contains('hide')) { const first = [...document.querySelectorAll('#tabs button[data-t]')].find(b => !b.classList.contains('hide')); if (first) first.click(); }
   const all = me.owner || can('tickets_all');

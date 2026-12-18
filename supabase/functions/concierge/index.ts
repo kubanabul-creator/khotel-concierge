@@ -278,11 +278,12 @@ async function openThread(room: string) {
 
 // Ответ гостя сотруднику: кладём в переписку номера (его видит панель) и шлём пуш тому, кто писал гостю
 async function relayToStaff(room: string, lang: string, text: string, textRu: string | null, th: { ticket: number | null; role: string; staff: string }) {
-  const { error } = await db.from("guest_messages").insert({ room, ticket_id: th.ticket, staff_name: null, text_ru: textRu || text, text_guest: text, lang, from_guest: true });
-  if (error) { console.error("relay", error.message); return; }
+  const { data: row, error } = await db.from("guest_messages").insert({ room, ticket_id: th.ticket, staff_name: null, text_ru: textRu || text, text_guest: text, lang, from_guest: true }).select("id").single();
+  if (error) { console.error("relay", error.message); return null; }
   let who = await loginsByName(db, th.staff);
   if (!who.length) who = await loginsWhere(db, th.role);
   background(notifyLogins(db, who, { title: `💬 Номер ${room} ответил`, body: (textRu || text).slice(0, 180), tag: "thread-" + (th.ticket ?? "room-" + room) }));
+  return row.id as number;
 }
 
 async function ask(body: Record<string, unknown>) {
@@ -381,9 +382,10 @@ async function ask(body: Record<string, unknown>) {
   });
   // новая просьба (черновик или заявка) — это не ответ сотруднику: придёт заявкой, в переписку её не дублируем
   if (relay && !answer && (draftId || ticketId)) relay = false;
-  if (relay && thread) await relayToStaff(room, lang, text, u?.guest_text_ru || null, thread);
+  let msgId: number | null = null; // id сообщения в переписке: по нему гость видит синие галочки, когда сотрудник прочитал
+  if (relay && thread) msgId = await relayToStaff(room, lang, text, u?.guest_text_ru || null, thread);
   if (draftId) return json({ draft: draftId, summary, lang, verdict: "confirm" });
-  return json({ reply, lang, verdict: verdict.v, ticket: ticketId, relayed: relay && !!thread });
+  return json({ reply, lang, verdict: verdict.v, ticket: ticketId, relayed: relay && !!thread, msg: msgId });
 }
 
 // Заявка в базу + пуш сотрудникам (в фоне, чтобы гость не ждал)
@@ -428,15 +430,21 @@ async function confirmDraft(body: Record<string, unknown>) {
   return r.id ? json({ state: "confirmed", ticket: r.id, reply: d.reply }) : json({ error: "ticket" }, 500);
 }
 
-async function status(room: string, sinceMsg: number) {
+async function status(room: string, sinceMsg: number, seenUpto = 0) {
   const since = new Date(Date.now() - 24 * 3600e3).toISOString();
+  // гость открыл приложение и видел сообщения сотрудников до этого id: у сотрудника галочки станут синими
+  if (seenUpto > 0) await db.from("guest_messages").update({ seen_at: new Date().toISOString() }).eq("room", room).eq("from_guest", false)
+    .eq("demo", false).lte("id", seenUpto).is("seen_at", null);
   const { data: rows } = await db.from("tickets").select("id,status,created_at,accepted_by,guest_rating").eq("room", room).gte("created_at", since).eq("demo", false).order("id");
   // гостю показываем только имя сотрудника, без фамилии
   const data = (rows || []).map((t) => ({ ...t, accepted_by: t.accepted_by ? String(t.accepted_by).trim().split(/\s+/)[0] : null }));
   const { data: msgs } = await db.from("guest_messages").select("id,text_guest,text_ru,created_at,staff_name")
     .eq("room", room).gt("id", sinceMsg).gte("created_at", since).eq("demo", false).eq("from_guest", false).order("id");
   const messages = (msgs || []).map(({ staff_name, ...m }) => ({ ...m, by: staff_name ? String(staff_name).trim().split(/\s+/)[0] : null }));
-  return json({ tickets: data || [], messages });
+  // какие сообщения гостя сотрудники уже прочитали (синие галочки у гостя)
+  const { data: rd } = await db.from("guest_messages").select("id").eq("room", room).eq("from_guest", true).eq("demo", false)
+    .gte("created_at", since).not("seen_at", "is", null);
+  return json({ tickets: data || [], messages, read: (rd || []).map((x) => x.id) });
 }
 
 const LANG_NAMES: Record<string, string> = { en: "English", zh: "Chinese (Simplified)", tr: "Turkish", ru: "Russian", ky: "Kyrgyz", de: "German", fr: "French", ko: "Korean", ar: "Arabic", fa: "Persian", kk: "Kazakh", uz: "Uzbek" };
@@ -776,6 +784,17 @@ Deno.serve(async (req) => {
   if (body.action === "staff_draft") {
     try { return await staffDraft(req, body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
   }
+  if (body.action === "chat_seen") {
+    try {
+      const st = await staffCaller(req);
+      if (!st) return json({ error: "Войдите в панель" }, 401);
+      const room = String(body.room || ""), upto = Number(body.upto) || 0;
+      if (!ROOM_RE.test(room) || !upto) return json({ error: "empty" }, 400);
+      await db.from("guest_messages").update({ seen_at: new Date().toISOString() }).eq("room", room).eq("from_guest", true)
+        .lte("id", upto).is("seen_at", null);
+      return json({ ok: true });
+    } catch (e) { console.error(e); return json({ error: "server" }, 500); }
+  }
   if (body.action === "staff_reply") {
     try { return await staffReply(req, body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
   }
@@ -808,7 +827,7 @@ Deno.serve(async (req) => {
       await guestUnsubscribe(db, body.room as string, String(body.endpoint || ""));
       return json({ ok: true });
     }
-    if (body.action === "status") return await status(body.room as string, Number(body.since) || 0);
+    if (body.action === "status") return await status(body.room as string, Number(body.since) || 0, Number(body.seen) || 0);
     if (body.action === "guest_cancel") {
       // гость передумал: отменить можно только заявку, которую ещё никто не принял
       const { data: c } = await db.from("tickets").update({ status: "cancelled" }).eq("id", Number(body.ticket)).eq("room", body.room as string)

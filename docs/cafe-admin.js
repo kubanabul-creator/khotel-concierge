@@ -1,8 +1,9 @@
 // Вкладка «Кафе» в панели персонала: отчёт по заказам гостей в кафе при отеле.
-// Видят владелец, ресепшн, дежурный менеджер, «все службы» и сотрудники службы «Кафе».
+// «Заказы и отчёт» видят те, кому владелец дал раздел «Кафе» в доступах; «Меню» видят все сотрудники.
 // Данные: таблица cafe_orders (сервер пишет её при заказе) + статус заявки из tickets.
 // Оформление в стиле iOS: сегменты, «пилюля» с датами и календарь-попап, как в приложении «Календарь».
-export function initCafe({ sb, esc, root }) {
+// Подраздел «Меню» (все сотрудники): всё меню кафе с ценами, вариантами, гарнирами и переводами названий.
+export function initCafe({ sb, esc, root, canReport = () => true }) {
   const P = { // линейные иконки (Lucide)
     cal: '<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M3 10h18M8 2v4M16 2v4"/>',
     receipt: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/>',
@@ -15,7 +16,21 @@ export function initCafe({ sb, esc, root }) {
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
     left: '<path d="m15 18-6-6 6-6"/>', right: '<path d="m9 18 6-6-6-6"/>',
     cup: '<path d="M10 2v2M14 2v2M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/>',
+    book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+    chart: '<path d="M3 3v18h18"/><path d="M7 16V11M12 16V7M17 16v-3"/>',
+    info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+    leaf: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>',
+    bowl: '<path d="M7 21h10"/><path d="M12 21a9 9 0 0 0 9-9H3a9 9 0 0 0 9 9Z"/><path d="M11.38 12a2.4 2.4 0 0 1-.4-4.77 2.4 2.4 0 0 1 3.2-2.77 2.4 2.4 0 0 1 3.47-.63 2.4 2.4 0 0 1 3.37 3.37 2.4 2.4 0 0 1-1.1 3.7 2.51 2.51 0 0 1 .03 1.1"/>',
+    soup: '<path d="M12 21a9 9 0 0 0 9-9H3a9 9 0 0 0 9 9Z"/><path d="M7 21h10"/><path d="M19.5 12 22 6"/><path d="M16.25 3c.27.1.8.53.75 1.36-.06.83-.93 1.2-1 2.02-.05.78.34 1.24.73 1.62"/><path d="M11.25 3c.27.1.8.53.74 1.36-.05.83-.93 1.2-.98 2.02-.06.78.33 1.24.72 1.62"/><path d="M6.25 3c.27.1.8.53.75 1.36-.06.83-.93 1.2-1 2.02-.05.78.34 1.24.74 1.62"/>',
+    burger: '<path d="M4 11a8 8 0 0 1 16 0Z"/><path d="M3 15h18"/><path d="M5 19h14a1 1 0 0 0 1-1v-1H4v1a1 1 0 0 0 1 1Z"/>',
+    fork: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
+    cake: '<path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v3M12 8v3M17 8v3"/><path d="M7 4h.01M12 4h.01M17 4h.01"/>',
+    mug: '<path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v3M10 2v3M14 2v3"/>',
+    glass: '<path d="M5 3h14l-1.6 17.2a2 2 0 0 1-2 1.8H8.6a2 2 0 0 1-2-1.8Z"/><path d="M5.7 10h12.6"/>',
   };
+  // иконка и цвет раздела меню
+  const SEC = { breakfast: ['sun', 'orange'], salads: ['leaf', 'green'], bowls: ['bowl', 'teal'], soups: ['soup', 'red'], sandwiches: ['burger', 'orange'], mains: ['fork', 'blue'], desserts: ['cake', 'pink'], coffee: ['cup', 'brown'], tea: ['mug', 'green'], lemonades: ['glass', 'violet'] };
   const I = (n, c = '') => `<svg class="cf-i ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
   const MON = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
   const MON_G = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
@@ -105,12 +120,57 @@ export function initCafe({ sb, esc, root }) {
   .cf-rr span{color:#8e8e93;font-size:14px}.cf-rr b{font-size:15.5px;white-space:nowrap}
   .cf-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:34px 10px;color:#8e8e93;text-align:center}
   .cf-empty .cf-ic{width:52px;height:52px;border-radius:16px}.cf-empty .cf-ic .cf-i{width:26px;height:26px}
+  .cf-ic.teal{background:linear-gradient(160deg,#4fd6d0,#12a8b8)}.cf-ic.pink{background:linear-gradient(160deg,#ff7aa8,#ff3d7f)}.cf-ic.brown{background:linear-gradient(160deg,#c49a6c,#a2733f)}
+  .cf-views{display:flex;justify-content:center;margin-bottom:14px}
+  .cf-views .seg{padding:3px;border-radius:12px}
+  .cf-views .seg button{display:inline-flex;align-items:center;gap:7px;font-size:15px;padding:8px 22px;border-radius:9px}
+  .cf-views .seg button .cf-i{width:17px;height:17px}
+  .cf-mhead{display:flex;align-items:center;gap:16px;background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:18px 20px;margin-bottom:14px}
+  .cf-mhead .cf-ic{width:52px;height:52px;border-radius:15px}.cf-mhead .cf-ic .cf-i{width:27px;height:27px}
+  .cf-mhead h1{font-size:22px;font-weight:800;letter-spacing:-.01em;margin:0 0 3px}
+  .cf-mhead p{margin:0;color:#8e8e93;font-size:14.5px;line-height:1.4}
+  .cf-mhead .cnt{margin-left:auto;text-align:right;color:#8e8e93;font-size:13.5px;white-space:nowrap}
+  .cf-mhead .cnt b{display:block;color:var(--ink);font-size:20px;font-weight:800}
+  .cf-secs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:8px 2px 12px;margin-top:-8px;position:sticky;top:0;z-index:5;background:var(--bg)}
+  .cf-secs::-webkit-scrollbar{display:none}
+  .cf-secs button{flex:none;display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:6px 13px 6px 7px;font:inherit;font-size:14px;font-weight:600;color:#1c1c1e;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .cf-secs button .cf-ic{width:24px;height:24px;border-radius:7px}.cf-secs button .cf-ic .cf-i{width:14px;height:14px}
+  .cf-secs button span.n{color:#8e8e93;font-weight:500}
+  .cf-mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:16px;align-items:start}
+  #tab-cafe [hidden]{display:none!important}
+  .cf-msec{scroll-margin-top:60px}
+  .cf-mi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;padding:11px 4px;border-top:.5px solid #e5e5ea}
+  .cf-mi:first-of-type{border-top:0}
+  .cf-mi .nm{font-size:16px;font-weight:600;line-height:1.3;color:var(--ink)}
+  .cf-mi .tr{margin-top:2px;font-size:13px;color:#8e8e93;line-height:1.35}
+  .cf-mi .ds{margin-top:4px;font-size:14px;color:#3a3a3c;line-height:1.4}
+  .cf-mi .ops{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+  .cf-op{display:inline-flex;align-items:center;gap:6px;background:#f2f2f7;border-radius:8px;padding:4px 9px;font-size:13.5px;color:#3a3a3c}
+  .cf-op b{font-weight:700;color:var(--ink)}
+  .cf-op.lbl{background:transparent;padding-left:0;color:#8e8e93}
+  .cf-mi .pr{text-align:right;white-space:nowrap;font-size:17px;font-weight:800;color:var(--ink);padding-top:1px}
+  .cf-mi .pr small{display:block;font-size:12.5px;font-weight:500;color:#8e8e93;margin-top:2px}
+  .cf-mfoot{display:flex;gap:10px;align-items:flex-start;color:#8e8e93;font-size:13.5px;line-height:1.45;padding:4px 6px 10px}
+  .cf-mfoot .cf-i{width:16px;height:16px;margin-top:2px}
+  mark.cf-hl{background:#fff2a8;color:inherit;border-radius:3px;padding:0 1px}
+  @media(max-width:560px){.cf-views .seg{width:100%;display:flex}.cf-views .seg button{flex:1;justify-content:center;padding:8px 6px;font-size:14px}.cf-mhead{padding:14px}.cf-mhead .cf-ic{width:42px;height:42px;border-radius:12px}.cf-mhead h1{font-size:18px}.cf-mhead .cnt{display:none}.cf-mgrid{grid-template-columns:1fr}#tab-cafe #cfMenuQ{width:100%}}
   @media(max-width:1000px){.cf-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cf-grid{grid-template-columns:1fr}}
   @media(max-width:560px){.cf-kpi .v{font-size:21px;white-space:nowrap}.cf-kpi{padding:14px}#cfSeg{display:flex;width:100%;overflow-x:auto;scrollbar-width:none}#cfSeg::-webkit-scrollbar{display:none}#cfSeg button{flex:none;padding:7px 11px;font-size:13.5px}#tab-cafe .search{flex:1}#tab-cafe .search input{width:100%}.cf-ord{grid-template-columns:52px minmax(0,1fr);}.cf-ord .tm{display:none}.cf-sum{grid-column:2;flex-direction:row;align-items:center;justify-content:space-between}.cf-cal{width:min(320px,calc(100vw - 40px))}}
   `;
   document.head.appendChild(css);
 
   root.innerHTML = `
+    <div class="cf-views" id="cfViewsWrap"><div class="seg" id="cfViews"><button data-v="menu">${I('book')}Меню</button><button data-v="rep">${I('chart')}Заказы и отчёт</button></div></div>
+    <div id="cfMenuV" hidden>
+      <div class="ios-bar">
+        <label class="search" style="flex:1;min-width:200px">${I('search')}<input id="cfMenuQ" placeholder="Найти блюдо или напиток" autocomplete="off" style="width:100%"></label>
+        <div class="seg" id="cfCur"><button data-c="KGS" class="on">сом</button><button data-c="USD">$</button><button data-c="RUB">₽</button><button data-c="CNY">¥</button></div>
+        <label class="sw"><input type="checkbox" id="cfTr" checked><i></i>Переводы</label>
+        <span class="orig" id="cfMenuInfo"></span>
+      </div>
+      <div id="cfMenuBody"></div>
+    </div>
+    <div id="cfRepV" hidden>
     <div class="ios-bar">
       <div class="seg" id="cfSeg"><button data-m="today">Сегодня</button><button data-m="yest">Вчера</button><button data-m="week" class="on">7 дней</button><button data-m="month">30 дней</button><button data-m="range">Период…</button></div>
       <div class="cf-calwrap"><button class="cf-pillbtn" id="cfPill">${I('cal')}<span id="cfPillTxt"></span></button><div class="cf-cal" id="cfCal" hidden></div></div>
@@ -119,7 +179,8 @@ export function initCafe({ sb, esc, root }) {
       <span class="orig" id="cfInfo"></span>
     </div>
     <div class="cf-kpis" id="cfKpis"></div>
-    <div class="cf-grid" id="cfGrid"></div>`;
+    <div class="cf-grid" id="cfGrid"></div>
+    </div>`;
   const $ = s => root.querySelector(s);
 
   function setMode(m) {
@@ -171,14 +232,14 @@ export function initCafe({ sb, esc, root }) {
       if (!cal.a || cal.b) { cal.a = d; cal.b = null; } else if (d < cal.a) { cal.b = cal.a; cal.a = d; } else cal.b = d;
       return drawCal();
     }
-    if (b.hasAttribute('data-done')) { from = cal.a; to = cal.b || cal.a; setMode('range'); closeCal(); load(); }
+    if (b.hasAttribute('data-done')) { from = cal.a; to = cal.b || cal.a; setMode('range'); closeCal(); loadRep(); }
   };
   document.addEventListener('click', e => { if (cal.open && !e.target.closest('.cf-calwrap')) closeCal(); });
-  $('#cfSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.m === 'range') { openCal(); return; } setMode(b.dataset.m); load(); };
-  $('#cfTest').onchange = () => { showTest = $('#cfTest').checked; load(); };
-  let tmr; $('#cfRoom').oninput = () => { clearTimeout(tmr); tmr = setTimeout(() => { roomQ = $('#cfRoom').value.trim(); load(); }, 300); };
+  $('#cfSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.m === 'range') { openCal(); return; } setMode(b.dataset.m); loadRep(); };
+  $('#cfTest').onchange = () => { showTest = $('#cfTest').checked; loadRep(); };
+  let tmr; $('#cfRoom').oninput = () => { clearTimeout(tmr); tmr = setTimeout(() => { roomQ = $('#cfRoom').value.trim(); loadRep(); }, 300); };
 
-  async function load() {
+  async function loadRep() {
     const info = $('#cfInfo'); info.textContent = 'Считаю…';
     let q = sb.from('cafe_orders').select('id,created_at,room,lang,items,total_kgs,currency,total_cur,note,ticket_id')
       .gte('created_at', day0(from).toISOString()).lt('created_at', addD(day0(to), 1).toISOString())
@@ -235,5 +296,75 @@ export function initCafe({ sb, esc, root }) {
     info.textContent = orders.length >= 1000 ? 'Показаны последние 1000 заказов.' : '';
   }
   setMode('week');
+
+  // ---------- Меню ----------
+  let menu = null, fx = null, cur = 'KGS', mq = '';
+  const fmtCur = (kgs, c) => {
+    const r = fx && fx[c]; if (!r) return '';
+    const v = kgs / r;
+    return c === 'RUB' ? `≈ ${Math.round(v).toLocaleString('ru-RU').replace(/\s/g, ' ')} ₽` : `≈ ${c === 'USD' ? '$' : '¥'}${v.toFixed(2)}`;
+  };
+  const price = kgs => `${som(kgs)}${cur !== 'KGS' && fx ? `<small>${fmtCur(kgs, cur)}</small>` : ''}`;
+  const hl = t => { const e = esc(t || ''); if (!mq) return e; const i = e.toLowerCase().indexOf(esc(mq).toLowerCase()); return i < 0 ? e : e.slice(0, i) + '<mark class="cf-hl">' + e.slice(i, i + esc(mq).length) + '</mark>' + e.slice(i + esc(mq).length); };
+  const nm = (o, l) => (o && (o[l] || o.ru)) || '';
+  async function loadMenu() {
+    const info = $('#cfMenuInfo');
+    if (!menu) {
+      info.textContent = 'Загружаю…';
+      const { data, error } = await sb.from('settings').select('key,value').in('key', ['cafe_menu', 'fx_rates']);
+      if (error) { info.textContent = error.message; return; }
+      const get = k => { try { return JSON.parse((data.find(r => r.key === k) || {}).value || 'null'); } catch (e) { return null; } };
+      menu = get('cafe_menu'); fx = get('fx_rates');
+      if (!fx || !fx.USD) fx = null;
+    }
+    info.textContent = fx && fx.date ? `Курс Нацбанка на ${fx.date}` : '';
+    drawMenu();
+  }
+  function drawMenu() {
+    const body = $('#cfMenuBody');
+    if (!menu || !menu.sections) { body.innerHTML = `<div class="cf-card"><div class="cf-empty"><span class="cf-ic blue">${I('book')}</span>Меню кафе пока не заполнено</div></div>`; return; }
+    const tr = $('#cfTr').checked, q = mq.toLowerCase();
+    const match = it => !q || [it.n && it.n.ru, it.n && it.n.en, it.n && it.n.zh, it.n && it.n.tr, it.n && it.n.ky, it.d && it.d.ru].some(x => x && x.toLowerCase().includes(q));
+    const total = menu.sections.reduce((s, x) => s + x.items.length, 0);
+    let chips = '', secs = '', shown = 0;
+    for (const s of menu.sections) {
+      const items = s.items.filter(match); if (!items.length) continue;
+      shown += items.length;
+      const [ic, col] = SEC[s.id] || ['fork', 'blue'];
+      chips += `<button data-sec="${esc(s.id)}"><span class="cf-ic ${col}">${I(ic)}</span>${esc(nm(s.n, 'ru'))} <span class="n">${items.length}</span></button>`;
+      const rows = items.map(it => {
+        const trl = tr ? [it.n.en, it.n.zh].filter(Boolean).map(esc).join(' · ') : '';
+        const ds = it.d && (it.d.ru || it.d.en);
+        let ops = '';
+        if (it.v && it.v.length) ops += it.v.map(v => `<span class="cf-op">${esc(nm(v.n, 'ru'))} <b>${som(v.p)}</b>${cur !== 'KGS' && fx ? ` <span style="color:#8e8e93">${fmtCur(v.p, cur)}</span>` : ''}</span>`).join('');
+        if (it.o && it.o.c) ops += `<span class="cf-op lbl">${esc(nm(it.o.n, 'ru'))} на выбор:</span>` + it.o.c.map(c => `<span class="cf-op">${esc(nm(c.n, 'ru'))}</span>`).join('');
+        const ps = it.v && it.v.length ? it.v.map(v => v.p) : [it.p];
+        const lo = Math.min(...ps), hi = Math.max(...ps);
+        const pr = lo === hi ? price(lo) : `от ${som(lo)}${cur !== 'KGS' && fx ? `<small>${fmtCur(lo, cur)}</small>` : ''}`;
+        return `<div class="cf-mi"><div><div class="nm">${hl(nm(it.n, 'ru'))}</div>${trl ? `<div class="tr">${trl}</div>` : ''}${ds ? `<div class="ds">${esc(ds)}</div>` : ''}${ops ? `<div class="ops">${ops}</div>` : ''}</div><div class="pr">${pr}</div></div>`;
+      }).join('');
+      secs += `<div class="cf-card cf-msec" id="cfsec-${esc(s.id)}"><h2><span class="cf-ic ${col}">${I(ic)}</span>${esc(nm(s.n, 'ru'))}${tr && s.n.en ? `<small>${esc(s.n.en)}</small>` : `<small>${items.length}</small>`}</h2>${rows}</div>`;
+    }
+    const head = `<div class="cf-mhead"><span class="cf-ic brown">${I('cup')}</span><div><h1>${esc(nm(menu.name, 'ru')) || 'Меню кафе'}</h1><p>Цены в сомах, как видят гости в консьерже. Заказы гостей приходят сотрудникам службы «Кафе».</p></div><div class="cnt"><b>${total}</b>позиций в ${menu.sections.length} разделах</div></div>`;
+    const foot = menu.note ? `<div class="cf-mfoot">${I('info')}<span>${esc(nm(menu.note, 'ru'))}</span></div>` : '';
+    body.innerHTML = head + (shown ? `<div class="cf-secs">${chips}</div><div class="cf-mgrid">${secs}</div>${foot}` : `<div class="cf-card"><div class="cf-empty"><span class="cf-ic blue">${I('search')}</span>Ничего не нашлось по «${esc(mq)}»</div></div>`);
+    body.querySelectorAll('.cf-secs button').forEach(b => b.onclick = () => { const el = root.querySelector('#cfsec-' + b.dataset.sec); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  }
+  $('#cfCur').onclick = e => { const b = e.target.closest('button'); if (!b) return; cur = b.dataset.c; root.querySelectorAll('#cfCur button').forEach(x => x.classList.toggle('on', x === b)); drawMenu(); };
+  $('#cfTr').onchange = drawMenu;
+  let mt; $('#cfMenuQ').oninput = () => { clearTimeout(mt); mt = setTimeout(() => { mq = $('#cfMenuQ').value.trim(); drawMenu(); }, 150); };
+
+  // ---------- Переключатель «Меню» / «Заказы и отчёт» ----------
+  let view = null;
+  function load() {
+    const rep = canReport();
+    $('#cfViewsWrap').hidden = !rep;
+    if (!view) view = rep ? (localStorage.getItem('kh-cafe-view') || 'rep') : 'menu';
+    if (!rep) view = 'menu';
+    root.querySelectorAll('#cfViews button').forEach(b => b.classList.toggle('on', b.dataset.v === view));
+    $('#cfMenuV').hidden = view !== 'menu'; $('#cfRepV').hidden = view !== 'rep';
+    return view === 'menu' ? loadMenu() : loadRep();
+  }
+  $('#cfViews').onclick = e => { const b = e.target.closest('button'); if (!b) return; view = b.dataset.v; localStorage.setItem('kh-cafe-view', view); load(); };
   return { load };
 }
