@@ -30,6 +30,8 @@ export function initCafe({ sb, esc, root, canReport = () => true }) {
     glass: '<path d="M5 3h14l-1.6 17.2a2 2 0 0 1-2 1.8H8.6a2 2 0 0 1-2-1.8Z"/><path d="M5.7 10h12.6"/>',
   };
   // иконка и цвет раздела меню
+  const COL = { orange: ['#ff8a00', '#ffae45'], green: ['#21b05f', '#3ad07a'], teal: ['#12a8b8', '#4fd6d0'], red: ['#ff3b30', '#ff6b63'], blue: ['#1f6bff', '#4f8cff'], pink: ['#ff3d7f', '#ff7aa8'], brown: ['#a2733f', '#c49a6c'], violet: ['#7b5cf5', '#a07bff'] };
+  const SHORT = { mains: 'Горячее', coffee: 'Кофе', sandwiches: 'Сэндвичи', lemonades: 'Лимонады', breakfast: 'Завтраки' }; // короткие подписи плиток на телефоне
   const SEC = { breakfast: ['sun', 'orange'], salads: ['leaf', 'green'], bowls: ['bowl', 'teal'], soups: ['soup', 'red'], sandwiches: ['burger', 'orange'], mains: ['fork', 'blue'], desserts: ['cake', 'pink'], coffee: ['cup', 'brown'], tea: ['mug', 'green'], lemonades: ['glass', 'violet'] };
   const I = (n, c = '') => `<svg class="cf-i ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
   const MON = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
@@ -131,29 +133,56 @@ export function initCafe({ sb, esc, root, canReport = () => true }) {
   .cf-mhead p{margin:0;color:#8e8e93;font-size:14.5px;line-height:1.4}
   .cf-mhead .cnt{margin-left:auto;text-align:right;color:#8e8e93;font-size:13.5px;white-space:nowrap}
   .cf-mhead .cnt b{display:block;color:var(--ink);font-size:20px;font-weight:800}
-  .cf-secs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:8px 2px 12px;margin-top:-8px;position:sticky;top:0;z-index:5;background:var(--bg)}
-  .cf-secs::-webkit-scrollbar{display:none}
-  .cf-secs button{flex:none;display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:6px 13px 6px 7px;font:inherit;font-size:14px;font-weight:600;color:#1c1c1e;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.04)}
-  .cf-secs button .cf-ic{width:24px;height:24px;border-radius:7px}.cf-secs button .cf-ic .cf-i{width:14px;height:14px}
-  .cf-secs button span.n{color:#8e8e93;font-weight:500}
-  .cf-mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:16px;align-items:start}
   #tab-cafe [hidden]{display:none!important}
-  .cf-msec{scroll-margin-top:60px}
-  .cf-mi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;padding:11px 4px;border-top:.5px solid #e5e5ea}
-  .cf-mi:first-of-type{border-top:0}
-  .cf-mi .nm{font-size:16px;font-weight:600;line-height:1.3;color:var(--ink)}
-  .cf-mi .tr{margin-top:2px;font-size:13px;color:#8e8e93;line-height:1.35}
+  /* Меню как на сайтах ресторанов: плитки разделов → раскрывающиеся разделы → строки «название ····· цена» */
+  .cf-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+  .cf-tile{--c:#1f6bff;--c2:#4f8cff;display:flex;flex-direction:column;align-items:flex-start;gap:12px;border:1px solid var(--line);background:var(--panel);border-radius:20px;padding:16px;font:inherit;text-align:left;color:var(--ink);cursor:pointer;box-shadow:var(--shadow);transition:background .18s,color .18s,transform .18s,box-shadow .18s,border-color .18s}
+  .cf-tile .ti{width:52px;height:52px;border-radius:15px;display:grid;place-items:center;color:#fff;background:linear-gradient(160deg,var(--c2),var(--c));transition:background .18s}
+  .cf-tile .ti .cf-i{width:28px;height:28px;stroke-width:1.9}
+  .cf-tile b{font-size:16px;font-weight:700;line-height:1.2}
+  .cf-tile small{display:block;margin-top:3px;font-size:13px;color:#8e8e93;transition:color .18s}
+  .cf-tile:hover,.cf-tile:focus-visible{background:linear-gradient(160deg,var(--c2),var(--c));border-color:transparent;color:#fff;transform:translateY(-3px);box-shadow:0 12px 26px -8px var(--c);outline:0}
+  .cf-tile:hover .ti,.cf-tile:focus-visible .ti{background:rgba(255,255,255,.22)}
+  .cf-tile:hover small,.cf-tile:focus-visible small{color:rgba(255,255,255,.85)}
+  .cf-tile.on{border-color:var(--c);box-shadow:0 0 0 1px var(--c),var(--shadow)}
+  .cf-tile:active{transform:scale(.97)}
+  .cf-tile b.s{display:none}
+  .cf-acts{display:flex;justify-content:flex-end;gap:6px;margin:-4px 2px 10px}
+  .cf-acts button{border:0;background:transparent;color:var(--ios);font:inherit;font-size:14.5px;font-weight:600;padding:6px 8px;border-radius:8px;cursor:pointer}
+  .cf-acts button:hover{background:#e9effd}
+  .cf-acc{display:flex;flex-direction:column;gap:12px}
+  .cf-msec{--c:#1f6bff;--c2:#4f8cff;background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);overflow:hidden;scroll-margin-top:16px}
+  .cf-sh{width:100%;display:grid;grid-template-columns:48px minmax(0,1fr) auto 30px;gap:14px;align-items:center;border:0;background:transparent;font:inherit;text-align:left;color:var(--ink);padding:14px 16px;cursor:pointer;transition:background .15s}
+  .cf-sh:hover{background:#f7f8fb}
+  .cf-sh .ti{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;color:#fff;background:linear-gradient(160deg,var(--c2),var(--c))}
+  .cf-sh .ti .cf-i{width:26px;height:26px;stroke-width:1.9}
+  .cf-sh b{display:block;font-size:19px;font-weight:800;letter-spacing:-.01em}
+  .cf-sh small{display:block;margin-top:2px;font-size:13.5px;color:#8e8e93}
+  .cf-sh .rg{font-size:14.5px;font-weight:600;color:#3a3a3c;white-space:nowrap}
+  .cf-sh .ch{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#f2f2f7;color:#8e8e93;transition:transform .25s,background .15s,color .15s}
+  .cf-sh .ch .cf-i{width:16px;height:16px;stroke-width:2.5}
+  .cf-msec.open .cf-sh .ch{transform:rotate(90deg);background:var(--c);color:#fff}
+  .cf-sb{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease}
+  .cf-msec.open .cf-sb{grid-template-rows:1fr}
+  .cf-sb>div{overflow:hidden;min-height:0}
+  .cf-sb .in{padding:2px 20px 10px 78px;border-top:.5px solid #e5e5ea}
+  .cf-mi{display:grid;grid-template-columns:auto minmax(24px,1fr) auto;column-gap:10px;align-items:baseline;padding:13px 0;border-top:.5px solid #eef0f4}
+  .cf-mi:first-child{border-top:0}
+  .cf-mi .nm{font-size:16.5px;font-weight:600;line-height:1.3;color:var(--ink);max-width:560px}
+  .cf-mi .ld{border-bottom:2px dotted #d1d1d6;transform:translateY(-4px)}
+  .cf-mi .tr,.cf-mi .ds,.cf-mi .ops{grid-column:1/-1}
+  .cf-mi .tr{margin-top:3px;font-size:13px;color:#8e8e93;line-height:1.35}
   .cf-mi .ds{margin-top:4px;font-size:14px;color:#3a3a3c;line-height:1.4}
-  .cf-mi .ops{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:-6px}
+  .cf-mi .ops{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
   .cf-op{display:inline-flex;align-items:center;gap:6px;background:#f2f2f7;border-radius:8px;padding:4px 9px;font-size:13.5px;color:#3a3a3c}
   .cf-op b{font-weight:700;color:var(--ink)}
   .cf-op.lbl{background:transparent;padding-left:0;color:#8e8e93}
-  .cf-mi .pr{text-align:right;white-space:nowrap;font-size:17px;font-weight:800;color:var(--ink);padding-top:1px}
-  .cf-mi .pr small{display:block;font-size:12.5px;font-weight:500;color:#8e8e93;margin-top:2px}
+  .cf-mi .pr{text-align:right;white-space:nowrap;font-size:17px;font-weight:800;color:var(--ink)}
+  .cf-mi .pr small{display:block;text-align:right;font-size:12.5px;font-weight:500;color:#8e8e93;margin-top:2px}
   .cf-mfoot{display:flex;gap:10px;align-items:flex-start;color:#8e8e93;font-size:13.5px;line-height:1.45;padding:4px 6px 10px}
   .cf-mfoot .cf-i{width:16px;height:16px;margin-top:2px}
   mark.cf-hl{background:#fff2a8;color:inherit;border-radius:3px;padding:0 1px}
-  @media(max-width:560px){.cf-views .seg{width:100%;display:flex}.cf-views .seg button{flex:1;justify-content:center;padding:8px 6px;font-size:14px}.cf-mhead{padding:14px}.cf-mhead .cf-ic{width:42px;height:42px;border-radius:12px}.cf-mhead h1{font-size:18px}.cf-mhead .cnt{display:none}.cf-mgrid{grid-template-columns:1fr}#tab-cafe #cfMenuQ{width:100%}}
+  @media(max-width:560px){.cf-views .seg{width:100%;display:flex}.cf-views .seg button{flex:1;justify-content:center;padding:8px 6px;font-size:14px}.cf-mhead{padding:14px}.cf-mhead .cf-ic{width:42px;height:42px;border-radius:12px}.cf-mhead h1{font-size:18px}.cf-mhead .cnt{display:none}.cf-tiles{display:flex;overflow-x:auto;scrollbar-width:none;gap:10px;margin:0 -16px 12px;padding:2px 16px 8px}.cf-tiles::-webkit-scrollbar{display:none}.cf-tile{flex:none;width:96px;align-items:center;text-align:center;gap:8px;padding:12px 6px;border-radius:18px}.cf-tile .ti{width:46px;height:46px;border-radius:13px}.cf-tile .ti .cf-i{width:25px;height:25px}.cf-tile b{font-size:13.5px;white-space:nowrap}.cf-tile b.f{display:none}.cf-tile b.s{display:block}.cf-tiles{align-items:flex-start}.cf-tile small{font-size:12px}.cf-tile:hover{transform:none}.cf-sh{grid-template-columns:42px minmax(0,1fr) 28px;gap:12px;padding:12px}.cf-sh .ti{width:42px;height:42px;border-radius:12px}.cf-sh .ti .cf-i{width:23px;height:23px}.cf-sh b{font-size:17px}.cf-sh .rg{display:none}.cf-sb .in{padding:2px 14px 8px}.cf-mi .nm{font-size:15.5px}.cf-mi .pr{font-size:16px}#tab-cafe #cfMenuQ{width:100%}}
   @media(max-width:1000px){.cf-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cf-grid{grid-template-columns:1fr}}
   @media(max-width:560px){.cf-kpi .v{font-size:21px;white-space:nowrap}.cf-kpi{padding:14px}#cfSeg{display:flex;width:100%;overflow-x:auto;scrollbar-width:none}#cfSeg::-webkit-scrollbar{display:none}#cfSeg button{flex:none;padding:7px 11px;font-size:13.5px}#tab-cafe .search{flex:1}#tab-cafe .search input{width:100%}.cf-ord{grid-template-columns:52px minmax(0,1fr);}.cf-ord .tm{display:none}.cf-sum{grid-column:2;flex-direction:row;align-items:center;justify-content:space-between}.cf-cal{width:min(320px,calc(100vw - 40px))}}
   `;
@@ -327,30 +356,52 @@ export function initCafe({ sb, esc, root, canReport = () => true }) {
     const tr = $('#cfTr').checked, q = mq.toLowerCase();
     const match = it => !q || [it.n && it.n.ru, it.n && it.n.en, it.n && it.n.zh, it.n && it.n.tr, it.n && it.n.ky, it.d && it.d.ru].some(x => x && x.toLowerCase().includes(q));
     const total = menu.sections.reduce((s, x) => s + x.items.length, 0);
-    let chips = '', secs = '', shown = 0;
+    let tiles = '', secs = '', shown = 0;
+    const opened = id => !!q || openSet.has(id);
     for (const s of menu.sections) {
       const items = s.items.filter(match); if (!items.length) continue;
       shown += items.length;
       const [ic, col] = SEC[s.id] || ['fork', 'blue'];
-      chips += `<button data-sec="${esc(s.id)}"><span class="cf-ic ${col}">${I(ic)}</span>${esc(nm(s.n, 'ru'))} <span class="n">${items.length}</span></button>`;
+      const [c1, c2] = COL[col] || COL.blue, vars = `--c:${c1};--c2:${c2}`;
+      const ps = items.flatMap(it => it.v && it.v.length ? it.v.map(v => v.p) : [it.p]);
+      const lo = Math.min(...ps), hi = Math.max(...ps);
+      const cnt = `${items.length} ${items.length % 10 === 1 && items.length % 100 !== 11 ? 'позиция' : items.length % 10 >= 2 && items.length % 10 <= 4 && (items.length % 100 < 12 || items.length % 100 > 14) ? 'позиции' : 'позиций'}`;
+      tiles += `<button class="cf-tile${opened(s.id) && !q ? ' on' : ''}" data-sec="${esc(s.id)}" style="${vars}"><span class="ti">${I(ic)}</span><span><b class="f">${esc(nm(s.n, 'ru'))}</b><b class="s">${esc(SHORT[s.id] || nm(s.n, 'ru'))}</b><small>${cnt}</small></span></button>`;
       const rows = items.map(it => {
         const trl = tr ? [it.n.en, it.n.zh].filter(Boolean).map(esc).join(' · ') : '';
         const ds = it.d && (it.d.ru || it.d.en);
         let ops = '';
         if (it.v && it.v.length) ops += it.v.map(v => `<span class="cf-op">${esc(nm(v.n, 'ru'))} <b>${som(v.p)}</b>${cur !== 'KGS' && fx ? ` <span style="color:#8e8e93">${fmtCur(v.p, cur)}</span>` : ''}</span>`).join('');
         if (it.o && it.o.c) ops += `<span class="cf-op lbl">${esc(nm(it.o.n, 'ru'))} на выбор:</span>` + it.o.c.map(c => `<span class="cf-op">${esc(nm(c.n, 'ru'))}</span>`).join('');
-        const ps = it.v && it.v.length ? it.v.map(v => v.p) : [it.p];
-        const lo = Math.min(...ps), hi = Math.max(...ps);
-        const pr = lo === hi ? price(lo) : `от ${som(lo)}${cur !== 'KGS' && fx ? `<small>${fmtCur(lo, cur)}</small>` : ''}`;
-        return `<div class="cf-mi"><div><div class="nm">${hl(nm(it.n, 'ru'))}</div>${trl ? `<div class="tr">${trl}</div>` : ''}${ds ? `<div class="ds">${esc(ds)}</div>` : ''}</div><div class="pr">${pr}</div>${ops ? `<div class="ops">${ops}</div>` : ''}</div>`;
+        const ips = it.v && it.v.length ? it.v.map(v => v.p) : [it.p];
+        const a = Math.min(...ips), b = Math.max(...ips);
+        const pr = a === b ? price(a) : `от ${som(a)}${cur !== 'KGS' && fx ? `<small>${fmtCur(a, cur)}</small>` : ''}`;
+        return `<div class="cf-mi"><div class="nm">${hl(nm(it.n, 'ru'))}</div><span class="ld"></span><div class="pr">${pr}</div>${trl ? `<div class="tr">${trl}</div>` : ''}${ds ? `<div class="ds">${esc(ds)}</div>` : ''}${ops ? `<div class="ops">${ops}</div>` : ''}</div>`;
       }).join('');
-      secs += `<div class="cf-card cf-msec" id="cfsec-${esc(s.id)}"><h2><span class="cf-ic ${col}">${I(ic)}</span>${esc(nm(s.n, 'ru'))}${tr && s.n.en ? `<small>${esc(s.n.en)}</small>` : `<small>${items.length}</small>`}</h2>${rows}</div>`;
+      secs += `<section class="cf-msec${opened(s.id) ? ' open' : ''}" id="cfsec-${esc(s.id)}" style="${vars}">
+        <button class="cf-sh" data-tog="${esc(s.id)}" aria-expanded="${opened(s.id)}"><span class="ti">${I(ic)}</span><span><b>${esc(nm(s.n, 'ru'))}</b><small>${tr && s.n.en ? esc(s.n.en) + ' · ' : ''}${cnt}</small></span><span class="rg">${lo === hi ? som(lo) : `${som(lo).replace(' сом', '')}–${som(hi)}`}</span><span class="ch">${I('right')}</span></button>
+        <div class="cf-sb"><div><div class="in">${rows}</div></div></div></section>`;
     }
     const head = `<div class="cf-mhead"><span class="cf-ic brown">${I('cup')}</span><div><h1>${esc(nm(menu.name, 'ru')) || 'Меню кафе'}</h1><p>Цены в сомах, как видят гости в консьерже. Заказы гостей приходят сотрудникам службы «Кафе».</p></div><div class="cnt"><b>${total}</b>позиций в ${menu.sections.length} разделах</div></div>`;
     const foot = menu.note ? `<div class="cf-mfoot">${I('info')}<span>${esc(nm(menu.note, 'ru'))}</span></div>` : '';
-    body.innerHTML = head + (shown ? `<div class="cf-secs">${chips}</div><div class="cf-mgrid">${secs}</div>${foot}` : `<div class="cf-card"><div class="cf-empty"><span class="cf-ic blue">${I('search')}</span>Ничего не нашлось по «${esc(mq)}»</div></div>`);
-    body.querySelectorAll('.cf-secs button').forEach(b => b.onclick = () => { const el = root.querySelector('#cfsec-' + b.dataset.sec); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    const acts = q ? '' : `<div class="cf-acts"><button data-all="1">Развернуть всё</button><button data-all="0">Свернуть всё</button></div>`;
+    body.innerHTML = head + (shown ? `<div class="cf-tiles">${tiles}</div>${acts}<div class="cf-acc">${secs}</div>${foot}` : `<div class="cf-card"><div class="cf-empty"><span class="cf-ic blue">${I('search')}</span>Ничего не нашлось по «${esc(mq)}»</div></div>`);
   }
+  // раскрытые разделы запоминаются на этом устройстве
+  let openSet; try { openSet = new Set(JSON.parse(localStorage.getItem('kh-cafe-open') || 'null') || ['breakfast']); } catch (e) { openSet = new Set(['breakfast']); }
+  const saveOpen = () => localStorage.setItem('kh-cafe-open', JSON.stringify([...openSet]));
+  function setOpen(id, on) {
+    on ? openSet.add(id) : openSet.delete(id); saveOpen();
+    const el = root.querySelector('#cfsec-' + id); if (!el) return;
+    el.classList.toggle('open', on); el.querySelector('.cf-sh').setAttribute('aria-expanded', on);
+    const t = root.querySelector(`.cf-tile[data-sec="${id}"]`); if (t) t.classList.toggle('on', on);
+  }
+  $('#cfMenuBody').onclick = e => {
+    const t = e.target.closest('.cf-tile'), h = e.target.closest('.cf-sh'), all = e.target.closest('[data-all]');
+    if (t) { const id = t.dataset.sec; setOpen(id, true); const el = root.querySelector('#cfsec-' + id); setTimeout(() => el && el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); return; }
+    if (h) { if (mq) return; const id = h.dataset.tog; setOpen(id, !openSet.has(id)); return; }
+    if (all) { const on = all.dataset.all === '1'; (menu.sections || []).forEach(s => setOpen(s.id, on)); }
+  };
   $('#cfCur').onclick = e => { const b = e.target.closest('button'); if (!b) return; cur = b.dataset.c; root.querySelectorAll('#cfCur button').forEach(x => x.classList.toggle('on', x === b)); drawMenu(); };
   $('#cfTr').onchange = drawMenu;
   let mt; $('#cfMenuQ').oninput = () => { clearTimeout(mt); mt = setTimeout(() => { mq = $('#cfMenuQ').value.trim(); drawMenu(); }, 150); };
