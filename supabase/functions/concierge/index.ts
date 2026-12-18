@@ -252,30 +252,37 @@ async function checkRoom(body: Record<string, unknown>) {
   return !error || error.code === "23505";
 }
 
-// Переписка по заявке: сотрудник недавно писал гостю по ещё открытой заявке.
+// Переписка с номером: сотрудник недавно писал гостю — по ещё открытой заявке или просто в чат номера (без заявки).
 // fresh — гость пишет первым сообщением сразу после сотрудника (в течение 30 минут): почти наверняка это ответ ему.
 async function openThread(room: string) {
   const since = new Date(Date.now() - 3 * 3600e3).toISOString();
   const { data: m } = await db.from("guest_messages").select("id,ticket_id,staff_name,created_at").eq("room", room).eq("demo", false).eq("from_guest", false)
-    .not("ticket_id", "is", null).gte("created_at", since).order("id", { ascending: false }).limit(1).maybeSingle();
+    .gte("created_at", since).order("id", { ascending: false }).limit(1).maybeSingle();
   if (!m) return null;
-  const { data: t } = await db.from("tickets").select("id,status,staff_role").eq("id", m.ticket_id).maybeSingle();
-  if (!t || !["new", "accepted"].includes(t.status)) return null;
+  let ticket: number | null = null, role = "front";
+  if (m.ticket_id) {
+    const { data: t } = await db.from("tickets").select("id,status,staff_role").eq("id", m.ticket_id).maybeSingle();
+    if (!t || !["new", "accepted"].includes(t.status)) return null;
+    ticket = t.id as number; role = t.staff_role as string;
+  }
+  // после сообщения сотрудника в номере сменился гость (заезд или выезд) — новому гостю чужая переписка не нужна
+  const { count: moved } = await db.from("room_events").select("id", { count: "exact", head: true }).eq("room", room).in("kind", ["checkin", "checkout"]).gt("created_at", m.created_at);
+  if (moved) return null;
   let fresh = Date.now() - new Date(m.created_at).getTime() < 30 * 60e3;
   if (fresh) {
     const { count } = await db.from("conversation_log").select("id", { count: "exact", head: true }).eq("room", room).gt("created_at", m.created_at);
     fresh = !count;
   }
-  return { ticket: t.id as number, role: t.staff_role as string, staff: (m.staff_name || "") as string, fresh };
+  return { ticket, role, staff: (m.staff_name || "") as string, fresh };
 }
 
-// Ответ гостя по открытой заявке: кладём в переписку (его видит панель) и шлём пуш тому, кто писал гостю
-async function relayToStaff(room: string, lang: string, text: string, textRu: string | null, th: { ticket: number; role: string; staff: string }) {
+// Ответ гостя сотруднику: кладём в переписку номера (его видит панель) и шлём пуш тому, кто писал гостю
+async function relayToStaff(room: string, lang: string, text: string, textRu: string | null, th: { ticket: number | null; role: string; staff: string }) {
   const { error } = await db.from("guest_messages").insert({ room, ticket_id: th.ticket, staff_name: null, text_ru: textRu || text, text_guest: text, lang, from_guest: true });
   if (error) { console.error("relay", error.message); return; }
   let who = await loginsByName(db, th.staff);
   if (!who.length) who = await loginsWhere(db, th.role);
-  background(notifyLogins(db, who, { title: `💬 Номер ${room} ответил`, body: (textRu || text).slice(0, 180), tag: "thread-" + th.ticket }));
+  background(notifyLogins(db, who, { title: `💬 Номер ${room} ответил`, body: (textRu || text).slice(0, 180), tag: "thread-" + (th.ticket ?? "room-" + room) }));
 }
 
 async function ask(body: Record<string, unknown>) {
@@ -299,7 +306,8 @@ async function ask(body: Record<string, unknown>) {
   } else error = "no_api_key";
 
   let verdict, reply, lang = hint, ticket: Record<string, unknown> | null = null;
-  let relay = !!thread && thread.fresh; // сообщение уходит в переписку с сотрудником по заявке
+  let relay = !!thread && thread.fresh; // сообщение уходит в переписку с сотрудником
+  let answer = false; // ИИ понял сообщение именно как ответ сотруднику
   let direct = false; // вопрос без ответа в справке — сразу администратору, без подтверждения гостем
   if (!u) {
     // ИИ недоступен: передаём администратору как есть
@@ -311,7 +319,7 @@ async function ask(body: Record<string, unknown>) {
     const actions: Action[] = u.actions || [];
     // «ответ сотруднику» без открытой переписки — обычная просьба администратору
     if (!thread) actions.forEach((a) => { if (a.i === "staff_answer") a.i = "other_request"; });
-    else if (actions.some((a) => a.i === "staff_answer")) relay = true;
+    else if (actions.some((a) => a.i === "staff_answer")) relay = answer = true;
     verdict = decide(actions);
     const staff = verdict.s.find((x) => STAFF[x]) || "front";
     const task = u.staff_task_ru || `Номер ${room} · ${u.guest_text_ru || text}`;
@@ -371,6 +379,8 @@ async function ask(body: Record<string, unknown>) {
     room, lang, guest_text: text, ai_json: u, verdict: (draftId ? "confirm/" : "") + verdict.v + (verdict.why ? ": " + verdict.why : ""),
     reply, ticket_id: ticketId, model: ai ? MODEL : null, ms: Date.now() - t0, error,
   });
+  // новая просьба (черновик или заявка) — это не ответ сотруднику: придёт заявкой, в переписку её не дублируем
+  if (relay && !answer && (draftId || ticketId)) relay = false;
   if (relay && thread) await relayToStaff(room, lang, text, u?.guest_text_ru || null, thread);
   if (draftId) return json({ draft: draftId, summary, lang, verdict: "confirm" });
   return json({ reply, lang, verdict: verdict.v, ticket: ticketId, relayed: relay && !!thread });
@@ -497,7 +507,7 @@ async function staffReply(req: Request, body: Record<string, unknown>) {
   if (!st) return json({ error: "not staff" }, 403);
   const room = String(body.room || ""), textRu = String(body.text || "").trim().slice(0, 1000);
   const ticketId = typeof body.ticket === "number" ? body.ticket : null;
-  if (!room || !textRu) return json({ error: "empty" }, 400);
+  if (!ROOM_RE.test(room) || !textRu) return json({ error: "empty" }, 400);
   let lang = typeof body.lang === "string" && body.lang ? body.lang : "";
   if (!lang) {
     const { data: last } = await db.from("conversation_log").select("lang").eq("room", room).eq("demo", false).order("id", { ascending: false }).limit(1).maybeSingle();
@@ -573,21 +583,39 @@ async function staffDraft(req: Request, body: Record<string, unknown>) {
   const st = await staffCaller(req);
   if (!st) return json({ error: "Войдите в панель" }, 401);
   if (!ai) return json({ error: "ИИ не подключён" }, 503);
-  const id = Number(body.ticket);
-  const { data: t } = await db.from("tickets").select("id,room,guest_text,guest_text_ru,task_ru,reason,status,created_at").eq("id", id).maybeSingle();
-  if (!t) return json({ error: "Нет такой заявки" }, 404);
+  const id = Number(body.ticket) || 0;
+  // deno-lint-ignore no-explicit-any
+  let t: any = null;
+  if (id) {
+    const { data } = await db.from("tickets").select("id,room,guest_text,guest_text_ru,task_ru,reason,status,created_at").eq("id", id).maybeSingle();
+    if (!data) return json({ error: "Нет такой заявки" }, 404);
+    t = data;
+  }
+  const room = t ? String(t.room) : String(body.room || "");
+  if (!ROOM_RE.test(room)) return json({ error: "Нет такого номера" }, 404);
   const s = await settings();
-  const { data: msgs } = await db.from("guest_messages").select("text_ru,staff_name,from_guest").eq("room", t.room).eq("demo", false)
-    .gte("created_at", new Date(Date.now() - 24 * 3600e3).toISOString()).order("id").limit(10);
+  const day = new Date(Date.now() - 24 * 3600e3).toISOString();
+  const { data: last } = await db.from("guest_messages").select("text_ru,staff_name,from_guest").eq("room", room).eq("demo", false)
+    .gte("created_at", day).order("id", { ascending: false }).limit(10);
+  const msgs = (last || []).reverse();
+  // чат без заявки: о чём гость говорил с консьержем, чтобы черновик был по делу
+  // deno-lint-ignore no-explicit-any
+  let lg: any[] = [];
+  if (!t) {
+    const { data } = await db.from("conversation_log").select("guest_text,ai_json,reply").eq("room", room).eq("demo", false)
+      .gte("created_at", day).order("id", { ascending: false }).limit(4);
+    lg = (data || []).reverse();
+  }
+  const talk = lg.map((l) => `- Гость: ${l.ai_json?.guest_text_ru || l.guest_text}\n  Консьерж: ${l.reply || ""}`).join("\n");
   const system = `Ты помогаешь сотруднику отеля ${s.hotel_name || "K Hotel"} (Бишкек) ответить гостю. Напиши черновик ответа по-русски от имени отеля: 1–3 коротких вежливых предложения, без приветствия-шаблона и без подписи.
 Факты (цены, время, телефоны, условия) бери только из справки ниже. Если гость просит то, что решает сотрудник (скидка, поздний выезд, ранний заезд, спорная сумма, жалоба), ничего не обещай: напиши ответ так, чтобы сотрудник вписал решение в квадратные скобки, например «[во сколько]» или «[да/нет]». На жалобу — извинись и скажи, что уже занимаемся.
 Справка:
 ${s.hotel_info || ""}
 ${kbText(s.kb_learned)}${servicesText(s.services)}
 Правила: ${s.rules || ""}`;
-  const user = `Номер ${t.room}. Гость написал: ${t.guest_text_ru || t.guest_text}
-Заявка: ${t.task_ru}${t.reason ? `\nПочему передано сотруднику: ${t.reason}` : ""}${(msgs || []).length ? `\nПереписка с гостем после заявки:\n${(msgs || []).map((m) => `- ${m.from_guest ? "Гость" : "Сотрудник"}: ${m.text_ru}`).join("\n")}` : ""}
-Сотрудник: ${st.name}. Напиши только текст ответа.`;
+  const user = `Номер ${room}.${t ? ` Гость написал: ${t.guest_text_ru || t.guest_text}
+Заявка: ${t.task_ru}${t.reason ? `\nПочему передано сотруднику: ${t.reason}` : ""}` : ""}${talk ? `\nНедавний разговор гостя с консьержем:\n${talk}` : ""}${msgs.length ? `\nПереписка сотрудников с гостем:\n${msgs.map((m) => `- ${m.from_guest ? "Гость" : "Сотрудник"}: ${m.text_ru}`).join("\n")}` : ""}
+Сотрудник: ${st.name}. Напиши только текст ответа${msgs.length || t || talk ? "" : " — короткое вежливое обращение к гостю, в которое сотрудник впишет суть в квадратных скобках"}.`;
   // deno-lint-ignore no-explicit-any
   const msg: any = await (ai.beta.messages.create as any)({
     model: MODEL, max_tokens: 1000, ...FAST(MODEL), output_config: { effort: "low" },

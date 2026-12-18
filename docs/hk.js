@@ -14,7 +14,7 @@ const TASKS = [
 ];
 const FILTERS = [['all', 'Все'], ['dirty', 'Грязные'], ['cleaning', 'Убираются'], ['cleaned', 'Проверить'], ['ready', 'Готовы'], ['occ', 'Заняты'], ['ooo', 'Не продаются']];
 
-export function initHK({ sb, me, esc, root, can }) {
+export function initHK({ sb, me, esc, root, can, chat, canChat }) {
   let rooms = [], state = {}, today = {}, items = [], filter = 'all', openRoom = null, login = '', chan = null, minibar = {};
   const canInspect = () => can ? can('hk_inspect') : me.owner || ['all', 'senior', 'duty'].includes(me.role);
   const canFront = () => can ? can('hk_front') : me.owner || ['all', 'front', 'duty'].includes(me.role);
@@ -138,6 +138,8 @@ export function initHK({ sb, me, esc, root, can }) {
     if (s.hk === 'cleaned' && canInspect()) acts.push(['ok', ic('checkc') + ' Принять уборку'], ['back', ic('undo') + ' Вернуть на уборку']);
     if (s.hk === 'cleaned' && !canInspect()) acts.push(['', '⏳ Ждёт проверки старшей горничной']);
     if (canFront()) acts.push(s.occupied ? ['checkout', ic('door') + ' Гость выехал'] : ['checkin', ic('user') + ' Гость заселился']);
+    // переписка с гостем номера: открывает окно «Сообщения»
+    if (chat && s.occupied && (!canChat || canChat())) acts.push(['chat', ic('chat') + ' Написать гостю']);
     acts.push(s.hk === 'ooo' ? ['ooo_off', ic('undo') + ' Вернуть в продажу'] : ['ooo', ic('ban') + ' Снять с продажи']);
     acts.push([s.deep ? 'deep_off' : 'deep', s.deep ? ic('sparkles') + ' Генеральная уборка: снять' : ic('sparkles') + ' Нужна генеральная уборка']);
     const card = q('#hkSheet .hk-card');
@@ -171,6 +173,7 @@ export function initHK({ sb, me, esc, root, can }) {
   async function action(a, room) {
     const s = state[room];
     if (a === 'close') { q('#hkSheet').classList.add('hide'); openRoom = null; minibar = {}; return; }
+    if (a === 'chat') { q('#hkSheet').classList.add('hide'); openRoom = null; minibar = {}; return chat(room); }
     if (a === 'clean_start') return setState(room, { hk: 'cleaning' }, { kind: 'status', hk: 'cleaning', text: s.deep ? 'генеральная' : null });
     if (a === 'clean_done') return setState(room, { hk: 'cleaned' }, { kind: 'status', hk: 'cleaned' });
     if (a === 'ok') return setState(room, { hk: 'inspected', deep: false }, { kind: 'inspect', ok: true });

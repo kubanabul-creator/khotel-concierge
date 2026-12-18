@@ -1,5 +1,5 @@
 // Подставной Supabase для проверки панели без входа: данные в памяти, запись — в window.__LOG
-const now = Date.now(), ago = m => new Date(now - m * 60000).toISOString();
+const now = Date.now(), ago = m => new Date(now - m * 60000).toISOString(), day = n => new Date(now + n * 864e5).toISOString().slice(0, 10);
 const DB = window.__DB = {
   staff: [{ login: 'aigul', email: 'aigul@staff.khotel.internal', name: 'Айгуль Тестова', role: 'front', owner: false, active: true }],
   settings: [{ key: 'custom_roles', value: '[]' }],
@@ -16,8 +16,44 @@ const DB = window.__DB = {
     { id: 1, room: '204', ticket_id: 101, staff_name: 'Айгуль Тестова', text_ru: 'Большие или маленькие полотенца вам нужны?', text_guest: 'Do you need large or small towels?', lang: 'en', from_guest: false, created_at: ago(11), demo: false },
     { id: 2, room: '204', ticket_id: 101, staff_name: null, text_ru: 'Большие, пожалуйста', text_guest: 'Large ones please', lang: 'en', from_guest: true, created_at: ago(9), demo: false },
     { id: 3, room: '305', ticket_id: 105, staff_name: 'Айгуль Тестова', text_ru: 'Да, круглосуточная аптека в 300 метрах, на углу.', text_guest: 'Yes, there is a 24-hour pharmacy 300 m away, on the corner.', lang: 'en', from_guest: false, created_at: ago(47), demo: false },
+    // чат без заявки: администратор написал гостю первым, гость ответил
+    { id: 4, room: '210', ticket_id: null, staff_name: 'Нурлан Ночной', text_ru: 'Добрый вечер! Ваше такси в аэропорт заказано на 05:30.', text_guest: 'Good evening! Your airport taxi is booked for 05:30.', lang: 'en', from_guest: false, created_at: ago(95), demo: false },
+    { id: 5, room: '210', ticket_id: null, staff_name: null, text_ru: 'Спасибо! Можно разбудить меня в 04:45?', text_guest: 'Thank you! Could you wake me up at 04:45?', lang: 'en', from_guest: true, created_at: ago(3), demo: false },
+    // переписка прошлого гостя номера 204 (до его выезда) — в чате её быть не должно
+    { id: 0.5, room: '204', ticket_id: null, staff_name: 'Айгуль Тестова', text_ru: 'Счастливого пути!', text_guest: 'Have a safe trip!', lang: 'en', from_guest: false, created_at: ago(60 * 30), demo: false },
+  ],
+  // раздел «Номера»: пара номеров, чтобы открыть карточку номера
+  rooms: [{ number: '204', type: 'std', active: true }, { number: '211', type: 'std', active: true }],
+  room_state: [{ room: '204', occupied: true, hk: 'inspected', deep: false, wish: null }, { room: '211', occupied: false, hk: 'inspected', deep: false, wish: null }],
+  minibar_items: [],
+  // заезды и выезды: с последнего начинается чат нынешнего гостя
+  room_events: [
+    { id: 1, room: '204', kind: 'checkout', created_at: ago(60 * 28) }, { id: 2, room: '204', kind: 'checkin', created_at: ago(60 * 26) },
+    { id: 3, room: '210', kind: 'checkin', created_at: ago(60 * 50) },
+  ],
+  room_today: [
+    { room: '203', status: 'Занят', guest: 'Чен Вэй', check_in: day(-1), check_out: day(1) },
+    { room: '204', status: 'Занят', guest: 'Смит Джон', check_in: day(-1), check_out: day(2) },
+    { room: '207', status: 'Занят', guest: 'Мюллер Анна', check_in: day(-2), check_out: day(3) },
+    { room: '208', status: 'Выезд', guest: 'Йылмаз Мехмет', check_in: day(-3), check_out: day(0) },
+    { room: '210', status: 'Занят', guest: 'Браун Эмили', check_in: day(-2), check_out: day(1) },
+    { room: '211', status: 'Свободен', guest: null, check_in: null, check_out: null },
+    { room: '212', status: 'Занят', guest: 'Иванов Пётр', check_in: day(0), check_out: day(2) },
+    { room: '301', status: 'Занят', guest: 'Ли На', check_in: day(-1), check_out: day(4) },
+    { room: '305', status: 'Занят', guest: 'Джонсон Марк', check_in: day(-4), check_out: day(1) },
+  ],
+  // разговор гостя с консьержем (ИИ): в чате показывается по кнопке
+  conversation_log: [
+    { id: 1, room: '204', lang: 'en', guest_text: 'What time is breakfast?', ru: 'Во сколько завтрак?', reply: 'Breakfast is served from 7:00 to 10:30 on the first floor.', created_at: ago(40), demo: false },
+    { id: 2, room: '204', lang: 'en', guest_text: 'Could you bring two towels to my room please', ru: 'Принесите, пожалуйста, два полотенца в номер', reply: 'Of course, I have passed your request to housekeeping.', created_at: ago(15), demo: false },
+    { id: 3, room: '204', lang: 'en', guest_text: 'Large ones please', ru: 'Большие, пожалуйста', reply: 'Thank you, I have passed this on to the staff member.', created_at: ago(9), demo: false },
   ],
 };
+// ?as=maid — войти горничной: видит только заявки своей службы и чаты номеров с ними
+if (new URLSearchParams(location.search).get('as') === 'maid') {
+  Object.assign(DB.staff[0], { login: 'gulnara', email: 'gulnara@staff.khotel.internal', name: 'Гульнара Тестова', role: 'maid' });
+  DB.role_access.push({ role: 'maid', items: ['tickets', 'hk', 'log', 'info'], name: null });
+}
 window.__LOG = [];
 function q(table) {
   const filters = []; let single = false, op = 'select', patch = null;
@@ -45,7 +81,7 @@ function q(table) {
 const chans = window.__CH = {};
 export function createClient() {
   return {
-    auth: { getSession: async () => ({ data: { session: { access_token: 'x', user: { email: 'aigul@staff.khotel.internal' } } } }), signOut: async () => ({}), signInWithPassword: async () => ({ error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
+    auth: { getSession: async () => ({ data: { session: { access_token: 'x', user: { email: DB.staff[0].email } } } }), signOut: async () => ({}), signInWithPassword: async () => ({ error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
     from: q,
     channel(name) { const c = { on(_t, f, cb) { (chans[f.table] ||= []).push(cb); return c; }, subscribe() { return c; } }; return c; },
     removeChannel() {}, storage: { from: () => ({ upload: async () => ({ error: null }), getPublicUrl: () => ({ data: { publicUrl: '' } }), createSignedUrl: async () => ({ data: null }) }) },

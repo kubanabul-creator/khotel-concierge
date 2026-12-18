@@ -65,7 +65,7 @@
   };
   document.addEventListener('touchstart', e => {
     const t = e.target;
-    if (e.touches.length !== 1 || (t.closest && t.closest('.sheetbg,.scan,.driver,.sheet,input,textarea,select'))) { y0 = null; return; }
+    if (e.touches.length !== 1 || (t.closest && t.closest('.sheetbg,.scan,.driver,.sheet,.chat-win,input,textarea,select'))) { y0 = null; return; }
     y0 = atTop(t) ? e.touches[0].clientY : null; dy = 0;
   }, { passive: true });
   document.addEventListener('touchmove', e => {

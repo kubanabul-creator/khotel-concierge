@@ -212,15 +212,7 @@ table.log tr.day td{background:transparent!important;padding:18px 12px 6px;font-
 .guest b{color:var(--ink);font-weight:600}
 .reason{font-size:12.5px;color:var(--muted)}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
-.reply{display:flex;gap:8px}
-.reply textarea{flex:1;resize:vertical;min-height:44px}
-.replybtns{display:flex;flex-direction:column;gap:6px}
-.sentmsg{font-size:13.5px;background:var(--blue-s);border-radius:12px;padding:8px 12px;line-height:1.45}
-.sentmsg i{color:var(--muted);font-style:normal;display:block;font-size:12px}
-/* Переписка по заявке: ответы гостя, быстрые ответы, ожидание, всплывающая плашка */
-.gmsg{font-size:13.5px;background:#fff4e0;border-radius:12px;padding:8px 12px;line-height:1.45;margin-right:28px}
-.gmsg i{color:#9a5b00;font-style:normal;display:block;font-size:12px}
-.sentmsg{margin-left:28px}
+/* Переписка: пометка «Гость ответил», быстрые ответы, ожидание, всплывающая плашка */
 .card.answer{box-shadow:inset 4px 0 0 var(--orange),var(--shadow)}
 .pill.ans{color:#fff;background:var(--orange)}
 .pill.wait{font-variant-numeric:tabular-nums}
@@ -229,10 +221,114 @@ table.log tr.day td{background:transparent!important;padding:18px 12px 6px;font-
 .qchips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
 .qchips::-webkit-scrollbar{display:none}
 .qchips button{flex:none;border:1px solid var(--line);background:var(--soft);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer;white-space:nowrap}
-.replybox{display:flex;flex-direction:column;gap:8px}
 .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translate(-50%,-140%);z-index:80;max-width:min(92vw,420px);background:rgba(28,28,30,.94);color:#fff;border-radius:16px;padding:12px 16px;font-size:14.5px;line-height:1.35;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:transform .3s cubic-bezier(.2,.9,.3,1);pointer-events:none}
 .toast.on{transform:translate(-50%,0)}
 .toast b{display:block;font-size:13px;opacity:.75;font-weight:600}
+
+/* Сообщения: один чат на номер, вид как «Сообщения» на iPhone */
+.cx{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;color:#000;-webkit-font-smoothing:antialiased;font-size:16px;line-height:1.3}
+.cx button{font-family:inherit}
+.chat-fab{position:fixed;right:24px;bottom:24px;z-index:45;display:inline-flex;align-items:center;gap:10px;height:52px;padding:0 20px 0 16px;border:0;border-radius:26px;background:#fff;color:#000;font:600 16px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;box-shadow:0 0 0 .5px rgba(0,0,0,.08),0 8px 28px rgba(21,27,52,.18);cursor:pointer}
+.chat-fab:hover{box-shadow:0 0 0 .5px rgba(0,0,0,.1),0 10px 34px rgba(21,27,52,.28)}
+.chat-fab svg{width:24px;height:24px;fill:none;stroke:#007aff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cbadge{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#ff3b30;color:#fff;font:600 13px/20px -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;text-align:center;font-variant-numeric:tabular-nums}
+.chat-top{display:none}
+.chat-win{position:fixed;right:24px;bottom:24px;z-index:46;width:392px;height:min(640px,calc(100vh - 48px));background:#fff;border-radius:20px;box-shadow:0 0 0 .5px rgba(0,0,0,.1),0 18px 50px rgba(21,27,52,.28);display:none;flex-direction:column;overflow:hidden}
+.chat-win.open{display:flex}
+.chat-pane{flex:1;min-height:0;display:flex;flex-direction:column}
+.chat-win.inroom .chat-list-pane,.chat-win:not(.inroom) .chat-room-pane{display:none}
+.cw-h{flex:none;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;min-height:52px;padding:4px 6px;background:rgba(249,249,249,.94);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid rgba(60,60,67,.29)}
+.cw-h b{display:block;font-size:17px;font-weight:600;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cw-h small{display:block;text-align:center;font-size:12px;color:#8e8e93;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cw-b{width:44px;height:44px;border:0;background:none;color:#007aff;display:grid;place-items:center;cursor:pointer;border-radius:50%}
+.cw-b:hover{background:rgba(118,118,128,.12)}
+.cw-b svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.cl-find{flex:none;margin:8px 16px;display:flex;align-items:center;gap:6px;height:36px;padding:0 8px;border-radius:10px;background:rgba(118,118,128,.12);color:#8e8e93}
+.cl-find svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;flex:none}
+.cl-find input{flex:1;border:0;background:transparent;padding:0;border-radius:0;font:17px/1.2 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;color:#000}
+.cl-find input:focus{outline:0}
+.cl{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.cl-r{display:grid;grid-template-columns:16px 46px minmax(0,1fr);gap:0 10px;align-items:center;width:100%;border:0;background:none;text-align:left;padding:0 0 0 4px;cursor:pointer;color:inherit}
+.cl-r:hover{background:rgba(118,118,128,.08)}
+.cl-dot{display:block;width:10px;height:10px;border-radius:50%;background:#007aff;margin:0 auto}
+.cl-av{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:600;font-size:16px;background:linear-gradient(180deg,#a8acb8,#858996);font-variant-numeric:tabular-nums}
+.cl-av.sm{font-size:12px}
+.cl-m{display:flex;flex-direction:column;justify-content:center;gap:1px;min-height:68px;padding:9px 16px 9px 0;border-bottom:.5px solid rgba(60,60,67,.2)}
+.cl-r:last-child .cl-m{border-bottom:0}
+.cl-t{display:flex;align-items:baseline;gap:8px}
+.cl-t b{font-size:17px;font-weight:600;white-space:nowrap}
+.cl-t span{flex:1;font-size:15px;color:#8e8e93;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cl-t time{font-size:15px;color:#8e8e93;white-space:nowrap}
+.cl-p{font-size:15px;color:#8e8e93;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.cl-r.un .cl-p{color:#3c3c43}
+.cl-r.new .cl-p{color:#007aff}
+.cl-sec{padding:18px 16px 6px;font-size:13px;text-transform:uppercase;letter-spacing:.02em;color:#8e8e93}
+.cl-empty{padding:44px 24px;text-align:center;color:#8e8e93;font-size:15px;line-height:1.4}
+.cr-s{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:10px 12px 14px;display:flex;flex-direction:column;gap:3px;background:#fff}
+.cr-t{align-self:center;font-size:12px;font-weight:500;color:#8e8e93;margin:10px 0 4px}
+.cr-t::first-letter{text-transform:uppercase}
+.bw{display:flex;flex-direction:column;max-width:80%}
+.bw.g{align-self:flex-start;align-items:flex-start}
+.bw.s,.bw.ai{align-self:flex-end;align-items:flex-end}
+.bw.first{margin-top:7px}
+.by{font-size:12px;color:#8e8e93;margin:0 12px 2px}
+.b{padding:7px 12px;border-radius:18px;font-size:16px;line-height:1.32;white-space:pre-wrap;overflow-wrap:anywhere}
+.bw.g .b{background:#e9e9eb;color:#000}
+.bw.s .b{background:#007aff;color:#fff}
+.bw.ai .b{background:#f1edff;color:#1c1c1e}
+.b small{display:block;margin-top:5px;padding-top:4px;font-size:13px;line-height:1.3;border-top:.5px solid rgba(0,0,0,.14);opacity:.72}
+.bw.s .b small{border-top-color:rgba(255,255,255,.4);opacity:.88}
+.ev{align-self:center;font-size:12.5px;color:#8e8e93;text-align:center;margin:3px 0}
+.tk{align-self:center;width:min(100%,330px);margin:8px 0 4px;padding:10px 12px;border:0;border-radius:14px;background:#f2f2f7;text-align:left;cursor:pointer;color:inherit;display:flex;flex-direction:column;gap:3px}
+.tk:hover{background:#ebebf0}
+.tk i{font-style:normal;font-size:12px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:#8e8e93}
+.tk b{font-size:15px;font-weight:600;line-height:1.3}
+.tk span{font-size:13px;font-weight:500;color:#8e8e93}
+.tk span.new{color:#007aff}.tk span.accepted{color:#b25e00}.tk span.done{color:#248a3d}
+.tk.urgent{background:#ffecea}.tk.urgent i{color:#d70015}
+.cr-ai{align-self:center;border:0;background:rgba(118,118,128,.12);color:#007aff;font-size:13px;font-weight:500;padding:6px 12px;border-radius:14px;cursor:pointer;margin-bottom:6px;display:inline-flex;align-items:center;gap:5px}
+.cr-empty{margin:auto;max-width:290px;text-align:center;color:#8e8e93;font-size:15px;line-height:1.4}
+.cr-f{flex:none;background:rgba(249,249,249,.94);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid rgba(60,60,67,.29);padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+.cr-f .qchips button{background:#fff;border:.5px solid #c7c7cc;font-weight:500;font-size:14px;color:#007aff;padding:6px 12px}
+.cr-in{display:flex;align-items:flex-end;gap:8px}
+.cr-in textarea{flex:1;resize:none;border:.5px solid #c7c7cc;border-radius:19px;background:#fff;padding:8px 14px;font:16px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;height:38px;min-height:38px;max-height:118px;color:#000}
+.cr-in textarea:focus{outline:0;border-color:#007aff}
+.cr-ib,.cr-send{flex:none;width:38px;height:38px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer}
+.cr-ib{background:rgba(118,118,128,.12);color:#007aff}
+.cr-ib:disabled{opacity:.5}
+.cr-send{background:#007aff;color:#fff}
+.cr-send:disabled{background:#c7c7cc;cursor:default}
+.cr-ib svg,.cr-send svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+/* последняя строка переписки на карточке заявки: по нажатию открывается чат номера */
+.lastmsg{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;border:0;border-radius:12px;padding:8px 12px;background:var(--blue-s);cursor:pointer;font-size:13.5px;line-height:1.45}
+.lastmsg.g{background:#fff4e0}
+.lastmsg span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.lastmsg b{font-weight:600}
+.lastmsg i{font-style:normal;font-size:12px;color:var(--muted)}
+.card.flash{animation:cardflash 1.6s ease-out}
+@keyframes cardflash{0%,60%{box-shadow:0 0 0 3px var(--blue),var(--shadow)}100%{box-shadow:var(--shadow)}}
+#tab-chat .cx{display:flex;flex-direction:column;gap:10px}
+#tab-chat .cl-find{margin:0;background:rgba(118,118,128,.14)}
+#tab-chat .cl{flex:none;overflow:visible;background:#fff;border-radius:14px;box-shadow:var(--shadow)}
+#tab-chat .cl-r:first-child{border-radius:14px 14px 0 0}#tab-chat .cl-r:last-child{border-radius:0 0 14px 14px}
+#tab-chat .cl-sec{background:var(--bg)}
+@media(min-width:1000px){#tabs button[data-t=chat]{display:none}}
+@media(max-width:999px){
+.chat-fab{display:none}
+.chat-top{display:inline-grid;place-items:center;position:relative;width:42px;height:40px;border:1px solid var(--line);background:var(--soft);border-radius:12px;color:var(--ink);cursor:pointer;flex:none}
+.chat-top svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.chat-top .cbadge{position:absolute;top:-7px;right:-7px;box-shadow:0 0 0 2px var(--panel)}
+.chat-win{left:0;right:0;top:0;bottom:auto;width:auto;height:100vh;height:100dvh;border-radius:0;box-shadow:none;z-index:70}
+.chat-win.open:not(.inroom){display:none}
+.chat-win .cw-x{visibility:hidden}
+.chat-win .cw-h{padding-top:calc(4px + env(safe-area-inset-top))}
+body.chat-lock{overflow:hidden}
+}
+@media(max-width:640px){
+body[data-tab=chat] .lede{display:none}
+body[data-tab=chat] .main{padding-top:14px;gap:12px}
+body[data-tab=chat] h1{margin:0;font-size:22px}
+}
 
 /* Вход */
 .authwrap{min-height:100vh;display:grid;place-items:center;padding:24px}
@@ -373,7 +469,7 @@ body[data-tab=tickets] h1{margin:0;font-size:22px}
 .board[data-col=new] .col[data-s=new],.board[data-col=accepted] .col[data-s=accepted],.board[data-col=done] .col[data-s=done]{display:flex}
 .board .colh{display:none}
 }
-@media print{.side,.f,.noprint,.head,.qact{display:none!important}.kx{display:block}.qr{break-inside:avoid;box-shadow:none;border:0}.rooms{grid-template-columns:1fr 1fr}.qlab{display:none}.qcard{zoom:.85;box-shadow:none}}
+@media print{.side,.f,.noprint,.head,.qact,.chat-fab,.chat-win{display:none!important}.kx{display:block}.qr{break-inside:avoid;box-shadow:none;border:0}.rooms{grid-template-columns:1fr 1fr}.qlab{display:none}.qcard{zoom:.85;box-shadow:none}}
 dialog.creds{border:1px solid var(--line);border-radius:16px;padding:20px;width:min(440px,calc(100vw - 32px));color:var(--ink);background:#fff}
 dialog.creds::backdrop{background:rgba(10,14,30,.4)}
 dialog.creds h3{margin:0 0 10px;font-size:17px}
@@ -410,11 +506,13 @@ dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
 <div id="app" class="kx hide">
 <aside class="side" id="side">
   <div class="brand"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16"/><path d="M2 21h20M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-4h4v4"/></svg></span><div><b>K Hotel</b><small>Консьерж · персонал</small></div></div>
+  <button type="button" class="chat-top hide" id="chatTop" aria-label="Сообщения"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg><span class="cbadge hide" id="chatTopN"></span></button>
   <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false"><span id="menuCur">Заявки</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="side-menu">
   <nav class="tabs" id="tabs">
     <div class="tabsec">Работа</div>
     <button data-t="tickets" class="on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>Заявки<span class="tbadge hide" id="newCnt"></span></button>
+    <button data-t="chat"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>Сообщения<span class="tbadge hide" id="chatTabN"></span></button>
     <button data-t="hk"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6"/><path d="M3 21h18"/></svg>Номера</button>
     <button data-t="log"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>Журнал диалогов</button>
     <button data-t="analytics" id="anTab" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Аналитика</button>
@@ -449,6 +547,8 @@ dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
     <div class="seg mseg" id="mSeg" role="tablist"></div>
     <div class="board" id="list" data-col="new"></div>
   </div>
+
+  <div class="wrap hide" id="tab-chat"><div class="cx"><label class="cl-find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input class="cl-q" type="search" placeholder="Номер или имя гостя" autocomplete="off" enterkeyhint="search"></label><div class="cl" id="chatListM"></div></div></div>
 
   <div class="wrap hide" id="tab-hk"></div>
   <div class="wrap hide" id="tab-rooms">
@@ -549,6 +649,22 @@ dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
     <div class="an-grid" id="anGrid"></div>
   </div>
 </main>
+<button type="button" class="chat-fab hide" id="chatFab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>Сообщения<span class="cbadge hide" id="chatFabN"></span></button>
+<section class="chat-win cx" id="chatWin" aria-label="Сообщения">
+  <div class="chat-pane chat-list-pane">
+    <div class="cw-h"><span></span><b>Сообщения</b><button type="button" class="cw-b" data-c="close" aria-label="Свернуть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>
+    <label class="cl-find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input class="cl-q" type="search" placeholder="Номер или имя гостя" autocomplete="off" enterkeyhint="search"></label>
+    <div class="cl" id="chatList"></div>
+  </div>
+  <div class="chat-pane chat-room-pane">
+    <div class="cw-h"><button type="button" class="cw-b" data-c="back" aria-label="Назад к списку"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><div id="chatTtl"></div><button type="button" class="cw-b cw-x" data-c="close" aria-label="Свернуть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>
+    <div class="cr-s" id="chatScroll"></div>
+    <div class="cr-f">
+      <div class="qchips" id="chatQuick"></div>
+      <div class="cr-in"><button type="button" class="cr-ib" id="chatAiBtn" title="ИИ напишет черновик, вы поправите и отправите" aria-label="Черновик ответа от ИИ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg></button><textarea id="chatText" rows="1" placeholder="Напишите по-русски" aria-label="Сообщение гостю"></textarea><button type="button" class="cr-send" id="chatSend" aria-label="Отправить" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div>
+    </div>
+  </div>
+</section>
 </div>
 
 <script src="icons.js"></script>
@@ -633,22 +749,33 @@ function notify(t) {
 }
 
 async function loadTickets() {
-  const since = new Date(Date.now() - 3 * 24 * 3600e3).toISOString();
-  // открытые заявки показываем, сколько бы они ни висели; закрытые — за 3 дня
-  const { data, error } = await sb.from('tickets').select('*').or(`created_at.gte."${since}",status.in.(new,accepted)`).eq('demo', false).order('id', { ascending: false }).limit(300);
+  const since = new Date(Date.now() - 7 * 24 * 3600e3).toISOString();
+  // открытые заявки показываем, сколько бы они ни висели; закрытые — за неделю (нужны для чата номера)
+  const { data, error } = await sb.from('tickets').select('*').or(`created_at.gte."${since}",status.in.(new,accepted)`).eq('demo', false).order('id', { ascending: false }).limit(800);
   if (error) { console.warn(error); return; }
   tickets = data;
-  const { data: gm } = await sb.from('guest_messages').select('*').gte('created_at', since).eq('demo', false).order('id');
+  const [{ data: gm }, { data: ev }, { data: td }] = await Promise.all([
+    sb.from('guest_messages').select('*').gte('created_at', since).eq('demo', false).order('id', { ascending: false }).limit(1000),
+    // заезды и выезды: с последнего из них начинается чат нынешнего гостя
+    sb.from('room_events').select('room,kind,created_at').in('kind', ['checkin', 'checkout']).gte('created_at', new Date(Date.now() - 45 * 24 * 3600e3).toISOString()).order('created_at', { ascending: false }).limit(1000),
+    sb.from('room_today').select('room,status,guest,check_in,check_out'),
+  ]);
+  allMsgs = (gm || []).sort((a, b) => a.id - b.id);
   msgs = {};
-  for (const m of gm || []) (msgs[m.ticket_id || 'room-' + m.room] ||= []).push(m);
+  for (const m of allMsgs) (msgs[m.ticket_id || 'room-' + m.room] ||= []).push(m);
+  stayFrom = {};
+  for (const e of ev || []) if (!stayFrom[e.room] || e.created_at > stayFrom[e.room]) stayFrom[e.room] = e.created_at;
+  roomToday = {};
+  for (const r of td || []) roomToday[r.room] = r;
+  if (chatRoom && chatAi.has(chatRoom)) loadChatLog(chatRoom);
   render();
 }
 
 // Заявка «моя»: её я вижу на доске и о ней мне нужен звук
 const mine = t => !!me && (me.owner || me.role === 'all' || can('tickets_all') || t.urgent || t.staff_role === me.role || (ALSO_ROLES[me.role] || []).includes(t.staff_role));
 const isOpen = t => t.status === 'new' || t.status === 'accepted';
-// Гость написал последним в переписке по открытой заявке — ждёт ответа сотрудника
-const awaiting = t => { const m = msgs[t.id]; return !!(m && m.length && m.at(-1).from_guest && isOpen(t)); };
+// По открытой заявке есть сообщение гостя, которое я ещё не прочитал и на которое никто не ответил
+const awaiting = t => { const c = CH[t.room]; return !!c && isOpen(t) && (msgs[t.id] || []).some(m => c.unreadIds.has(m.id)); };
 function waitPill(t) {
   if (t.status !== 'new') return '';
   const m = Math.max(0, Math.round((Date.now() - new Date(t.created_at)) / 60000));
@@ -662,20 +789,21 @@ function toast(title, text) {
   el.innerHTML = `<b>${esc(title)}</b>${esc(text)}`; el.classList.add('on');
   clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 5000);
 }
-// Набранный ответ и открытое поле ответа переживают перерисовку доски
-const replyOpen = new Set(), replyText = {};
 const QUICK = ['Уже идём к вам', 'Будет через 10 минут', 'Будет через 20–30 минут', 'К сожалению, сейчас это недоступно'];
 
 let mCol = 'new'; // какая колонка открыта на телефоне
 let renderLater = false;
 function render() {
+  renderChat(); // сначала чаты: по ним считается «Гость ответил» на карточках
   const ae = document.activeElement;
   if (ae && ae.tagName === 'TEXTAREA' && ae.closest('#list')) { renderLater = true; return; }
   renderLater = false;
   const nNew = tickets.filter(t => t.status === 'new').length;
   const nBadge = tickets.filter(t => mine(t) && (t.status === 'new' || awaiting(t))).length;
   $('#newCnt').textContent = nBadge; $('#newCnt').classList.toggle('hide', !nBadge);
-  document.title = (nBadge ? `(${nBadge}) ` : '') + 'K Hotel · Панель персонала';
+  // в заголовке вкладки — новые заявки и чаты с непрочитанным (без повторов)
+  const nTitle = nBadge + Object.values(CH).filter(c => c.unread && !c.tks.some(t => mine(t) && awaiting(t))).length;
+  document.title = (nTitle ? `(${nTitle}) ` : '') + 'K Hotel · Панель персонала';
   const today = new Date().toDateString();
   const k = { n: nNew, a: tickets.filter(t => t.status === 'accepted').length,
     u: tickets.filter(t => t.urgent && t.status !== 'done' && t.status !== 'cancelled').length,
@@ -708,18 +836,14 @@ function render() {
       <div class="task">${esc(String(t.task_ru || '').replace(/^Номер\s+\S+\s+·\s*/, ''))}</div>
       <div class="guest"><b>Гость:</b> «${esc(t.guest_text)}»${t.guest_text_ru && t.lang !== 'ru' ? '<br><b>Перевод:</b> «' + esc(t.guest_text_ru) + '»' : ''}</div>
       ${t.reason ? `<div class="reason">Почему передано: ${esc(t.reason)}</div>` : ''}
-      ${(msgs[t.id] || []).map(m => m.from_guest
-        ? `<div class="gmsg"><i>Гость, ${ago(m.created_at)}</i>${esc(m.text_ru)}${m.text_guest && m.text_guest !== m.text_ru ? '<i>В оригинале: ' + esc(m.text_guest) + '</i>' : ''}</div>`
-        : `<div class="sentmsg"><i>${esc(m.staff_name)} ответил(а), ${ago(m.created_at)}</i>${esc(m.text_ru)}${m.text_guest && m.text_guest !== m.text_ru ? '<i>Гость видит: ' + esc(m.text_guest) + '</i>' : ''}</div>`).join('')}
+      ${lastLine(t)}
       <div><span class="pill dot ${t.status}">${t.status === 'new' ? 'Новая' : t.status === 'accepted' ? 'В работе · ' + esc(t.accepted_by) : t.status === 'done' ? 'Сделано · ' + esc(t.accepted_by) : t.status}</span>${t.guest_rating === 1 ? '<span class="rate-b up" title="Оценка гостя">' + ic('up') + ' гость доволен</span>' : t.guest_rating === -1 ? '<span class="rate-b down" title="Оценка гостя">' + ic('down') + ' гость недоволен</span>' : ''}</div>
       <div class="btns">
         ${t.status === 'new' ? `<button class="btn" data-a="accept">Принять</button>` : ''}
         ${t.status === 'new' || t.status === 'accepted' ? `<button class="btn okb" data-a="done">Сделано</button>` : ''}
         ${t.status === 'done' ? `<button class="btn ghost" data-a="reopen">Вернуть в работу</button>` : ''}
-        <button class="btn ghost" data-a="reply">Ответить гостю</button>
+        <button class="btn ghost" data-a="reply">${ic('chat')} ${awaiting(t) ? 'Ответить гостю' : 'Написать гостю'}</button>
       </div>
-      <div class="replybox ${replyOpen.has(t.id) ? '' : 'hide'}"><div class="qchips">${QUICK.map(q => `<button type="button" data-a="quick">${q}</button>`).join('')}</div>
-      <div class="reply"><textarea placeholder="Напишите по-русски — гость получит на своём языке">${esc(replyText[t.id] || '')}</textarea><div class="replybtns"><button class="btn ghost" data-a="draft" title="ИИ напишет черновик, вы поправите и отправите">${ic('sparkles')} Черновик</button><button class="btn" data-a="send">Отправить</button></div></div></div>
       ${kbOffer(t)}
     </div>`;
   $('#mSeg').innerHTML = COLS.map(([st, title, , , pick]) => { const it = list.filter(pick); return `<button data-c="${st}" class="${st === mCol ? 'on' : ''}">${title}<b>${it.length}</b>${it.some(awaiting) ? '<i title="гость ответил"></i>' : ''}</button>`; }).join('');
@@ -738,7 +862,7 @@ function render() {
 // «Добавить в справку»: заявка-вопрос, на который в справке не было ответа, и сотрудник уже ответил гостю
 const kbDone = new Set(JSON.parse(localStorage.getItem('kh-kb-done') || '[]'));
 function kbOffer(t) {
-  const m = msgs[t.id] || [];
+  const m = (msgs[t.id] || []).filter(x => !x.from_guest);
   if (!m.length || !/справк|прайс/.test(t.reason || '')) return '';
   if (kbDone.has(t.id)) return '<div class="kbok">' + ic('book') + ' Ответ добавлен в справку</div>';
   const q = t.guest_text_ru || t.guest_text || '', a = m.at(-1).text_ru || '';
@@ -776,41 +900,270 @@ async function setStatus(id, status, quiet = false) {
   Object.assign(cur || {}, data[0]); render();
 }
 
-// Черновик ответа от ИИ: сотрудник правит текст и сам нажимает «Отправить»
-async function staffDraft(t, card, btn) {
-  const ta = card.querySelector('.reply textarea'), was = btn.textContent;
-  btn.disabled = true; btn.textContent = '…пишу';
-  try {
-    const { data: { session } } = await sb.auth.getSession();
-    const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
-      body: JSON.stringify({ action: 'staff_draft', ticket: t.id }) });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.error || r.status);
-    ta.value = j.draft; replyText[t.id] = j.draft; ta.focus();
-    const i = j.draft.indexOf('['); if (i >= 0) ta.setSelectionRange(i, j.draft.indexOf(']', i) + 1 || i);
-  } catch (e) { alert('Черновик не получился: ' + e.message); }
-  btn.disabled = false; btn.textContent = was;
-}
+// ---- Сообщения: один чат на номер. Внутри — слова гостя, ответы сотрудников и заявки как отметки ----
+let allMsgs = [], stayFrom = {}, roomToday = {}, CH = {};
+let chatReady = false, chatOpen = false, chatRoom = null, chatTicket = null, chatQuery = '', chatHist = false, chatSeen = {}, chatShown = null, chatHtml = '', chatListCache = '';
+const chatDraft = {}, chatAi = new Set(), chatLog = {};
+const seenKey = () => 'kh-chat-seen-' + (me ? me.login : '');
+const isPhone = () => matchMedia('(max-width:999px)').matches;
+// Все чаты видят владелец и те, кому открыты заявки всех служб (ресепшн, дежурные); остальные — номера со своими заявками
+const seeAll = () => !!me && (me.owner || me.role === 'all' || can('tickets_all'));
+const myRole = t => t.staff_role === me.role || (ALSO_ROLES[me.role] || []).includes(t.staff_role);
+const first = n => String(n || '').trim().split(/\s+/)[0] || '';
+const shortName = n => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 ? w[0] + ' ' + w[1][0] + '.' : w[0]; };
+const taskText = t => String(t.task_ru || '').replace(/^Номер\s+\S+\s+·\s*/, '');
+const nmsg = n => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'сообщение' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'сообщения' : 'сообщений');
+// Чат начинается с последнего заезда или выезда: следующий гость не видит и не продолжает чужую переписку
+const inStay = (room, at) => !stayFrom[room] || new Date(at) > new Date(stayFrom[room]);
+const guestOf = room => { const r = roomToday[room]; return r && r.guest && /Занят|Выезд/.test(r.status || '') && can('hk') ? r : null; };
+const dm = v => v && v >= '2000' ? `${+v.slice(8, 10)} ${MON[+v.slice(5, 7) - 1]}` : '';
+const clock = at => { const d = new Date(at), a = new Date(); a.setHours(0, 0, 0, 0); const b = new Date(d); b.setHours(0, 0, 0, 0); const n = Math.round((a - b) / 864e5); return n === 0 ? dt(d) : n === 1 ? 'Вчера' : `${d.getDate()} ${MON[d.getMonth()]}`; };
 
 // Сообщение переписки в память панели (без повторов: своё сообщение приходит ещё и по realtime)
 function addMsg(m) {
-  const list = (msgs[m.ticket_id || 'room-' + m.room] ||= []);
-  if (m.id && list.some(x => x.id === m.id)) return false;
-  list.push(m); return true;
+  if (m.id && allMsgs.some(x => x.id === m.id)) return false;
+  allMsgs.push(m); (msgs[m.ticket_id || 'room-' + m.room] ||= []).push(m); return true;
 }
-async function staffReply(t, text, btn) {
-  btn.disabled = true;
-  const { data: { session } } = await sb.auth.getSession();
+// Последняя строка переписки на карточке заявки
+function lastLine(t) {
+  const l = msgs[t.id] || []; if (!l.length) return '';
+  const m = l.at(-1);
+  return `<button type="button" class="lastmsg ${m.from_guest ? 'g' : ''}" data-a="reply"><span><b>${m.from_guest ? 'Гость' : esc(m.staff_name === me.name ? 'Вы' : first(m.staff_name))}:</b> ${esc(m.text_ru)}</span><i>${ago(m.created_at)}${l.length > 1 ? ' · в переписке ' + nmsg(l.length) : ''}</i></button>`;
+}
+
+function buildChats() {
+  const by = {}, get = room => by[room] ||= { room, tks: [], ms: [], unread: 0, unreadIds: new Set(), lang: '', lastAt: 0, last: '' };
+  for (const t of tickets) if (inStay(t.room, t.created_at)) get(t.room).tks.push(t);
+  for (const m of allMsgs) if (inStay(m.room, m.created_at)) get(m.room).ms.push(m);
+  const all = seeAll(), out = {};
+  for (const c of Object.values(by)) {
+    if (!all && !c.tks.some(myRole)) continue;
+    c.tks.sort((a, b) => a.id - b.id);
+    // непрочитанное: свежее сообщение гостя, которое я не открывал и на которое в той же ветке никто не ответил
+    const seen = chatSeen[c.room] || 0;
+    c.ms.forEach((m, i) => {
+      if (!m.from_guest || m.id <= seen || Date.now() - new Date(m.created_at) > 864e5) return;
+      if (c.ms.slice(i + 1).some(x => !x.from_guest && (x.ticket_id || null) === (m.ticket_id || null))) return;
+      if (!all) {
+        const t = m.ticket_id && c.tks.find(x => x.id === m.ticket_id);
+        if (t ? !myRole(t) : (c.ms.slice(0, i).reverse().find(x => !x.from_guest) || {}).staff_name !== me.name) return;
+      }
+      c.unreadIds.add(m.id);
+    });
+    c.unread = c.unreadIds.size;
+    const ev = [];
+    const lm = c.ms.at(-1);
+    if (lm) ev.push([+new Date(lm.created_at), (lm.from_guest ? 'Гость: ' : (lm.staff_name === me.name ? 'Вы: ' : first(lm.staff_name) + ': ')) + (lm.text_ru || '')]);
+    for (const t of c.tks) {
+      const what = taskText(t), staffTask = t.reason === 'staff';
+      ev.push([+new Date(t.created_at), (staffTask ? 'Поручение: ' : t.status === 'cancelled' ? 'Гость отменил: ' : 'Заявка: ') + what]);
+      if (t.accepted_at && t.status !== 'new') ev.push([+new Date(t.accepted_at), 'Принято: ' + what]);
+      if (t.done_at && t.status === 'done') ev.push([+new Date(t.done_at), 'Сделано: ' + what]);
+    }
+    ev.sort((a, b) => a[0] - b[0]);
+    const l = ev.at(-1); if (l) { c.lastAt = l[0]; c.last = l[1]; }
+    // язык гостя — по его последним словам; если гость ещё не писал, по языку последнего перевода
+    const gl = [...c.tks.filter(t => t.reason !== 'staff' && t.lang).map(t => [+new Date(t.created_at), t.lang]), ...c.ms.filter(m => m.from_guest && m.lang).map(m => [+new Date(m.created_at), m.lang])].sort((a, b) => a[0] - b[0]).at(-1);
+    c.lang = gl ? gl[1] : (c.ms.filter(m => m.lang).at(-1) || {}).lang || '';
+    out[c.room] = c;
+  }
+  return out;
+}
+
+function chatRow(c, cls = '', sub = '') {
+  const g = guestOf(c.room);
+  return `<button type="button" class="cl-r ${c.unread ? 'un' : ''} ${cls}" data-room="${esc(c.room)}"><span>${c.unread ? '<i class="cl-dot"></i>' : ''}</span><span class="cl-av ${String(c.room).length > 3 ? 'sm' : ''}">${esc(c.room)}</span><span class="cl-m"><span class="cl-t"><b>Номер ${esc(c.room)}</b><span>${g ? esc(shortName(g.guest)) : ''}</span><time>${c.lastAt ? clock(c.lastAt) : ''}</time></span><span class="cl-p">${esc(sub || c.last)}</span></span></button>`;
+}
+function chatListHtml() {
+  const q = chatQuery.trim().toLowerCase();
+  const hit = room => !q || String(room).toLowerCase().includes(q) || ((guestOf(room) || {}).guest || '').toLowerCase().includes(q);
+  let h = Object.values(CH).filter(c => hit(c.room)).sort((a, b) => (!!b.unread - !!a.unread) || (b.lastAt - a.lastAt)).map(c => chatRow(c)).join('');
+  if (seeAll()) {
+    // ресепшн может написать гостю первым: номера, где сейчас живут, а при поиске — любой номер
+    const more = Object.values(roomToday).filter(r => !CH[r.room] && hit(r.room) && (q || /Занят|Выезд/.test(r.status || ''))).sort((a, b) => String(a.room).localeCompare(String(b.room), 'ru', { numeric: true }));
+    if (more.length) h += `<div class="cl-sec">${q ? 'Написать в номер' : 'Гости в отеле'}</div>` + more.map(r => chatRow({ room: r.room }, 'new', /Занят|Выезд/.test(r.status || '') ? 'Написать гостю' + (dm(r.check_out) ? ' · живёт до ' + dm(r.check_out) : '') : 'Сейчас в номере никто не живёт')).join('');
+  }
+  return h || `<div class="cl-empty">${q ? 'Ничего не найдено' : 'Переписки пока нет. Когда гость ответит сотруднику или вы напишете гостю, чат появится здесь.'}</div>`;
+}
+
+// К какой заявке привязать ответ: к той, с карточки которой открыли чат, иначе к той, по которой гость писал последним
+function replyTicket(c) {
+  if (!c) return null;
+  if (chatTicket) { const t = c.tks.find(x => x.id === chatTicket); if (t && isOpen(t)) return t; }
+  const g = [...c.ms].reverse().find(m => m.from_guest);
+  if (g && g.ticket_id) { const t = c.tks.find(x => x.id === g.ticket_id); if (t && isOpen(t)) return t; }
+  return null;
+}
+function chatItems(c) {
+  const it = [], log = chatAi.has(c.room) ? (chatLog[c.room] || []) : [];
+  // при открытом разговоре с консьержем слова гостя берём оттуда, чтобы не повторять их дважды
+  const inLog = (text, at, back) => log.some(l => l.guest_text === text && +new Date(l.created_at) <= +new Date(at) + 60e3 && +new Date(l.created_at) >= +new Date(at) - back);
+  for (const t of c.tks) {
+    const at = +new Date(t.created_at), tr = t.guest_text_ru && t.lang !== 'ru' && t.guest_text_ru !== t.guest_text;
+    if (t.guest_text && t.reason !== 'staff' && !inLog(t.guest_text, t.created_at, 2 * 3600e3)) it.push({ at: at - 1, k: 'g', text: tr ? t.guest_text_ru : t.guest_text, sub: tr ? t.guest_text : '' });
+    it.push({ at, k: 'tk', t });
+    if (t.accepted_at && t.status !== 'new') it.push({ at: +new Date(t.accepted_at), k: 'ev', text: 'Принято · ' + first(t.accepted_by) });
+    if (t.done_at && t.status === 'done') it.push({ at: +new Date(t.done_at), k: 'ev', text: 'Сделано' + (t.guest_rating === 1 ? ' · гость доволен' : t.guest_rating === -1 ? ' · гость недоволен' : '') });
+  }
+  for (const m of c.ms) {
+    const tr = m.text_guest && m.text_guest !== m.text_ru;
+    if (m.from_guest) { if (!inLog(m.text_guest, m.created_at, 120e3)) it.push({ at: +new Date(m.created_at), k: 'g', text: m.text_ru, sub: tr ? m.text_guest : '' }); }
+    else it.push({ at: +new Date(m.created_at), k: 's', text: m.text_ru, sub: tr ? 'Гость видит: ' + m.text_guest : '', by: m.staff_name === me.name ? '' : first(m.staff_name) });
+  }
+  for (const l of log) {
+    if (/^\[Услуги\]/.test(l.guest_text || '')) continue;
+    const at = +new Date(l.created_at), tr = l.ru && l.lang !== 'ru' && l.ru !== l.guest_text;
+    it.push({ at, k: 'g', text: tr ? l.ru : l.guest_text, sub: tr ? l.guest_text : '' });
+    if (l.reply) it.push({ at: at + 1, k: 'ai', text: l.reply, by: 'Консьерж (ИИ)' });
+  }
+  return it.sort((a, b) => a.at - b.at);
+}
+function drawRoom() {
+  const room = chatRoom, c = CH[room] || { room, tks: [], ms: [], lang: '' };
+  const g = guestOf(room);
+  const sub = [g ? shortName(g.guest) : '', g && dm(g.check_out) ? 'до ' + dm(g.check_out) : '', LANGS[c.lang] || ''].filter(Boolean).join(' · ');
+  $('#chatTtl').innerHTML = `<b>Номер ${esc(room)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}`;
+  const items = chatItems(c);
+  let h = seeAll() && can('log') ? `<button type="button" class="cr-ai" data-c="ai">${ic('sparkles')} ${chatAi.has(room) ? 'Скрыть разговор с консьержем' : 'Показать разговор с консьержем'}</button>` : '';
+  let prevAt = 0, prevK = '';
+  for (const x of items) {
+    if (x.at - prevAt > 20 * 60e3 || new Date(x.at).toDateString() !== new Date(prevAt).toDateString()) { h += `<div class="cr-t">${dayTitle(x.at)} ${dt(x.at)}</div>`; prevK = ''; }
+    prevAt = x.at;
+    if (x.k === 'tk') {
+      const t = x.t, wait = Math.max(0, Math.round((Date.now() - new Date(t.created_at)) / 60000));
+      const st = t.status === 'new' ? 'Новая' + (wait >= 1 ? ' · ждёт ' + fwait(wait) : '') : t.status === 'accepted' ? 'В работе · ' + esc(first(t.accepted_by)) : t.status === 'done' ? 'Сделано' : t.status === 'cancelled' ? 'Гость отменил' : esc(t.status);
+      h += `<button type="button" class="tk ${t.urgent && isOpen(t) ? 'urgent' : ''}" data-tk="${t.id}" title="Показать заявку на доске"><i>${t.urgent ? 'Срочно · ' : ''}${t.reason === 'staff' ? 'Поручение' : 'Заявка'} #${t.id} · ${esc(ROLES[t.staff_role] || t.staff_role)}</i><b>${esc(taskText(t))}</b><span class="${t.status}">${st}</span></button>`;
+    } else if (x.k === 'ev') h += `<div class="ev">${esc(x.text)} · ${dt(x.at)}</div>`;
+    else h += `<div class="bw ${x.k} ${prevK !== x.k ? 'first' : ''}">${x.by && prevK !== x.k ? `<span class="by">${esc(x.by)}</span>` : ''}<div class="b">${esc(x.text)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</div></div>`;
+    prevK = x.k;
+  }
+  if (!items.length) h += `<div class="cr-empty">Сообщений пока нет. Напишите гостю по-русски — он получит перевод на своём языке, когда откроет консьерж по QR-коду. Если гость ещё не пользовался консьержем, надёжнее позвонить в номер.</div>`;
+  const sc = $('#chatScroll'), fresh = chatShown !== room, stick = fresh || sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80;
+  if (fresh || h !== chatHtml) { sc.innerHTML = h; chatHtml = h; if (stick) sc.scrollTop = sc.scrollHeight; }
+  chatShown = room;
+}
+function renderChat() {
+  if (!me) return;
+  // открытый чат считается прочитанным, пока панель на экране
+  if (chatRoom && document.visibilityState === 'visible') {
+    const max = allMsgs.reduce((a, m) => m.room === chatRoom && m.id > a ? m.id : a, 0);
+    if (max > (chatSeen[chatRoom] || 0)) { chatSeen[chatRoom] = max; try { localStorage.setItem(seenKey(), JSON.stringify(chatSeen)); } catch (e) {} }
+  }
+  CH = buildChats();
+  const n = Object.values(CH).filter(c => c.unread).length, ok = can('tickets');
+  for (const id of ['chatFabN', 'chatTopN', 'chatTabN']) { const el = document.getElementById(id); el.textContent = n; el.classList.toggle('hide', !n); }
+  $('#chatFab').classList.toggle('hide', !ok || chatOpen);
+  $('#chatTop').classList.toggle('hide', !ok);
+  const lh = chatListHtml();
+  if (lh !== chatListCache) { chatListCache = lh; $('#chatList').innerHTML = lh; $('#chatListM').innerHTML = lh; }
+  const w = $('#chatWin'); w.classList.toggle('open', chatOpen && ok); w.classList.toggle('inroom', !!chatRoom);
+  document.body.classList.toggle('chat-lock', !!chatRoom && isPhone());
+  if (chatRoom) drawRoom(); else chatShown = null;
+  fitChat();
+  // открытое окно переживает тихое обновление страницы (pwa-refresh.js)
+  if (chatReady) try { sessionStorage.setItem('kh-chat', JSON.stringify({ o: chatOpen, r: chatRoom, t: chatTicket })); } catch (e) {}
+}
+// недописанное сообщение гостю не теряем: пока оно в поле, страница сама не перезагружается
+window.khCanReload = () => !$('#chatText').value.trim();
+// На телефоне чат во весь экран; при открытой клавиатуре подгоняем высоту, чтобы поле ввода не уезжало под неё
+function fitChat() {
+  const w = $('#chatWin'), vv = window.visualViewport;
+  if (!vv || !chatRoom || !isPhone()) { w.style.height = ''; w.style.transform = ''; return; }
+  w.style.height = vv.height + 'px'; w.style.transform = `translateY(${vv.offsetTop}px)`;
+  const sc = $('#chatScroll'); if (document.activeElement === $('#chatText')) sc.scrollTop = sc.scrollHeight;
+}
+if (window.visualViewport) { visualViewport.addEventListener('resize', fitChat); visualViewport.addEventListener('scroll', fitChat); }
+function growText() {
+  const ta = $('#chatText'), sc = $('#chatScroll'), stick = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80;
+  ta.style.height = '38px'; ta.style.overflowY = ta.scrollHeight > 118 ? 'auto' : 'hidden'; ta.style.height = Math.min(118, ta.scrollHeight + 1) + 'px';
+  if (stick) sc.scrollTop = sc.scrollHeight; // поле выросло — последние сообщения остаются на виду
+  $('#chatSend').disabled = !ta.value.trim();
+}
+function openChat(room, ticketId = null) {
+  room = String(room);
+  if (chatRoom && chatRoom !== room) chatDraft[chatRoom] = $('#chatText').value;
+  chatRoom = room; chatTicket = ticketId; chatOpen = true; chatShown = null;
+  $('#chatText').value = chatDraft[room] || ''; growText();
+  if (isPhone() && !chatHist) { history.pushState({ khChat: 1 }, ''); chatHist = true; }
+  render();
+  if (!isPhone()) $('#chatText').focus();
+}
+// Назад к списку чатов (на телефоне — и системным жестом «назад»)
+function closeRoom(viaBack = false) {
+  if (!chatRoom) return;
+  chatDraft[chatRoom] = $('#chatText').value;
+  chatRoom = null; chatTicket = null; if (isPhone()) chatOpen = false;
+  $('#chatText').blur();
+  if (chatHist && !viaBack) { chatHist = false; history.back(); }
+  render();
+}
+window.addEventListener('popstate', () => { if (chatHist) { chatHist = false; closeRoom(true); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && chatRoom) render(); });
+async function loadChatLog(room) {
+  const week = new Date(Date.now() - 7 * 864e5).toISOString(), from = stayFrom[room] && stayFrom[room] > week ? stayFrom[room] : week;
+  const { data } = await sb.from('conversation_log').select('id,guest_text,ru:ai_json->>guest_text_ru,reply,lang,created_at').eq('room', room).eq('demo', false).gte('created_at', from).order('id', { ascending: false }).limit(200);
+  chatLog[room] = (data || []).sort((a, b) => a.id - b.id);
+  if (chatRoom === room) renderChat();
+}
+async function chatSend() {
+  const room = chatRoom, ta = $('#chatText'), text = ta.value.trim();
+  if (!room || !text || chatSend.busy) return;
+  const c = CH[room], tk = replyTicket(c);
+  chatSend.busy = true; $('#chatSend').disabled = true;
   try {
-    const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
-      body: JSON.stringify({ action: 'staff_reply', room: t.room, ticket: t.id, lang: t.lang, text }) });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.error || r.status);
-    addMsg({ id: j.id, ticket_id: t.id, room: t.room, staff_name: me.name, text_ru: text, text_guest: j.text_guest, from_guest: false, created_at: new Date().toISOString() });
-    delete replyText[t.id]; replyOpen.delete(t.id);
-    if (t.status === 'new') await setStatus(t.id, 'accepted', true); else render();
-  } catch (e) { alert('Не отправилось: ' + e.message); btn.disabled = false; }
+    const j = await fn({ action: 'staff_reply', room, ticket: tk ? tk.id : null, lang: (tk && tk.lang) || (c && c.lang) || '', text });
+    addMsg({ id: j.id, ticket_id: tk ? tk.id : null, room, staff_name: me.name, text_ru: text, text_guest: j.text_guest, lang: j.lang, from_guest: false, created_at: new Date().toISOString() });
+    if (chatRoom === room) { ta.value = ''; chatShown = null; } delete chatDraft[room];
+    // ответил с карточки новой заявки — значит, взял её в работу
+    if (tk && chatTicket === tk.id && tk.status === 'new' && mine(tk)) await setStatus(tk.id, 'accepted', true); else render();
+  } catch (e) { alert('Не отправилось: ' + e.message); }
+  chatSend.busy = false; growText();
 }
+// Черновик ответа от ИИ: сотрудник правит текст и сам нажимает «Отправить»
+async function chatDraftAi() {
+  const room = chatRoom, c = CH[room], b = $('#chatAiBtn'), ta = $('#chatText');
+  if (!room || b.disabled) return;
+  const tk = replyTicket(c) || (c ? c.tks.filter(t => isOpen(t) && t.reason !== 'staff').at(-1) : null);
+  b.disabled = true; ta.placeholder = 'ИИ пишет черновик…';
+  try {
+    const j = await fn({ action: 'staff_draft', room, ticket: tk ? tk.id : null });
+    if (chatRoom === room && j.draft) {
+      ta.value = j.draft; growText(); ta.focus();
+      const i = j.draft.indexOf('['); if (i >= 0) ta.setSelectionRange(i, j.draft.indexOf(']', i) + 1 || i);
+    }
+  } catch (e) { alert('Черновик не получился: ' + e.message); }
+  b.disabled = false; ta.placeholder = 'Напишите по-русски';
+}
+// Показать заявку на доске: нажатие на отметку заявки в чате
+function goTicket(id) {
+  const t = tickets.find(x => x.id === id); if (!t) return;
+  if (isPhone()) closeRoom();
+  $('#tabs button[data-t=tickets]').click();
+  if (['new', 'accepted', 'done'].includes(t.status)) mCol = t.status;
+  if (role && t.staff_role !== role && !$('#roleSel').disabled) { role = ''; $('#roleSel').value = ''; }
+  render();
+  const el = document.querySelector(`#list .card[data-id="${id}"]`);
+  if (!el) { toast('Заявка #' + id, 'Её уже нет на доске: закрыта больше суток назад или отменена.'); return; }
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1700);
+}
+$('#chatQuick').innerHTML = QUICK.map(q => `<button type="button">${q}</button>`).join('');
+$('#chatQuick').onclick = e => { const b = e.target.closest('button'); if (!b) return; const ta = $('#chatText'); ta.value = b.textContent; growText(); ta.focus(); };
+$('#chatText').addEventListener('input', () => { if (chatRoom) chatDraft[chatRoom] = $('#chatText').value; growText(); });
+$('#chatText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !isPhone()) { e.preventDefault(); chatSend(); } });
+$('#chatSend').onclick = chatSend;
+$('#chatAiBtn').onclick = chatDraftAi;
+$('#chatFab').onclick = () => { chatOpen = true; render(); };
+$('#chatTop').onclick = () => $('#tabs button[data-t=chat]').click();
+const chatClick = e => {
+  const r = e.target.closest('.cl-r'); if (r) return openChat(r.dataset.room);
+  const tk = e.target.closest('[data-tk]'); if (tk) return goTicket(+tk.dataset.tk);
+  const b = e.target.closest('[data-c]'); if (!b) return;
+  if (b.dataset.c === 'back') closeRoom();
+  if (b.dataset.c === 'close') { if (chatRoom) closeRoom(); chatOpen = false; render(); }
+  if (b.dataset.c === 'ai') { const room = chatRoom; if (chatAi.has(room)) { chatAi.delete(room); render(); } else { chatAi.add(room); chatShown = null; loadChatLog(room); } }
+};
+$('#chatWin').onclick = chatClick; $('#chatListM').onclick = chatClick;
+document.querySelectorAll('.cl-q').forEach(inp => inp.addEventListener('input', () => { chatQuery = inp.value; document.querySelectorAll('.cl-q').forEach(x => { if (x !== inp) x.value = inp.value; }); renderChat(); }));
 
 $('#mSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; mCol = b.dataset.c; render(); window.scrollTo({ top: 0 }); };
 $('#list').onclick = e => {
@@ -819,10 +1172,7 @@ $('#list').onclick = e => {
   if (b.dataset.a === 'accept') setStatus(id, 'accepted');
   if (b.dataset.a === 'done') setStatus(id, 'done');
   if (b.dataset.a === 'reopen') setStatus(id, 'accepted');
-  if (b.dataset.a === 'reply') { const open = card.querySelector('.replybox').classList.toggle('hide') === false; open ? replyOpen.add(id) : replyOpen.delete(id); if (open) card.querySelector('.reply textarea').focus(); }
-  if (b.dataset.a === 'quick') { const ta = card.querySelector('.reply textarea'); ta.value = b.textContent; replyText[id] = ta.value; ta.focus(); }
-  if (b.dataset.a === 'send') { const v = card.querySelector('.reply textarea').value.trim(); if (v) staffReply(t, v, b); }
-  if (b.dataset.a === 'draft') staffDraft(t, card, b);
+  if (b.dataset.a === 'reply') openChat(t.room, isOpen(t) ? id : null);
   if (b.dataset.a === 'kb') { card.querySelector('.kbbox').classList.toggle('hide'); }
   if (b.dataset.a === 'kbsave') kbSave(t, card, b);
 };
@@ -830,7 +1180,6 @@ $('#list').onclick = e => {
 const board = $('#list');
 // перерисовку откладываем: иначе нажатие «Отправить» сразу после набора текста терялось вместе с текстом
 board.addEventListener('focusout', () => setTimeout(() => { if (renderLater) render(); }, 500));
-board.addEventListener('input', e => { const c = e.target.closest('.card'); if (c && e.target.matches('.reply textarea')) replyText[+c.dataset.id] = e.target.value; });
 board.addEventListener('mousedown', e => { const c = e.target.closest('.card'); if (c) c.draggable = !e.target.closest('textarea,button,input,a'); });
 board.addEventListener('dragstart', e => { const c = e.target.closest('.card'); if (!c) return; e.dataTransfer.setData('text/plain', c.dataset.id); e.dataTransfer.effectAllowed = 'move'; c.classList.add('dragging'); });
 board.addEventListener('dragend', e => { const c = e.target.closest('.card'); if (c) c.classList.remove('dragging'); board.querySelectorAll('.col.over').forEach(x => x.classList.remove('over')); });
@@ -847,6 +1196,7 @@ $('#soundBtn').onclick = () => { sound = !sound; $('#soundBtn').innerHTML = soun
 
 const PAGES = {
   tickets: ['Заявки гостей', 'Новые просьбы появляются здесь сами, со звуком. Срочные — сверху и красным.'],
+  chat: ['Сообщения', 'Переписка с гостями по номерам. Пишите по-русски — гость получит сообщение на своём языке.'],
   log: ['Журнал диалогов', 'Сообщения гостей: что понял консьерж, что ответил и через сколько минут ответил сотрудник. Выберите дату, чтобы посмотреть прошлые дни.'],
   info: ['Справка отеля', 'Консьерж отвечает гостям только по этой справке. Изменения действуют сразу после сохранения.'],
   hk: ['Номера', 'Статусы уборки, проверка старшей горничной, мини-бар, комментарии и фото по номерам. Нажмите на номер, чтобы открыть его.'],
@@ -863,7 +1213,8 @@ $('#tabs').onclick = e => {
   document.body.dataset.tab = b.dataset.t;
   const pg = PAGES[b.dataset.t]; $('#pageTitle').textContent = pg[0]; $('#pageLede').textContent = pg[1]; $('#menuCur').textContent = pg[0];
   $('#side').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', false);
-  for (const t of ['tickets', 'hk', 'rooms', 'info', 'log', 'users', 'access', 'analytics', 'cafe']) $('#tab-' + t).classList.toggle('hide', t !== b.dataset.t);
+  for (const t of ['tickets', 'chat', 'hk', 'rooms', 'info', 'log', 'users', 'access', 'analytics', 'cafe']) $('#tab-' + t).classList.toggle('hide', t !== b.dataset.t);
+  if (b.dataset.t === 'chat') renderChat();
   if (b.dataset.t === 'hk' && hk) hk.load();
   if (b.dataset.t === 'rooms' && can('rooms')) loadRooms();
   if (b.dataset.t === 'info') loadInfo();
@@ -1144,12 +1495,22 @@ function listen() {
   // переписка по заявкам: ответ гостя или коллеги появляется сразу
   sb.channel('gmsgs').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'guest_messages' }, p => {
     const m = p.new; if (!m || m.demo || !addMsg(m)) return;
-    const t = tickets.find(x => x.id === m.ticket_id);
-    if (m.from_guest && t && mine(t)) {
+    if (chatAi.has(m.room)) loadChatLog(m.room);
+    render();
+    // звук и плашка — только если сообщение гостя мне и я его сейчас не вижу (чат этого номера не открыт)
+    const c = CH[m.room];
+    if (m.from_guest && c && c.unreadIds.has(m.id)) {
       beep(); toast('Номер ' + m.room + ' ответил', m.text_ru || '');
       try { if (Notification.permission === 'granted') new Notification('💬 Номер ' + m.room + ' ответил', { body: m.text_ru }); } catch (e) {}
     }
+  }).subscribe();
+  // гость заехал или выехал — чат номера начинается заново; обновилась сводка ресепшна — имя гостя в чате
+  sb.channel('stays').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'room_events' }, p => {
+    const e = p.new; if (!e || !['checkin', 'checkout'].includes(e.kind)) return;
+    if (!stayFrom[e.room] || e.created_at > stayFrom[e.room]) stayFrom[e.room] = e.created_at;
     render();
+  }).on('postgres_changes', { event: '*', schema: 'public', table: 'room_today' }, p => {
+    if (p.new && p.new.room) { roomToday[p.new.room] = p.new; renderChat(); }
   }).subscribe();
   setInterval(loadTickets, 60000);   // подстраховка, если realtime отвалился
   setInterval(render, 30000);        // обновить «мин назад»
@@ -1161,7 +1522,8 @@ async function start() {
   const { data } = await sb.from('staff').select('login,name,role,owner,active').ilike('email', session.user.email).maybeSingle();
   if (!data || !data.active) { $('#loginErr').textContent = 'Нет доступа. Обратитесь к владельцу.'; await sb.auth.signOut(); $('#authWrap').classList.remove('hide'); $('#loginBox').classList.remove('hide'); return; }
   me = data;
-  hk = initHK({ sb, me, esc, root: $('#tab-hk'), can });
+  try { chatSeen = JSON.parse(localStorage.getItem(seenKey()) || '{}') || {}; } catch (e) { chatSeen = {}; }
+  hk = initHK({ sb, me, esc, root: $('#tab-hk'), can, chat: openChat, canChat: () => can('tickets') && seeAll() });
   cafe = initCafe({ sb, esc, root: $('#tab-cafe') });
   $('#me').textContent = me.name;
   $('#meAv').textContent = (me.name || '?').trim().charAt(0).toUpperCase();
@@ -1173,6 +1535,9 @@ async function start() {
   $('#loginBox').classList.add('hide'); $('#authWrap').classList.add('hide'); $('#app').classList.remove('hide');
   pushState();
   await loadTickets(); tickets.forEach(t => seen.add(t.id));
+  // на компьютере возвращаем окно сообщений, если оно было открыто до обновления страницы
+  try { const st = JSON.parse(sessionStorage.getItem('kh-chat') || 'null'); chatReady = true; if (st && st.o && !isPhone() && can('tickets')) { if (st.r) openChat(st.r, st.t || null); else { chatOpen = true; render(); } } } catch (e) {}
+  chatReady = true;
   // Ссылка staff.html#admin: владелец сразу попадает во вкладку «Сотрудники»
   if (location.hash === '#admin' && me.owner) $('#usersTab').click();
   if (location.hash === '#analytics' && can('analytics')) $('#anTab').click();
@@ -1254,7 +1619,7 @@ async function loadAccess() {
 }
 const roleName = k => ACC_NAMES[k] || (k === 'all' ? 'Все службы' : GROUP_NAMES[k] || ROLES[k] || k);
 function applyAccess() {
-  document.querySelectorAll('#tabs button[data-t]').forEach(b => b.classList.toggle('hide', ['users', 'access'].includes(b.dataset.t) ? !me.owner : !can(b.dataset.t)));
+  document.querySelectorAll('#tabs button[data-t]').forEach(b => b.classList.toggle('hide', ['users', 'access'].includes(b.dataset.t) ? !me.owner : !can(b.dataset.t === 'chat' ? 'tickets' : b.dataset.t)));
   const cur = $('#tabs button.on');
   if (!cur || cur.classList.contains('hide')) { const first = [...document.querySelectorAll('#tabs button[data-t]')].find(b => !b.classList.contains('hide')); if (first) first.click(); }
   const all = me.owner || can('tickets_all');
