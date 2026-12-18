@@ -304,6 +304,13 @@ table.log tr.day td{background:transparent!important;padding:18px 12px 6px;font-
 .tk.urgent{border-left-color:#ff3b30}.tk.urgent i{color:#d70015}
 .cr-ai{align-self:center;border:0;background:#fff;box-shadow:0 1px .5px rgba(11,20,26,.13);color:#008069;font-size:13px;font-weight:500;padding:6px 12px;border-radius:8px;cursor:pointer;margin:2px 0 6px;display:inline-flex;align-items:center;gap:5px}
 .cr-empty{margin:auto;max-width:290px;padding:10px 14px;border-radius:8px;background:#FFF5C4;text-align:center;color:#54656F;font-size:14px;line-height:1.4}
+/* свои сообщения — насыщенный синий, белый текст */
+.bw.s .b{background:#0062CC;color:#fff}
+.bw.first.s .b::before{border-left-color:#0062CC}
+.bw.s .b small{color:rgba(255,255,255,.8)}
+.bw.s .meta{color:rgba(255,255,255,.75)}
+.bw.s .tick{stroke:rgba(255,255,255,.7)}
+.bw.s .tick.read{stroke:#7FD8FF}
 .cr-f{flex:none;background:#F6F6F6;border-top:.5px solid rgba(60,60,67,.2);padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
 .cr-f .qchips button{background:#fff;border:.5px solid #D1D7DB;font-weight:500;font-size:14px;color:#008069;padding:6px 12px}
 .cr-in{display:flex;align-items:flex-end;gap:8px}
@@ -312,7 +319,7 @@ table.log tr.day td{background:transparent!important;padding:18px 12px 6px;font-
 .cr-ib,.cr-send{flex:none;width:38px;height:38px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer}
 .cr-ib{background:transparent;color:#008069}
 .cr-ib:disabled{opacity:.5}
-.cr-send{background:#007AFF;color:#fff}
+.cr-send{background:#0062CC;color:#fff}
 .cr-send:disabled{background:#B7C3C9;cursor:default}
 .cr-ib svg,.cr-send svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 /* последняя строка переписки на карточке заявки: по нажатию открывается чат номера */
