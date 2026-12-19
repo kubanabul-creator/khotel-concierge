@@ -8,7 +8,7 @@
   // яркие кнопки со сплошной заливкой
   const P = [
     '.bigbtn:not(.ghost)', '.round:not(.ghost)', '.scanbtn', '.cbtns .yes', '.install button', '.pushcta button',
-    '.wifi .row button', '.cafe .stp button.add', '.btn:not(.ghost)', '.cr-send', '.svci button',
+    '.wifi .row button', '.cafe .stp button.add', '.btn:not(.ghost)', '.cr-send', '.svci button', '#send',
   ].join(',');
   // кнопки, у которых своя градиентная заливка: только блик, тень и нажатие
   const G = ['.bigmic', '.cafe .cartbtn'].join(',');
@@ -17,9 +17,14 @@
   const W = [
     '.tile', '.round.ghost', '.cbtns .no', '.opts button', '.qr2 button', '.rate button', '.langgrid button',
     '.btn.ghost', '.hk-tile', '.chat-fab', '.cafe .stp button:not(.add)', '.cf-pillbtn',
+    '.menu-btn', '.chat-top', '.qchips button', '.hk-cat button', '.cafe .xbtn', '.hk-x',
   ].join(',');
   // «ползунки» переключателей (языки, вкладки-сегменты)
   const S = ['.langs button.on', '.devsw button.on', '.seg button.on'].join(',');
+  // строки списков и карточки-сообщения: без рельефа, но нажатие чувствуется
+  const Q = ['.cl-r', '.lastmsg', '.tk', '.tabs button'].join(',');
+  // круглые кнопки-иконки
+  const I = ['.cw-b', '.cr-ai', '.cr-ib', '.vclose', '.svc-row button'].join(',');
   const on = s => s.split(',').map(x => `:root ${x}:is(:active,.is-p):not(:disabled)`).join(',');
   const r = s => s.split(',').map(x => ':root ' + x).join(',');
 
@@ -33,11 +38,14 @@ ${r(G)}{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(0,0,4
 ${on(G)}{transform:translateY(var(--pd));filter:brightness(.93);box-shadow:inset 0 2px 6px rgba(0,0,40,.38)}
 ${r(W)}{background-image:linear-gradient(rgba(255,255,255,.75),rgba(255,255,255,0) 60%,rgba(21,27,52,.035));box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(21,27,52,.05),0 1px 0 rgba(21,27,52,.12),0 3px 7px rgba(21,27,52,.08)}
 ${on(W)}{transform:translateY(var(--pd));background-image:linear-gradient(rgba(21,27,52,.05),rgba(21,27,52,.01));box-shadow:inset 0 2px 4px rgba(21,27,52,.14)}
-:root .tile .e,:root .hk-tile .ic{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(0,0,0,.14),0 1px 2px rgba(20,30,60,.22)}
+:root .tile .e{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(0,0,0,.14),0 1px 2px rgba(20,30,60,.22)}
 :root .langs,:root .devsw,:root .seg{box-shadow:inset 0 1px 2px rgba(21,27,52,.1)}
 ${r(S)}{background-image:linear-gradient(#fff,#f5f7fb);box-shadow:inset 0 1px 0 #fff,0 1px 0 rgba(21,27,52,.1),0 2px 6px rgba(21,27,52,.12)}
 :root :is(.langs,.devsw,.seg) button:is(:active,.is-p){transform:scale(.96)}
-:root .tabs button:is(:active,.is-p),:root .bigbtn.ghost:is(:active,.is-p){transform:translateY(1px);opacity:.8}
+:root .bigbtn.ghost:is(:active,.is-p){transform:translateY(1px);opacity:.8}
+${r(Q)},${r(I)}{transition:transform .12s ease,filter .12s ease,background-color .12s}
+${Q.split(',').map(x => `:root ${x}:is(:active,.is-p)`).join(',')}{transform:scale(.985);filter:brightness(.95)}
+${I.split(',').map(x => `:root ${x}:is(:active,.is-p)`).join(',')}{transform:scale(.88);filter:brightness(.9)}
 @media(hover:hover){${P.split(',').map(x => `:root ${x}:hover:not(:disabled):not(.is-p)`).join(',')},${G.split(',').map(x => `:root ${x}:hover:not(.is-p)`).join(',')}{filter:brightness(1.07) saturate(1.08)}
 ${W.split(',').map(x => `:root ${x}:hover:not(.is-p)`).join(',')}{box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(21,27,52,.05),0 1px 0 rgba(21,27,52,.16),0 5px 12px rgba(21,27,52,.11)}}
 
@@ -50,6 +58,17 @@ ${W.split(',').map(x => `:root ${x}:hover:not(.is-p)`).join(',')}{box-shadow:ins
 :root body>:is(header,main,footer){transition:transform .45s cubic-bezier(.2,.9,.25,1),filter .45s,border-radius .45s;transform-origin:50% 0}
 :root body:has(>.sheetbg:not([style*="none"])) :is(body>header,body>main,body>footer){transform:scale(.95);filter:brightness(.92)}
 :root body:has(>.sheetbg:not([style*="none"]))>header{border-radius:18px 18px 0 0}
+/* переходы между вкладками и окнами панели */
+@keyframes p3tab{from{opacity:0;transform:translateY(10px)}}
+@keyframes p3drop{from{opacity:0;transform:translateY(-10px) scale(.98)}}
+@keyframes p3right{from{transform:translateX(28%);opacity:.4}}
+:root .wrap:not(.hide){animation:p3tab .34s cubic-bezier(.2,.9,.3,1)}
+:root .side.open .side-menu{animation:p3drop .28s cubic-bezier(.2,1.1,.3,1);transform-origin:50% 0}
+:root .chat-win.open{animation:p3pop .34s cubic-bezier(.2,1.15,.3,1);transform-origin:100% 100%}
+:root .chat-win.inroom .chat-room-pane{animation:p3right .32s cubic-bezier(.2,.9,.3,1)}
+:root .hk-sheet{animation:p3fade .3s ease}
+:root .hk-sheet .hk-card{animation:p3up .5s cubic-bezier(.2,1.12,.3,1)}
+:root .cafe.on{animation:p3right .38s cubic-bezier(.2,.9,.3,1)}
 :root dialog[open]{animation:p3pop .34s cubic-bezier(.2,1.15,.3,1)}
 :root dialog[open]::backdrop{animation:p3fade .3s ease}
 @media(prefers-reduced-motion:reduce){:root *{animation:none!important;transition:none!important}:root body>*{transform:none!important}}
