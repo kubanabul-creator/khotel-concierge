@@ -13,9 +13,10 @@
   // кнопки, у которых своя градиентная заливка: только блик, тень и нажатие
   const G = ['.bigmic', '.cafe .cartbtn'].join(',');
   // белые и светлые кнопки, плитки, карточки-кнопки
+  // (.cf-tile в меню кафе не трогаем: у неё своя заливка цветом раздела при наведении)
   const W = [
     '.tile', '.round.ghost', '.cbtns .no', '.opts button', '.qr2 button', '.rate button', '.langgrid button',
-    '.btn.ghost', '.hk-tile', '.cf-tile', '.chat-fab', '.cafe .stp button:not(.add)', '.cf-pillbtn',
+    '.btn.ghost', '.hk-tile', '.chat-fab', '.cafe .stp button:not(.add)', '.cf-pillbtn',
   ].join(',');
   // «ползунки» переключателей (языки, вкладки-сегменты)
   const S = ['.langs button.on', '.devsw button.on', '.seg button.on'].join(',');
@@ -32,7 +33,7 @@ ${r(G)}{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(0,0,4
 ${on(G)}{transform:translateY(var(--pd));filter:brightness(.93);box-shadow:inset 0 2px 6px rgba(0,0,40,.38)}
 ${r(W)}{background-image:linear-gradient(rgba(255,255,255,.75),rgba(255,255,255,0) 60%,rgba(21,27,52,.035));box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(21,27,52,.05),0 1px 0 rgba(21,27,52,.12),0 3px 7px rgba(21,27,52,.08)}
 ${on(W)}{transform:translateY(var(--pd));background-image:linear-gradient(rgba(21,27,52,.05),rgba(21,27,52,.01));box-shadow:inset 0 2px 4px rgba(21,27,52,.14)}
-:root .tile .e,:root .hk-tile .ic,:root .cf-tile .cf-ic{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(0,0,0,.14),0 1px 2px rgba(20,30,60,.22)}
+:root .tile .e,:root .hk-tile .ic{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(0,0,0,.14),0 1px 2px rgba(20,30,60,.22)}
 :root .langs,:root .devsw,:root .seg{box-shadow:inset 0 1px 2px rgba(21,27,52,.1)}
 ${r(S)}{background-image:linear-gradient(#fff,#f5f7fb);box-shadow:inset 0 1px 0 #fff,0 1px 0 rgba(21,27,52,.1),0 2px 6px rgba(21,27,52,.12)}
 :root :is(.langs,.devsw,.seg) button:is(:active,.is-p){transform:scale(.96)}
