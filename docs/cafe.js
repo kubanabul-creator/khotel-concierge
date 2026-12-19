@@ -8,7 +8,19 @@
     bag: '<path d="M16 10a4 4 0 0 1-8 0"/><path d="M3.103 6.034h17.794"/><path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z"/>',
     minus: '<path d="M5 12h14"/>',
     back: '<path d="m15 18-6-6 6-6"/>',
+    cf_sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+    cf_leaf: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>',
+    cf_bowl: '<path d="M7 21h10"/><path d="M12 21a9 9 0 0 0 9-9H3a9 9 0 0 0 9 9Z"/><path d="M11.38 12a2.4 2.4 0 0 1-.4-4.77 2.4 2.4 0 0 1 3.2-2.77 2.4 2.4 0 0 1 3.47-.63 2.4 2.4 0 0 1 3.37 3.37 2.4 2.4 0 0 1-1.1 3.7 2.51 2.51 0 0 1 .03 1.1"/>',
+    cf_soup: '<path d="M12 21a9 9 0 0 0 9-9H3a9 9 0 0 0 9 9Z"/><path d="M7 21h10"/><path d="M19.5 12 22 6"/><path d="M16.25 3c.27.1.8.53.75 1.36-.06.83-.93 1.2-1 2.02-.05.78.34 1.24.73 1.62"/><path d="M11.25 3c.27.1.8.53.74 1.36-.05.83-.93 1.2-.98 2.02-.06.78.33 1.24.72 1.62"/><path d="M6.25 3c.27.1.8.53.75 1.36-.06.83-.93 1.2-1 2.02-.05.78.34 1.24.74 1.62"/>',
+    cf_burger: '<path d="M4 11a8 8 0 0 1 16 0Z"/><path d="M3 15h18"/><path d="M5 19h14a1 1 0 0 0 1-1v-1H4v1a1 1 0 0 0 1 1Z"/>',
+    cf_cake: '<path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v3M12 8v3M17 8v3"/><path d="M7 4h.01M12 4h.01M17 4h.01"/>',
+    cf_cup: '<path d="M10 2v2M14 2v2M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/>',
+    cf_mug: '<path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v3M10 2v3M14 2v3"/>',
+    cf_glass: '<path d="M5 3h14l-1.6 17.2a2 2 0 0 1-2 1.8H8.6a2 2 0 0 1-2-1.8Z"/><path d="M5.7 10h12.6"/>',
   });
+  // иконка и цвета раздела меню (как в панели персонала)
+  const SEC = { breakfast: ['cf_sun', '#ff8a00', '#ffae45'], salads: ['cf_leaf', '#21b05f', '#3ad07a'], bowls: ['cf_bowl', '#12a8b8', '#4fd6d0'], soups: ['cf_soup', '#ff3b30', '#ff6b63'], sandwiches: ['cf_burger', '#ff8a00', '#ffae45'], mains: ['utensils', '#1f6bff', '#4f8cff'], desserts: ['cf_cake', '#ff3d7f', '#ff7aa8'], coffee: ['cf_cup', '#a2733f', '#c49a6c'], tea: ['cf_mug', '#21b05f', '#3ad07a'], lemonades: ['cf_glass', '#7b5cf5', '#a07bff'] };
+  const secv = s => { const [i, c, c2] = SEC[s.id] || ['utensils', '#1f6bff', '#4f8cff']; return { i, st: `--c:${c};--c2:${c2}` }; };
 
   const TX = {
     en: { tile: 'Café', title: 'Café', cart: 'Cart', empty: 'Cart is empty', total: 'Total', order: 'Place order', note: 'Comment for the café (optional)', pay: 'You pay the café in som when the order arrives.', fx: d => `Other currencies are approximate, National Bank of Kyrgyzstan rate${d ? ' for ' + d : ''}.`, choose: 'Choose', done: (s) => `Order sent to the café: ${s}. Café staff will contact you.`, err: 'Could not send the order. Please try again or write in the chat.', busy: 'Too many orders from this room. Please call reception.', load: 'Loading menu…', noload: 'Menu is unavailable right now.', add: 'Add', items: n => n + (n === 1 ? ' item' : ' items'), cur: 'Currency', back: 'Menu' },
@@ -55,8 +67,19 @@
   .cafe .seg button.on{background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
   .cafe .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px}
   .cafe .chips::-webkit-scrollbar{display:none}
-  .cafe .chips button{flex:none;border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:7px 13px;font:inherit;font-size:14px;font-weight:600;color:var(--ink);cursor:pointer;white-space:nowrap}
-  .cafe .chips button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+  .cafe .chips{gap:8px;padding:2px 12px 2px}
+  .cafe .chips button{flex:none;width:76px;display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:transparent;padding:2px 0;font:inherit;font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer;text-align:center;line-height:1.2}
+  .cafe .chips button .ti{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 13%,#fff);transition:background .18s,color .18s,transform .18s,box-shadow .18s}
+  .cafe .chips button .ti .ico{width:27px;height:27px;stroke-width:1.9}
+  .cafe .chips button span.l{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.4em;color:var(--mute)}
+  .cafe .chips button.on .ti{background:linear-gradient(160deg,var(--c2),var(--c));color:#fff;box-shadow:0 8px 16px -6px var(--c);transform:translateY(-1px)}
+  .cafe .chips button.on span.l{color:var(--ink);font-weight:700}
+  .cafe .chips button:active .ti{transform:scale(.94)}
+  .cafe .sh{display:flex;align-items:center;gap:12px;margin:4px 4px 12px}
+  .cafe .sh .ti{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;color:#fff;background:linear-gradient(160deg,var(--c2),var(--c));box-shadow:0 6px 14px -6px var(--c);flex:none}
+  .cafe .sh .ti .ico{width:24px;height:24px;stroke-width:1.9}
+  .cafe .sh b{display:block;font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+  .cafe .sh small{display:block;font-size:13px;color:var(--mute);margin-top:1px}
   .cafe .cb{flex:1;overflow-y:auto;padding:12px 12px 110px}
   .cafe h3{font-size:13px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;margin:16px 6px 8px}
   .cafe h3:first-child{margin-top:4px}
@@ -119,7 +142,7 @@
     const title = view === 'cart' ? tx('cart') : (menu ? nm(menu.name) : tx('title'));
     return `<div class="ch"><div class="cht">${back}<b>${esc(title)}</b><button class="xbtn" data-c="close" aria-label="close">${ic('x')}</button></div>
       <div class="seg">${CURS.filter(([c]) => rate(c)).map(([c, s]) => `<button data-cur="${c}" class="${c === cur ? 'on' : ''}">${s === 'сом' ? (ui === 'ru' || ui === 'ky' ? 'сом' : 'KGS') : s + ' ' + c}</button>`).join('')}</div>
-      ${view === 'menu' && menu ? `<div class="chips">${menu.sections.map(s => `<button data-sec="${s.id}" class="${s.id === sec ? 'on' : ''}">${esc(nm(s.n))}</button>`).join('')}</div>` : ''}</div>`;
+      ${view === 'menu' && menu ? `<div class="chips">${menu.sections.map(s => { const v = secv(s); return `<button data-sec="${s.id}" class="${s.id === sec ? 'on' : ''}" style="${v.st}"><span class="ti">${ic(v.i)}</span><span class="l">${esc(nm(s.n))}</span></button>`; }).join('')}</div>` : ''}</div>`;
   }
 
   function qtyIn(id) { return Object.values(cart).filter(c => c.id === id).reduce((s, c) => s + c.q, 0); }
@@ -142,9 +165,11 @@
     if (view === 'cart') return drawCart();
     const s = menu.sections.find(x => x.id === sec) || menu.sections[0];
     const n = count(), t = totalKgs();
-    box.innerHTML = head() + `<div class="cb"><h3>${esc(nm(s.n))}</h3><div class="grp">${s.items.map(itemRow).join('')}</div>
+    const sv = secv(s), oldCh = box.querySelector('.chips'), sl = oldCh ? oldCh.scrollLeft : 0;
+    box.innerHTML = head() + `<div class="cb"><div class="sh" style="${sv.st}"><span class="ti">${ic(sv.i)}</span><b>${esc(nm(s.n))}</b></div><div class="grp">${s.items.map(itemRow).join('')}</div>
       ${menu.note ? `<p class="note">${esc(nm(menu.note))}</p>` : ''}</div>
       <div class="foot"><button class="cartbtn" data-c="cart" ${n ? '' : 'disabled'}>${ic('bag')}<b>${n ? tx('cart') : tx('empty')}</b>${n ? `<span class="n">${n}</span><span class="s">${money(t)}</span>` : ''}</button></div>`;
+    const ch = box.querySelector('.chips'); if (ch) { ch.scrollLeft = sl; const on = ch.querySelector('.on'); if (on) { const r = on.getBoundingClientRect(), cr = ch.getBoundingClientRect(); if (r.left < cr.left || r.right > cr.right) ch.scrollLeft += r.left - cr.left - 12; } }
   }
 
   function drawCart() {
