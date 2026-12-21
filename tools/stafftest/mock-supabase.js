@@ -56,6 +56,8 @@ if (new URLSearchParams(location.search).get('as') === 'maid') {
 }
 // ?as=owner — войти владельцем: видит всё, включая QR-коды номеров
 if (new URLSearchParams(location.search).get('as') === 'owner') Object.assign(DB.staff[0], { owner: true });
+// ?as=owner — войти владельцем: видны «Сотрудники» и «Доступы»
+if (new URLSearchParams(location.search).get('as') === 'owner') Object.assign(DB.staff[0], { owner: true, role: 'all' });
 window.__LOG = [];
 function q(table) {
   const filters = []; let single = false, op = 'select', patch = null;
@@ -95,7 +97,7 @@ const realFetch = window.fetch.bind(window);
 window.fetch = async (url, opt) => {
   if (String(url).includes('/functions/v1/')) {
     const b = JSON.parse(opt?.body || '{}'); window.__LOG.push({ fn: b.action, body: b });
-    const out = b.action === 'staff_reply' ? { ok: true, id: 900 + window.__LOG.length, text_guest: '[EN] ' + b.text, lang: 'en' } : b.action === 'staff_draft' ? { draft: 'Здравствуйте! Поздний выезд возможен до [время], стоимость [сумма].' } : {};
+    const out = b.action === 'staff_reply' ? { ok: true, id: 900 + window.__LOG.length, text_guest: '[EN] ' + b.text, lang: 'en' } : b.action === 'users_list' ? { users: [{ login: 'aigul', name: 'Айгуль Тестова', role: 'all', owner: true, active: true }, { login: 'gulnara', name: 'Гульнара Тестова', role: 'maid', owner: false, active: true }, { login: 'nurlan', name: 'Нурлан Тестов', role: 'front', owner: false, active: true }] } : b.action === 'staff_draft' ? { draft: 'Здравствуйте! Поздний выезд возможен до [время], стоимость [сумма].' } : {};
     return new Response(JSON.stringify(out), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }
   return realFetch(url, opt);
