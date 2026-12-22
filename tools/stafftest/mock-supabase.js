@@ -3,7 +3,7 @@ const now = Date.now(), ago = m => new Date(now - m * 60000).toISOString(), day 
 const DB = window.__DB = {
   staff: [{ login: 'aigul', email: 'aigul@staff.khotel.internal', name: 'Айгуль Тестова', role: 'front', owner: false, active: true }],
   settings: [{ key: 'custom_roles', value: '[]' }, { key: 'staff_import', value: JSON.stringify([{ name: 'Бурул Тестова', login: 'burul_kh', role: 'front', note: 'ресепшен' }, { name: 'Таалайбек Тестов', login: 'taalaibek_kh', role: 'bell', note: 'беллбой' }, { name: 'Азиза', login: 'aziza_kh', role: 'maid', note: 'флорист · вход не нужен', on: false }]) }],
-  role_access: [{ role: 'front', items: ['tickets', 'feed', 'hk', 'log', 'info', 'tickets_all', 'hk_front'], name: null }],
+  role_access: [{ role: 'front', items: ['tickets', 'feed', 'hk', 'log', 'info', 'tickets_all', 'hk_front', 'info_edit'], name: null }],
   tickets: [
     { id: 101, room: '204', lang: 'en', guest_text: 'Could you bring two towels to my room please', guest_text_ru: 'Принесите, пожалуйста, два полотенца в номер', staff_role: 'maid', task_ru: 'Номер 204 · принести 2 полотенца', urgent: false, reason: null, status: 'accepted', accepted_by: 'Айгуль Тестова', created_at: ago(14), accepted_at: ago(12), done_at: null, demo: false },
     { id: 102, room: '301', lang: 'zh', guest_text: '房间的空调不工作', guest_text_ru: 'В номере не работает кондиционер', staff_role: 'eng', task_ru: 'Номер 301 · не работает кондиционер', urgent: false, reason: null, status: 'new', accepted_by: null, created_at: ago(12), demo: false },
@@ -64,7 +64,7 @@ const DB = window.__DB = {
 // ?as=maid — войти горничной: видит только заявки своей службы и чаты номеров с ними
 if (new URLSearchParams(location.search).get('as') === 'maid') {
   Object.assign(DB.staff[0], { login: 'gulnara', email: 'gulnara@staff.khotel.internal', name: 'Гульнара Тестова', role: 'maid' });
-  DB.role_access.push({ role: 'maid', items: ['tickets', 'feed', 'hk', 'log', 'info'], name: null });
+  DB.role_access.push({ role: 'maid', items: ['tickets', 'feed', 'hk', 'info'], name: null });
 }
 // ?as=senior — войти старшей горничной: заявки хаускипинга и прачечной, приёмка уборки, «выехал / продлил»
 if (new URLSearchParams(location.search).get('as') === 'senior') {
@@ -77,15 +77,30 @@ if (new URLSearchParams(location.search).get('as') === 'owner') Object.assign(DB
 // ?as=owner — войти владельцем: видны «Сотрудники» и «Доступы»
 if (new URLSearchParams(location.search).get('as') === 'owner') Object.assign(DB.staff[0], { owner: true, role: 'all' });
 window.__LOG = [];
+// настройки, прежние значения которых база складывает в settings_history (30 последних на ключ)
+const HIST_KEYS = ['hotel_info', 'rules', 'guest_card', 'kb_learned'];
+const KEY_OF = { settings: 'key', role_access: 'role' };
 function q(table) {
-  const filters = []; let single = false, op = 'select', patch = null;
+  const filters = []; let single = false, op = 'select', patch = null, ord = null, lim = 0;
   const run = () => {
     const all = DB[table] || (DB[table] = []);
     let r = all.filter(row => filters.every(f => f(row)));
-    if (op === 'update') { r.forEach(x => Object.assign(x, patch)); window.__LOG.push({ table, op, patch, n: r.length }); r = r.map(x => ({ ...x })); }
-    if (op === 'insert' || op === 'upsert') { const rows = Array.isArray(patch) ? patch : [patch]; rows.forEach((x, i) => { if (x.id == null) x.id = Date.now() + i; if (!x.created_at) x.created_at = new Date().toISOString(); if (table === 'feed') Object.assign(x, { by_login: DB.staff[0].login, by_name: DB.staff[0].name, by_role: DB.staff[0].role, media_bucket: 'feed-media', acks: [] }); }); all.push(...rows); r = rows; window.__LOG.push({ table, op, patch }); }
+    if (op === 'update') {
+      // как триггер базы: прежнее значение справки, правил, карточки гостя и ответов уходит в историю
+      if (table === 'settings') r.forEach(x => { if (HIST_KEYS.includes(x.key) && 'value' in patch && patch.value !== x.value) DB.settings_history.push({ id: Date.now() + DB.settings_history.length, key: x.key, value: x.value, by_login: DB.staff[0].login, by_name: DB.staff[0].name, at: new Date().toISOString() }); });
+      r.forEach(x => Object.assign(x, patch)); window.__LOG.push({ table, op, patch, n: r.length }); r = r.map(x => ({ ...x }));
+    }
+    if (op === 'insert' || op === 'upsert') {
+      const rows = Array.isArray(patch) ? patch : [patch];
+      rows.forEach((x, i) => { if (x.id == null && !KEY_OF[table]) x.id = Date.now() + i; if (!x.created_at) x.created_at = new Date().toISOString(); if (table === 'tickets' && x.demo == null) x.demo = false; if (table === 'feed') Object.assign(x, { by_login: DB.staff[0].login, by_name: DB.staff[0].name, by_role: DB.staff[0].role, media_bucket: 'feed-media', acks: [] }); });
+      // upsert по ключу таблицы: строка службы в «Доступах» или настройка заменяется, а не добавляется второй раз
+      for (const x of rows) { const k = KEY_OF[table], old = op === 'upsert' && k ? all.find(y => y[k] === x[k]) : null; if (old) Object.assign(old, x); else all.push(x); }
+      r = rows; window.__LOG.push({ table, op, patch });
+    }
     if (op === 'delete') { r.forEach(x => all.splice(all.indexOf(x), 1)); window.__LOG.push({ table, op, n: r.length }); }
-    return { data: single ? (r[0] || null) : r.map(x => ({ ...x })), error: null, count: r.length };
+    if (op === 'select' && ord) r = [...r].sort((x, y) => (x[ord.c] > y[ord.c] ? 1 : x[ord.c] < y[ord.c] ? -1 : 0) * (ord.asc ? 1 : -1));
+    if (op === 'select' && lim) r = r.slice(0, lim);
+    return { data: single ? (r[0] || null) : r.map(x => ({ ...x })), error: null, count: r.length, status: 200 };
   };
   const api = new Proxy({}, { get(_, k) {
     if (k === 'then') return (res, rej) => Promise.resolve(run()).then(res, rej);
@@ -96,6 +111,9 @@ function q(table) {
     if (k === 'neq') return (c, v) => { filters.push(r => String(r[c]) !== String(v)); return api; };
     if (k === 'in') return (c, vs) => { filters.push(r => vs.map(String).includes(String(r[c]))); return api; };
     if (k === 'maybeSingle' || k === 'single') return () => { single = true; return api; };
+    // сортировка и предел — только для таблиц, где от них зависит, что увидит сотрудник (история изменений справки)
+    if (k === 'order') return (c, o) => { if (table === 'settings_history') ord = { c, asc: !o || o.ascending !== false }; return api; };
+    if (k === 'limit') return n => { if (table === 'settings_history') lim = n; return api; };
     return () => api;
   } });
   return api;
@@ -115,12 +133,78 @@ DB.tickets.unshift(
   { id: 109, room: '210', lang: 'en', guest_text: 'Taxi to the airport at 05:30', guest_text_ru: 'Такси в аэропорт на 05:30', staff_role: 'front', task_ru: 'Номер 210 · такси в аэропорт', urgent: false, reason: null, status: 'new', created_at: ago(3), demo: false, esc_level: 0, due_at: inMin(12), due_level: 0, push_sent: 2 },
 );
 
+// ── шаг 4 аудита ──
+// «Справка отеля»: справка без времени завтрака и без раздела «Что рядом», в карточке гостя нет пароля Wi-Fi и телефона —
+// сверху должны быть все четыре предупреждения. upd — когда настройку меняли в базе
+const upd = ago(600);
+DB.settings.push(
+  { key: 'hotel_info', value: 'K Hotel, Бишкек. Заезд с 14:00, выезд до 12:00.\nЗавтрак включён в стоимость, зал на первом этаже.\nТрансфер в аэропорт заказывается на ресепшне.', updated_at: upd },
+  { key: 'rules', value: 'Не обещай поздний выезд без согласования с администратором.', updated_at: upd },
+  { key: 'guest_card', value: JSON.stringify({ wifi_name: 'KHotel-Guest', wifi_pass: '', phone: '', address_ru: 'Бишкек, тестовый адрес, 1', address_ky: '', review_2gis: '', review_google: '', extra_key: 'сохраняется как есть' }), updated_at: upd },
+  { key: 'kb_learned', value: JSON.stringify([{ q: 'Есть ли фен в номере?', a: 'Да, фен лежит в шкафу в ванной.', by: 'Айгуль Тестова', at: ago(3000) }]), updated_at: upd },
+  // ответы, предложенные сотрудниками без права править справку
+  { key: 'kb_pending', value: JSON.stringify([{ q: 'Можно ли с собакой?', a: 'С небольшими животными можно, доплата 500 сом в сутки.', by: 'Гульнара Тестова', at: ago(90) }, { q: 'Где ближайший банкомат?', a: 'В соседнем здании, вход с улицы, работает круглосуточно.', by: 'Ширин Тестова', at: ago(30) }]), updated_at: upd },
+  { key: 'cafe_hours', value: JSON.stringify({ open: '08:00', close: '22:00' }), updated_at: upd },
+  { key: 'services', value: JSON.stringify([{ id: 's1', ru: 'Трансфер в аэропорт', price: '1 500 сом', role: 'front' }]), updated_at: upd },
+);
+// прежние версии справки и правил: кто заменил и когда
+DB.settings_history = [
+  { id: 1, key: 'hotel_info', value: 'K Hotel, Бишкек. Заезд с 14:00, выезд до 12:00. Завтрак с 07:00 до 10:30 на первом этаже. Рядом аптека и банкомат.', by_login: 'nurlan', by_name: 'Нурлан Тестов', at: ago(600) },
+  { id: 2, key: 'hotel_info', value: 'K Hotel, Бишкек.', by_login: 'aigul', by_name: 'Айгуль Тестова', at: ago(5000) },
+  { id: 3, key: 'rules', value: '', by_login: 'aigul', by_name: 'Айгуль Тестова', at: ago(600) },
+  { id: 4, key: 'guest_card', value: JSON.stringify({ wifi_name: 'KHotel', wifi_pass: 'test-pass-1', phone: '+996 000 000000' }), by_login: 'nurlan', by_name: 'Нурлан Тестов', at: ago(600) },
+];
+// язык, который гость выбрал в приложении (room_presence.lang): по нему идёт перевод, пока гость сам ничего не написал.
+// У номера без заявок, сообщений и отметки (211) язык неизвестен: в шапке чата «перевод на английский»
+DB.room_presence.push({ room: '207', seen_at: ago(15), lang: 'tr' });
+Object.assign(DB.room_presence.find(r => r.room === '204') || {}, { lang: 'en' });
+DB.tickets.unshift(
+  // «в работе» 70 минут у другого сотрудника: красная пометка на карточке и строка «Давно в работе» у тех, кто видит все заявки
+  { id: 110, room: '301', lang: 'zh', guest_text: '请多给两个枕头', guest_text_ru: 'Принесите, пожалуйста, ещё две подушки', staff_role: 'maid', task_ru: 'Номер 301 · принести 2 подушки', urgent: false, reason: null, status: 'accepted', accepted_by: 'Ширин Тестова', created_at: ago(75), accepted_at: ago(70), demo: false, push_sent: 2 },
+  // 35 минут в работе: жёлтая пометка
+  { id: 111, room: '207', lang: 'tr', guest_text: 'Odaya su getirir misiniz', guest_text_ru: 'Принесите воду в номер', staff_role: 'bell', task_ru: 'Номер 207 · принести воду', urgent: false, reason: null, status: 'accepted', accepted_by: 'Таалайбек Тестов', created_at: ago(38), accepted_at: ago(35), demo: false, push_sent: 1 },
+  // служба без сотрудников: база передала заявку ресепшну и запомнила исходную службу
+  { id: 112, room: '305', lang: 'en', guest_text: 'I would like to book a city tour', guest_text_ru: 'Хочу заказать экскурсию по городу', staff_role: 'front', from_role: 'tours', task_ru: 'Номер 305 · заказать экскурсию по городу', urgent: false, reason: null, status: 'new', accepted_by: null, created_at: ago(6), demo: false, push_sent: 1 },
+  // поручение сотрудника без номера
+  { id: 113, room: '—', lang: 'ru', guest_text: 'Проверить запас воды на этажах', guest_text_ru: 'Проверить запас воды на этажах', staff_role: 'maid', task_ru: 'Проверить запас воды на этажах (поручил(а) Нурлан Тестов)', urgent: false, reason: 'staff', status: 'new', accepted_by: null, created_at: ago(8), demo: false },
+);
+// срочная заявка чужой службы уже есть: #103 (инженер, протечка). У горничной (?as=maid) она должна стоять красной сверху «Новых».
+// сводка без имён гостей: её получают те, у кого нет права на имена (горничная)
+const todayLite = () => DB.room_today.map(r => ({ room: r.room, date: day(0), status: r.status, check_in: r.check_in, check_out: r.check_out, pax: r.guest ? 2 : 0, has_guest: !!r.guest, arr: false, arr_pax: 0 }));
+const RPC = {
+  rooms_qr: () => DB.rooms.map(r => ({ ...r, token: 'test' })),
+  rooms_today_lite: () => todayLite(),
+  // предложить ответ в справку: ложится в settings.kb_pending
+  // разобрать предложенный ответ одной операцией: убрать из kb_pending и, если p_add, дописать в kb_learned
+  kb_resolve: a => {
+    const pr = DB.settings.find(x => x.key === 'kb_pending'), pend = JSON.parse(pr.value || '[]');
+    const i = pend.findIndex(p => p.q === a.p_q && p.a === a.p_a && (p.at || '') === (a.p_at || ''));
+    if (i < 0) return { found: false, pending: pend };
+    const hit = pend.splice(i, 1)[0];
+    if (a.p_add) { const kr = DB.settings.find(x => x.key === 'kb_learned'), kb = JSON.parse(kr.value || '[]'); if (!kb.some(p => p.q === a.p_q && p.a === a.p_a)) kb.push({ q: hit.q, a: hit.a, by: hit.by, at: new Date().toISOString() }); kr.value = JSON.stringify(kb); }
+    pr.value = JSON.stringify(pend);
+    return { found: true, pending: pend };
+  },
+  kb_suggest: a => { const row = DB.settings.find(x => x.key === 'kb_pending'), list = JSON.parse(row.value || '[]'); list.push({ q: a.p_q, a: a.p_a, by: DB.staff[0].name, at: new Date().toISOString() }); row.value = JSON.stringify(list); return true; },
+};
+// ?old=1 — база и сервер до шага 4: нет новых функций, настроек и полей. Панель должна работать как раньше
+const OLD = new URLSearchParams(location.search).get('old') === '1';
+if (OLD) {
+  RPC.rooms_today_lite = null; RPC.kb_suggest = null; RPC.kb_resolve = null;
+  DB.settings = DB.settings.filter(x => !['kb_pending', 'cafe_hours'].includes(x.key));
+  DB.room_presence.forEach(r => { r.lang = undefined; }); DB.tickets.forEach(t => { t.from_role = undefined; });
+}
+
 const chans = window.__CH = {};
 export function createClient() {
   return {
-    auth: { getSession: async () => ({ data: { session: { access_token: 'x', user: { email: DB.staff[0].email } } } }), signOut: async () => ({}), signInWithPassword: async () => ({ error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
+    // window.__noSession = true — вход пропал (сотрудника отключили, вход устарел): панель должна сказать об этом, а не показать пустую доску.
+    // window.__authErr = { name: 'AuthRetryableFetchError', status: 0 } вместе с __noSession — вход не продлился из-за связи: это не потеря входа.
+    // Логин banned на экране входа — отключённый сотрудник: «Доступ отключён», а не «Неверный логин или пароль»
+    auth: { getSession: async () => ({ data: { session: window.__noSession ? null : { access_token: 'x', user: { id: 'u-1', email: DB.staff[0].email } } }, error: (window.__noSession && window.__authErr) || null }), signOut: async () => { window.__noSession = true; return {}; },
+      signInWithPassword: async c => /^banned@/.test(c.email) ? { error: { message: 'User is banned' } } : (window.__noSession = false, { error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
     from: q,
-    rpc: async (name, args) => { window.__LOG.push({ rpc: name, args }); return { data: name === 'rooms_qr' ? DB.rooms.map(r => ({ ...r, token: 'test' })) : null, error: null }; },
+    rpc: async (name, args) => { window.__LOG.push({ rpc: name, args }); return RPC[name] ? { data: RPC[name](args || {}), error: null } : { data: null, error: { message: 'нет такой функции: ' + name } }; },
     channel(name) { const c = { on(_t, f, cb) { (chans[f.table] ||= []).push(cb); return c; }, subscribe() { return c; } }; return c; },
     removeChannel() {}, storage: { from: () => ({ upload: async () => ({ error: null }), getPublicUrl: () => ({ data: { publicUrl: '' } }), createSignedUrl: async () => ({ data: null }), createSignedUrls: async paths => ({ data: paths.map(() => ({ signedUrl: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#d9dde8"/><circle cx="190" cy="110" r="26" fill="#b5544f"/></svg>') })) }) }) },
   };
@@ -131,7 +215,19 @@ const realFetch = window.fetch.bind(window);
 window.fetch = async (url, opt) => {
   if (String(url).includes('/functions/v1/')) {
     const b = JSON.parse(opt?.body || '{}'); window.__LOG.push({ fn: b.action, body: b });
-    const out = b.action === 'staff_reply' ? { ok: true, id: 900 + window.__LOG.length, text_guest: '[EN] ' + b.text, lang: 'en' } : b.action === 'users_list' ? { users: [{ login: 'aigul', name: 'Айгуль Тестова', role: 'all', owner: true, active: true, last_in: ago(60 * 5), push: { n: 2, ok: ago(42), err: false } }, { login: 'gulnara', name: 'Гульнара Тестова', role: 'maid', owner: false, active: true, last_in: null, push: null }, { login: 'nurlan', name: 'Нурлан Тестов', role: 'front', owner: false, active: true, last_in: ago(60 * 30), push: { n: 1, ok: null, err: true } }, { login: 'shirin', name: 'Ширин Тестова', role: 'maid', owner: false, active: true, last_in: ago(60 * 70), push: null }] } : b.action === 'push_test_to' ? { sent: 1 } : b.action === 'users_bulk' ? { ok: true, created: b.users.map(u => u.login), failed: [] } : b.action === 'rest_set' ? { ok: true, rest_until: b.hours ? new Date(Date.now() + b.hours * 3600e3).toISOString() : null } : b.action === 'staff_draft' ? { draft: 'Здравствуйте! Поздний выезд возможен до [время], стоимость [сумма].' } : {};
+    // как на сервере: сообщение с квадратными скобками («[во сколько]») гостю не уходит
+    const gap = b.action === 'staff_reply' && /\[[^\]\n]{0,80}\]/.exec(b.text || '');
+    if (gap) return new Response(JSON.stringify({ error: `Впишите ответ вместо ${gap[0]} и отправьте ещё раз` }), { status: 400, headers: { 'Content-Type': 'application/json' } });
+    // «Сотрудники»: отключили — его заявки «В работе» вернулись в «Новые» (released); перевели в другую службу — за ним остались заявки (inwork)
+    if (b.action === 'user_update' && !OLD) {
+      // служба сотрудника до правки (как в users_list ниже): inwork сервер считает, только когда службу действительно сменили
+      const was = { aigul: 'all', gulnara: 'maid', nurlan: 'front', shirin: 'maid' }[b.login];
+      const u = b.release === true ? { ok: true, released: 3 } : b.active === false ? { ok: true, login: b.login, self: false, released: 2, inwork: 0 } : { ok: true, login: b.new_login || b.login, self: false, released: 0, inwork: b.role && b.role !== was ? 3 : 0 };
+      return new Response(JSON.stringify(u), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (b.action === 'services_save') return new Response(JSON.stringify({ ok: true, services: (b.services || []).map((x, i) => ({ id: 's' + i, ...x })) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    // язык перевода: панель назвала — на него, не назвала — сервер решает сам (здесь английский)
+    const out = b.action === 'staff_reply' ? { ok: true, id: 900 + window.__LOG.length, text_guest: `[${(b.lang || 'en').toUpperCase()}] ` + b.text, lang: b.lang || 'en' } : b.action === 'users_list' ? { users: [{ login: 'aigul', name: 'Айгуль Тестова', role: 'all', owner: true, active: true, last_in: ago(60 * 5), push: { n: 2, ok: ago(42), err: false } }, { login: 'gulnara', name: 'Гульнара Тестова', role: 'maid', owner: false, active: true, last_in: null, push: null }, { login: 'nurlan', name: 'Нурлан Тестов', role: 'front', owner: false, active: true, last_in: ago(60 * 30), push: { n: 1, ok: null, err: true } }, { login: 'shirin', name: 'Ширин Тестова', role: 'maid', owner: false, active: true, last_in: ago(60 * 70), push: null }] } : b.action === 'push_test_to' ? { sent: 1 } : b.action === 'users_bulk' ? { ok: true, created: b.users.map(u => u.login), failed: [] } : b.action === 'rest_set' ? { ok: true, rest_until: b.hours ? new Date(Date.now() + b.hours * 3600e3).toISOString() : null } : b.action === 'staff_draft' ? { draft: 'Здравствуйте! Поздний выезд возможен до [время], стоимость [сумма].' } : {};
     return new Response(JSON.stringify(out), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }
   return realFetch(url, opt);

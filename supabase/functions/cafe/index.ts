@@ -37,6 +37,19 @@ async function menu(): Promise<Menu | null> {
   try { const m = JSON.parse(data?.value || "{}"); return m.sections ? m : null; } catch { return null; }
 }
 
+// Часы работы кафе — settings.cafe_hours: {"open":"08:00","close":"22:00"} по времени Бишкека. Нет настройки — принимаем всегда.
+// Закрытие после полуночи («10:00–02:00») тоже понимаем. Вне часов меню видно, заказ не принимается.
+async function hours() {
+  const { data } = await db.from("settings").select("value").eq("key", "cafe_hours").maybeSingle();
+  let h: { open?: string; close?: string } = {};
+  try { h = JSON.parse(data?.value || "{}") || {}; } catch { /* нет настройки */ }
+  const re = /^([01]\d|2[0-3]):[0-5]\d$/;
+  if (!re.test(h.open || "") || !re.test(h.close || "") || h.open === h.close) return { open: true as const };
+  const now = new Date(Date.now() + 6 * 3600e3).toISOString().slice(11, 16);
+  const on = h.open! < h.close! ? now >= h.open! && now < h.close! : now >= h.open! || now < h.close!;
+  return { open: on, from: h.open!, till: h.close! };
+}
+
 // Курсы: сколько сомов за 1 единицу валюты
 async function rates() {
   const { data } = await db.from("settings").select("value").eq("key", "fx_rates").maybeSingle();
@@ -64,6 +77,8 @@ const nm = (n: Names, lang: string) => n[lang] || n.en || n.ru;
 
 async function order(b: Record<string, unknown>) {
   const room = b.room as string, lang = String(b.lang || "en").slice(0, 2);
+  const hh = await hours();
+  if (!hh.open) return json({ error: "closed", hours: hh }, 409);
   const m = await menu();
   if (!m) return json({ error: "menu" }, 503);
   const all = new Map<string, Item>();
@@ -106,14 +121,14 @@ async function order(b: Record<string, unknown>) {
     guest_text: `🍽 ${lines.map((l) => `${l.guest} ×${l.qty}`).join(", ")}${note ? ` (${note})` : ""}`,
     guest_text_ru: `Заказ в кафе: ${lines.map((l) => `${l.ru} ×${l.qty}`).join(", ")}`,
     task_ru: task,
-  }).select("id").single();
+  }).select("id,staff_role").single();
   if (error || !t) { console.error(error); return json({ error: "ticket" }, 500); }
 
   await db.from("cafe_orders").insert({
     room, lang, items: lines.map(({ guest: _g, ...l }) => l), total_kgs: total, currency, rate: rate ?? null, total_cur: totalCur, note: note || null, ticket_id: t.id,
   });
   await db.from("conversation_log").insert({ room, lang, guest_text: `[Кафе] ${lines.map((l) => `${l.ru} ×${l.qty}`).join(", ")}`, verdict: "ok: заказ в кафе", reply: "", ticket_id: t.id, model: null, ms: 0 });
-  const p = notifyTicket(db, { id: t.id, room, staff_role: ROLE, task_ru: task, urgent: false });
+  const p = notifyTicket(db, { id: t.id, room, staff_role: t.staff_role || ROLE, task_ru: task, urgent: false });
   // deno-lint-ignore no-explicit-any
   const rt = (globalThis as any).EdgeRuntime;
   if (rt?.waitUntil) rt.waitUntil(p); else await p;
@@ -128,8 +143,9 @@ Deno.serve(async (req) => {
   try {
     if (!(await roomOk(b))) return json({ error: "room" }, 403);
     if (b.action === "menu") {
-      const [m, fx] = await Promise.all([menu(), rates()]);
-      return json({ menu: m, fx: fx.USD ? { USD: fx.USD, RUB: fx.RUB, CNY: fx.CNY, date: fx.date } : null });
+      const [m, fx, hh] = await Promise.all([menu(), rates(), hours()]);
+      // hours: { open: true } — принимаем заказы; { open: false, from, till } — закрыто, откроется в from
+      return json({ menu: m, fx: fx.USD ? { USD: fx.USD, RUB: fx.RUB, CNY: fx.CNY, date: fx.date } : null, hours: hh });
     }
     if (b.action === "order") return await order(b);
     return json({ error: "action" }, 400);

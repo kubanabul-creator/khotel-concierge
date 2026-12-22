@@ -3,7 +3,8 @@
 // Данные: таблица cafe_orders (сервер пишет её при заказе) + статус заявки из tickets.
 // Оформление в стиле iOS: сегменты, «пилюля» с датами и календарь-попап, как в приложении «Календарь».
 // Подраздел «Меню» (все сотрудники): всё меню кафе с ценами, вариантами, гарнирами и переводами названий.
-export function initCafe({ sb, esc, root, canReport = () => true }) {
+// «Часы приёма заказов» (settings.cafe_hours): владелец задаёт «с» и «до» или «Круглосуточно», остальные видят строку с часами.
+export function initCafe({ sb, esc, root, canReport = () => true, isOwner = () => false }) {
   const P = { // линейные иконки (Lucide)
     cal: '<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M3 10h18M8 2v4M16 2v4"/>',
     receipt: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/>',
@@ -182,6 +183,14 @@ export function initCafe({ sb, esc, root, canReport = () => true }) {
   .cf-mfoot{display:flex;gap:10px;align-items:flex-start;color:#8e8e93;font-size:13.5px;line-height:1.45;padding:4px 6px 10px}
   .cf-mfoot .cf-i{width:16px;height:16px;margin-top:2px}
   mark.cf-hl{background:#fff2a8;color:inherit;border-radius:3px;padding:0 1px}
+  .cf-hours{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:12px 14px;margin-bottom:14px;font-size:15px}
+  .cf-hours>b{display:flex;flex:1 1 100%;align-items:center;gap:8px;font-weight:700}
+  .cf-hours>b .cf-i{color:var(--ios)}
+  .cf-hours label{display:inline-flex;align-items:center;gap:8px;color:#8e8e93;font-weight:600}
+  .cf-hours input[type=time]{border:0;border-radius:9px;background:#eeeef0;color:var(--ios);font:inherit;font-size:16px;font-weight:600;padding:7px 10px;min-height:38px;min-width:104px}
+  .cf-hours .orig{flex:1 1 220px}
+  .cf-hours.ro{color:var(--ink);font-weight:600}
+  .cf-hours.ro .cf-i{color:var(--ios)}
   @media(max-width:560px){.cf-views .seg{width:100%;display:flex}.cf-views .seg button{flex:1;justify-content:center;padding:8px 6px;font-size:14px}.cf-mhead{padding:14px}.cf-mhead .cf-ic{width:42px;height:42px;border-radius:12px}.cf-mhead h1{font-size:18px}.cf-mhead .cnt{display:none}.cf-tiles{display:flex;overflow-x:auto;scrollbar-width:none;gap:10px;margin:0 -16px 12px;padding:2px 16px 8px}.cf-tiles::-webkit-scrollbar{display:none}.cf-tile{flex:none;width:96px;align-items:center;text-align:center;gap:8px;padding:12px 6px;border-radius:18px}.cf-tile .ti{width:46px;height:46px;border-radius:13px}.cf-tile .ti .cf-i{width:25px;height:25px}.cf-tile b{font-size:13.5px;white-space:nowrap}.cf-tile b.f{display:none}.cf-tile b.s{display:block}.cf-tiles{align-items:flex-start}.cf-tile small{font-size:12px}.cf-tile:hover{transform:none}.cf-sh{grid-template-columns:42px minmax(0,1fr) 28px;gap:12px;padding:12px}.cf-sh .ti{width:42px;height:42px;border-radius:12px}.cf-sh .ti .cf-i{width:23px;height:23px}.cf-sh b{font-size:17px}.cf-sh .rg{display:none}.cf-sb .in{padding:2px 14px 8px}.cf-mi .nm{font-size:15.5px}.cf-mi .pr{font-size:16px}#tab-cafe #cfMenuQ{width:100%}}
   @media(max-width:1000px){.cf-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cf-grid{grid-template-columns:1fr}}
   @media(max-width:560px){.cf-kpi .v{font-size:21px;white-space:nowrap}.cf-kpi{padding:14px}#cfSeg{display:flex;width:100%;overflow-x:auto;scrollbar-width:none}#cfSeg::-webkit-scrollbar{display:none}#cfSeg button{flex:none;padding:7px 11px;font-size:13.5px}#tab-cafe .search{flex:1}#tab-cafe .search input{width:100%}.cf-ord{grid-template-columns:52px minmax(0,1fr);}.cf-ord .tm{display:none}.cf-sum{grid-column:2;flex-direction:row;align-items:center;justify-content:space-between}.cf-cal{width:min(320px,calc(100vw - 40px))}}
@@ -189,6 +198,7 @@ export function initCafe({ sb, esc, root, canReport = () => true }) {
   document.head.appendChild(css);
 
   root.innerHTML = `
+    <div class="cf-hours" id="cfHours" hidden></div>
     <div class="cf-views" id="cfViewsWrap"><div class="seg" id="cfViews"><button data-v="menu">${I('book')}Меню</button><button data-v="rep">${I('chart')}Заказы и отчёт</button></div></div>
     <div id="cfMenuV" hidden>
       <div class="ios-bar">
@@ -406,9 +416,64 @@ export function initCafe({ sb, esc, root, canReport = () => true }) {
   $('#cfTr').onchange = drawMenu;
   let mt; $('#cfMenuQ').oninput = () => { clearTimeout(mt); mt = setTimeout(() => { mq = $('#cfMenuQ').value.trim(); drawMenu(); }, 150); };
 
+  // ---------- Часы приёма заказов ----------
+  // settings.cafe_hours: {"open":"08:00","close":"22:00"} по времени Бишкека или {} — круглосуточно. Вне часов гость видит меню,
+  // но заказ не отправит. Закрытие после полуночи («10:00–02:00») сервер тоже понимает. Меняет только владелец.
+  const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
+  let hours = null, hoursSeen = false;
+  const hoursOn = h => !!h && HM.test(h.open || '') && HM.test(h.close || '') && h.open !== h.close;
+  const hoursText = h => hoursOn(h) ? `Заказы принимаются с ${h.open} до ${h.close}` : 'Заказы принимаются круглосуточно';
+  function drawHours(msg = '') {
+    const box = $('#cfHours'); box.hidden = false;
+    if (!isOwner()) { box.className = 'cf-hours ro'; box.innerHTML = `${I('clock')}<span>${hoursText(hours)}</span>`; return; }
+    // поля владельца рисуем один раз: перечитывание при каждом заходе на вкладку не должно стирать то, что он набирает
+    if (!box.dataset.own) {
+      box.dataset.own = '1'; box.className = 'cf-hours';
+      box.innerHTML = `<b>${I('clock')}Часы приёма заказов</b>
+        <label>с <input type="time" id="cfHFrom" aria-label="Заказы принимаются с"></label>
+        <label>до <input type="time" id="cfHTo" aria-label="Заказы принимаются до"></label>
+        <button type="button" class="btn" id="cfHSave">Сохранить</button><button type="button" class="btn ghost" id="cfH24">Круглосуточно</button>
+        <span class="orig" id="cfHMsg" role="status"></span>`;
+      $('#cfHSave').onclick = () => {
+        const open = $('#cfHFrom').value.slice(0, 5), close = $('#cfHTo').value.slice(0, 5);
+        if (!HM.test(open) || !HM.test(close)) return drawHours('Укажите оба времени: с какого и до какого часа кафе принимает заказы.');
+        if (open === close) return drawHours('Время «с» и «до» совпадает. Если кафе работает без перерыва, нажмите «Круглосуточно».');
+        saveHours({ open, close });
+      };
+      $('#cfH24').onclick = () => saveHours({});
+    }
+    if (!hoursSeen || !msg) { $('#cfHFrom').value = hoursOn(hours) ? hours.open : ''; $('#cfHTo').value = hoursOn(hours) ? hours.close : ''; hoursSeen = true; }
+    $('#cfHMsg').textContent = msg || 'Сейчас: ' + hoursText(hours).toLowerCase() + '.';
+  }
+  async function loadHours() {
+    const { data, error } = await sb.from('settings').select('value').eq('key', 'cafe_hours').maybeSingle();
+    if (error) { if (hours) return; $('#cfHours').hidden = true; return; } // не прочиталось: неверные часы не показываем
+    let h = {}; try { h = JSON.parse((data && data.value) || '{}') || {}; } catch (e) {}
+    // владелец правит поля: то, что он набрал и ещё не сохранил, перечитыванием не затираем
+    const typing = isOwner() && hoursSeen && ($('#cfHFrom').value.slice(0, 5) !== (hoursOn(hours) ? hours.open : '') || $('#cfHTo').value.slice(0, 5) !== (hoursOn(hours) ? hours.close : ''));
+    hours = h;
+    if (typing) $('#cfHMsg').textContent = 'Сейчас: ' + hoursText(hours).toLowerCase() + '. Изменения в полях не сохранены.'; else drawHours();
+  }
+  async function saveHours(h) {
+    const value = JSON.stringify(h), btns = [$('#cfHSave'), $('#cfH24')];
+    btns.forEach(b => { b.disabled = true; });
+    let err = '';
+    try {
+      // обычная запись по ключу; база молча не меняет строку, если на это нет права, поэтому просим её вернуть
+      const r = await sb.from('settings').update({ value, updated_at: new Date().toISOString() }).eq('key', 'cafe_hours').select('key');
+      if (r.error) err = /fetch|network/i.test(r.error.message || '') ? 'нет связи. Повторите' : 'база ответила ошибкой (' + (r.error.message || 'без текста') + ')';
+      else if (!(r.data || []).length) err = 'часы кафе меняет только владелец';
+    } catch (e) { err = 'нет связи. Повторите'; }
+    btns.forEach(b => { b.disabled = false; });
+    if (err) return drawHours('Не сохранилось: ' + err);
+    hours = h; hoursSeen = false;
+    drawHours('Сохранено. ' + hoursText(hours) + ': гости увидят это сразу.');
+  }
+
   // ---------- Переключатель «Меню» / «Заказы и отчёт» ----------
   let view = null;
   function load() {
+    loadHours();
     const rep = canReport();
     $('#cfViewsWrap').hidden = !rep;
     if (!view) view = rep ? (localStorage.getItem('kh-cafe-view') || 'rep') : 'menu';

@@ -84,7 +84,7 @@ footer .row{display:flex;gap:8px;align-items:flex-end}
 .vhint{font-size:14.5px;opacity:.65;text-align:center;max-width:300px;line-height:1.4;min-height:20px}
 .vcap{width:100%;max-width:520px;min-height:96px;text-align:center;display:flex;flex-direction:column;gap:8px}
 .vcap p{margin:0;line-height:1.4;background:none;color:#fff;padding:0;max-width:none;align-self:center}.vcap .vme{font-size:15px;opacity:.65}.vcap .vbt{font-size:18px;font-weight:600}
-.vconfirm{display:flex;gap:10px;margin:10px 0 4px;min-height:0}
+.vconfirm{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:10px 0 4px;min-height:0}
 .vconfirm button{display:flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:13px 22px;font:inherit;font-size:16px;font-weight:700;cursor:pointer;background:rgba(255,255,255,.14);color:#fff}
 .vconfirm button[data-v="yes"]{background:#fff;color:#1d2a6b}.vconfirm svg.ico{width:18px;height:18px}
 .vbot{display:flex;justify-content:center;width:100%;margin-top:14px}
@@ -174,7 +174,11 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
 .st.cancelled{color:var(--mute)}
 .msg .callrec{display:flex;width:100%;box-sizing:border-box;align-items:center;justify-content:center;gap:8px;margin-top:10px;min-height:48px;padding:10px 14px;border-radius:14px;background:var(--ok);color:#fff;font-size:16px;font-weight:800;text-decoration:none}
 .msg .callrec.sos{background:#ff3b30;margin-top:8px}
+/* кнопка «Открыть меню кафе» под ответом консьержа на просьбу о еде */
+.msg .cafego{clear:both;display:flex;width:100%;box-sizing:border-box;align-items:center;justify-content:center;gap:8px;margin-top:10px;min-height:48px;padding:10px 14px;border:0;border-radius:14px;background:var(--acc);color:#fff;font:inherit;font-size:16px;font-weight:800;cursor:pointer}
 .msg>.st{display:flex;width:fit-content}
+/* заявку не приняли за 10 минут: строка заметнее и может занять две строки */
+.st.late{color:#a35200;background:#fff1dc;border-radius:12px;padding:4px 9px;line-height:1.3}
 .tcancel{display:block;margin-top:6px;border:0;background:none;padding:4px 0;font:inherit;font-size:13px;font-weight:600;color:var(--mute);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .tcancel.arm{color:#e5484d}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;gap:8px;margin:4px 0 6px}
@@ -437,6 +441,15 @@ const LS3 = {
   ky: { sched: t => `${t} убакытына пландалды`, approved: 'Макулдашылды', notOk: 'Тилекке каршы, мүмкүн эмес', svc: { front: 'Ресепшн', duty: 'Менеджер', maid: 'Тазалык кызматы', senior: 'Тазалык кызматы', laundry: 'Кир жуу', eng: 'Инженер', kitchen: 'Ашкана', security: 'Күзөт', bell: 'Беллбой', driver: 'Айдоочу', tours: 'Экскурсиялар' } },
 };
 for (const k in LS3) Object.assign(L[k], LS3[k]);
+// Срочная заявка (без срока), заявку не приняли за 10 минут, голос дважды не разобрал просьбу, кнопка меню кафе под ответом о еде
+const L8 = {
+  en: { sentUrgent: 'Sent to staff as urgent', late: 'Not accepted yet. We have reminded the staff', vUnclear: 'I could not catch your request. Please type it or tap the microphone again.', cafeOpen: 'Open café menu' },
+  zh: { sentUrgent: '已作为紧急请求转给工作人员', late: '尚未接单，我们已提醒工作人员', vUnclear: '没有听清您的需求。请用文字输入，或再点一次麦克风。', cafeOpen: '打开咖啡厅菜单' },
+  tr: { sentUrgent: 'Acil olarak personele iletildi', late: 'Henüz kabul edilmedi. Personele hatırlattık', vUnclear: 'Talebinizi anlayamadım. Lütfen yazın veya mikrofona tekrar dokunun.', cafeOpen: 'Kafe menüsünü aç' },
+  ru: { sentUrgent: 'Срочно передано сотрудникам', late: 'Ещё не приняли. Мы напомнили сотрудникам', vUnclear: 'Не расслышал просьбу. Напишите её текстом или нажмите микрофон ещё раз.', cafeOpen: 'Открыть меню кафе' },
+  ky: { sentUrgent: 'Кызматкерлерге шашылыш жөнөтүлдү', late: 'Азырынча кабыл алынган жок. Кызматкерлерге эскерттик', vUnclear: 'Өтүнүчүңүздү уга албадым. Текст менен жазыңыз же микрофонду кайра басыңыз.', cafeOpen: 'Кафенин менюсун ачуу' },
+};
+for (const k in L8) Object.assign(L[k], L8[k]);
 Object.assign(L.en, { brandSub: 'concierge' }); Object.assign(L.zh, { brandSub: '礼宾' }); Object.assign(L.tr, { brandSub: 'konsiyerj' });
 Object.assign(L.ru, { brandSub: 'консьерж' }); Object.assign(L.ky, { brandSub: 'консьерж' });
 const $ = s => document.querySelector(s);
@@ -453,11 +466,19 @@ else { const a = load('kh-auth', null); if (a) { room = a.room; token = a.token;
 
 const nav = (navigator.language || 'en').slice(0, 2).toLowerCase();
 let ui = load('kh-ui', ORDER.includes(nav) ? nav : 'en');
+// Язык тоже держим в адресе (&l=ru): иконка запоминает адрес, и гостю не приходится выбирать язык второй раз.
+// Язык, сохранённый на этом телефоне, главнее адреса: гость мог сменить его уже после установки иконки.
+let langSet = load('kh-lang', false);
+if (!langSet && ORDER.includes(qs.get('l'))) { ui = qs.get('l'); langSet = true; store('kh-ui', ui); store('kh-lang', true); }
+const langToUrl = () => { try { const u = new URL(location.href); if (u.searchParams.get('l') !== ui) { u.searchParams.set('l', ui); history.replaceState(history.state, '', u); } } catch (e) {} };
+if (langSet) langToUrl();
 const voice = true;   // ответы консьержа всегда озвучиваются
 const KEY = () => 'kh-chat-' + room;
+// Переписка хранится в телефоне 14 дней — столько же сервер отдаёт заявки и сообщения нынешнего проживания
+const KEEP = 14 * 86400e3;
 // state: {ts, msgs:[{k:'me'|'bot'|'staff', text, ticket?, name?}], lastMsg}
 let S = load(KEY(), null);
-if (!S || Date.now() - S.ts > 24 * 3600e3) S = { ts: Date.now(), msgs: [], lastMsg: 0 };
+if (!S || Date.now() - S.ts > KEEP) S = { ts: Date.now(), msgs: [], lastMsg: 0 };
 S.msgs.forEach(m => { m.at ??= -1; }); // сообщения, сохранённые до появления времени: время не показываем
 let tickets = {}, tinfo = {}, busy = false, card = {}, cancelArm = null, cancelArmT = null;
 // статусы заявок переживают перезагрузку страницы (до первого ответа сервера показываем последние известные)
@@ -484,6 +505,98 @@ const save = () => {
   S.tk = {}; for (const m of S.msgs) for (const id of tids(m)) if (tickets[id]) S.tk[id] = { ...(tinfo[id] || {}), status: tickets[id] };
   store(KEY(), S);
 };
+// Кафе гостю доступно только при входе по личному QR номера (функция cafe требует ключ номера) и когда есть плитка «Кафе»
+const cafeOk = () => !!(room && token) && typeof window.openCafe === 'function' && TILES.some(([k]) => k === 'cafe');
+// кнопка звонка на ресепшн (при срочной просьбе — ещё и 112)
+const callBtn = sos => { const ph = hotelPhone(); return `<a class="callrec ico-t" href="tel:${ph.replace(/[^+\d]/g, '')}">${ic('phone')}${T('call')} · ${esc(ph)}</a>${sos ? '<a class="callrec sos" href="tel:112">112</a>' : ''}`; };
+
+// ── Срок под заявкой ──
+// «обычно до 10 минут» честно только первые 10 минут у обычной заявки «на сейчас». Дальше сервер уже напоминает сотрудникам,
+// и гость видит «Ещё не приняли» с кнопкой звонка. Через сутки не пишем ни того ни другого: напоминания давно закончились,
+// а в телефоне могла остаться заявка прошлого проживания.
+const ETA_MS = 10 * 60e3, DAY_MS = 24 * 3600e3;
+// syncAt — когда сервер в последний раз отдал статусы; stayOk — сервер знает границу нынешнего проживания;
+// live — заявки из последнего ответа сервера; seenOpen — заявки, которые эта страница видела незакрытыми
+let syncAt = 0, stayOk = false, live = new Set();
+const seenOpen = new Set(), SYNC_MS = 60e3;
+let etaT = null, etaNext = 0; // когда ближайшая заявка «перешагнёт» 10 минут — к этому моменту перерисуем чат сами
+// Когда заявка создана: у просьбы из этого чата — время её сообщения (часы телефона), у остальных — время сервера из status
+const bornAt = (id, m) => (m && m.at > 0 ? m.at : Date.parse((tinfo[id] || {}).created_at)) || 0;
+// Служба на языке гостя; свои службы владельца названы по-русски — их не показываем
+const svcOf = info => (T('svc') || {})[info.staff_role] || (info.staff_role === 'Кафе' ? T('tl').cafe : '');
+// Строки статуса заявок под сообщением m. У заявки с другого телефона сообщения нет (m = null): только статус,
+// без «Отменить» и оценки — гость не видит здесь текста просьбы. Возвращает true, если нужна кнопка звонка на ресепшн.
+function ticketRows(d, m, ids) {
+  let needCall = false;
+  ids.forEach(id => {
+    const st = tickets[id] || 'new', info = tinfo[id] || {};
+    // согласование (поздний выезд, продление…): гость видит не «Сделано», а «Одобрено» или «не получится»
+    const dec = st === 'done' && (info.decision === 'yes' || info.decision === 'no') ? info.decision : '';
+    // заявка «ко времени» (побудка, такси на 05:30): вместо «обычно до 10 минут» — её время
+    const due = info.due_at && !info.ask_decision ? hm(info.due_at) : '';
+    const s = document.createElement('div');
+    let cls = dec === 'no' ? 'cancelled' : st, label;
+    if (st === 'cancelled') label = T('reqCancelled');
+    else if (dec) label = T(dec === 'yes' ? 'approved' : 'notOk');
+    else if (st === 'done') label = T('done');
+    else if (st === 'accepted') label = due ? T('sched')(due) : info.accepted_by ? T('acc')(guestName(info.accepted_by)) : T('accepted');
+    else if (info.urgent || (m && m.call === 'sos')) label = T('sentUrgent'); // срочная: срока нет, рядом кнопки звонка
+    else if (due) label = `${T('sent')} · ${due}`;
+    else {
+      const born = bornAt(id, m), age = born ? Date.now() - born : DAY_MS;
+      if (age < ETA_MS) { label = `${T('sent')} · ${T('eta')}`; etaNext = Math.min(etaNext || Infinity, born + ETA_MS); }
+      // «ещё не приняли» и кнопку звонка показываем только по свежему ответу сервера: статус из памяти телефона мог устареть
+      else if (age < DAY_MS && Date.now() - syncAt < SYNC_MS) { label = T('late'); cls += ' late'; needCall = true; }
+      else label = T('sent');
+    }
+    // несколько заявок из одной просьбы: перед статусом — какая служба
+    if (ids.length > 1) label = ((T('svc') || {})[info.staff_role] || T('staff')) + ': ' + label;
+    s.className = 'st ' + cls;
+    s.textContent = label;
+    d.append(s);
+    // пока заявку никто не принял, гость может её отменить (два нажатия, чтобы не случайно)
+    if (st === 'new' && m) {
+      const x = document.createElement('button'); x.className = 'tcancel' + (cancelArm === id ? ' arm' : ''); x.dataset.cancelT = id;
+      x.textContent = cancelArm === id ? T('cancelSure') : T('cancelReq'); d.append(x);
+    }
+    // заявка выполнена: гость ставит 👍 / 👎 (один раз)
+    if (st === 'done' && !dec && m) {
+      const r = document.createElement('div'); r.className = 'rate';
+      r.innerHTML = info.guest_rating ? T('rated') : `${T('doneQ')} <button data-rate="1" data-t="${id}" aria-label="good">${ic('up')}</button><button data-rate="-1" data-t="${id}" aria-label="bad">${ic('down')}</button>`;
+      d.append(r);
+    }
+  });
+  return needCall;
+}
+// ── Заявки проживания, которых нет в переписке на этом телефоне ──
+// Второй телефон в номере или иконка с главного экрана (у неё своя пустая память): текста просьбы здесь нет,
+// показываем строку «Ваша просьба · служба» со статусом. Закрытые больше суток назад не показываем.
+const hold = {}; // заявка появилась при открытой странице: возможно, её только что создал этот телефон и ответ сервера ещё в пути
+const ownTickets = () => { const s = new Set(); for (const m of S.msgs) for (const id of tids(m)) s.add(+id); return s; };
+function orphans() {
+  // без границы проживания от сервера чужие заявки не отличить от своих: не показываем ничего
+  if (!stayOk) return [];
+  const own = ownTickets(), out = [];
+  for (const k in tickets) {
+    const id = +k, info = tinfo[k] || {}, at = Date.parse(info.created_at);
+    if (own.has(id) || !at || hold[id] || !live.has(id)) continue;
+    const closed = tickets[k] !== 'new' && tickets[k] !== 'accepted';
+    // Закрытую показываем, только если эта страница видела её открытой (и не дольше суток после закрытия):
+    // на только что открытом телефоне закрытые заявки могли остаться от прежнего гостя, если его выезд не отметили.
+    if (!closed) seenOpen.add(id);
+    else if (!seenOpen.has(id) || Date.now() - (Date.parse(info.done_at) || Math.max(at, Date.parse(info.due_at) || 0)) > DAY_MS) continue;
+    out.push({ id, at, open: !closed });
+  }
+  return out.sort((a, b) => a.at - b.at || a.id - b.id);
+}
+function orphanNode(id, first) {
+  const info = tinfo[id] || {}, svc = svcOf(info), d = document.createElement('div');
+  d.className = 'msg bot' + (first ? ' first' : '');
+  d.append(document.createTextNode(T('yourReq') + (svc ? ' · ' + svc : '')));
+  d.insertAdjacentHTML('beforeend', `<span class="meta">${hm(Date.parse(info.created_at))}</span>`);
+  if (ticketRows(d, null, [id])) d.insertAdjacentHTML('beforeend', callBtn(false));
+  return d;
+}
 
 function render() {
   document.documentElement.lang = ui;
@@ -499,10 +612,14 @@ function render() {
   c.innerHTML = `<div class="hello"><b>${T('hi')}</b>${T('hi2')}</div>`;
   if (!S.msgs.length) c.insertAdjacentHTML('beforeend', tilesHtml());
   const lastBot = S.msgs.map(m => m.k).lastIndexOf('bot');
+  etaNext = 0;
+  // заявки с другого телефона встают в переписку по времени создания; prevK — чьё сообщение было выше («хвостик» у первого в группе)
+  const orph = orphans(); let oi = 0, prevK = '';
+  const putOrph = upto => { while (oi < orph.length && orph[oi].at <= upto) { c.append(orphanNode(orph[oi++].id, prevK !== 'bot')); prevK = 'bot'; } };
   S.msgs.forEach((m, mi) => {
+    if (m.at > 0) putOrph(m.at);
     const d = document.createElement('div');
-    const pk = mi ? S.msgs[mi - 1].k : '';
-    d.className = 'msg ' + m.k + (pk !== m.k ? ' first' : '');
+    d.className = 'msg ' + m.k + (prevK !== m.k ? ' first' : ''); prevK = m.k;
     if (m.k === 'staff') { const b = document.createElement('b'); b.textContent = m.name ? guestName(m.name) + ' · ' + T('staffBy') : T('staff'); d.append(b); }
     if (m.draft) {
       // черновик заявки: гость подтверждает, что именно уйдёт сотрудникам
@@ -520,44 +637,22 @@ function render() {
     }
     d.append(document.createTextNode(m.text));
     if (m.at > 0) d.insertAdjacentHTML('beforeend', `<span class="meta">${hm(m.at)}${m.k === 'me' && m.tk ? TICK(m.tk) : ''}</span>`);
-    const ids = tids(m);
-    ids.forEach(id => {
-      const st = tickets[id] || 'new', info = tinfo[id] || {};
-      // согласование (поздний выезд, продление…): гость видит не «Сделано», а «Одобрено» или «не получится»
-      const dec = st === 'done' && (info.decision === 'yes' || info.decision === 'no') ? info.decision : '';
-      // заявка «ко времени» (побудка, такси на 05:30): вместо «обычно до 10 минут» — её время
-      const due = info.due_at && !info.ask_decision ? hm(info.due_at) : '';
-      const s = document.createElement('div');
-      s.className = 'st ' + (dec === 'no' ? 'cancelled' : st);
-      let label = st === 'cancelled' ? T('reqCancelled') : dec ? T(dec === 'yes' ? 'approved' : 'notOk') : st === 'done' ? T('done')
-        : st === 'accepted' ? (due ? T('sched')(due) : info.accepted_by ? T('acc')(guestName(info.accepted_by)) : T('accepted'))
-        : m.call === 'sos' ? T('sent') : `${T('sent')} · ${due || T('eta')}`;
-      // несколько заявок из одной просьбы: перед статусом — какая служба
-      if (ids.length > 1) label = ((T('svc') || {})[info.staff_role] || T('staff')) + ': ' + label;
-      s.textContent = label;
-      d.append(s);
-      // пока заявку никто не принял, гость может её отменить (два нажатия, чтобы не случайно)
-      if (st === 'new') {
-        const x = document.createElement('button'); x.className = 'tcancel' + (cancelArm === id ? ' arm' : ''); x.dataset.cancelT = id;
-        x.textContent = cancelArm === id ? T('cancelSure') : T('cancelReq'); d.append(x);
-      }
-      // заявка выполнена: гость ставит 👍 / 👎 (один раз)
-      if (st === 'done' && !dec) {
-        const r = document.createElement('div'); r.className = 'rate';
-        r.innerHTML = info.guest_rating ? T('rated') : `${T('doneQ')} <button data-rate="1" data-t="${id}" aria-label="good">${ic('up')}</button><button data-rate="-1" data-t="${id}" aria-label="bad">${ic('down')}</button>`;
-        d.append(r);
-      }
-    });
-    // срочная просьба или нет связи: ждать ответа в чате нельзя — крупная кнопка звонка на ресепшн
-    if (m.call) {
-      const ph = hotelPhone();
-      d.insertAdjacentHTML('beforeend', `<a class="callrec ico-t" href="tel:${ph.replace(/[^+\d]/g, '')}">${ic('phone')}${T('call')} · ${esc(ph)}</a>${m.call === 'sos' ? '<a class="callrec sos" href="tel:112">112</a>' : ''}`);
-    }
+    const late = ticketRows(d, m, tids(m));
+    // срочная просьба, нет связи, лимит сообщений или заявку не приняли за 10 минут: ждать ответа в чате нельзя —
+    // крупная кнопка звонка на ресепшн (одна на сообщение)
+    if (m.call || late) d.insertAdjacentHTML('beforeend', callBtn(m.call === 'sos'));
+    // гость просил еду: заявки нет, заказ делают в меню кафе
+    if (m.cafe && cafeOk()) d.insertAdjacentHTML('beforeend', `<button class="cafego ico-t" data-cafe="1">${ic('utensils')}${T('cafeOpen')}</button>`);
     c.append(d);
     // быстрые ответы под последним ответом консьержа
     if (mi === lastBot && !busy && !m.draft) c.insertAdjacentHTML('beforeend', `<div class="qr2"><button data-q="thanks" class="ico-t">${ic('heart')}${T('thanks')}</button><button data-q="more" class="ico-t">${ic('plus')}${T('more')}</button></div>`);
   });
-  if (pushAsk() && S.msgs.some(m => tids(m).length)) c.insertAdjacentHTML('beforeend', `<div class="pushcta"><div class="t">${T('pushT')}</div><button data-push="on" class="ico-t" style="justify-content:center">${ic('bell')}${T('pushBtn')}</button><button class="x" data-push="x" aria-label="close">${ic('x')}</button></div>`);
+  putOrph(Infinity);
+  // «Уведомлять меня» — когда есть заявка в этой переписке или хотя бы одна незакрытая заявка номера (в том числе с другого телефона)
+  if (pushAsk() && (S.msgs.some(m => tids(m).length) || orph.some(o => o.open))) c.insertAdjacentHTML('beforeend', `<div class="pushcta"><div class="t">${T('pushT')}</div><button data-push="on" class="ico-t" style="justify-content:center">${ic('bell')}${T('pushBtn')}</button><button class="x" data-push="x" aria-label="close">${ic('x')}</button></div>`);
+  // строка «обычно до 10 минут» сама сменится на «Ещё не приняли», когда пройдут 10 минут
+  clearTimeout(etaT);
+  if (etaNext) etaT = setTimeout(async () => { if (gateOn) return; await poll(); render(); }, Math.max(1000, etaNext - Date.now() + 500));
   if ($('#install').classList.contains('on')) showInstall(deferredInstall ? 'android' : 'ios');
   if (busy) { const t = document.createElement('div'); t.className = 'typing'; t.textContent = T('think'); c.append(t); }
   c.scrollTop = c.scrollHeight;
@@ -574,15 +669,19 @@ async function call(body) {
 }
 
 const scanBtn = () => `<button class="scanbtn" id="scanGo">${T('scanBtn')}</button>`;
-function blocked() {
-  document.body.innerHTML = `<div class="blocked"><div><b>${T('badT')}</b>${T('bad')}${scanBtn()}</div></div>`;
+// Экран «Отсканируйте QR» вместо чата: 'bad' — ссылка не подошла, 'scan' — открыли без личного QR номера.
+// Пока он показан, сервер не опрашиваем и экран заново не рисуем: раньше опрос статуса каждые 5 секунд получал отказ
+// и перерисовывал страницу целиком — открытый сканер QR исчезал у гостя на глазах, а камера оставалась включённой.
+let gateOn = '';
+function gate(kind) {
+  if (gateOn === kind || document.querySelector('.scan')) return;
+  gateOn = kind;
+  document.body.innerHTML = `<div class="blocked"><div><b>${T(kind === 'bad' ? 'badT' : 'scanT')}</b>${T('bad')}${scanBtn()}</div></div>`;
   $('#scanGo').onclick = scanQR;
 }
+function blocked() { gate('bad'); }
 // Открыли без личного QR номера: номер вручную не спрашиваем, просим отсканировать QR в номере
-function noRoom() {
-  document.body.innerHTML = `<div class="blocked"><div><b>${T('scanT')}</b>${T('bad')}${scanBtn()}</div></div>`;
-  $('#scanGo').onclick = scanQR;
-}
+function noRoom() { gate('scan'); }
 // Камера внутри приложения: читаем QR номера и открываем его ссылку (?r=&t=) — номер запоминается
 let jsQRload = null;
 async function scanQR() {
@@ -743,16 +842,19 @@ async function send(text, opt = {}) {
     if (r.verdict === 'confirm' && r.draft) {
       // просьба ещё никуда не ушла: синие галочки появятся только после «Подтвердить»
       mine.tk = 'dlv';
-      // часть просьбы отклонена правилами отеля: отказ гость видит сразу, подтверждает только остальное
-      if (r.note) S.msgs.push({ k: 'bot', text: r.note });
+      // часть просьбы отклонена правилами отеля: отказ гость видит сразу, подтверждает только остальное.
+      // В просьбе была еда (cafe): под этой же строкой — кнопка «Открыть меню кафе»
+      if (r.note) S.msgs.push({ k: 'bot', text: r.note, ...(r.cafe ? { cafe: true } : {}) });
       S.msgs.push({ k: 'bot', draft: r.draft, summary: r.summary, state: 'pending', text: r.summary });
       say((r.note ? r.note + ' ' : '') + T('confirmQ') + ' ' + r.summary, r.lang);
     } else {
       const sos = r.verdict === 'urgent';
-      S.msgs.push({ k: 'bot', text: r.reply, ticket: r.ticket || null, ...(r.tickets && r.tickets.length > 1 ? { tickets: r.tickets } : {}), ...(sos ? { call: 'sos' } : {}) });
+      // лимит сообщений с номера (busy): под ответом — кнопка звонка на ресепшн; заявка ресепшну, если сервер её создал, идёт обычной строкой
+      const rec = !sos && (r.verdict === 'busy' || r.call === 'rec');
+      S.msgs.push({ k: 'bot', text: r.reply, ticket: r.ticket || null, ...(r.tickets && r.tickets.length > 1 ? { tickets: r.tickets } : {}), ...(sos ? { call: 'sos' } : rec ? { call: 'rec' } : {}), ...(r.cafe ? { cafe: true } : {}) });
       seedTickets(r);
-      // после срочной просьбы инструкцию «Добавьте на главный экран» не показываем
-      if (r.ticket && !sos) maybeGuide();
+      // после срочной просьбы и при лимите сообщений инструкцию «Добавьте на главный экран» не показываем
+      if (r.ticket && !sos && !rec) maybeGuide();
       say(r.reply, r.lang);
     }
   } catch (e) {
@@ -765,15 +867,33 @@ async function send(text, opt = {}) {
 
 let polled = false; // первый опрос после открытия страницы уже был
 async function poll() {
-  if (!room || document.hidden) return;
+  if (!room || document.hidden || gateOn) return;
   try {
     const r = await call({ action: 'status', since: S.lastMsg || 0, seen: S.readUpto || 0 });
-    let changed = false;
+    // первый ответ после паузы (страница была скрыта или не было связи): перерисовываем, даже если статусы те же —
+    // строка «ещё не приняли» зависит от свежести ответа
+    let changed = Date.now() - syncAt > SYNC_MS / 2;
+    if (stayOk !== !!r.stay) changed = true;
+    syncAt = Date.now(); stayOk = !!r.stay; live = new Set(r.tickets.map(t => t.id));
+    // переписка прежнего проживания на этом телефоне (гость вернулся в тот же номер, телефон сотрудника): убираем её
+    // и её заявки. Запас 10 минут — на неточные часы телефона.
+    const st = Date.parse(r.stay) || 0;
+    if (st && S.msgs.some(m => m.at > 0 && m.at < st - 600e3)) {
+      S.msgs = S.msgs.filter(m => !(m.at > 0 && m.at < st - 600e3));
+      const keep = ownTickets();
+      for (const id in tickets) if (!keep.has(+id) && !live.has(+id)) { delete tickets[id]; delete tinfo[id]; }
+      changed = true;
+    }
     for (const t of r.tickets) {
       const o = tinfo[t.id] || {};
-      if (tickets[t.id] !== t.status || o.accepted_by !== t.accepted_by || o.guest_rating !== t.guest_rating || o.decision !== t.decision || o.due_at !== t.due_at || o.staff_role !== t.staff_role) changed = true;
+      // Заявка появилась уже при открытой странице: возможно, её только что создал этот телефон, а ответ сервера ещё в пути.
+      // Пару опросов придерживаем, чтобы она не мелькнула отдельной строкой «Ваша просьба» до своего сообщения.
+      if (polled && !tickets[t.id]) hold[t.id] = Date.now();
+      if (tickets[t.id] !== t.status || o.accepted_by !== t.accepted_by || o.guest_rating !== t.guest_rating || o.decision !== t.decision || o.due_at !== t.due_at || o.staff_role !== t.staff_role || !o.urgent !== !t.urgent) changed = true;
       tickets[t.id] = t.status; tinfo[t.id] = t;
     }
+    const own = ownTickets();
+    for (const id in hold) if (Date.now() - hold[id] > 8000) { delete hold[id]; if (!own.has(+id)) changed = true; }
     // Сервер отдаёт сообщения сотрудников за всё нынешнее проживание (с выезда прежнего гостя):
     // сотрудник мог написать до того, как гость впервые открыл консьерж
     const fresh = r.messages.filter(m => m.id > (S.lastMsg || 0));
@@ -944,6 +1064,8 @@ function openDriver() {
 // Плитки в чате, 👍/👎 к выполненной заявке, быстрые ответы
 $('#chat').addEventListener('click', async e => {
   const t = e.target.closest('[data-tile]'); if (t) { openTile(t.dataset.tile); return; }
+  // «Открыть меню кафе» под ответом о еде — тот же экран, что у плитки «Кафе»
+  if (e.target.closest('[data-cafe]')) { openTile('cafe'); return; }
   const q = e.target.closest('[data-q]');
   if (q) { if (q.dataset.q === 'thanks') send(T('thanks')); else { pk = { kind: 'more' }; sheet(T('more'), tilesHtml(), false); } return; }
   const r = e.target.closest('[data-rate]');
@@ -959,7 +1081,7 @@ $('#pick').addEventListener('click', e => { const t = e.target.closest('[data-ti
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
 // Новую версию сайта не подгружаем, пока гость говорит, ждёт ответа или набирает текст
-window.khCanReload = () => !vm && !rec && !busy && !($('#text') && $('#text').value.trim()) && !document.querySelector('.cafe.on'); // открыто меню кафе — не перезагружаем
+window.khCanReload = () => !vm && !rec && !busy && !($('#text') && $('#text').value.trim()) && !document.querySelector('.cafe.on,.scan'); // открыто меню кафе или сканер QR — не перезагружаем
 // Голос гостя: пишем звук с микрофона и распознаём на сервере (функция stt, ElevenLabs Scribe).
 // Встроенная диктовка браузера не работает в приложении «на экране Домой» на iPhone и не знает кыргызского,
 // поэтому она только запасной вариант. Запись сама останавливается, когда гость замолчал.
@@ -1015,7 +1137,9 @@ function vmDraw() {
   $('#vState').textContent = T({ listen: 'vListen', think: 'vThink', speak: 'vSpeak', idle: 'vListen' }[st] || 'vListen');
   $('#vHint').textContent = st === 'listen' ? T('vHint') : '';
   const d = pendingDraft();
-  $('#vConfirm').innerHTML = d && st !== 'think' ? `<button data-v="yes">${ic('check')}${T('yes')}</button><button data-v="no">${T('no')}</button>` : '';
+  // последний ответ был про еду: чат с кнопкой «Открыть меню кафе» закрыт этим экраном, поэтому кнопка есть и здесь
+  const cf = vm.cafe && cafeOk() ? `<button data-v="cafe">${ic('utensils')}${T('cafeOpen')}</button>` : '';
+  $('#vConfirm').innerHTML = st !== 'think' ? (d ? `<button data-v="yes">${ic('check')}${T('yes')}</button><button data-v="no">${T('no')}</button>` : '') + cf : '';
 }
 function vmSay(who, text) { const el = $(who === 'me' ? '#vMe' : '#vBot'); el.textContent = text || ''; if (who === 'me') $('#vBot').textContent = ''; }
 function vmLevel(v) { $('#vOrb').style.setProperty('--lv', Math.min(1, v).toFixed(3)); }
@@ -1092,7 +1216,7 @@ async function answerDraft(m, a) {
 }
 // Каждому включению режима — свой сеанс: цикл прежнего сеанса после закрытия завершается и ничего не отправляет
 async function voiceLoop(my) {
-  let silent = 0;
+  let silent = 0, unclear = 0; // unclear — сколько раз подряд консьерж переспросил «уточните, что нужно»
   const live = () => vm === my && my.on;
   while (live()) {
     my.state = 'listen'; vmDraw();
@@ -1113,13 +1237,22 @@ async function voiceLoop(my) {
     if (!text) { vmSay('bot', T('micNone')); continue; }
     vmSay('me', text);
     const d = pendingDraft(), a = d && yesNo(text);
-    if (d && a) { my.state = 'speak'; vmDraw(); await answerDraft(d, a); await lastSay; continue; }
-    await send(text);
+    if (d && a) { unclear = 0; my.state = 'speak'; vmDraw(); await answerDraft(d, a); await lastSay; continue; }
+    my.cafe = false;
+    const r = await send(text);
     if (!live()) break;
+    my.cafe = !!(r && r.cafe);
     const last = S.msgs[S.msgs.length - 1];
     vmSay('bot', last && last.k !== 'me' ? (last.draft ? T('confirmQ') + ' ' + last.summary : last.text) : '');
     my.state = 'speak'; vmDraw();
     await lastSay;
+    if (!live()) break;
+    // Два «уточните» подряд — голос не разбирает просьбу (или слышит разговор в комнате): по кругу не переспрашиваем,
+    // закрываем режим и просим написать текстом. Любой другой ответ счётчик сбрасывает.
+    if (r && r.verdict === 'clarify' && !r.relayed) { if (++unclear >= 2) { closeVoice(); micNote('vUnclear'); break; } }
+    else unclear = 0;
+    // лимит сообщений с номера: говорить дальше бесполезно, а кнопка звонка на ресепшн — в чате под ответом
+    if (r && r.verdict === 'busy') { closeVoice(); break; }
   }
 }
 function openVoice() {
@@ -1127,7 +1260,7 @@ function openVoice() {
   let ac = null;
   try { ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume().catch(() => {}); } catch (e) {}
   try { speechSynthesis.cancel(); player.src = silentWav(); player.play().catch(() => {}); } catch (e) {}
-  vm = { on: true, ac, stopNow: false, state: 'listen', kill: null };
+  vm = { on: true, ac, stopNow: false, state: 'listen', kill: null, cafe: false };
   $('#vMe').textContent = ''; $('#vBot').textContent = '';
   vmDraw(); voiceLoop(vm);
 }
@@ -1144,7 +1277,9 @@ function closeVoice() {
 $('#vClose').onclick = closeVoice;
 $('#vOrb').onclick = () => { if (vm && vm.state === 'listen') vm.stopNow = true; else if (vm && vm.state === 'speak') { player.pause(); speechSynthesis.cancel(); } };
 $('#vConfirm').onclick = async e => {
-  const b = e.target.closest('button[data-v]'); const d = pendingDraft(); if (!b || !d || !vm) return;
+  const b = e.target.closest('button[data-v]');
+  if (b && b.dataset.v === 'cafe') { closeVoice(); openTile('cafe'); return; }
+  const d = pendingDraft(); if (!b || !d || !vm) return;
   vm.stopNow = true; // перестаём слушать, ответ выбран кнопкой
   await answerDraft(d, b.dataset.v);
 };
@@ -1158,7 +1293,15 @@ function grow() { const t = $('#text'); t.style.height = 'auto'; t.style.height 
 $('#text').addEventListener('input', grow);
 $('#text').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send($('#text').value); } });
 $('#send').onclick = () => send($('#text').value);
-$('#langs').onclick = e => { const l = e.target.dataset && e.target.dataset.l; if (l) { ui = l; store('kh-ui', ui); room && token ? render() : noRoom(); } };
+$('#langs').onclick = e => {
+  const l = e.target.dataset && e.target.dataset.l; if (!l) return;
+  const same = l === ui;
+  ui = l; store('kh-ui', ui); langToUrl();
+  if (!(room && token)) { noRoom(); return; }
+  render();
+  // сервер запоминает язык номера: на него переводятся сообщения сотрудников, пока гость сам ничего не писал
+  if (!same) call({ action: 'hello', lang: ui }).catch(() => {});
+};
 // Кнопка меню: значок «плитки» — все услуги одним экраном
 $('#svc').innerHTML = ic('grid');
 $('#svc').onclick = () => { pk = { kind: 'more' }; sheet(T('more'), tilesHtml(), false); };
@@ -1166,11 +1309,13 @@ $('#svc').onclick = () => { pk = { kind: 'more' }; sheet(T('more'), tilesHtml(),
 let started = false;
 function start() {
   S = load(KEY(), null);
-  if (!S || Date.now() - S.ts > 24 * 3600e3) S = { ts: Date.now(), msgs: [], lastMsg: 0 };
+  if (!S || Date.now() - S.ts > KEEP) S = { ts: Date.now(), msgs: [], lastMsg: 0 };
   S.msgs.forEach(m => { m.at ??= -1; });
   document.querySelector('footer').style.display = '';
   render();
-  call({ action: 'hello' }).then(h => { card = (h && h.card) || {}; services = (h && h.services) || []; render(); poll(); }).catch(() => {});
+  poll(); // статусы заявок — сразу, не дожидаясь hello: до ответа сервера «ещё не приняли» не показываем
+  // lang — язык интерфейса: сервер запоминает его по номеру и переводит на него сообщения сотрудников
+  call({ action: 'hello', lang: ui }).then(h => { card = (h && h.card) || {}; services = (h && h.services) || []; render(); poll(); }).catch(() => {});
   if (pushOk() && Notification.permission === 'granted') guestPush(false).catch(() => {});
   if (!started) { started = true; setInterval(poll, 5000); document.addEventListener('visibilitychange', poll); }
 }
@@ -1290,7 +1435,7 @@ function chooseLang() {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.l) { ui = b.dataset.l; draw(); }
     if (b.id === 'langNext') {
-      store('kh-ui', ui); store('kh-lang', true);
+      store('kh-ui', ui); store('kh-lang', true); langSet = true; langToUrl();
       $('#chat').onclick = null; $('#langs').style.display = '';
       proceed();
     }
@@ -1302,7 +1447,7 @@ function proceed() {
   if (room && token) start();
   else noRoom();
 }
-if (!load('kh-lang', false)) chooseLang(); else proceed();
+if (!langSet) chooseLang(); else proceed();
 </script>
 </body>
 </html>

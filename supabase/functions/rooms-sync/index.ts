@@ -7,6 +7,11 @@
 //  - Свободен → если occupied = true: occupied=false, hk='dirty', событие 'checkout' (пуш горничным), отписка гостевых пушей;
 //  - Ремонт → hk='ooo', событие 'status';
 //  - номер, которого нет в rooms, пропускаем; TEST не трогаем.
+// Ручная отметка ресепшна или старшей горничной («заселился», «выехал») важнее сводки, пока сама сводка по этому номеру
+// не изменилась после отметки: у каждой строки храним «подпись» (занят/свободен + гость + дата заезда) и время её
+// последней смены (room_today.sig, sig_at). Смена дня листа и пересчёт «Занят → Выезд» подпись не меняют.
+// «Гость продлил» (room_state.ext_on, ext_to) держит номер занятым до названной даты, даже если в сводке он уже свободен.
+// Строки room_today переписываем, только когда в них что-то изменилось: открытые карточки номеров не дёргаются каждые 10 минут.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -35,7 +40,7 @@ async function sync(secret: string) {
 
   const log: string[] = [];
   const known = new Set(((await db.from("rooms").select("number")).data || []).map((x) => x.number));
-  const { data: states } = await db.from("room_state").select("room,occupied,hk");
+  const { data: states } = await db.from("room_state").select("room,occupied,hk,ext_on,ext_to");
   const st = Object.fromEntries((states || []).map((s) => [s.room, s]));
   const mine = rows.filter((x) => known.has(x.room) && x.room !== "TEST");
   for (const x of rows) if (!known.has(x.room)) log.push(`номер ${x.room} не найден в rooms`);
@@ -60,20 +65,47 @@ async function sync(secret: string) {
     // «Касса» ставит «Выезд», если дата выезда не позже дня листа; после исправления даты пересчитываем
     if (x.status === "Выезд" && x.check_out && x.check_out > x.date && !/[сc]\s*\/\s*[оo]/i.test(x.note || "")) x.status = "Занят";
   }
-  const { error } = await db.from("room_today").upsert(mine.map((x) => ({ ...x, synced_at: new Date().toISOString() })), { onConflict: "room" });
-  if (error) throw new Error("room_today: " + error.message);
-
   const now = new Date().toISOString();
-  // Ручная отметка ресепшна за сегодня важнее сводки: таблица обновляется раз в час и может отставать
-  const dayStart = new Date(Date.parse(new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10) + "T00:00:00+06:00")).toISOString();
-  const { data: manual } = await db.from("room_events").select("room").in("kind", ["checkin", "checkout"])
-    .not("by_login", "in", "(svodka,exely)").gte("created_at", dayStart);
-  const manualRooms = new Set((manual || []).map((e) => e.room));
+  // Подпись строки: что сводка говорит о занятости номера. «Занят» и «Выезд» — одно и то же (гость ещё в номере),
+  // дата листа и дата выезда в подпись не входят: иначе полночь или продление выглядели бы как новая запись ресепшна.
+  const norm = (v: string | null) => (v || "").trim().toLowerCase();
+  const sigOf = (x: Row) => { const s = norm(x.status); return `${s === "занят" || s === "выезд" ? "occ" : s}|${norm(x.guest)}|${x.check_in || ""}`; };
+  const { data: prev } = await db.from("room_today").select("*");
+  const old = Object.fromEntries((prev || []).map((p) => [p.room, p]));
+  const sigAt: Record<string, string> = {};
+  const changed: Record<string, unknown>[] = [];
+  for (const x of mine) {
+    const o = old[x.room], sig = sigOf(x);
+    // подписи ещё не было (первый запуск после обновления) — считаем её давней: ручные отметки остаются в силе
+    const at = o && o.sig === sig && o.sig_at ? o.sig_at : o && !o.sig ? "2000-01-01T00:00:00+00:00" : now;
+    sigAt[x.room] = at;
+    const row = { ...x, sig, sig_at: at } as Record<string, unknown>;
+    // время сравниваем как момент, а не как строку: «Касса» и база пишут его в разном виде
+    const eq = (k: string) => k === "sig_at" || k === "loaded_at"
+      ? new Date(String(row[k] ?? 0)).getTime() === new Date(String(o[k] ?? 0)).getTime() : String(row[k] ?? "") === String(o[k] ?? "");
+    const same = o && Object.keys(row).every(eq);
+    if (!same) changed.push({ ...row, synced_at: now });
+  }
+  if (changed.length) {
+    const { error } = await db.from("room_today").upsert(changed, { onConflict: "room" });
+    if (error) throw new Error("room_today: " + error.message);
+  }
+
+  // Последняя ручная отметка «заселился / выехал» по каждому номеру (за 14 дней)
+  const { data: manual } = await db.from("room_events").select("room,created_at").in("kind", ["checkin", "checkout"])
+    .not("by_login", "in", "(svodka,exely)").gte("created_at", new Date(Date.now() - 14 * 86400e3).toISOString())
+    .order("created_at", { ascending: false }).limit(2000);
+  const manualAt: Record<string, number> = {};
+  for (const e of manual || []) if (e.room && !manualAt[e.room]) manualAt[e.room] = new Date(e.created_at).getTime();
+  const today = new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10);
   for (const x of mine) {
     const s = st[x.room];
     if (!s) { log.push(`нет номера ${x.room} в room_state`); continue; }
-    if (manualRooms.has(x.room) && x.status?.toLowerCase() !== "ремонт") continue;
     const status = (x.status || "").toLowerCase();
+    // ручная отметка новее последней смены подписи: сводка с тех пор не менялась, значит, она отстаёт, а не знает больше
+    if (status !== "ремонт" && manualAt[x.room] && manualAt[x.room] >= new Date(sigAt[x.room]).getTime()) continue;
+    // «гость продлил» действует: по названную дату включительно (в день выезда гость ещё в номере), а без даты — в день отметки
+    if (status === "свободен" && s.occupied && s.ext_on && (s.ext_to ? today <= s.ext_to : today <= s.ext_on)) { log.push(`${x.room}: в сводке свободен, но гость продлил`); continue; }
     if ((status === "занят" || status === "выезд") && !s.occupied) {
       await db.from("room_state").update({ occupied: true, by_name: BY, updated_at: now }).eq("room", x.room).eq("occupied", false);
       await db.from("room_events").insert({ room: x.room, kind: "checkin", by_name: BY, by_login: "svodka" });
@@ -89,7 +121,7 @@ async function sync(secret: string) {
       log.push(`${x.room}: ремонт`);
     }
   }
-  return { rows: mine.length, date: rows[0].date, loaded_at: rows[0].loaded_at, log };
+  return { rows: mine.length, changed: changed.length, date: rows[0].date, loaded_at: rows[0].loaded_at, log };
 }
 
 Deno.serve(async (req) => {

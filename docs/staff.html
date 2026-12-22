@@ -585,6 +585,60 @@ table.log tbody td:nth-child(7):not(:empty)::before{content:"Ответ перс
 table.log tbody tr.day td{padding:14px 4px 4px}
 .uconn span,.uconn small{white-space:normal}
 }
+/* ── Аудит 22.12, шаг 4 ── */
+/* Плашка о новой заявке: по нажатию открывает её на доске; срочная — красная */
+.toast.tap{pointer-events:auto;cursor:pointer}
+.toast.urg{background:rgba(215,0,21,.96)}
+/* Кнопка меню на телефоне: красный счётчик — новые заявки, синяя точка — непрочитанное в «Ленте смены» */
+.menu-btn .tbadge{flex:none}
+.menu-dot{width:9px;height:9px;border-radius:50%;background:var(--blue);flex:none}
+/* «Давно в работе» над доской: тот же список, что «Ко времени», в жёлтом */
+.duebar.work>b{color:#9A5B00}
+.duebar.work button{background:#FFF1D6}.duebar.work button i{color:#9A5B00}
+.duebar.work button.bad{background:#FFE8E6}.duebar.work button.bad i{color:#D70015}
+.duebar .more{background:transparent;color:var(--blue);font-weight:600;padding:8px 6px}
+.fromrole{font-size:12.5px;font-weight:600;color:#9A5B00;background:#FFF1D6;border-radius:10px;padding:6px 10px}
+/* «Новое поручение» рядом с фильтром службы */
+#taskBtn{margin-left:auto}
+#tkSheet select{width:100%}
+@media(max-width:640px){#filters{flex-wrap:nowrap}#filters select{flex:1 1 0;width:auto}#taskBtn{flex:none;margin-left:0}}
+/* Чат: подсказка под полем, строка «Заявка осталась у службы», язык перевода в шапке */
+.cr-hint{font-size:13px;line-height:1.35;color:#9A5B00;padding:0 6px}
+.cr-hint.err{color:#D70015}
+.ev.keep{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;max-width:92%}
+.ev.keep button{border:0;border-radius:99px;background:#0062CC;color:#fff;font:inherit;font-weight:600;min-height:44px;padding:8px 18px;cursor:pointer}
+#chatTtl small.tl{white-space:normal}
+/* «Справка отеля»: предупреждения, карточка гостя, история изменений, предложенные ответы */
+.warns{display:flex;flex-direction:column;gap:8px}
+.warn-row{display:flex;gap:10px;align-items:flex-start;background:#FFF7E0;color:#7A5200;border-radius:14px;padding:10px 14px;font-size:14.5px;line-height:1.4}
+.warn-row svg{margin-top:2px}
+.card-grid{grid-template-columns:170px minmax(0,1fr)}
+.panel h3.sub{font-size:15px;font-weight:700;margin-top:8px}
+.hist-btn{align-self:flex-start;border:0;background:none;min-height:44px;padding:0 4px 0 0;font:inherit;font-size:14px;font-weight:600;color:var(--blue);cursor:pointer}
+.kblist li button.go{color:var(--blue);font-weight:600}
+.kblist li .kb-acts{display:flex;flex-direction:column;align-items:stretch;gap:12px}
+.kblist li .kb-acts button,.kblist li button[data-back]{min-height:44px;padding:0 14px;border-radius:12px;background:#eef0f5;white-space:nowrap}
+.kblist li .kb-acts button.go{background:var(--blue-s)}
+#tab-info textarea[readonly],#tab-info input[readonly]{background:#f6f7fb;color:#3a4160}
+@media(max-width:640px){.links-grid{grid-template-columns:minmax(0,1fr);gap:4px}.links-grid input{margin-bottom:8px}}
+/* плашка и нижняя полоса стоят от середины экрана: без своей ширины текст в них сжимался бы до половины экрана */
+.toast,.acc-float{width:max-content}
+.acc-float span{white-space:normal;line-height:1.3}
+.acc-act .btn{margin-left:auto;padding:6px 12px;font-size:13.5px}
+/* Вопрос с двумя своими кнопками: вид системного окна iPhone */
+dialog.ask{border:0;border-radius:14px;padding:0;width:min(300px,calc(100vw - 48px));background:rgba(249,249,249,.98);color:#000;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif}
+dialog.ask.wide{width:min(420px,calc(100vw - 32px))}
+dialog.ask::backdrop{background:rgba(0,0,0,.3)}
+dialog.ask .at{padding:19px 16px 16px;text-align:center;display:flex;flex-direction:column;gap:4px}
+dialog.ask h3{font-size:17px;font-weight:600;line-height:1.3;margin:0}
+dialog.ask p{font-size:13px;line-height:1.38;margin:0;white-space:pre-line}
+dialog.ask label{font-size:12.5px;font-weight:600;color:#8e8e93;text-align:left;margin-top:8px}
+dialog.ask textarea{width:100%;font-size:16px;line-height:1.35;border-radius:10px;background:#fff;resize:vertical}
+dialog.ask .ab{display:flex;border-top:.5px solid rgba(60,60,67,.3)}
+dialog.ask .ab button{flex:1;border:0;background:none;padding:11px 8px;font:inherit;font-size:17px;color:#007aff;cursor:pointer}
+dialog.ask .ab button+button{border-left:.5px solid rgba(60,60,67,.3);font-weight:600}
+dialog.ask .ab.col{flex-direction:column-reverse}
+dialog.ask .ab.col button+button{border-left:0;border-bottom:.5px solid rgba(60,60,67,.3)}
 </style>
 <script src="press.js"></script>
 </head>
@@ -618,7 +672,7 @@ table.log tbody tr.day td{padding:14px 4px 4px}
 <aside class="side" id="side">
   <div class="brand"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16"/><path d="M2 21h20M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-4h4v4"/></svg></span><div><b>K Hotel</b><small>Консьерж · персонал</small></div></div>
   <button type="button" class="chat-top hide" id="chatTop" aria-label="Сообщения"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg><span class="cbadge hide" id="chatTopN"></span></button>
-  <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false"><span id="menuCur">Заявки</span><span class="tbadge hide" id="menuN"></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+  <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false"><span id="menuCur">Заявки</span><span class="tbadge hide" id="menuN" title="Новые заявки"></span><span class="menu-dot hide" id="menuF" title="Новое в «Ленте смены»"></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="side-menu">
   <nav class="tabs" id="tabs">
     <div class="tabsec">Работа</div>
@@ -630,7 +684,7 @@ table.log tbody tr.day td{padding:14px 4px 4px}
     <button data-t="analytics" id="anTab" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Аналитика</button>
     <button data-t="cafe" id="cafeTab" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>Кафе</button>
     <div class="tabsec">Отель</div>
-    <button data-t="info"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="M8 7h8M8 11h6"/></svg>Справка отеля</button>
+    <button data-t="info"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="M8 7h8M8 11h6"/></svg>Справка отеля<span class="tbadge hide" id="infoTabN" title="Предложенные ответы"></span></button>
     <button data-t="rooms" id="qrTab" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h3v-3"/></svg>QR-коды</button>
     <button data-t="users" id="usersTab" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 4.5a4 4 0 0 1 0 7M22 21a7 7 0 0 0-4-6.3"/></svg>Сотрудники</button>
     <button data-t="access" id="accessTab" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Доступы</button>
@@ -646,6 +700,7 @@ table.log tbody tr.day td{padding:14px 4px 4px}
 </aside>
 
 <main class="main">
+  <button type="button" class="nag urg hide" id="authBar"><span><b>Сессия закончилась, войдите заново</b></span><i>Войти</i></button>
   <button type="button" class="nag hide" id="nagBar"></button>
   <div class="hint rest hide" id="restBar"></div>
   <div class="head"><div><h1 id="pageTitle">Заявки гостей</h1><p class="lede" id="pageLede">Новые просьбы появляются здесь сами, со звуком. Срочные — сверху и красным.</p></div></div>
@@ -656,9 +711,11 @@ table.log tbody tr.day td{padding:14px 4px 4px}
     <div class="pushcta hide" id="pushCta"><div class="t"><b>Включите уведомления</b>Новые заявки будут приходить на телефон, даже когда панель закрыта.</div><button class="btn" id="pushCtaBtn">Включить</button></div>
     <div class="kpis" id="kpis"></div>
     <div class="duebar hide" id="dueBar"></div>
+    <div class="duebar work hide" id="workBar"></div>
     <div class="f" id="filters">
       <select id="roleSel"><option value="">Все службы</option></select>
       <span class="orig" id="dndHint">Перетаскивайте карточки между колонками или жмите кнопки на карточке.</span>
+      <button type="button" class="btn ghost" id="taskBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Новое поручение</button>
     </div>
     <div class="seg mseg" id="mSeg" role="tablist"></div>
     <div class="board" id="list" data-col="new"></div>
@@ -674,29 +731,52 @@ table.log tbody tr.day td{padding:14px 4px 4px}
   </div>
 
   <div class="wrap hide" id="tab-info">
+    <div class="hint hide" id="infoRo">Править справку могут владелец и сотрудники с правом «Редактирует справку отеля».</div>
+    <div class="warns hide" id="infoWarn"></div>
     <div class="panel">
       <h2>Справка отеля</h2>
       <p class="orig">Это всё, что консьерж знает об отеле. Пишите простым текстом: время завтрака, услуги и цены, правила. Чего здесь нет, консьерж не придумывает, а передаёт администратору.</p>
-      <textarea class="big" id="hotelInfo"></textarea>
+      <textarea class="big" id="hotelInfo" readonly></textarea>
+      <button type="button" class="hist-btn hide" data-hist="hotel_info">История изменений</button>
+      <ul class="kblist hist hide" id="hist-hotel_info"></ul>
     </div>
     <div class="panel">
       <h2>Дополнительные правила для консьержа</h2>
-      <textarea class="big" id="hotelRules" style="min-height:110px"></textarea>
-      <div class="f"><button class="btn" id="saveInfo">Сохранить</button><span id="saveMsg" class="orig"></span></div>
+      <textarea class="big" id="hotelRules" style="min-height:110px" readonly></textarea>
+      <button type="button" class="hist-btn hide" data-hist="rules">История изменений</button>
+      <ul class="kblist hist hide" id="hist-rules"></ul>
+      <div class="f"><button class="btn hide" id="saveInfo">Сохранить</button><span id="saveMsg" class="orig"></span></div>
+    </div>
+    <div class="panel hide" id="kbPendBox">
+      <h2>Предложенные ответы</h2>
+      <p class="orig">Эти ответы предложили сотрудники. Проверьте текст: после добавления консьерж будет отвечать так гостям сам.</p>
+      <ul class="kblist" id="kbPend"></ul>
+      <span id="kbPendMsg" class="orig"></span>
     </div>
     <div class="panel">
       <h2>Ответы из чата</h2>
-      <p class="orig">Когда сотрудник отвечает гостю на вопрос, которого нет в справке, на карточке заявки появляется кнопка «Добавить в справку». Добавленные ответы консьерж дальше даёт сам. Неудачный ответ можно удалить.</p>
+      <p class="orig">Когда сотрудник отвечает гостю на вопрос, которого нет в справке, на карточке заявки появляется кнопка «Добавить ответ в справку» (у сотрудников без права править справку — «Предложить в справку»). Добавленные ответы консьерж дальше даёт сам. Неудачный ответ можно удалить.</p>
       <ul class="kblist" id="kbList"></ul>
     </div>
     <div class="panel">
-      <h2>Ссылки для отзывов</h2>
-      <p class="orig">Гость, который при выезде поставил 5 звёзд, увидит кнопки «Оставить отзыв». Вставьте прямые ссылки на страницу отзыва об отеле. Пустое поле — кнопки не будет. Booking принимает отзывы только по своему письму после выезда, ссылкой туда не отправить.</p>
-      <div class="links-grid">
-        <label for="rv2gis">2ГИС</label><input id="rv2gis" placeholder="https://2gis.kg/bishkek/firm/…">
-        <label for="rvGoogle">Google Карты</label><input id="rvGoogle" placeholder="https://g.page/r/…/review">
+      <h2>Карточка гостя</h2>
+      <p class="orig">Эти данные гость видит на плитках, и по ним же отвечает консьерж.</p>
+      <div class="links-grid card-grid">
+        <label for="gcWifi">Wi-Fi: сеть</label><input id="gcWifi" data-gc="wifi_name" autocomplete="off" autocapitalize="off" readonly>
+        <label for="gcPass">Wi-Fi: пароль</label><input id="gcPass" data-gc="wifi_pass" autocomplete="off" autocapitalize="off" readonly>
+        <label for="gcPhone">Телефон ресепшна</label><input id="gcPhone" data-gc="phone" type="tel" autocomplete="off" placeholder="+996 …" readonly>
+        <label for="gcAddrRu">Адрес по-русски</label><input id="gcAddrRu" data-gc="address_ru" autocomplete="off" readonly>
+        <label for="gcAddrKy">Адрес по-кыргызски</label><input id="gcAddrKy" data-gc="address_ky" autocomplete="off" readonly>
       </div>
-      <div class="f"><button class="btn" id="saveLinks">Сохранить ссылки</button><span id="linksMsg" class="orig"></span></div>
+      <h3 class="sub">Ссылки для отзывов</h3>
+      <p class="orig">Гость, который при выезде поставил 5 звёзд, увидит кнопки «Оставить отзыв». Вставьте прямые ссылки на страницу отзыва об отеле. Пустое поле — кнопки не будет. Booking принимает отзывы только по своему письму после выезда, ссылкой туда не отправить.</p>
+      <div class="links-grid card-grid">
+        <label for="rv2gis">2ГИС</label><input id="rv2gis" data-gc="review_2gis" placeholder="https://2gis.kg/bishkek/firm/…" readonly>
+        <label for="rvGoogle">Google Карты</label><input id="rvGoogle" data-gc="review_google" placeholder="https://g.page/r/…/review" readonly>
+      </div>
+      <button type="button" class="hist-btn hide" data-hist="guest_card">История изменений</button>
+      <ul class="kblist hist hide" id="hist-guest_card"></ul>
+      <div class="f"><button class="btn hide" id="saveCard">Сохранить карточку</button><span id="cardMsg" class="orig"></span></div>
     </div>
     <div class="panel">
       <h2>Платные услуги</h2>
@@ -728,6 +808,7 @@ table.log tbody tr.day td{padding:14px 4px 4px}
       <div class="adduser"><input id="impPass" type="text" placeholder="Пароль для всех (от 8 символов)" autocomplete="off"><button class="btn" id="impGo">Создать отмеченных</button></div>
       <span class="err" id="impErr"></span>
     </div>
+    <div class="hint hide" id="uMsg" role="status"></div>
     <div class="scroll"><table><thead><tr><th>Имя</th><th>Логин</th><th>Служба</th><th>Статус</th><th>Вход и уведомления</th><th></th></tr></thead><tbody id="uBody"></tbody></table></div>
   </div>
 
@@ -774,6 +855,7 @@ table.log tbody tr.day td{padding:14px 4px 4px}
   </div>
 </main>
 <div class="acc-float hide" id="accFloat"><span id="accFloatT"></span><button class="btn" id="accSave2">Сохранить</button></div>
+<div class="hk-sheet hide" id="tkSheet"><div class="hk-card" role="dialog" aria-modal="true" aria-label="Новое поручение"></div></div>
 <button type="button" class="chat-fab hide" id="chatFab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>Сообщения<span class="cbadge hide" id="chatFabN"></span></button>
 <section class="chat-win cx" id="chatWin" aria-label="Сообщения">
   <div class="chat-pane chat-list-pane">
@@ -787,6 +869,7 @@ table.log tbody tr.day td{padding:14px 4px 4px}
     <div class="cr-f">
       <div class="qchips" id="chatQuick"></div>
       <div class="cr-in"><button type="button" class="cr-ib" id="chatAiBtn" title="ИИ напишет черновик, вы поправите и отправите" aria-label="Черновик ответа от ИИ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg></button><textarea id="chatText" rows="1" placeholder="Напишите по-русски" aria-label="Сообщение гостю"></textarea><button type="button" class="cr-send" id="chatSend" aria-label="Отправить" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-4 16-4-7-8-1z"/><path d="m12 13 8-9"/></svg></button></div>
+      <div class="cr-hint hide" id="chatHint" role="status"></div>
     </div>
   </div>
 </section>
@@ -796,7 +879,7 @@ table.log tbody tr.day td{padding:14px 4px 4px}
 <script src="pwa-refresh.js" defer></script>
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { initHK } from './hk.js';
+import { initHK, taskFormHtml, taskFormBind, taskFormRead, taskFormReset, sendTask, TASK_ROLES } from './hk.js';
 import { initFeed } from './feed.js';
 import { initCafe } from './cafe-admin.js';
 let hk = null, cafe = null, feed = null;
@@ -816,6 +899,8 @@ const LANGS = { en: 'английский', zh: 'китайский', tr: 'ту�
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let me = null, tickets = [], msgs = {}, filter = 'active', role = '', sound = true, seen = new Set();
+// meUid — мой вход в Supabase (по нему узнаём свою строку в событиях о сотрудниках); authLost — вход пропал посреди работы
+let meUid = '', authLost = false;
 
 // Свои службы владельца хранятся в settings.custom_roles (ключ = название)
 const NEW_ROLE = '<option value="__new">+ Своя служба…</option>';
@@ -835,25 +920,57 @@ async function loadCustomRoles() {
   customRoles.forEach(n => { if (!ROLES[n]) ROLES[n] = n; });
   fillRoleSels();
 }
+// Запись настройки. Если на изменение нет права, база строку молча не меняет и ошибки не даёт, поэтому просим вернуть
+// изменённую строку: пустой ответ — тоже сбой. at — время изменения, как его записала база.
+async function setSetting(key, value) {
+  let r;
+  try { r = await sb.from('settings').update({ value, updated_at: new Date().toISOString() }).eq('key', key).select('key,updated_at'); }
+  catch (e) { return { error: { message: 'нет связи. Повторите' } }; }
+  if (r.error) return { error: r.error };
+  if (!r.data || !r.data.length) return { error: { message: 'на это изменение нет права. Обратитесь к владельцу' } };
+  return { error: null, at: r.data[0].updated_at };
+}
+// Своя служба: что это такое, владелец читает до создания (в ней не появятся обычные просьбы гостей)
+const ROLE_ASK = 'Название новой службы, например «Спа» или «Ресторан».\n\nВ свою службу приходят только платные услуги и поручения сотрудников. Просьбы гостей консьерж отправляет в стандартные службы.';
+// «Ресепшн», «Администраторы», «Фронт-офис», Reception: такая служба уже есть, вторую не заводим — просьбы гостей в неё не попали бы
+const FRONT_LIKE = /ресепш|рецепш|ресепс|администрат|фронт|reception|front\s*-?\s*(office|desk)/i;
+// Создать свою службу. Ответ: { key, created } — создана; { key } — такая уже есть; { key, hint } — вместо создания подсказка;
+// { error } — не получилось; {} — название не ввели
+async function addRole(raw) {
+  const name = String(raw || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  if (!name) return {};
+  if (FRONT_LIKE.test(name)) return { key: 'front', hint: 'Для ресепшна есть стандартная служба «Администратор»' };
+  const same = ['all', ...Object.keys(ROLES)].find(k => [roleName(k), ROLES[k] || ''].some(n => n.toLowerCase() === name.toLowerCase()));
+  if (same) return { key: same };
+  const list = [...customRoles, name];
+  const r = await setSetting('custom_roles', JSON.stringify(list));
+  if (r.error) return { error: 'Не сохранилось: ' + r.error.message };
+  customRoles = list; ROLES[name] = name;
+  // сразу со строкой в «Доступах»: иначе служба жила бы на наборе по умолчанию, которого владелец не видел и не менял
+  const a = await sb.from('role_access').upsert({ role: name, items: ACC_BASE, updated_at: new Date().toISOString() });
+  if (!a.error) ACCESS[name] = new Set(ACC_BASE);
+  fillRoleSels();
+  return { key: name, created: true };
+}
 // Выбор «+ Своя служба…» в любом списке служб: спросить название и сохранить
 document.addEventListener('change', async e => {
   const sel = e.target;
   if (sel.tagName !== 'SELECT' || sel.value !== '__new') return;
-  const name = (prompt('Название новой службы, например «Спа» или «Ресторан»:') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
   const back = () => { sel.selectedIndex = 0; };
-  if (!name) return back();
-  const same = Object.entries(ROLES).find(([k, n]) => n.toLowerCase() === name.toLowerCase());
-  if (same && NO_STAFF.includes(same[0]) && !sel.classList.contains('svc-r')) { alert('«' + same[1] + '» входит в хаускипинг: выберите «Горничная» или «Старшая горничная».'); return back(); }
-  if (same) { sel.value = same[0]; return; }
-  const list = [...customRoles, name];
-  const { error } = await sb.from('settings').update({ value: JSON.stringify(list), updated_at: new Date().toISOString() }).eq('key', 'custom_roles');
-  if (error) { alert('Не сохранилось: ' + error.message); return back(); }
-  customRoles = list; ROLES[name] = name; fillRoleSels();
+  const r = await addRole(prompt(ROLE_ASK));
+  if (r.error) { alert(r.error); return back(); }
+  if (!r.key) return back();
+  if (r.hint) alert(r.hint);
+  if (!r.created) {
+    if (NO_STAFF.includes(r.key) && !sel.classList.contains('svc-r')) { alert('«' + ROLES[r.key] + '» входит в хаускипинг: выберите «Горничная» или «Старшая горничная».'); return back(); }
+    sel.value = r.key; if (sel.value !== r.key) back(); // такой службы в этом списке нет («Все службы» у платной услуги)
+    return;
+  }
   document.querySelectorAll('select[data-f=role], select.svc-r').forEach(x => {
-    const v = x === sel ? name : x.value;
+    const v = x === sel ? r.key : x.value;
     x.innerHTML = x.classList.contains('svc-r') ? svcRoleOpts(v) : roleOpts(v);
   });
-  sel.value = name;
+  sel.value = r.key;
 });
 
 function ago(t) {
@@ -879,33 +996,56 @@ function beep(times = 2) {
 // любое нажатие в панели «открывает» звук (на iPhone контекст засыпает после фона, поэтому обработчик постоянный)
 addEventListener('pointerdown', () => { try { beepCtx = beepCtx || new (window.AudioContext || window.webkitAudioContext)(); if (beepCtx.state !== 'running') beepCtx.resume().catch(() => {}); } catch (e) {} }, true);
 
+// Поручение, которое я сам только что отправил: о нём мне не нужны ни звук, ни плашка
+const ownTask = t => !!me && t.reason === 'staff' && String(t.task_ru || '').endsWith('(поручил(а) ' + me.name + ')');
+// Колонка «Новые» сейчас перед глазами: открыт раздел «Заявки», чат на телефоне его не закрывает, на телефоне выбрана эта колонка
+const newColShown = () => document.body.dataset.tab === 'tickets' && !(chatRoom && isPhone()) && (!matchMedia('(max-width:640px)').matches || mCol === 'new');
 function notify(t) {
-  if (!mine(t)) return; // чужие службы не дёргаем звуком
+  // только заявки, которые я могу принять (своя служба, «видит все» или срочная), и не мои же поручения
+  if (!can('tickets') || !mine(t) || ownTask(t)) return;
   beep();
-  try { if (Notification.permission === 'granted') new Notification((t.urgent ? '🔴 СРОЧНО · ' : '') + 'Номер ' + t.room, { body: t.task_ru }); } catch (e) {}
+  try { if (Notification.permission === 'granted') new Notification((t.urgent ? '🔴 СРОЧНО · ' : '') + roomLabel(t), { body: t.task_ru }); } catch (e) {}
+  // открыт другой раздел или другая колонка: плашка сверху, по нажатию — эта заявка на доске
+  if (t.status === 'new' && !newColShown()) toast(t.urgent ? 'Срочная заявка' : t.reason === 'staff' ? 'Новое поручение' : 'Новая заявка', tkLine(t), { urg: t.urgent, go: () => goTicket(t.id) });
 }
 
 async function loadTickets() {
   const since = new Date(Date.now() - 7 * 24 * 3600e3).toISOString();
   // открытые заявки показываем, сколько бы они ни висели; закрытые — за неделю (нужны для чата номера)
-  const { data, error } = await sb.from('tickets').select('*').or(`created_at.gte."${since}",status.in.(new,accepted)`).eq('demo', false).order('id', { ascending: false }).limit(800);
-  if (error) { console.warn(error); return; }
+  // вход пропал (сотрудника отключили, вход устарел): база без входа отдаёт пустой список и ошибки не даёт.
+  // Пустую доску в таком случае молча не показываем. Обрыв связи — не потеря входа: оставляем прежнюю доску до следующей попытки
+  const au = await authState();
+  if (!au.session) { if (au.lost) sessionLost(); return; }
+  const { data, error, status } = await sb.from('tickets').select('*').or(`created_at.gte."${since}",status.in.(new,accepted)`).eq('demo', false).order('id', { ascending: false }).limit(800);
+  if (error) { console.warn(error); if (status === 401 || /jwt|token|not authenticated|unauthori/i.test(`${error.code} ${error.message}`)) sessionLost(); return; }
+  // пустой список бывает и у отключённого сотрудника: вход ещё действует, но база ему уже ничего не отдаёт. Проверяем свою строку
+  if (!data.length && me) {
+    const r = await sb.from('staff').select('active').ilike('email', au.session.user.email).maybeSingle();
+    if (!r.error && r.data && r.data.active === false) return kicked('Доступ отключён владельцем', 'Обратитесь к владельцу. Когда доступ вернут, войдите заново.');
+    // своей строки не видно совсем (при входе она читалась): доступ отключён или логин сменили
+    if (!r.error && !r.data) return kicked('Вход больше не действует', 'Войдите заново. Если не получается, обратитесь к владельцу.');
+  }
+  if (authLost) { authLost = false; $('#authBar').classList.add('hide'); } // вход вернулся сам (продлился после обрыва связи)
   tickets = data;
-  const [{ data: gm }, { data: ev }, { data: td }, { data: pr }] = await Promise.all([
+  const full = fullToday();
+  const [{ data: gm }, { data: ev }, tdr, { data: pr }] = await Promise.all([
     sb.from('guest_messages').select('*').gte('created_at', since).eq('demo', false).order('id', { ascending: false }).limit(1000),
     // заезды и выезды: чат нынешнего гостя начинается с выезда прежнего (см. setStays)
     sb.from('room_events').select('room,kind,created_at').in('kind', ['checkin', 'checkout']).gte('created_at', new Date(Date.now() - 45 * 24 * 3600e3).toISOString()).order('created_at', { ascending: false }).limit(1000),
-    sb.from('room_today').select('room,status,guest,check_in,check_out'),
-    // когда гость номера последний раз открывал консьерж: по этому видно, дойдёт ли до него сообщение
-    sb.from('room_presence').select('room,seen_at'),
+    // сводка ресепшна: с именами гостей её отдают только тем, кто отмечает заезд и выезд, принимает уборку или видит все заявки;
+    // остальным — без имён (как в «Номерах»)
+    full ? sb.from('room_today').select('room,status,guest,check_in,check_out') : sb.rpc('rooms_today_lite'),
+    // когда гость номера последний раз открывал консьерж (по этому видно, дойдёт ли до него сообщение) и какой язык он там выбрал
+    sb.from('room_presence').select('*'),
   ]);
-  guestSeen = {}; for (const r of pr || []) guestSeen[r.room] = r.seen_at;
+  // сводка не прочиталась (обрыв связи) — оставляем прежнюю, а не пустую; запасного чтения таблицы с именами нет намеренно
+  const td = tdr.error ? null : tdr.data || [];
+  guestSeen = {}; guestLang = {}; for (const r of pr || []) { guestSeen[r.room] = r.seen_at; if (r.lang) guestLang[r.room] = r.lang; }
   allMsgs = (gm || []).sort((a, b) => a.id - b.id);
   msgs = {};
   for (const m of allMsgs) (msgs[m.ticket_id || 'room-' + m.room] ||= []).push(m);
   stayEv = ev || [];
-  roomToday = {};
-  for (const r of td || []) roomToday[r.room] = r;
+  if (td) { roomToday = {}; for (const r of td) roomToday[r.room] = r; }
   setStays();
   if (chatRoom && chatAi.has(chatRoom)) loadChatLog(chatRoom);
   render();
@@ -914,6 +1054,16 @@ async function loadTickets() {
 // Заявка «моя»: её я вижу на доске и о ней мне нужен звук
 const mine = t => !!me && (me.owner || me.role === 'all' || can('tickets_all') || t.urgent || t.staff_role === me.role || (ALSO_ROLES[me.role] || []).includes(t.staff_role));
 const isOpen = t => t.status === 'new' || t.status === 'accepted';
+// Поручение без номера записано с номером «—»: чата у него нет, в подписи «Без номера»
+const noRoom = t => !t.room || t.room === '—';
+const roomLabel = t => noRoom(t) ? 'Без номера' : 'Номер ' + t.room;
+const tkLine = t => (noRoom(t) ? '' : 'Номер ' + t.room + ' · ') + taskText(t);
+// Что стоит на доске. Фильтр службы (у сотрудника без «видит все» он закреплён) срочные заявки не прячет:
+// срочную принимает любой, кто её увидел. Закрытая срочная остаётся у того, кто её делал
+const onBoard = t => t.status !== 'cancelled' && (!role || t.staff_role === role || (role === me?.role && (ALSO_ROLES[role] || []).includes(t.staff_role))
+  || (t.urgent && (isOpen(t) || (!!me && t.accepted_by === me.name))));
+// Кому база отдаёт сводку ресепшна с именами гостей (то же условие, что в «Номерах» и в политике чтения room_today)
+const fullToday = () => can('hk_front') || can('hk_inspect') || can('hk_stay') || can('tickets_all');
 // По открытой заявке есть сообщение гостя, которое я ещё не прочитал и на которое никто не ответил
 const awaiting = t => { const c = CH[t.room]; return !!c && isOpen(t) && (msgs[t.id] || []).some(m => c.unreadIds.has(m.id)); };
 function waitPill(t) {
@@ -940,7 +1090,7 @@ function dueBar() {
   const el = $('#dueBar'); el.classList.toggle('hide', !list.length);
   el.innerHTML = list.length ? `<b>${ic('clock')} Ко времени</b>` + list.map(t => {
     const late = new Date(t.due_at) < Date.now();
-    return `<button type="button" data-due="${t.id}" class="${late ? 'bad' : ''}"><i>${dueText(t).replace(/^к /, '')}</i>Номер ${esc(t.room)} · ${esc(taskText(t))}${t.status === 'new' ? ' <u>не принята</u>' : ''}</button>`;
+    return `<button type="button" data-due="${t.id}" class="${late ? 'bad' : ''}"><i>${dueText(t).replace(/^к /, '')}</i>${esc(tkLine(t))}${t.status === 'new' ? ' <u>не принята</u>' : ''}</button>`;
   }).join('') : '';
 }
 // На скольких телефонах сотрудников сработало уведомление о заявке. 0 — никто его не получил: передайте лично.
@@ -949,7 +1099,7 @@ function pushPill(t) {
   return t.push_sent ? `<span class="pill" title="Уведомление о заявке получили столько телефонов сотрудников">дошло до ${t.push_sent} тел.</span>` : '<span class="pill wait bad" title="Ни один телефон не получил уведомление: у сотрудников службы они не включены">уведомление никому не дошло</span>';
 }
 // Непринятые заявки моей службы: повторяем звук и держим полосу на всех вкладках, пока их не примут
-const waitingMine = () => can('tickets') ? tickets.filter(t => t.status === 'new' && (seeAll() || myRole(t)) && Date.now() - new Date(t.created_at) > 60e3) : [];
+const waitingMine = () => can('tickets') ? tickets.filter(t => t.status === 'new' && (seeAll() || myRole(t) || t.urgent) && Date.now() - new Date(t.created_at) > 60e3) : [];
 let nagN = 0;
 function nag() {
   const w = waitingMine(), bar = $('#nagBar');
@@ -957,7 +1107,7 @@ function nag() {
   const old = w.reduce((a, t) => new Date(t.created_at) < new Date(a.created_at) ? t : a), m = Math.round((Date.now() - new Date(old.created_at)) / 60000);
   const urg = w.some(t => t.urgent);
   bar.classList.toggle('urg', urg);
-  bar.innerHTML = `${ic('bell')}<span><b>Не принято: ${w.length}</b> · Номер ${esc(old.room)} ждёт ${fwait(m)}</span><i>Открыть</i>`;
+  bar.innerHTML = `${ic('bell')}<span><b>Не принято: ${w.length}</b> · ${esc(roomLabel(old))} ждёт ${fwait(m)}</span><i>Открыть</i>`;
   bar.classList.toggle('hide', document.body.dataset.tab === 'tickets' || !document.body.dataset.tab);
 }
 function nagTick() {
@@ -967,22 +1117,56 @@ function nagTick() {
   const w = waitingMine().filter(t => Date.now() - new Date(t.created_at) < (t.urgent ? 30 : 120) * 60e3); if (!w.length) return;
   // срочные — каждые 30 секунд, обычные — каждые полторы минуты
   nagN++;
-  if (w.some(t => t.urgent) || nagN % 3 === 0) { beep(3); const t = w[0]; toast(`Не принято: ${w.length}`, `Номер ${t.room} · ${taskText(t)}`); }
+  if (w.some(t => t.urgent) || nagN % 3 === 0) { beep(3); const t = w[0]; toast(`Не принято: ${w.length}`, tkLine(t), { urg: t.urgent, go: () => goTicket(t.id) }); }
 }
-let toastT;
-function toast(title, text) {
-  let el = $('#toast'); if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; document.body.append(el); }
-  el.innerHTML = `<b>${esc(title)}</b>${esc(text)}`; el.classList.add('on');
-  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 5000);
+// Плашка сверху. opt.go — что сделать по нажатию (тогда плашка нажимается и держится дольше), opt.urg — красная
+let toastT, toastGo = null;
+function toast(title, text, opt = {}) {
+  let el = $('#toast');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status');
+    el.onclick = () => { const go = toastGo; toastGo = null; el.classList.remove('on'); if (go) go(); };
+    document.body.append(el);
+  }
+  toastGo = opt.go || null;
+  el.className = 'toast on' + (opt.go ? ' tap' : '') + (opt.urg ? ' urg' : '');
+  el.innerHTML = `<b>${esc(title)}</b>${esc(text)}`;
+  clearTimeout(toastT); toastT = setTimeout(() => { el.classList.remove('on'); toastGo = null; }, opt.go ? 8000 : 5000);
+}
+// «В работе N мин»: сколько заявка уже у принявшего. Заявку «ко времени» до срока не считаем, а после срока считаем
+// от него: побудку приняли вечером, работа по ней начинается утром
+function workMin(t) {
+  if (t.status !== 'accepted' || !t.accepted_at) return null;
+  const due = t.due_at ? +new Date(t.due_at) : 0;
+  if (due > Date.now()) return null;
+  return Math.max(0, Math.round((Date.now() - Math.max(+new Date(t.accepted_at), due)) / 60000));
+}
+// жёлтая от 30 минут, красная от 60
+function workPill(t) {
+  const m = workMin(t); if (m == null || m < 1) return '';
+  return `<span class="pill wait ${m >= 60 ? 'bad' : m >= 30 ? 'warn' : ''}">в работе ${fwait(m)}</span>`;
+}
+// «Давно в работе» (час и больше): над доской у тех, кто видит заявки всех служб; по нажатию — заявка на доске
+let workAll = false;
+function workBar() {
+  const list = seeAll() ? tickets.filter(t => workMin(t) >= 60).sort((a, b) => workMin(b) - workMin(a)) : [];
+  const el = $('#workBar'); el.classList.toggle('hide', !list.length);
+  if (!list.length) { el.innerHTML = ''; workAll = false; return; }
+  const show = workAll ? list : list.slice(0, 3);
+  el.innerHTML = `<b>${ic('clock')} Давно в работе: ${list.length}</b>` + show.map(t =>
+    `<button type="button" data-due="${t.id}" class="bad"><i>${fwait(workMin(t))}</i>${esc(tkLine(t))}${t.accepted_by ? ' · ' + esc(first(t.accepted_by)) : ''}</button>`).join('')
+    + (list.length > show.length ? `<button type="button" class="more" data-more="1">Показать все</button>` : '');
 }
 const QUICK = ['Уже идём к вам', 'Будет через 10 минут', 'Будет через 20–30 минут', 'К сожалению, сейчас это недоступно'];
 
 let mCol = 'new'; // какая колонка открыта на телефоне
-// На телефоне меню свёрнуто: счётчики «Заявок» и «Ленты» выносим на саму кнопку меню
+// На телефоне меню свёрнуто. На самой кнопке меню: красный счётчик — новые заявки, которые я могу принять
+// (без ленты и переписки: у переписки свой счётчик на значке сообщений); синяя точка — непрочитанное в «Ленте смены»
 let feedUnread = 0;
 function menuBadge() {
-  const n = (+$('#newCnt').textContent || 0) * !$('#newCnt').classList.contains('hide') + feedUnread, b = $('#menuN');
+  const n = me && can('tickets') ? tickets.filter(t => t.status === 'new' && mine(t)).length : 0, b = $('#menuN');
   b.textContent = n > 99 ? '99+' : n; b.classList.toggle('hide', !n);
+  $('#menuF').classList.toggle('hide', !feedUnread);
 }
 let renderLater = false;
 function render() {
@@ -990,25 +1174,26 @@ function render() {
   const ae = document.activeElement;
   if (ae && ae.tagName === 'TEXTAREA' && ae.closest('#list')) { renderLater = true; return; }
   renderLater = false;
-  const nNew = tickets.filter(t => t.status === 'new').length;
+  // вход пропал: доска без входа была бы пустой, а пустая доска читается как «заявок нет»
+  if (authLost) { $('#kpis').innerHTML = ''; $('#mSeg').innerHTML = ''; $('#dueBar').classList.add('hide'); $('#workBar').classList.add('hide'); $('#nagBar').classList.add('hide'); $('#list').innerHTML = '<div class="empty" style="grid-column:1/-1">Сессия закончилась, войдите заново.</div>'; return; }
+  const list = tickets.filter(onBoard);
   const nBadge = tickets.filter(t => mine(t) && (t.status === 'new' || awaiting(t))).length;
   $('#newCnt').textContent = nBadge; $('#newCnt').classList.toggle('hide', !nBadge);
-  menuBadge(); nag(); dueBar();
+  menuBadge(); nag(); dueBar(); workBar();
   // в заголовке вкладки — новые заявки и чаты с непрочитанным (без повторов)
   const nTitle = nBadge + Object.values(CH).filter(c => c.unread && !c.tks.some(t => mine(t) && awaiting(t))).length;
   document.title = (nTitle ? `(${nTitle}) ` : '') + 'K Hotel · Панель персонала';
   const today = new Date().toDateString();
-  const k = { n: nNew, a: tickets.filter(t => t.status === 'accepted').length,
-    u: tickets.filter(t => t.urgent && t.status !== 'done' && t.status !== 'cancelled').length,
-    d: tickets.filter(t => t.status === 'done' && new Date(t.done_at || t.created_at).toDateString() === today).length };
+  // плитки считают то же, что стоит на доске (с тем же фильтром службы), иначе «Срочные: 1» при пустой доске
+  const k = { n: list.filter(t => t.status === 'new').length, a: list.filter(t => t.status === 'accepted').length,
+    u: list.filter(t => t.urgent && isOpen(t)).length,
+    d: list.filter(t => t.status === 'done' && new Date(t.done_at || t.created_at).toDateString() === today).length };
   $('#kpis').innerHTML = [
     ['blue', 'Новые', k.n, '<path d="M12 5v14M5 12h14"/>'],
     ['violet', 'В работе', k.a, '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
     ['red', 'Срочные', k.u, '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'],
     ['green', 'Сделано сегодня', k.d, '<path d="M20 6 9 17l-5-5"/>'],
   ].map(([c, l, v, ic]) => `<div class="kpi"><span class="ic ${c}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ic}</svg></span><div><div class="l">${l}</div><div class="v">${v}</div></div></div>`).join('');
-  let list = tickets.filter(t => t.status !== 'cancelled');
-  if (role) list = list.filter(t => t.staff_role === role || (role === me?.role && (ALSO_ROLES[role] || []).includes(t.staff_role)));
   const dayAgo = Date.now() - 24 * 3600e3;
   const COLS = [
     ['new', 'Новые', 'var(--blue)', '', t => t.status === 'new'],
@@ -1018,25 +1203,27 @@ function render() {
   const card = t => `
     <div class="card ${t.urgent ? 'urgent' : ''} ${t.status === 'new' ? 'new' : ''} ${awaiting(t) ? 'answer' : ''}" data-id="${t.id}" draggable="true">
       <div class="top">
-        <span class="room">Номер ${esc(t.room)}</span>
+        <span class="room">${esc(roomLabel(t))}</span>
         ${t.urgent ? '<span class="pill red">СРОЧНО</span>' : ''}
         ${awaiting(t) ? '<span class="pill ans">Гость ответил</span>' : ''}
         ${duePill(t)}${t.ask_decision && isOpen(t) ? '<span class="pill ask">нужен ответ: да или нет</span>' : ''}
-        ${waitPill(t)}${pushPill(t)}
+        ${waitPill(t)}${workPill(t)}${pushPill(t)}
         <span class="pill">${esc(ROLES[t.staff_role] || t.staff_role)}</span>
         <span class="pill">${esc(LANGS[t.lang] || t.lang || '?')}</span>
         <span class="time">${ago(t.created_at)} · #${t.id}</span>
       </div>
       <div class="task">${esc(String(t.task_ru || '').replace(/^Номер\s+\S+\s+·\s*/, ''))}</div>
-      <div class="guest"><b>Гость:</b> «${esc(t.guest_text)}»${t.guest_text_ru && t.lang !== 'ru' ? '<br><b>Перевод:</b> «' + esc(t.guest_text_ru) + '»' : ''}</div>
-      ${t.reason ? `<div class="reason">Почему передано: ${esc(t.reason)}</div>` : ''}
+      ${t.reason === 'staff' ? '<div class="reason">Поручение сотрудника: гость об этом не писал</div>'
+        : `<div class="guest"><b>Гость:</b> «${esc(t.guest_text)}»${t.guest_text_ru && t.lang !== 'ru' ? '<br><b>Перевод:</b> «' + esc(t.guest_text_ru) + '»' : ''}</div>
+      ${t.reason ? `<div class="reason">Почему передано: ${esc(t.reason)}</div>` : ''}`}
+      ${t.from_role && t.from_role !== t.staff_role ? `<div class="fromrole">${esc(ROLES[t.from_role] || t.from_role)} → ресепшн: в службе нет сотрудников</div>` : ''}
       ${lastLine(t)}
       <div><span class="pill dot ${t.status}">${t.status === 'new' ? 'Новая' : t.status === 'accepted' ? 'В работе · ' + esc(t.accepted_by) : t.status === 'done' ? (t.decision === 'yes' ? 'Одобрено · ' : t.decision === 'no' ? 'Отказано · ' : 'Сделано · ') + esc(t.accepted_by) : t.status}</span>${t.guest_rating === 1 ? '<span class="rate-b up" title="Оценка гостя">' + ic('up') + ' гость доволен</span>' : t.guest_rating === -1 ? '<span class="rate-b down" title="Оценка гостя">' + ic('down') + ' гость недоволен</span>' : ''}</div>
       <div class="btns">
         ${t.status === 'new' ? `<button class="btn" data-a="accept">Принять</button>` : ''}
         ${!isOpen(t) ? '' : t.ask_decision ? `<button class="btn okb" data-a="yes">Одобрить</button><button class="btn ghost nob" data-a="no">Отказать</button>` : `<button class="btn okb" data-a="done">Сделано</button>`}
         ${t.status === 'done' ? `<button class="btn ghost" data-a="reopen">Вернуть в работу</button>` : ''}
-        <button class="btn ghost" data-a="reply">${ic('chat')} ${awaiting(t) ? 'Ответить гостю' : 'Написать гостю'}</button>
+        ${noRoom(t) ? '' : `<button class="btn ghost" data-a="reply">${ic('chat')} ${awaiting(t) ? 'Ответить гостю' : 'Написать гостю'}</button>`}
       </div>
       ${kbOffer(t)}
     </div>`;
@@ -1053,26 +1240,81 @@ function render() {
   }).join('');
 }
 
-// «Добавить в справку»: заявка-вопрос, на который в справке не было ответа, и сотрудник уже ответил гостю
-const kbDone = new Set(JSON.parse(localStorage.getItem('kh-kb-done') || '[]'));
+// «Добавить в справку»: заявка-вопрос, на который в справке не было ответа, и сотрудник уже ответил гостю.
+// С правом «Редактирует справку отеля» ответ записывается сразу, без него уходит на подтверждение (settings.kb_pending).
+const idSet = key => { try { return new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch (e) { return new Set(); } };
+const idKeep = (key, set) => { try { localStorage.setItem(key, JSON.stringify([...set].slice(-300))); } catch (e) {} };
+const kbDone = idSet('kh-kb-done'), kbSent = idSet('kh-kb-sent'), kbAsked = idSet('kh-kb-asked');
+const kbQA = t => ({ q: t.guest_text_ru || t.guest_text || '', a: ((msgs[t.id] || []).filter(x => !x.from_guest).at(-1) || {}).text_ru || '' });
 function kbOffer(t) {
   const m = (msgs[t.id] || []).filter(x => !x.from_guest);
   if (!m.length || !/справк|прайс/.test(t.reason || '')) return '';
   if (kbDone.has(t.id)) return '<div class="kbok">' + ic('book') + ' Ответ добавлен в справку</div>';
-  const q = t.guest_text_ru || t.guest_text || '', a = m.at(-1).text_ru || '';
-  return `<button class="btn ghost" data-a="kb">${ic('book')} Добавить ответ в справку</button>
+  if (kbSent.has(t.id)) return '<div class="kbok">' + ic('book') + ' Отправлено на подтверждение</div>';
+  const { q, a } = kbQA(t), edit = can('info_edit');
+  return `<button class="btn ghost" data-a="kb">${ic('book')} ${edit ? 'Добавить ответ в справку' : 'Предложить в справку'}</button>
     <div class="kbbox hide"><label>Вопрос гостя</label><textarea data-kb="q">${esc(q)}</textarea><label>Ответ для справки</label><textarea data-kb="a">${esc(a)}</textarea>
-    <div class="f"><button class="btn" data-a="kbsave">Сохранить в справку</button><span class="orig">Дальше консьерж будет отвечать на такой вопрос сам.</span></div></div>`;
+    <div class="f"><button class="btn" data-a="kbsave">${edit ? 'Сохранить в справку' : 'Предложить в справку'}</button><span class="orig">${edit ? 'Дальше консьерж будет отвечать на такой вопрос сам.' : 'Ответ попадёт в справку, когда его подтвердит администратор или владелец.'}</span></div></div>`;
+}
+// Записать ответ в справку или предложить его. Возвращает '' или текст ошибки
+async function kbPut(t, q, a) {
+  q = q.slice(0, 300); a = a.slice(0, 600);
+  try {
+    if (can('info_edit')) {
+      const list = await readKb();
+      list.push({ q, a, by: me.name, at: new Date().toISOString(), ticket: t.id });
+      const { error } = await writeKb(list); if (error) return error.message;
+      kbDone.add(t.id); idKeep('kh-kb-done', kbDone);
+    } else {
+      const { error } = await sb.rpc('kb_suggest', { p_q: q, p_a: a }); if (error) return error.message;
+      kbSent.add(t.id); idKeep('kh-kb-sent', kbSent);
+    }
+  } catch (e) { return e.message || 'нет связи'; }
+  return '';
 }
 async function kbSave(t, card, btn) {
   const q = card.querySelector('[data-kb=q]').value.trim(), a = card.querySelector('[data-kb=a]').value.trim();
   if (!q || !a) return;
   btn.disabled = true;
-  const list = await readKb();
-  list.push({ q: q.slice(0, 300), a: a.slice(0, 600), by: me.name, at: new Date().toISOString(), ticket: t.id });
-  const { error } = await writeKb(list);
-  if (error) { alert('Не удалось: ' + error.message); btn.disabled = false; return; }
-  kbDone.add(t.id); localStorage.setItem('kh-kb-done', JSON.stringify([...kbDone].slice(-300))); render();
+  const err = await kbPut(t, q, a);
+  if (err) { alert('Не удалось: ' + err); btn.disabled = false; return; }
+  // фокус мог остаться в поле карточки: тогда доска ждёт с перерисовкой, а «добавлено» нужно показать сразу
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  render();
+}
+// «Сделано» по заявке, которую передали из-за того, что в справке нет ответа: после ответа гостю один раз
+// спрашиваем, записать ли этот ответ в справку (если уже записали или предложили — не спрашиваем)
+async function kbAsk(t) {
+  const { q, a } = kbQA(t);
+  if (!a || !/справке/.test(t.reason || '') || kbDone.has(t.id) || kbSent.has(t.id) || kbAsked.has(t.id)) return;
+  kbAsked.add(t.id); idKeep('kh-kb-asked', kbAsked);
+  const edit = can('info_edit');
+  const d = await ask('Добавить этот ответ в справку?', edit ? 'Дальше консьерж будет отвечать на такой вопрос сам.' : 'Ответ попадёт в справку, когда его подтвердит администратор или владелец.',
+    edit ? 'Добавить' : 'Предложить', 'Не добавлять',
+    `<label>Вопрос гостя</label><textarea data-kb="q" rows="2">${esc(q)}</textarea><label>Ответ для справки</label><textarea data-kb="a" rows="3">${esc(a)}</textarea>`);
+  if (!d) return;
+  const qq = d.querySelector('[data-kb=q]').value.trim(), aa = d.querySelector('[data-kb=a]').value.trim();
+  if (!qq || !aa) return;
+  const err = await kbPut(t, qq, aa);
+  if (err) alert('Не удалось: ' + err); else { toast('Справка отеля', edit ? 'Ответ добавлен в справку' : 'Отправлено на подтверждение'); render(); }
+}
+// «Сделано» с карточки или перетаскиванием
+async function markDone(id) {
+  if (!(await setStatus(id, 'done'))) return;
+  const t = tickets.find(x => x.id === id); if (t) kbAsk(t);
+}
+// Вопрос с двумя своими кнопками (у системного confirm подписи кнопок поменять нельзя). body — разметка полей под текстом.
+// Ответ: само окно — нажали правую кнопку (из него читают поля), false — левую, null — закрыли без ответа (Esc)
+function ask(title, text, ok, no, body = '') {
+  return new Promise(res => {
+    const d = document.createElement('dialog'); d.className = 'ask' + (body ? ' wide' : '');
+    d.innerHTML = `<div class="at"><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}${body}</div><div class="ab${(ok + no).length > 22 ? ' col' : ''}"><button type="button" data-v="no">${esc(no)}</button><button type="button" data-v="ok">${esc(ok)}</button></div>`;
+    let out = null, fin = false;
+    const end = () => { if (fin) return; fin = true; d.remove(); res(out); };
+    d.onclick = e => { const b = e.target.closest('button[data-v]'); if (!b) return; out = b.dataset.v === 'ok' ? d : false; d.close(); end(); };
+    d.addEventListener('close', end);
+    document.body.append(d); d.showModal();
+  });
 }
 
 // decision — 'yes' | 'no' для согласований (поздний выезд, продление…): гость увидит «Одобрено» или «не получится».
@@ -1104,9 +1346,14 @@ async function setStatus(id, status, quiet = false, decision = null) {
 }
 
 // ---- Сообщения: один чат на номер. Внутри — слова гостя, ответы сотрудников и заявки как отметки ----
-let allMsgs = [], stayFrom = {}, stayEv = [], guestSeen = {}, roomToday = {}, CH = {};
+let allMsgs = [], stayFrom = {}, stayEv = [], guestSeen = {}, guestLang = {}, roomToday = {}, CH = {};
 let chatReady = false, chatOpen = false, chatRoom = null, chatTicket = null, chatQuery = '', chatHist = false, chatSeen = {}, chatShown = null, chatHtml = '', chatListCache = '';
 const chatDraft = {}, chatAi = new Set(), chatLog = {};
+// chatLeft: номер → новая заявка чужой службы, по которой я ответил гостю и которая осталась у своей службы; chatErr — почему сообщение не ушло
+const chatLeft = {};
+let chatErr = '';
+// Место для решения сотрудника в черновике ИИ: «[во сколько]». С ним сообщение гостю не уходит (то же правило на сервере)
+const GAP = /\[[^\]\n]{0,80}\]/;
 const seenKey = () => 'kh-chat-seen-' + (me ? me.login : '');
 const isPhone = () => matchMedia('(max-width:999px)').matches;
 // сотрудник сейчас смотрит в панель: вкладка на экране и окно в фокусе
@@ -1114,6 +1361,10 @@ const watching = () => document.visibilityState === 'visible' && document.hasFoc
 // Все чаты видят владелец и те, кому открыты заявки всех служб (ресепшн, дежурные); остальные — номера со своими заявками
 const seeAll = () => !!me && (me.owner || me.role === 'all' || can('tickets_all'));
 const myRole = t => t.staff_role === me.role || (ALSO_ROLES[me.role] || []).includes(t.staff_role);
+// заявка «моя» для переписки: моей службы или чужая, которую я взял в работу (срочную принимает любой)
+// Чат номера сотрудник видит по заявкам своей службы, по срочной открытой заявке любой службы (она стоит у него на доске
+// с кнопкой «Написать гостю») и по заявке, которую он сам принял или закрыл.
+const myTicket = t => myRole(t) || (t.urgent && isOpen(t)) || (!!t.accepted_by && t.accepted_by === me.name);
 const first = n => String(n || '').trim().split(/\s+/)[0] || '';
 const shortName = n => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 ? w[0] + ' ' + w[1][0] + '.' : w[0]; };
 const taskText = t => String(t.task_ru || '').replace(/^Номер\s+\S+\s+·\s*/, '');
@@ -1141,7 +1392,20 @@ function setStays() {
 const inStay = (room, at) => !stayFrom[room] || new Date(at) > new Date(stayFrom[room]);
 // гость открывал консьерж в нынешнем проживании?
 const guestOnline = room => !!guestSeen[room] && inStay(room, guestSeen[room]);
-const guestOf = room => { const r = roomToday[room]; return r && r.guest && /Занят|Выезд/.test(r.status || '') && can('hk') ? r : null; };
+// у сводки без имён вместо имени гостя отметка has_guest: даты проживания показываем, имя — нет
+const guestOf = room => { const r = roomToday[room]; return r && (r.guest || r.has_guest) && /Занят|Выезд/.test(r.status || '') && can('hk') ? r : null; };
+// Язык гостя номера: по его словам в нынешнем проживании (заявки, сообщения); если он ещё не писал — язык, который он выбрал
+// в приложении (отметка room_presence этого же проживания). Пусто — язык неизвестен.
+const roomLang = room => (CH[room] && CH[room].lang) || (guestLang[room] && guestOnline(room) ? guestLang[room] : '');
+// На какой язык уйдёт перевод ответа: язык заявки, на которую отвечаем (поручение сотрудника не в счёт), иначе язык гостя.
+// Пусто — панель язык не называет, его выбирает сервер (он знает и разговор гостя с консьержем)
+const sendLang = (room, tk) => (tk && tk.reason !== 'staff' && tk.lang) || roomLang(room);
+function langLine(room) {
+  const c = CH[room];
+  // язык не знаем, но прошлый перевод сервер сделал не на английский: значит, он знает язык гостя по разговору с консьержем
+  const l = sendLang(room, replyTicket(c)) || (c && c.sent && c.sent !== 'en' ? c.sent : '');
+  return !l ? 'Язык гостя пока неизвестен: перевод на английский' : l === 'ru' ? 'Гость пишет по-русски: без перевода' : 'Перевод: ' + (LANGS[l] || l);
+}
 const dm = v => v && v >= '2000' ? `${+v.slice(8, 10)} ${MON[+v.slice(5, 7) - 1]}` : '';
 const clock = at => { const d = new Date(at), a = new Date(); a.setHours(0, 0, 0, 0); const b = new Date(d); b.setHours(0, 0, 0, 0); const n = Math.round((a - b) / 864e5); return n === 0 ? dt(d) : n === 1 ? 'Вчера' : `${d.getDate()} ${MON[d.getMonth()]}`; };
 
@@ -1159,11 +1423,11 @@ function lastLine(t) {
 
 function buildChats() {
   const by = {}, get = room => by[room] ||= { room, tks: [], ms: [], unread: 0, unreadIds: new Set(), lang: '', lastAt: 0, last: '' };
-  for (const t of tickets) if (inStay(t.room, t.created_at)) get(t.room).tks.push(t);
+  for (const t of tickets) if (!noRoom(t) && inStay(t.room, t.created_at)) get(t.room).tks.push(t);
   for (const m of allMsgs) if (inStay(m.room, m.created_at)) get(m.room).ms.push(m);
   const all = seeAll(), out = {};
   for (const c of Object.values(by)) {
-    if (!all && !c.tks.some(myRole)) continue;
+    if (!all && !c.tks.some(myTicket)) continue;
     c.tks.sort((a, b) => a.id - b.id);
     // непрочитанное: свежее сообщение гостя, которое я не открывал и на которое в той же ветке никто не ответил
     const seen = chatSeen[c.room] || 0;
@@ -1172,7 +1436,7 @@ function buildChats() {
       if (c.ms.slice(i + 1).some(x => !x.from_guest && (x.ticket_id || null) === (m.ticket_id || null))) return;
       if (!all) {
         const t = m.ticket_id && c.tks.find(x => x.id === m.ticket_id);
-        if (t ? !myRole(t) : (c.ms.slice(0, i).reverse().find(x => !x.from_guest) || {}).staff_name !== me.name) return;
+        if (t ? !myTicket(t) : (c.ms.slice(0, i).reverse().find(x => !x.from_guest) || {}).staff_name !== me.name) return;
       }
       c.unreadIds.add(m.id);
     });
@@ -1188,9 +1452,10 @@ function buildChats() {
     }
     ev.sort((a, b) => a[0] - b[0]);
     const l = ev.at(-1); if (l) { c.lastAt = l[0]; c.last = l[1]; c.lastTick = l[2] ?? null; }
-    // язык гостя — по его последним словам; если гость ещё не писал, по языку последнего перевода
+    // язык гостя — по его последним словам; sent — на какой язык ушёл прошлый перевод (его выбирал сервер)
     const gl = [...c.tks.filter(t => t.reason !== 'staff' && t.lang).map(t => [+new Date(t.created_at), t.lang]), ...c.ms.filter(m => m.from_guest && m.lang).map(m => [+new Date(m.created_at), m.lang])].sort((a, b) => a[0] - b[0]).at(-1);
-    c.lang = gl ? gl[1] : (c.ms.filter(m => m.lang).at(-1) || {}).lang || '';
+    c.lang = gl ? gl[1] : '';
+    c.sent = (c.ms.filter(m => !m.from_guest && m.lang).at(-1) || {}).lang || '';
     out[c.room] = c;
   }
   return out;
@@ -1248,8 +1513,8 @@ function chatItems(c) {
 function drawRoom() {
   const room = chatRoom, c = CH[room] || { room, tks: [], ms: [], lang: '' };
   const g = guestOf(room);
-  const sub = [g ? shortName(g.guest) : '', g && dm(g.check_out) ? 'до ' + dm(g.check_out) : '', LANGS[c.lang] || ''].filter(Boolean).join(' · ');
-  $('#chatTtl').innerHTML = `<span class="cl-av ${String(room).length > 3 ? 'sm' : ''}">${esc(room)}</span><div style="min-width:0"><b>Номер ${esc(room)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>`;
+  const sub = [g ? shortName(g.guest) : '', g && dm(g.check_out) ? 'до ' + dm(g.check_out) : ''].filter(Boolean).join(' · ');
+  $('#chatTtl').innerHTML = `<span class="cl-av ${String(room).length > 3 ? 'sm' : ''}">${esc(room)}</span><div style="min-width:0"><b>Номер ${esc(room)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}<small class="tl">${esc(langLine(room))}</small></div>`;
   const items = chatItems(c);
   let h = seeAll() && can('log') ? `<button type="button" class="cr-ai" data-c="ai">${ic('sparkles')} ${chatAi.has(room) ? 'Скрыть разговор с консьержем' : 'Показать разговор с консьержем'}</button>` : '';
   let prevAt = 0, prevK = '', prevBy = '';
@@ -1268,6 +1533,9 @@ function drawRoom() {
     }
     prevK = x.k; prevBy = x.by || '';
   }
+  // ответил по новой заявке чужой службы: она остаётся у своей службы, но её можно взять себе
+  const left = chatLeft[room] && tickets.find(t => t.id === chatLeft[room]);
+  if (left && left.status === 'new') h += `<div class="ev keep">Заявка осталась у службы «${esc(ROLES[left.staff_role] || left.staff_role)}» <button type="button" data-take="${left.id}">Взять себе</button></div>`;
   // сотрудник написал, а телефон гостя сообщение не получил и гость в этом проживании консьерж не открывал
   const lastS = [...c.ms].reverse().find(m => !m.from_guest);
   if (lastS && !lastS.seen_at && !lastS.delivered_at && !guestOnline(room)) h += `<div class="ev warn">Гость ещё не открывал консьерж в этом проживании и сообщение не получил. Надёжнее позвонить в номер.</div>`;
@@ -1299,8 +1567,10 @@ function renderChat() {
   // открытое окно переживает тихое обновление страницы (pwa-refresh.js)
   if (chatReady) try { sessionStorage.setItem('kh-chat', JSON.stringify({ o: chatOpen, r: chatRoom, t: chatTicket })); } catch (e) {}
 }
-// недописанное сообщение гостю не теряем: пока оно в поле, страница сама не перезагружается
-window.khCanReload = () => !$('#chatText').value.trim();
+// Страница сама не перезагружается (pwa-refresh.js), пока есть что потерять: недописанное сообщение гостю, несохранённые
+// правки в «Справке», «Доступах» и форме нового сотрудника, открытая карточка в «Номерах», лист «Новое поручение»
+window.khCanReload = () => !$('#chatText').value.trim() && !infoDirty().length && !userFormDirty() && !accDirtyN()
+  && !(hk && hk.busy && hk.busy()) && $('#tkSheet').classList.contains('hide');
 // Сотрудник открыл чат номера: у гостя галочки под его сообщениями станут синими
 const readSent = {};
 function markRead(room) {
@@ -1324,12 +1594,18 @@ function growText() {
   const ta = $('#chatText'), sc = $('#chatScroll'), stick = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80;
   ta.style.height = '38px'; ta.style.overflowY = ta.scrollHeight > 118 ? 'auto' : 'hidden'; ta.style.height = Math.min(118, ta.scrollHeight + 1) + 'px';
   if (stick) sc.scrollTop = sc.scrollHeight; // поле выросло — последние сообщения остаются на виду
-  $('#chatSend').disabled = !ta.value.trim();
+  $('#chatSend').disabled = !ta.value.trim() || chatHint();
+}
+// Строка под полем: пока в тексте осталось «[во сколько]» — что вписать (и «Отправить» не работает); иначе — почему не отправилось
+function chatHint() {
+  const el = $('#chatHint'), gap = GAP.exec($('#chatText').value), text = gap ? 'Впишите ответ вместо ' + gap[0] : chatErr;
+  el.textContent = text; el.className = 'cr-hint' + (gap ? '' : ' err') + (text ? '' : ' hide');
+  return !!gap;
 }
 function openChat(room, ticketId = null) {
   room = String(room);
-  if (chatRoom && chatRoom !== room) chatDraft[chatRoom] = $('#chatText').value;
-  chatRoom = room; chatTicket = ticketId; chatOpen = true; chatShown = null;
+  if (chatRoom && chatRoom !== room) { chatDraft[chatRoom] = $('#chatText').value; delete chatLeft[chatRoom]; }
+  chatRoom = room; chatTicket = ticketId; chatOpen = true; chatShown = null; chatErr = '';
   $('#chatText').value = chatDraft[room] || ''; growText();
   if (isPhone() && !chatHist) { history.pushState({ khChat: 1 }, ''); chatHist = true; }
   render();
@@ -1338,7 +1614,7 @@ function openChat(room, ticketId = null) {
 // Назад к списку чатов (на телефоне — и системным жестом «назад»)
 function closeRoom(viaBack = false) {
   if (!chatRoom) return;
-  chatDraft[chatRoom] = $('#chatText').value;
+  chatDraft[chatRoom] = $('#chatText').value; delete chatLeft[chatRoom]; chatErr = '';
   chatRoom = null; chatTicket = null; if (isPhone()) chatOpen = false;
   $('#chatText').blur();
   if (chatHist && !viaBack) { chatHist = false; history.back(); }
@@ -1355,16 +1631,24 @@ async function loadChatLog(room) {
 }
 async function chatSend() {
   const room = chatRoom, ta = $('#chatText'), text = ta.value.trim();
-  if (!room || !text || chatSend.busy) return;
+  if (!room || !text || chatSend.busy || GAP.test(text)) return;
   const c = CH[room], tk = replyTicket(c);
-  chatSend.busy = true; $('#chatSend').disabled = true;
+  chatSend.busy = true; $('#chatSend').disabled = true; chatErr = '';
   try {
-    const j = await fn({ action: 'staff_reply', room, ticket: tk ? tk.id : null, lang: (tk && tk.lang) || (c && c.lang) || '', text });
+    const body = { action: 'staff_reply', room, ticket: tk ? tk.id : null, text }, lang = sendLang(room, tk);
+    if (lang) body.lang = lang; // язык неизвестен — не называем: сервер выберет его сам
+    const j = await fn(body);
     addMsg({ id: j.id, ticket_id: tk ? tk.id : null, room, staff_name: me.name, text_ru: text, text_guest: j.text_guest, lang: j.lang, from_guest: false, created_at: new Date().toISOString() });
     if (chatRoom === room) { ta.value = ''; chatShown = null; } delete chatDraft[room];
-    // ответил с карточки новой заявки — значит, взял её в работу
-    if (tk && chatTicket === tk.id && tk.status === 'new' && mine(tk)) await setStatus(tk.id, 'accepted', true); else render();
-  } catch (e) { alert('Не отправилось: ' + e.message); }
+    // Ответил с карточки новой заявки своей службы — значит, взял её в работу. Заявку чужой службы (ресепшн или владелец
+    // ответил по заявке горничных) ответ не забирает: она остаётся «Новой» у своей службы, а в чате появляется «Взять себе»
+    if (tk && chatTicket === tk.id && tk.status === 'new' && myRole(tk)) await setStatus(tk.id, 'accepted', true);
+    else { if (tk && chatTicket === tk.id && tk.status === 'new' && chatRoom === room) chatLeft[room] = tk.id; render(); }
+  } catch (e) {
+    // отказ сервера (остались скобки, пустой текст) показываем его словами под полем; текст остаётся в поле
+    const why = e.status === 400 ? e.message : 'Не отправилось: ' + (/fetch|network|load failed/i.test(e.message) ? 'нет связи. Повторите.' : e.message);
+    if (chatRoom === room) chatErr = why; else alert(why);
+  }
   chatSend.busy = false; growText();
 }
 // Черновик ответа от ИИ: сотрудник правит текст и сам нажимает «Отправить»
@@ -1376,7 +1660,7 @@ async function chatDraftAi() {
   try {
     const j = await fn({ action: 'staff_draft', room, ticket: tk ? tk.id : null });
     if (chatRoom === room && j.draft) {
-      ta.value = j.draft; growText(); ta.focus();
+      ta.value = j.draft; chatErr = ''; growText(); ta.focus();
       const i = j.draft.indexOf('['); if (i >= 0) ta.setSelectionRange(i, j.draft.indexOf(']', i) + 1 || i);
     }
   } catch (e) { alert('Черновик не получился: ' + e.message); }
@@ -1395,8 +1679,8 @@ function goTicket(id) {
   el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1700);
 }
 $('#chatQuick').innerHTML = QUICK.map(q => `<button type="button">${q}</button>`).join('');
-$('#chatQuick').onclick = e => { const b = e.target.closest('button'); if (!b) return; const ta = $('#chatText'); ta.value = b.textContent; growText(); ta.focus(); };
-$('#chatText').addEventListener('input', () => { if (chatRoom) chatDraft[chatRoom] = $('#chatText').value; growText(); });
+$('#chatQuick').onclick = e => { const b = e.target.closest('button'); if (!b) return; const ta = $('#chatText'); ta.value = b.textContent; chatErr = ''; growText(); ta.focus(); };
+$('#chatText').addEventListener('input', () => { if (chatRoom) chatDraft[chatRoom] = $('#chatText').value; chatErr = ''; growText(); });
 $('#chatText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !isPhone()) { e.preventDefault(); chatSend(); } });
 $('#chatSend').onclick = chatSend;
 $('#chatAiBtn').onclick = chatDraftAi;
@@ -1411,6 +1695,7 @@ $('#nagBar').onclick = () => {
 const chatClick = e => {
   const r = e.target.closest('.cl-r'); if (r) return openChat(r.dataset.room);
   const tk = e.target.closest('[data-tk]'); if (tk) return goTicket(+tk.dataset.tk);
+  const take = e.target.closest('[data-take]'); if (take) return setStatus(+take.dataset.take, 'accepted');
   const b = e.target.closest('[data-c]'); if (!b) return;
   if (b.dataset.c === 'back') closeRoom();
   if (b.dataset.c === 'close') { if (chatRoom) closeRoom(); chatOpen = false; render(); }
@@ -1420,19 +1705,71 @@ $('#chatWin').onclick = chatClick; $('#chatListM').onclick = chatClick;
 document.querySelectorAll('.cl-q').forEach(inp => inp.addEventListener('input', () => { chatQuery = inp.value; document.querySelectorAll('.cl-q').forEach(x => { if (x !== inp) x.value = inp.value; }); renderChat(); }));
 
 $('#dueBar').onclick = e => { const b = e.target.closest('[data-due]'); if (b) goTicket(+b.dataset.due); };
+$('#workBar').onclick = e => {
+  if (e.target.closest('[data-more]')) { workAll = true; return workBar(); }
+  const b = e.target.closest('[data-due]'); if (b) goTicket(+b.dataset.due);
+};
 $('#mSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; mCol = b.dataset.c; render(); window.scrollTo({ top: 0 }); };
 $('#list').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   const card = b.closest('.card'), id = +card.dataset.id, t = tickets.find(x => x.id === id);
   if (b.dataset.a === 'accept') setStatus(id, 'accepted');
-  if (b.dataset.a === 'done') setStatus(id, 'done');
+  if (b.dataset.a === 'done') markDone(id);
   if (b.dataset.a === 'yes') setStatus(id, 'done', false, 'yes');
   if (b.dataset.a === 'no') decline(t);
   if (b.dataset.a === 'reopen') setStatus(id, 'accepted');
-  if (b.dataset.a === 'reply') openChat(t.room, isOpen(t) ? id : null);
+  if (b.dataset.a === 'reply' && !noRoom(t)) openChat(t.room, isOpen(t) ? id : null);
   if (b.dataset.a === 'kb') { card.querySelector('.kbbox').classList.toggle('hide'); }
   if (b.dataset.a === 'kbsave') kbSave(t, card, b);
 };
+// ---- «Новое поручение» из вкладки «Заявки»: та же форма, что в карточке номера («Номера»), плюс выбор номера ----
+let taskRooms = null;
+async function openTask() {
+  const sh = $('#tkSheet'), card = sh.querySelector('.hk-card');
+  if (!card.dataset.ready) {
+    card.dataset.ready = '1';
+    card.innerHTML = `<div class="hk-hd"><h2>Новое поручение</h2><button type="button" class="hk-x" data-x="1" aria-label="Закрыть">${ic('x')}</button></div>
+      <div class="hk-grp"><h4>Номер</h4><select id="tkRoom" aria-label="Номер"><option value="">Без номера</option></select></div>
+      <div class="hk-grp">${taskFormHtml(esc, 'tk')}
+        <button type="button" class="btn hk-task-send" id="tkSend">Отправить поручение</button>
+        <p class="hk-msg" id="tkMsg" role="status"></p>
+        <p class="orig">Попадёт во вкладку «Заявки» выбранной службе.</p></div>`;
+    taskFormBind(card, 'tk');
+  }
+  $('#tkMsg').textContent = '';
+  sh.classList.remove('hide');
+  if (taskRooms) return;
+  // список номеров — как в «Ленте смены»; если таблица номеров сотруднику не открыта, берём номера из сводки ресепшна
+  const { data } = await sb.from('rooms').select('number').eq('active', true).neq('number', 'TEST').order('number');
+  let list = (data || []).map(r => String(r.number));
+  if (!list.length) list = Object.keys(roomToday);
+  if (!list.length) return;
+  taskRooms = list.sort((a, b) => a.localeCompare(b, 'ru', { numeric: true }));
+  const sel = $('#tkRoom'), v = sel.value;
+  sel.innerHTML = '<option value="">Без номера</option>' + taskRooms.map(n => `<option value="${esc(n)}">№ ${esc(n)}</option>`).join('');
+  sel.value = v;
+}
+const closeTask = () => $('#tkSheet').classList.add('hide');
+$('#taskBtn').onclick = openTask;
+$('#tkSheet').onclick = async e => {
+  if (e.target.id === 'tkSheet' || e.target.closest('[data-x]')) return closeTask();
+  const b = e.target.closest('#tkSend'); if (!b || b.disabled) return;
+  const card = $('#tkSheet .hk-card'), msg = $('#tkMsg'), f = taskFormRead(card, 'tk');
+  const say = (text, kind) => { msg.textContent = text; msg.className = 'hk-msg' + (kind ? ' ' + kind : ''); };
+  if (f.error) return say(f.error, 'err');
+  const room = $('#tkRoom').value;
+  b.disabled = true; say('Отправляю…');
+  const { error } = await sendTask(sb, me, { room, ...f });
+  b.disabled = false;
+  if (error) return say(error, 'err'); // выбранное и набранное остаётся в форме
+  taskFormReset(card, 'tk'); $('#tkRoom').value = ''; say('');
+  closeTask();
+  const to = TASK_ROLES.find(x => x[0] === (f.role === 'laundry' ? 'maid' : f.role));
+  toast('Поручение отправлено', [to ? to[1] : '', room ? 'Номер ' + room : 'Без номера', f.text].filter(Boolean).join(' · '));
+  // доску перечитываем сразу: своя запись идёт без ответа базы, а событие о ней может прийти с задержкой
+  mCol = 'new'; await loadTickets(); tickets.forEach(t => seen.add(t.id));
+};
+
 // «Отказать»: гостю уходит «не получится» и, если сотрудник написал причину, сообщение с переводом
 async function decline(t) {
   const why = prompt(`Номер ${t.room}: ${taskText(t)}\n\nЧто передать гостю? Напишите по-русски причину или что можно предложить взамен. Можно оставить пустым.`);
@@ -1440,7 +1777,9 @@ async function decline(t) {
   // причину отправляем гостю, только если отказ записал именно этот сотрудник
   if (await setStatus(t.id, 'done', false, 'no') && why.trim()) {
     try {
-      const j = await fn({ action: 'staff_reply', room: t.room, ticket: t.id, lang: t.lang || '', text: why.trim() });
+      const body = { action: 'staff_reply', room: t.room, ticket: t.id, text: why.trim() }, lang = sendLang(t.room, t);
+      if (lang) body.lang = lang;
+      const j = await fn(body);
       addMsg({ id: j.id, ticket_id: t.id, room: t.room, staff_name: me.name, text_ru: why.trim(), text_guest: j.text_guest, lang: j.lang, from_guest: false, created_at: new Date().toISOString() });
       render();
     } catch (e) { alert('Отказ записан, но сообщение гостю не отправилось: ' + e.message); }
@@ -1461,7 +1800,7 @@ board.addEventListener('drop', e => {
   if (!t || t.status === col.dataset.s) return;
   // согласование нельзя «сделать» перетаскиванием: нужен ответ «да» или «нет»
   if (t.ask_decision && col.dataset.s === 'done') { toast('Нужен ответ гостю', 'Нажмите на карточке «Одобрить» или «Отказать».'); return; }
-  setStatus(id, col.dataset.s);
+  if (col.dataset.s === 'done') markDone(id); else setStatus(id, col.dataset.s);
 });
 $('#filters').onclick = e => { const s = e.target.dataset && e.target.dataset.s; if (!s) return; filter = s; document.querySelectorAll('#filters button').forEach(x => x.classList.toggle('on', x.dataset.s === s)); render(); };
 $('#roleSel').onchange = e => { role = e.target.value; render(); };
@@ -1483,11 +1822,12 @@ const PAGES = {
 $('#menuBtn').onclick = () => { const o = $('#side').classList.toggle('open'); $('#menuBtn').setAttribute('aria-expanded', o); };
 $('#tabs').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
-  // уходим из «Доступов» с несохранёнными галочками — спрашиваем (изменения остаются в памяти до перезагрузки)
-  if (document.body.dataset.tab === 'access' && b.dataset.t !== 'access' && accDirtyN() && !confirm('В «Доступах» есть несохранённые изменения. Уйти со вкладки? Они не применятся, пока вы не нажмёте «Сохранить».')) return;
+  // уходим со вкладки с несохранённым — спрашиваем (изменения остаются в полях до перезагрузки страницы)
+  const from = document.body.dataset.tab, why = from !== b.dataset.t && leaveAsk(from);
+  if (why && !confirm(why)) return;
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
   document.body.dataset.tab = b.dataset.t;
-  $('#accFloat').classList.toggle('hide', b.dataset.t !== 'access' || !accDirtyN());
+  floatDraw();
   const pg = PAGES[b.dataset.t]; $('#pageTitle').textContent = pg[0]; $('#pageLede').textContent = pg[1]; $('#menuCur').textContent = pg[0];
   $('#side').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', false);
   for (const t of ['tickets', 'chat', 'feed', 'hk', 'rooms', 'info', 'log', 'users', 'access', 'analytics', 'cafe']) $('#tab-' + t).classList.toggle('hide', t !== b.dataset.t);
@@ -1503,6 +1843,30 @@ $('#tabs').onclick = e => {
   if (b.dataset.t === 'analytics') { loadAnalytics(false); loadDigest(); }
   if (b.dataset.t === 'cafe' && cafe) cafe.load();
 };
+
+// Несохранённое по вкладкам: «Доступы» (галочки), «Справка отеля» (все поля и услуги), «Сотрудники» (форма нового сотрудника).
+// Пока оно есть: внизу полоса с кнопкой, уход со вкладки переспрашивает, страница сама не перезагружается (khCanReload)
+const userFormDirty = () => !!($('#uName').value.trim() || $('#uLogin').value.trim() || $('#uPass').value);
+function leaveAsk(tab) {
+  if (tab === 'access' && accDirtyN()) return 'В «Доступах» есть несохранённые изменения. Уйти со вкладки? Они не применятся, пока вы не нажмёте «Сохранить».';
+  if (tab === 'info' && infoDirty().length) return `В «Справке отеля» не сохранено: ${infoDirty().map(x => x[1]).join(', ')}. Уйти со вкладки? Изменения останутся в полях, но гости и консьерж их не увидят, пока вы не нажмёте «Сохранить».`;
+  if (tab === 'users' && userFormDirty()) return 'Новый сотрудник не добавлен: вы начали заполнять форму. Уйти со вкладки? Сотрудник появится только после кнопки «Добавить».';
+  return '';
+}
+function floatDraw() {
+  const tab = document.body.dataset.tab;
+  const text = tab === 'access' && accDirtyN() ? 'Не сохранено: ' + accDirtyN()
+    : tab === 'info' && infoDirty().length ? 'Не сохранено: ' + infoDirty().map(x => x[1]).join(', ')
+      : tab === 'users' && userFormDirty() ? 'Новый сотрудник не добавлен' : '';
+  $('#accFloatT').textContent = text; $('#accSave2').textContent = tab === 'users' ? 'Добавить' : 'Сохранить';
+  $('#accFloat').classList.toggle('hide', !text);
+}
+$('#accSave2').onclick = () => {
+  const tab = document.body.dataset.tab;
+  if (tab === 'access') $('#accSave').click(); else if (tab === 'info') saveInfoAll(); else if (tab === 'users') $('#uAdd').click();
+};
+$('#tab-info').addEventListener('input', floatDraw);
+$('#tab-users .adduser').addEventListener('input', floatDraw);
 
 // ---- Аналитика (только владелец) ----
 const fm = m => m == null ? '—' : m < 60 ? (Math.round(m * 10) / 10).toString().replace('.', ',') + ' мин' : Math.floor(m / 60) + ' ч ' + Math.round(m % 60) + ' мин';
@@ -1659,68 +2023,257 @@ async function loadRooms() {
   $('#rooms').innerHTML = out.join('') || '<div class="empty">Номеров нет. Добавьте строку в таблицу rooms в Supabase.</div>';
 }
 
+// ---- «Справка отеля» ----
+// Править справку, правила, карточку гостя и ответы персонала может владелец и тот, у кого право «Редактирует справку отеля»
+// (так же решает база); платные услуги — только владелец. Остальные видят раздел только для чтения.
+// infoBase — то, что лежит в базе на момент загрузки полей (по нему видно несохранённое), infoAt — когда каждую настройку
+// меняли в базе (по нему видно, что её за это время поменял кто-то ещё).
+const GC_KEYS = ['wifi_name', 'wifi_pass', 'phone', 'address_ru', 'address_ky', 'review_2gis', 'review_google'];
+let infoBase = null, infoAt = {}, pendList = [];
+const gcInputs = () => [...document.querySelectorAll('#tab-info [data-gc]')];
+const gcRead = () => Object.fromEntries(gcInputs().map(i => [i.dataset.gc, i.value.trim()]));
+const gcFill = v => { let gc = {}; try { gc = JSON.parse(v || '{}') || {}; } catch (e) {} gcInputs().forEach(i => { i.value = gc[i.dataset.gc] || ''; }); };
+const svcSnap = () => JSON.stringify([...document.querySelectorAll('.svc-row')].map(r => [r.querySelector('.svc-n').value.trim(), r.querySelector('.svc-p').value.trim(), r.querySelector('.svc-r').value]).filter(x => x[0] || x[1]));
+// что изменено и не сохранено: [настройка, как назвать её в подписи]
+function infoDirty() {
+  if (!infoBase) return [];
+  const out = [];
+  if (can('info_edit')) {
+    if ($('#hotelInfo').value !== infoBase.hotel_info) out.push(['hotel_info', 'справка']);
+    if ($('#hotelRules').value !== infoBase.rules) out.push(['rules', 'правила']);
+    const gc = gcRead(); if (GC_KEYS.some(k => (gc[k] || '') !== (infoBase.card[k] || ''))) out.push(['guest_card', 'карточка гостя']);
+  }
+  if (me && me.owner && svcSnap() !== infoBase.svc) out.push(['services', 'услуги']);
+  return out;
+}
+// Значение из базы — в поле. Сравниваем потом с тем, что получилось в самом поле: браузер меняет в нём переводы строк
+function infoFill(key, value) {
+  if (key === 'hotel_info') { $('#hotelInfo').value = value || ''; infoBase.hotel_info = $('#hotelInfo').value; }
+  if (key === 'rules') { $('#hotelRules').value = value || ''; infoBase.rules = $('#hotelRules').value; }
+  if (key === 'guest_card') { gcFill(value); infoBase.card = gcRead(); }
+  if (key === 'services') { let sv = []; try { sv = JSON.parse(value || '[]'); } catch (e) {} drawSvc(Array.isArray(sv) ? sv : []); }
+}
+const INFO_KEYS = ['hotel_info', 'rules', 'guest_card', 'services'];
 async function loadInfo() {
-  const { data } = await sb.from('settings').select('key,value');
-  const s = Object.fromEntries((data || []).map(r => [r.key, r.value]));
-  $('#hotelInfo').value = s.hotel_info || ''; $('#hotelRules').value = s.rules || '';
-  let gc = {}; try { gc = JSON.parse(s.guest_card || '{}'); } catch (e) {}
-  $('#rv2gis').value = gc.review_2gis || ''; $('#rvGoogle').value = gc.review_google || '';
+  const { data, error } = await sb.from('settings').select('key,value,updated_at');
+  if (error || !data) { if (!infoBase) $('#saveMsg').textContent = 'Справка не загрузилась: нет связи. Откройте раздел ещё раз.'; return; }
+  const s = Object.fromEntries(data.map(r => [r.key, r.value]));
+  // несохранённые правки не затираем: поля перечитываем из базы, только когда в них ничего не меняли
+  if (!infoBase || !infoDirty().length) {
+    infoBase = infoBase || { hotel_info: '', rules: '', card: {}, svc: '[]' };
+    for (const k of INFO_KEYS) infoFill(k, s[k]);
+    infoAt = Object.fromEntries(data.map(r => [r.key, r.updated_at]));
+    for (const id of ['#saveMsg', '#cardMsg']) $(id).textContent = '';
+  }
   drawKb(parseKb(s.kb_learned));
-  let sv = []; try { sv = JSON.parse(s.services || '[]'); } catch (e) {}
-  drawSvc(Array.isArray(sv) ? sv : []);
-  $('#svcSave').disabled = $('#svcAdd').disabled = !(me && me.owner);
+  drawPend(parseKb(s.kb_pending));
+  infoMode(); infoWarn(); floatDraw();
+}
+// Кому что можно: без права на справку поля только читаются, кнопок сохранения и истории нет
+function infoMode() {
+  const edit = can('info_edit'), own = !!(me && me.owner);
+  $('#infoRo').classList.toggle('hide', edit);
+  for (const x of [$('#hotelInfo'), $('#hotelRules'), ...gcInputs()]) x.readOnly = !edit || !infoBase;
+  for (const id of ['#saveInfo', '#saveCard']) $(id).classList.toggle('hide', !edit);
+  document.querySelectorAll('#tab-info .hist-btn').forEach(b => b.classList.toggle('hide', !edit));
+  if (!edit) document.querySelectorAll('#tab-info .hist').forEach(x => x.classList.add('hide'));
+  document.querySelectorAll('#svcList input, #svcList select, #svcList button').forEach(x => { x.disabled = !own; });
+  $('#svcSave').classList.toggle('hide', !own); $('#svcAdd').classList.toggle('hide', !own);
+  if (!own) $('#svcMsg').textContent = 'Услуги и цены меняет владелец.';
+}
+// Время завтрака ищем рядом со словом «завтрак» в той же строке: после слова (до 140 знаков) и перед ним в той же фразе
+// («с 7:00 до 10:30 завтрак в ресторане»). Время заезда из соседней строки или прошлой фразы за время завтрака не считаем.
+// Строка-заголовок («Завтрак», «ЗАВТРАК:») — тогда время смотрим ещё в двух строках под ней
+const TIME_RE = /\d{1,2}[:.]\d{2}|(?:^|[^а-яё])с\s*\d{1,2}\s*(?:ч\.?|час\S*)?\s*до\s*\d{1,2}/i;
+function breakfastTime(txt) {
+  const lines = String(txt || '').split('\n');
+  return lines.some((line, i) => {
+    const head = /^[^a-zа-яё0-9]*завтрак\S*[^.!?]{0,25}$/i.test(line.trim()) ? ' ' + lines.slice(i + 1, i + 3).join(' ') : '';
+    const re = /завтрак/gi; let m;
+    while ((m = re.exec(line))) {
+      const before = line.slice(Math.max(0, m.index - 60), m.index).split(/[.!?;]\s/).pop();
+      if (TIME_RE.test(before + line.slice(m.index, m.index + 140) + head)) return true;
+    }
+    return false;
+  });
+}
+// Чего не хватает гостю (по сохранённым данным): без этого плитки у гостя пустые, а вопросы уходят заявкой на ресепшн
+function infoWarn() {
+  const box = $('#infoWarn');
+  if (!can('info_edit') || !infoBase) { box.classList.add('hide'); return; }
+  const info = infoBase.hotel_info, gc = infoBase.card, w = [];
+  if (!breakfastTime(info)) w.push('В справке нет времени и места завтрака: плитка «Завтрак» у гостя не ответит, вопрос уйдёт заявкой на ресепшн');
+  if (!gc.wifi_name || !gc.wifi_pass) w.push('Плитка Wi-Fi у гостя пустая');
+  if (!gc.phone) w.push('Кнопка звонка на ресепшн у гостя не работает');
+  if (!/аптек|банкомат|рядом/i.test(info)) w.push('В справке нет раздела «Что рядом»: аптека, банкомат, магазин, кафе');
+  box.innerHTML = w.map(t => `<div class="warn-row">${ic('alert')}<span>${esc(t)}</span></div>`).join('');
+  box.classList.toggle('hide', !w.length);
 }
 const parseKb = v => { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
 const shortDate = t => { const d = new Date(t); return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}`; };
+let kbShown = [];
 function drawKb(list) {
-  $('#kbList').innerHTML = list.length ? list.map((x, i) => `<li><div>${esc(x.q)} — <b>${esc(x.a)}</b><small>${esc(x.by || '')}${x.at ? ', ' + shortDate(x.at) : ''}</small></div>${me && me.owner ? `<button data-kbdel="${i}">Удалить</button>` : ''}</li>`).join('')
+  kbShown = list;
+  $('#kbList').innerHTML = list.length ? list.map((x, i) => `<li><div>${esc(x.q)} — <b>${esc(x.a)}</b><small>${esc(x.by || '')}${x.at ? ', ' + shortDate(x.at) : ''}</small></div>${can('info_edit') ? `<button data-kbdel="${i}">Удалить</button>` : ''}</li>`).join('')
     : '<li><div class="orig">Пока пусто</div></li>';
 }
-async function readKb() { const { data } = await sb.from('settings').select('value').eq('key', 'kb_learned').maybeSingle(); return parseKb(data && data.value); }
-async function writeKb(list) { return sb.from('settings').update({ value: JSON.stringify(list), updated_at: new Date().toISOString() }).eq('key', 'kb_learned'); }
+// Список из настройки (ответы в справке, предложенные ответы). Сбой чтения — исключение, а не пустой список:
+// иначе следующая запись стёрла бы всё, что там было
+async function readList(key) {
+  const { data, error } = await sb.from('settings').select('value').eq('key', key).maybeSingle();
+  if (error) throw new Error(error.message || 'нет связи');
+  return parseKb(data && data.value);
+}
+const readKb = () => readList('kb_learned');
+const writeKb = list => setSetting('kb_learned', JSON.stringify(list));
 $('#kbList').onclick = async e => {
   const b = e.target.closest('[data-kbdel]'); if (!b || !confirm('Удалить этот ответ из справки?')) return;
-  const list = await readKb(); list.splice(+b.dataset.kbdel, 1);
-  const { error } = await writeKb(list); if (error) alert('Не удалось: ' + error.message); else drawKb(list);
+  try {
+    // ищем этот ответ в свежем списке, а не по месту в старом: справку теперь правят несколько человек
+    const x = kbShown[+b.dataset.kbdel], list = await readKb(), i = x ? list.findIndex(p => p.q === x.q && p.a === x.a && (p.at || '') === (x.at || '')) : -1;
+    if (i < 0) return drawKb(list); // его уже удалил кто-то другой
+    list.splice(i, 1);
+    const { error } = await writeKb(list); if (error) alert('Не удалось: ' + error.message); else drawKb(list);
+  } catch (x) { alert('Не удалось: ' + x.message); }
 };
-$('#saveLinks').onclick = async () => {
-  const ok = v => !v || /^https:\/\//.test(v);
-  const a = $('#rv2gis').value.trim(), g = $('#rvGoogle').value.trim();
-  if (!ok(a) || !ok(g)) { $('#linksMsg').textContent = 'Ссылка должна начинаться с https://'; return; }
-  const { data } = await sb.from('settings').select('value').eq('key', 'guest_card').maybeSingle();
-  let gc = {}; try { gc = JSON.parse((data && data.value) || '{}'); } catch (e) {}
-  gc.review_2gis = a; gc.review_google = g;
-  const { error } = await sb.from('settings').update({ value: JSON.stringify(gc), updated_at: new Date().toISOString() }).eq('key', 'guest_card');
-  $('#linksMsg').textContent = error ? 'Ошибка: ' + error.message : 'Сохранено. Гости с 5★ увидят кнопки.';
+// «Предложенные ответы»: их присылают сотрудники без права править справку. Счётчик — на пункте меню «Справка отеля»
+function drawPend(list) {
+  pendList = can('info_edit') ? list : [];
+  const n = pendList.length, b = $('#infoTabN');
+  b.textContent = n; b.classList.toggle('hide', !n);
+  $('#kbPendBox').classList.toggle('hide', !n);
+  $('#kbPend').innerHTML = pendList.map((x, i) => `<li><div>${esc(x.q)} — <b>${esc(x.a)}</b><small>${esc(x.by || 'сотрудник')}${x.at ? ', ' + dayTime(x.at) : ''}</small></div><div class="kb-acts"><button type="button" class="go" data-pend="add" data-i="${i}">Добавить в справку</button><button type="button" data-pend="no" data-i="${i}">Отклонить</button></div></li>`).join('');
+}
+async function loadPend() {
+  if (!me || !can('info_edit')) return drawPend([]);
+  try { drawPend(await readList('kb_pending')); } catch (e) {}
+}
+$('#kbPend').onclick = async e => {
+  const b = e.target.closest('[data-pend]'); if (!b || b.disabled) return;
+  const x = pendList[+b.dataset.i], add = b.dataset.pend === 'add', msg = $('#kbPendMsg');
+  if (!x || (!add && !confirm('Отклонить этот ответ? Он пропадёт из предложенных.'))) return;
+  b.disabled = true; msg.textContent = '';
+  try {
+    // одной операцией в базе (kb_resolve): убрать из предложенных и, если «Добавить», дописать в справку. Так ответ,
+    // предложенный коллегой в эту же секунду, не затрётся, а повтор после сбоя не даст дубль в справке.
+    const { data: r, error } = await sb.rpc('kb_resolve', { p_q: x.q, p_a: x.a, p_at: x.at || '', p_add: add });
+    if (error) throw new Error(error.message || 'нет связи');
+    const pend = r && Array.isArray(r.pending) ? r.pending : [];
+    if (!r || !r.found) { drawPend(pend); msg.textContent = 'Этот ответ уже разобрал другой сотрудник.'; return; }
+    if (add) { try { drawKb(await readKb()); } catch (e2) {} }
+    drawPend(pend); msg.textContent = add ? 'Добавлено. Консьерж уже отвечает так гостям.' : 'Отклонено.';
+  } catch (er) { msg.textContent = 'Не удалось: ' + er.message; b.disabled = false; }
 };
+// «История изменений»: прежние тексты из settings_history (их записывает сама база при каждой замене, по 30 на настройку)
+const HIST = { hotel_info: 'справку', rules: 'правила', guest_card: 'карточку гостя' };
+const GC_NAME = { wifi_name: 'Wi-Fi', wifi_pass: 'пароль Wi-Fi', phone: 'телефон', address_ru: 'адрес', address_ky: 'адрес по-кыргызски', review_2gis: '2ГИС', review_google: 'Google Карты' };
+function histText(key, v) {
+  if (key !== 'guest_card') return String(v || '').replace(/\s+/g, ' ').trim();
+  let o = {}; try { o = JSON.parse(v || '{}') || {}; } catch (e) {}
+  return Object.entries(GC_NAME).filter(([k]) => o[k]).map(([k, n]) => n + ': ' + o[k]).join(' · ');
+}
+const histRows = {};
+async function loadHist(key) {
+  const ul = $('#hist-' + key);
+  if (!ul.innerHTML) ul.innerHTML = '<li><div class="orig">Загружаем…</div></li>';
+  const { data, error } = await sb.from('settings_history').select('id,key,value,by_login,by_name,at').eq('key', key).order('at', { ascending: false }).limit(30);
+  if (error) { ul.innerHTML = '<li><div class="orig">История не загрузилась. Попробуйте позже.</div></li>'; return; }
+  histRows[key] = data || [];
+  ul.innerHTML = histRows[key].length ? histRows[key].map((h, i) => {
+    const t = histText(key, h.value);
+    return `<li><div>${t ? esc(t.slice(0, 160)) + (t.length > 160 ? '…' : '') : '<span class="orig">было пусто</span>'}<small>Заменил(а) ${esc(h.by_name || h.by_login || 'сотрудник')}, ${dayTime(h.at)}</small></div><button type="button" class="go" data-back="${i}">Вернуть</button></li>`;
+  }).join('') : '<li><div class="orig">Изменений пока не было</div></li>';
+}
+const histOpen = key => !$('#hist-' + key).classList.contains('hide');
+$('#tab-info').addEventListener('click', async e => {
+  const hb = e.target.closest('[data-hist]');
+  if (hb) { const key = hb.dataset.hist, ul = $('#hist-' + key); if (ul.classList.toggle('hide')) return; return loadHist(key); }
+  const bk = e.target.closest('[data-back]'); if (!bk) return;
+  const key = bk.closest('.hist').id.replace('hist-', ''), h = (histRows[key] || [])[+bk.dataset.back];
+  if (!h || !infoBase) return;
+  const lost = infoDirty().some(x => x[0] === key) ? ' Несохранённые изменения в этом поле пропадут.' : '';
+  if (!confirm(`Вернуть ${HIST[key]} к тексту, который был до правки ${dayTime(h.at)}?${lost} Нынешний текст останется в истории.`)) return;
+  bk.disabled = true;
+  // возврат — обычное сохранение: оно тоже попадёт в историю
+  const r = await setSetting(key, h.value || '');
+  if (r.error) { alert('Не удалось вернуть: ' + r.error.message); bk.disabled = false; return; }
+  infoAt[key] = r.at; infoFill(key, h.value);
+  infoWarn(); floatDraw(); loadHist(key);
+});
+// Перед записью сверяем время изменения в базе: если после загрузки настройку поменял кто-то ещё, спрашиваем, чью версию
+// оставить. true — можно записывать; false — запись отменена (при «Обновить» в поля загружена версия из базы)
+async function sameAsLoaded(keys) {
+  const { data, error } = await sb.from('settings').select('key,value,updated_at').in('key', keys);
+  if (error || !data) return true; // сверить не удалось: сама запись скажет, если связи нет
+  const hit = data.filter(r => r.key in infoAt && +new Date(r.updated_at || 0) !== +new Date(infoAt[r.key] || 0));
+  if (!hit.length) return true;
+  const a = await ask('Справку только что изменил(а) другой сотрудник', 'Сохранить поверх или обновить?\n«Обновить» покажет его текст, ваши несохранённые изменения в этом поле пропадут.', 'Сохранить поверх', 'Обновить');
+  if (a) return true;
+  if (a === false) { for (const r of hit) { infoFill(r.key, r.value); infoAt[r.key] = r.updated_at; } infoWarn(); floatDraw(); }
+  return false;
+}
+// Сохранить справку и правила: пишем только то, что изменено (иначе в истории копились бы пустые «замены»)
+async function saveText() {
+  const msg = $('#saveMsg'), keys = infoDirty().map(x => x[0]).filter(k => k === 'hotel_info' || k === 'rules');
+  if (!can('info_edit')) return false;
+  if (!keys.length) { msg.textContent = 'Изменений нет.'; return true; }
+  if (keys.includes('hotel_info') && !$('#hotelInfo').value.trim() && !confirm('Справка пустая. Без неё консьерж не сможет отвечать гостям сам и будет всё передавать администратору.\n\nСохранить пустую справку?')) return false;
+  if (!(await sameAsLoaded(keys))) return false;
+  for (const k of keys) {
+    const fld = k === 'hotel_info' ? $('#hotelInfo') : $('#hotelRules'), r = await setSetting(k, fld.value);
+    if (r.error) { msg.textContent = 'Не сохранилось: ' + r.error.message; return false; }
+    infoAt[k] = r.at; infoBase[k] = fld.value;
+    if (histOpen(k)) loadHist(k);
+  }
+  msg.textContent = 'Сохранено. Консьерж уже отвечает по новой справке.';
+  infoWarn(); floatDraw();
+  return true;
+}
+$('#saveInfo').onclick = saveText;
+// Сохранить карточку гостя: Wi-Fi, телефон, адреса и ссылки для отзывов. Остальные ключи карточки в базе не трогаем
+async function saveCard() {
+  const msg = $('#cardMsg'), gc = gcRead();
+  if (!can('info_edit')) return false;
+  if (['review_2gis', 'review_google'].some(k => gc[k] && !/^https:\/\//.test(gc[k]))) { msg.textContent = 'Ссылка для отзывов должна начинаться с https://'; return false; }
+  if (!infoDirty().some(x => x[0] === 'guest_card')) { msg.textContent = 'Изменений нет.'; return true; }
+  if (!(await sameAsLoaded(['guest_card']))) return false;
+  const { data, error } = await sb.from('settings').select('value').eq('key', 'guest_card').maybeSingle();
+  if (error) { msg.textContent = 'Не сохранилось: нет связи. Повторите.'; return false; }
+  let cur = {}; try { cur = JSON.parse((data && data.value) || '{}') || {}; } catch (e) {}
+  const r = await setSetting('guest_card', JSON.stringify({ ...cur, ...gc }));
+  if (r.error) { msg.textContent = 'Не сохранилось: ' + r.error.message; return false; }
+  infoAt.guest_card = r.at; infoBase.card = gcRead();
+  msg.textContent = 'Сохранено. Гости видят новые данные на плитках, консьерж отвечает по ним.';
+  infoWarn(); floatDraw(); if (histOpen('guest_card')) loadHist('guest_card');
+  return true;
+}
+$('#saveCard').onclick = saveCard;
+// Кнопка «Сохранить» в нижней полосе: всё несохранённое в разделе по очереди
+async function saveInfoAll() {
+  const d = infoDirty().map(x => x[0]);
+  if ((d.includes('hotel_info') || d.includes('rules')) && !(await saveText())) return;
+  if (d.includes('guest_card') && !(await saveCard())) return;
+  if (d.includes('services')) $('#svcSave').click();
+}
 // Платные услуги: редактирует владелец; перевод названий и сохранение — на сервере (действие services_save)
 const svcRoleOpts = sel => Object.entries(ROLES).map(([k, v]) => `<option value="${esc(k)}"${k === sel ? ' selected' : ''}>${esc(v)}</option>`).join('') + newRoleOpt();
 function svcRow(x = {}) {
   return `<div class="svc-row"><input class="svc-n" placeholder="Трансфер в аэропорт" value="${esc(x.ru || '')}"><input class="svc-p" placeholder="1 500 сом" value="${esc(x.price || '')}"><select class="svc-r">${svcRoleOpts(x.role || 'front')}</select><button data-svcdel title="Убрать">${ic('x')}</button></div>`;
 }
-function drawSvc(list) { $('#svcList').innerHTML = (list.length ? list : [{}]).map(svcRow).join(''); }
+// после отрисовки запоминаем, что лежит в базе: по этому видно несохранённые строки
+function drawSvc(list) { $('#svcList').innerHTML = (list.length ? list : [{}]).map(svcRow).join(''); if (infoBase) infoBase.svc = svcSnap(); }
 $('#svcAdd').onclick = () => $('#svcList').insertAdjacentHTML('beforeend', svcRow());
-$('#svcList').onclick = e => { const b = e.target.closest('[data-svcdel]'); if (b) b.closest('.svc-row').remove(); };
+$('#svcList').onclick = e => { const b = e.target.closest('[data-svcdel]'); if (b) { b.closest('.svc-row').remove(); floatDraw(); } };
+$('#svcList').addEventListener('change', floatDraw);
 $('#svcSave').onclick = async () => {
   const list = [...document.querySelectorAll('.svc-row')].map(r => ({ ru: r.querySelector('.svc-n').value.trim(), price: r.querySelector('.svc-p').value.trim(), role: r.querySelector('.svc-r').value })).filter(x => x.ru);
   if (list.some(x => !x.price)) { $('#svcMsg').textContent = 'Укажите цену у каждой услуги'; return; }
   const btn = $('#svcSave'); btn.disabled = true; $('#svcMsg').textContent = 'Перевожу названия и сохраняю…';
   try {
-    const { data: { session } } = await sb.auth.getSession();
-    const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
-      body: JSON.stringify({ action: 'services_save', services: list }) });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.error || r.status);
+    const j = await fn({ action: 'services_save', services: list });
     drawSvc(j.services); $('#svcMsg').textContent = j.services.length ? `Сохранено: ${j.services.length}. Гости уже видят кнопку «Услуги».` : 'Список пуст — кнопки «Услуги» у гостей нет.';
   } catch (e) { $('#svcMsg').textContent = 'Ошибка: ' + e.message; }
-  btn.disabled = false;
-};
-
-$('#saveInfo').onclick = async () => {
-  const now = new Date().toISOString();
-  const a = await sb.from('settings').update({ value: $('#hotelInfo').value, updated_at: now }).eq('key', 'hotel_info');
-  const b = await sb.from('settings').update({ value: $('#hotelRules').value, updated_at: now }).eq('key', 'rules');
-  $('#saveMsg').textContent = a.error || b.error ? 'Ошибка: ' + (a.error || b.error).message : 'Сохранено. Консьерж уже отвечает по новой справке.';
+  btn.disabled = false; floatDraw();
 };
 
 let logRange = null; // null — последние 100; иначе { from, to }
@@ -1802,7 +2355,8 @@ async function loadFeedback(room) {
 function listen() {
   sb.channel('tickets').on('postgres_changes', { event: '*', schema: 'public', table: 'tickets' }, p => {
     if (p.new && p.new.demo) return; // демо-неделя не попадает на рабочую доску
-    if (p.eventType === 'INSERT') { tickets.unshift(p.new); if (!seen.has(p.new.id)) { seen.add(p.new.id); notify(p.new); } }
+    // заявку могла уже принести полная перезагрузка списка (после своего поручения): второй карточки не делаем
+    if (p.eventType === 'INSERT') { if (!tickets.some(t => t.id === p.new.id)) tickets.unshift(p.new); if (!seen.has(p.new.id)) { seen.add(p.new.id); notify(p.new); } }
     if (p.eventType === 'UPDATE') {
       const i = tickets.findIndex(t => t.id === p.new.id);
       if (i >= 0) {
@@ -1834,16 +2388,25 @@ function listen() {
     stayEv.push({ room: e.room, kind: e.kind, created_at: e.created_at }); setStays();
     render();
   }).on('postgres_changes', { event: '*', schema: 'public', table: 'room_today' }, p => {
-    if (p.new && p.new.room) { roomToday[p.new.room] = p.new; setStays(); renderChat(); }
+    // без права на имена гостей сводка читается функцией без имён раз в минуту: событие с полной строкой не подмешиваем
+    if (p.new && p.new.room && fullToday()) { roomToday[p.new.room] = p.new; setStays(); renderChat(); }
   }).subscribe();
   setInterval(loadTickets, 60000);   // подстраховка, если realtime отвалился
+  setInterval(loadPend, 5 * 60000);  // предложенные ответы: счётчик на пункте «Справка отеля»
   setInterval(render, 30000);        // обновить «мин назад»
   setInterval(nagTick, 30000);       // непринятая заявка: повтор звука, пока её не примут
 }
 
 async function start() {
   const { data: { session } } = await sb.auth.getSession();
-  if (!session) { $('#authWrap').classList.remove('hide'); $('#loginBox').classList.remove('hide'); $('#app').classList.add('hide'); return; }
+  if (!session) {
+    $('#authWrap').classList.remove('hide'); $('#loginBox').classList.remove('hide'); $('#app').classList.add('hide');
+    // сюда попали не сами: доступ отключил владелец или вход закончился. Говорим об этом на экране входа
+    let m = null; try { m = JSON.parse(sessionStorage.getItem('kh-login-msg') || 'null'); sessionStorage.removeItem('kh-login-msg'); } catch (e) {}
+    if (m && m.t) { $('#loginTitle').textContent = m.t; $('#loginErr').textContent = m.s || ''; }
+    return;
+  }
+  meUid = session.user.id || '';
   const { data } = await sb.from('staff').select('login,name,role,owner,active,rest_until').ilike('email', session.user.email).maybeSingle();
   if (!data || !data.active) { $('#loginErr').textContent = 'Нет доступа. Обратитесь к владельцу.'; await sb.auth.signOut(); $('#authWrap').classList.remove('hide'); $('#loginBox').classList.remove('hide'); return; }
   me = data;
@@ -1853,13 +2416,11 @@ async function start() {
     // новое сообщение в ленте, пока она не на экране: звук и плашка, как было в группе (события из «Номеров» — без звука)
     onNew: x => { if (!can('feed') || x.kind === 'event') return; beep(x.kind === 'incident' ? 4 : 2);
       toast(x.kind === 'incident' ? 'Происшествие' : x.kind === 'announce' ? 'Объявление всем' : 'Лента смены', (x.room ? 'Номер ' + x.room + ' · ' : '') + (x.by_name ? x.by_name + ': ' : '') + (x.text || (x.audio ? 'голосовое сообщение' : x.photo ? 'фото' : ''))); } });
-  cafe = initCafe({ sb, esc, root: $('#tab-cafe'), canReport: () => can('cafe') });
-  $('#me').textContent = me.name;
-  $('#meAv').textContent = (me.name || '?').trim().charAt(0).toUpperCase();
-  $('#meRole').textContent = me.owner ? 'Владелец' : (me.role === 'all' ? 'Все службы' : ROLES[me.role] || '');
+  cafe = initCafe({ sb, esc, root: $('#tab-cafe'), canReport: () => can('cafe'), isOwner: () => !!me.owner });
   // Что видит сотрудник, решает владелец во вкладке «Сотрудники» → «Доступы по службам»
   await loadCustomRoles();
   await loadAccess();
+  meDraw();
   applyAccess();
   $('#loginBox').classList.add('hide'); $('#authWrap').classList.add('hide'); $('#app').classList.remove('hide');
   pushState(); restDraw(); setInterval(restDraw, 60000);
@@ -1873,7 +2434,56 @@ async function start() {
   if (can('feed')) { if (location.hash === '#feed') $('#tabs button[data-t=feed]').click(); else feed.peek(); }
   listen();
   sb.channel('access').on('postgres_changes', { event: '*', schema: 'public', table: 'role_access' }, async () => { await loadAccess(); applyAccess(); if (me.owner && !$('#tab-access').classList.contains('hide') && !accDirtyN()) accRender(); }).subscribe();
+  // Владелец поменял мою строку (служба, имя, «смена закончена», отключение): применяем сразу, без перезагрузки страницы.
+  // Владельцу приходят события обо всех сотрудниках, поэтому чужие строки пропускаем
+  sb.channel('me').on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'staff' }, p => {
+    const n = p.new || {};
+    if (n.login !== me.login && !(meUid && n.user_id === meUid)) return;
+    if (n.active === false) return kicked('Доступ отключён владельцем', 'Обратитесь к владельцу. Когда доступ вернут, войдите заново.');
+    meRefresh();
+  }).subscribe();
+  loadPend();
 }
+function meDraw() {
+  $('#me').textContent = me.name;
+  $('#meAv').textContent = (me.name || '?').trim().charAt(0).toUpperCase();
+  $('#meRole').textContent = me.owner ? 'Владелец' : (me.role === 'all' ? 'Все службы' : ROLES[me.role] || '');
+}
+// Перечитать свою строку и применить: тот же объект me держат «Номера» и «Лента», поэтому меняем его, а не заменяем
+async function meRefresh() {
+  const { session, lost } = await authState();
+  if (!session) { if (lost) sessionLost(); return; }
+  const { data, error } = await sb.from('staff').select('login,name,role,owner,active,rest_until').ilike('email', session.user.email).maybeSingle();
+  if (error) return; // нет связи: применим при следующем событии или после перезагрузки
+  if (!data) return kicked('Вход больше не действует', 'Войдите заново. Если не получается, обратитесь к владельцу.');
+  if (!data.active) return kicked('Доступ отключён владельцем', 'Обратитесь к владельцу. Когда доступ вернут, войдите заново.');
+  Object.assign(me, data);
+  meDraw(); await loadAccess(); applyAccess(); restDraw();
+  await loadTickets();
+}
+// Вход на месте? { session } — да; { lost: true } — его нет (отключили, отозвали, устарел); { lost: false } — проверить
+// не удалось из-за связи (телефон проснулся без сети, вход не продлился): это не повод отправлять сотрудника на экран входа
+async function authState() {
+  try {
+    const { data, error } = await sb.auth.getSession();
+    if (data && data.session) return { session: data.session };
+    return { lost: !(error && (error.name === 'AuthRetryableFetchError' || !error.status || error.status >= 500)) };
+  } catch (e) { return { lost: false }; }
+}
+// Выход не по своей воле: устройство перестаёт получать уведомления, на экране входа остаётся объяснение
+async function kicked(t, sub) {
+  try { sessionStorage.setItem('kh-login-msg', JSON.stringify({ t, s: sub })); } catch (e) {}
+  await Promise.race([pushOff(), new Promise(r => setTimeout(r, 3000))]);
+  try { await sb.auth.signOut(); } catch (e) {}
+  location.reload();
+}
+// Вход пропал посреди работы: на всех разделах красная полоса, вместо доски — объяснение. Недописанный текст остаётся
+// на экране (его можно скопировать), кнопка «Войти» ведёт на экран входа
+function sessionLost() {
+  if (authLost) return;
+  authLost = true; $('#authBar').classList.remove('hide'); render();
+}
+$('#authBar').onclick = () => kicked('Сессия закончилась, войдите заново', '');
 
 const STAFF_DOMAIN = 'staff.khotel.internal';
 if (location.hash === '#admin') { $('#loginTitle').textContent = 'Вход в админ-панель'; document.title = 'K Hotel · Админ-панель'; }
@@ -1882,7 +2492,7 @@ async function fn(body) {
   const { data: { session } } = await sb.auth.getSession();
   const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(session ? { Authorization: 'Bearer ' + session.access_token } : {}) }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || ('ошибка ' + r.status));
+  if (!r.ok) { const e = new Error(j.error || ('ошибка ' + r.status)); e.status = r.status; throw e; }
   return j;
 }
 $('#setupLink').onclick = e => { e.preventDefault(); $('#loginBox').classList.add('hide'); $('#setupBox').classList.remove('hide'); };
@@ -1961,9 +2571,12 @@ function editRow(tr) {
 // ---- Доступы (как в кассе): службы с разделами + сотрудники со службой или своей настройкой ----
 const GROUP_NAMES = { all: 'Все службы', front: 'Фронт-офис', duty: 'Дежурные менеджеры', senior: 'Хаускипинг · старшая горничная', maid: 'Хаускипинг · горничные', laundry: 'Прачечная', kitchen: 'Кухня', bell: 'Беллбои', eng: 'Инженеры', security: 'Охрана', driver: 'Водители', tours: 'Менеджеры услуг' };
 const ACC_TABS = [['tickets', 'Заявки'], ['feed', 'Лента смены'], ['hk', 'Номера'], ['log', 'Журнал диалогов'], ['analytics', 'Аналитика'], ['cafe', 'Кафе: заказы и отчёт'], ['info', 'Справка отеля'], ['rooms', 'QR-коды']];
-const ACC_ACTS = [['tickets_all', 'Видит заявки всех служб', 'Иначе только заявки своей службы'], ['hk_inspect', 'Принимает уборку номеров', '«Принять уборку», «Вернуть на уборку»'], ['hk_front', 'Отмечает заселение и выезд', '«Гость заселился», «Гость выехал»'], ['hk_stay', 'Уточняет статус гостя', '«Гость выехал», «Гость продлил» — без заселения'], ['hk_manage', 'Снимает номер с продажи, назначает генеральную уборку', 'Иначе только уборка, мини-бар, заметки и поручения']];
+const ACC_ACTS = [['tickets_all', 'Видит заявки всех служб', 'Иначе только заявки своей службы'], ['info_edit', 'Редактирует справку отеля', 'Справка, правила, карточка гостя, ответы персонала. Без этого только чтение'], ['hk_inspect', 'Принимает уборку номеров', '«Принять уборку», «Вернуть на уборку»'], ['hk_front', 'Отмечает заселение и выезд', '«Гость заселился», «Гость выехал»'], ['hk_stay', 'Уточняет статус гостя', '«Гость выехал», «Гость продлил» — без заселения'], ['hk_manage', 'Снимает номер с продажи, назначает генеральную уборку', 'Иначе только уборка, мини-бар, заметки и поручения']];
 const ACC_NAME = new Map([...ACC_TABS, ...ACC_ACTS.map(x => [x[0], x[1]])]);
-const ACC_BASE = ['tickets', 'hk', 'log', 'info'];
+// подписи галочек в «Доступах», где короткого названия раздела мало: что именно открывает раздел
+const ACC_LABEL = { log: 'Журнал диалогов: переписка всех гостей с консьержем и отзывы', hk: 'Номера (имена гостей видят только те, кто отмечает заселение и выезд или принимает уборку)' };
+// набор по умолчанию для службы без своей строки в «Доступах» (тот же, что в базе): журнал диалогов в него не входит
+const ACC_BASE = ['tickets', 'hk', 'info'];
 const UKEY = l => 'user:' + l;
 let ACCESS = {}, ACC_NAMES = {}, accStaff = [], accRoleDirty = new Map(), accUserDirty = new Map();
 const accOf = r => ACCESS[r] || new Set(ACC_BASE);
@@ -1983,16 +2596,17 @@ function applyAccess() {
   else if ($('#roleSel').disabled) { role = ''; $('#roleSel').value = ''; }
   $('#roleSel').disabled = !all;
   if (typeof render === 'function') render();
+  // право на справку могло измениться: поля, кнопки и счётчик предложенных ответов
+  if (infoBase) { infoMode(); infoWarn(); floatDraw(); }
+  loadPend();
 }
 const accDirtyN = () => accRoleDirty.size + accUserDirty.size;
 function accState() {
   const n = accDirtyN();
   $('#accSave').disabled = !n;
   $('#accState').textContent = n ? 'Есть несохранённые изменения: ' + n : '';
-  $('#accFloatT').textContent = 'Не сохранено: ' + n;
-  $('#accFloat').classList.toggle('hide', !n || document.body.dataset.tab !== 'access');
+  floatDraw();
 }
-$('#accSave2').onclick = () => $('#accSave').click();
 const sameSet = (a, b) => JSON.stringify([...(a || [])].sort()) === JSON.stringify([...(b || [])].sort());
 const roleKeys = () => ['all', ...staffRoles().map(([k]) => k)];
 const roleCur = k => accRoleDirty.get(k) || { name: roleName(k), items: [...accOf(k)] };
@@ -2004,7 +2618,7 @@ function permGrid(items, onChange) {
   const add = (list, title) => {
     box.append(el('div', 'acc-gl', esc(title)));
     list.forEach(([k, n, hint]) => {
-      const l = el('label', 'acc-chk', `<input type="checkbox"${items.includes(k) ? ' checked' : ''}><span>${esc(n)}${hint ? `<small>${esc(hint)}</small>` : ''}</span>`);
+      const l = el('label', 'acc-chk', `<input type="checkbox"${items.includes(k) ? ' checked' : ''}><span>${esc(ACC_LABEL[k] || n)}${hint ? `<small>${esc(hint)}</small>` : ''}</span>`);
       l.querySelector('input').onchange = ev => onChange(ev.target.checked ? [...items.filter(x => x !== k), k] : items.filter(x => x !== k));
       box.append(l);
     });
@@ -2034,8 +2648,15 @@ function accRender() {
     };
     f.querySelector('input').onchange = ev => set(ev.target.value.trim() || roleName(k), cur.items);
     const n = accStaff.filter(u => u.active && !u.owner && userCur(u).role === k).length;
-    card.append(f, el('small', 'acc-cnt', n ? `Сотрудников в службе: ${n}` : 'Пока никого в этой службе'), permGrid(cur.items, items => set(cur.name, items)));
-    if (customRoles.includes(k)) {
+    // своя служба, в которой никого нет: пометка и «Удалить» сразу под названием (в ней ничего не происходит, пока нет сотрудников)
+    const custom = customRoles.includes(k), empty = custom && !accStaff.some(u => userCur(u).role === k);
+    card.append(f);
+    if (empty) {
+      const act = el('div', 'acc-act', '<span class="pill">нет сотрудников</span>'), del = el('button', 'btn ghost', 'Удалить');
+      del.type = 'button'; del.onclick = () => accDelRole(k); act.append(del); card.append(act);
+    } else card.append(el('small', 'acc-cnt', n ? `Сотрудников в службе: ${n}` : 'Пока никого в этой службе'));
+    card.append(permGrid(cur.items, items => set(cur.name, items)));
+    if (custom && !empty) {
       const act = el('div', 'acc-act'), del = el('button', 'acc-link', 'Удалить службу');
       del.type = 'button'; del.onclick = () => accDelRole(k); act.append(del); card.append(act);
     }
@@ -2076,6 +2697,7 @@ function accRender() {
 }
 $('#accSave').onclick = async () => {
   const b = $('#accSave'); b.disabled = true; b.textContent = 'Сохраняем…'; $('#accErr').textContent = '';
+  const moved = [];
   try {
     for (const [k, v] of accRoleDirty) {
       const { error } = await sb.from('role_access').upsert({ role: k, items: v.items, name: v.name === (k === 'all' ? 'Все службы' : GROUP_NAMES[k] || k) ? null : v.name, updated_at: new Date().toISOString() });
@@ -2084,7 +2706,7 @@ $('#accSave').onclick = async () => {
     }
     for (const [login, v] of accUserDirty) {
       const u = accStaff.find(x => x.login === login);
-      if (u && v.role !== u.role) { await fn({ action: 'user_update', login, role: v.role }); u.role = v.role; }
+      if (u && v.role !== u.role) { const r = await fn({ action: 'user_update', login, role: v.role }); u.role = v.role; moved.push([login, r]); }
       const r = v.custom
         ? await sb.from('role_access').upsert({ role: UKEY(login), items: v.custom, updated_at: new Date().toISOString() })
         : await sb.from('role_access').delete().eq('role', UKEY(login));
@@ -2094,18 +2716,15 @@ $('#accSave').onclick = async () => {
   } catch (e) { $('#accErr').textContent = 'Не всё сохранилось: ' + (e.message || e); }
   b.textContent = 'Сохранить';
   await openAccess(); fillRoleSels(); applyAccess();
+  for (const [login, r] of moved) await roleMoved(login, r);
 };
 async function accNewRole() {
-  const name = (prompt('Название новой службы, например «Спа» или «Ресторан»:') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
-  if (!name) return;
-  const same = ['all', ...Object.keys(ROLES)].find(k => [roleName(k), ROLES[k] || ''].some(n => n.toLowerCase() === name.toLowerCase()));
-  if (same) { $('#accErr').textContent = NO_STAFF.includes(same) ? `«${name}» входит в хаускипинг: это вид заявки, а не отдельная служба.` : `Служба «${name}» уже есть.`; return; }
-  const list = [...customRoles, name];
-  const { error } = await sb.from('settings').update({ value: JSON.stringify(list), updated_at: new Date().toISOString() }).eq('key', 'custom_roles');
-  if (error) { $('#accErr').textContent = 'Не сохранилось: ' + error.message; return; }
-  customRoles = list; ROLES[name] = name; fillRoleSels();
-  await sb.from('role_access').upsert({ role: name, items: ACC_BASE });
-  ACCESS[name] = new Set(ACC_BASE); accRender();
+  $('#accErr').textContent = '';
+  const raw = prompt(ROLE_ASK), r = await addRole(raw);
+  if (r.error || r.hint) { $('#accErr').textContent = r.error || r.hint; return; }
+  if (!r.key) return;
+  if (!r.created) { $('#accErr').textContent = NO_STAFF.includes(r.key) ? `«${ROLES[r.key]}» входит в хаускипинг: это вид заявки, а не отдельная служба.` : `Служба «${roleName(r.key)}» уже есть.`; return; }
+  accRender();
 }
 async function accDelRole(name) {
   const busy = accStaff.filter(u => u.role === name);
@@ -2158,6 +2777,19 @@ $('#impGo').onclick = async () => {
   } catch (e) { $('#impErr').textContent = e.message; }
   b.disabled = false;
 };
+// Сообщение во вкладке «Сотрудники» (над таблицей) и плашкой сверху: что стало с заявками сотрудника
+const plural = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? b : c;
+function uSay(text) {
+  const m = $('#uMsg'); m.textContent = text; m.classList.toggle('hide', !text);
+  if (text) toast('Сотрудники', text);
+}
+// Сотрудника перевели в другую службу, а за ним остались принятые заявки: спрашиваем, вернуть ли их в «Новые»
+async function roleMoved(login, r) {
+  const n = r && r.inwork; if (!(n > 0)) return;
+  if (!(await ask(`У сотрудника ${n} ${plural(n, 'заявка', 'заявки', 'заявок')} в работе`, `Вернуть ${n === 1 ? 'её' : 'их'} в «Новые»? Тогда ${n === 1 ? 'её' : 'их'} примет тот, кто сейчас на смене.`, 'Вернуть', 'Оставить'))) return;
+  try { const x = await fn({ action: 'user_update', login, release: true }); uSay(`Заявок возвращено в «Новые»: ${x.released || 0}`); }
+  catch (e) { uSay('Заявки не вернулись в «Новые»: ' + e.message); }
+}
 async function loadUsers() {
   try {
     let { users } = await fn({ action: 'users_list' });
@@ -2177,7 +2809,7 @@ $('#uAdd').onclick = async () => {
   try {
     const nu = { name: $('#uName').value.trim(), login: $('#uLogin').value.trim().toLowerCase(), pass: $('#uPass').value };
     await fn({ action: 'user_create', name: nu.name, login: nu.login, password: nu.pass, role: $('#uRole').value, owner: $('#uOwner').checked });
-    $('#uName').value = $('#uLogin').value = $('#uPass').value = ''; $('#uOwner').checked = false;
+    $('#uName').value = $('#uLogin').value = $('#uPass').value = ''; $('#uOwner').checked = false; floatDraw();
     showCreds('Сотрудник «' + nu.name + '» добавлен', credsText(nu.name, nu.login, nu.pass));
     loadUsers();
   } catch (e) { $('#uErr').textContent = e.message; }
@@ -2200,8 +2832,13 @@ $('#uBody').onclick = async e => {
       if (r.self && r.login !== login) { alert('Ваш логин изменён на «' + r.login + '». Войдите заново с новым логином.'); await sb.auth.signOut(); location.reload(); return; }
       if (r.self && body.password) { alert('Ваш пароль изменён. Войдите заново с новым паролем.'); await sb.auth.signOut(); location.reload(); return; }
       if (body.password) showCreds('Пароль сменён', credsText(body.name, r.login || login, body.password));
+      await roleMoved(r.login || login, r);
     }
-    if (b.dataset.a === 'off') await fn({ action: 'user_update', login, active: false });
+    if (b.dataset.a === 'off') {
+      // принятые им заявки сервер сам возвращает в «Новые»: говорим, сколько их было
+      const r = await fn({ action: 'user_update', login, active: false });
+      uSay(r.released > 0 ? `Сотрудник отключён. Заявок возвращено в «Новые»: ${r.released}` : '');
+    }
     if (b.dataset.a === 'on') await fn({ action: 'user_update', login, active: true });
     loadUsers();
   } catch (err) { $('#uErr').textContent = err.message; }
@@ -2292,7 +2929,8 @@ $('#pushBtn').onclick = async () => {
 $('#loginBtn').onclick = async () => {
   $('#loginErr').textContent = '';
   const { error } = await sb.auth.signInWithPassword({ email: toEmail($('#email').value), password: $('#pass').value });
-  if (error) { $('#loginErr').textContent = 'Неверный логин или пароль'; return; }
+  // отключённому сотруднику сервер отвечает «User is banned»: это не ошибка в пароле
+  if (error) { $('#loginErr').textContent = /banned/i.test(error.message || '') ? 'Доступ отключён. Обратитесь к владельцу' : 'Неверный логин или пароль'; return; }
   start();
 };
 $('#pass').addEventListener('keydown', e => { if (e.key === 'Enter') $('#loginBtn').click(); });

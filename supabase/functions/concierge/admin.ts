@@ -2,7 +2,7 @@
 // В Supabase Auth логин хранится как служебный адрес login@staff.khotel.internal (писем туда не бывает).
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { NO_STAFF, roleOk } from "./rules.ts";
-import { pushInfo } from "./push.ts";
+import { notifyTicket, pushInfo } from "./push.ts";
 const MERGED = "Прачечная входит в хаускипинг: выберите «Горничная» или «Старшая горничная»";
 
 export const STAFF_DOMAIN = "staff.khotel.internal";
@@ -119,8 +119,18 @@ export async function admin(db: SupabaseClient, req: Request, body: Record<strin
 
   if (body.action === "user_update") {
     const login = String(body.login || "").trim().toLowerCase();
-    const { data: st } = await db.from("staff").select("login,user_id,owner").eq("login", login).maybeSingle();
+    const { data: st } = await db.from("staff").select("login,user_id,owner,name,role").eq("login", login).maybeSingle();
     if (!st?.user_id) return json({ error: "Нет такого сотрудника" }, 404);
+    // Заявки, которые сотрудник принял и не закрыл: при отключении возвращаем их в «Новые» сами (иначе они висят «в работе»
+    // на человеке, которого нет, и никому не напоминаются); при переводе в другую службу — по решению владельца (release: true).
+    const inWork = () => db.from("tickets").select("id,room,staff_role,task_ru,urgent").eq("status", "accepted").eq("accepted_by", st.name).eq("demo", false);
+    const release = async () => {
+      const { data } = await db.from("tickets").update({ status: "new", accepted_by: null, accepted_at: null, work_level: 0, nag_at: null })
+        .eq("status", "accepted").eq("accepted_by", st.name).eq("demo", false).select("id,room,staff_role,task_ru,urgent");
+      for (const t of data || []) await notifyTicket(db, t, "Снова ждёт");
+      return (data || []).length;
+    };
+    if (body.release === true) return json({ ok: true, released: await release() });
     const patch: Record<string, unknown> = {};
     if (typeof body.name === "string") { if (!body.name.trim()) return json({ error: "Укажите имя" }, 400); patch.name = body.name.trim(); }
     if (typeof body.owner === "boolean" && body.owner !== st.owner) {
@@ -155,7 +165,10 @@ export async function admin(db: SupabaseClient, req: Request, body: Record<strin
       const { error } = await db.from("staff").update(patch).eq("login", login);
       if (error) return json({ error: error.message }, 400);
     }
-    return json({ ok: true, login: newLogin, self: login === me.login });
+    let released = 0, inwork = 0;
+    if (body.active === false) released = await release();
+    else if (patch.role && patch.role !== st.role) inwork = ((await inWork()).data || []).length;
+    return json({ ok: true, login: newLogin, self: login === me.login, released, inwork });
   }
   return json({ error: "action" }, 400);
 }

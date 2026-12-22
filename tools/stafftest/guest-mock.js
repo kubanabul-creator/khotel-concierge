@@ -23,11 +23,26 @@
     if (String(url).indexOf('/functions/v1/') >= 0) {
       var b = {}; try { b = JSON.parse(opt.body); } catch (e) {}
       window.__calls.push(b);
-      var out = b.action === 'hello' ? { card: {}, services: [] }
-        : b.action === 'status' ? { tickets: [{ id: 101, status: 'accepted', accepted_by: 'Айгуль', guest_rating: null }].concat(window.__tk || []), messages: window.__newMsgs, read: window.__read }
+      // функция cafe: маленькое меню и часы работы (window.__hours = { open:false, from:'08:00', till:'22:00' } — «закрыто»)
+      if (String(url).indexOf('/functions/v1/cafe') >= 0) {
+        var hh = window.__hours || { open: true };
+        var cm = { name: { ru: 'Кафе', en: 'Café' }, sections: [{ id: 'hot', n: { ru: 'Горячее', en: 'Hot dishes' }, items: [
+          { id: 'plov', n: { ru: 'Плов', en: 'Plov' }, p: 350 }, { id: 'lagman', n: { ru: 'Лагман', en: 'Lagman' }, p: 320 }] }] };
+        var co = b.action === 'menu' ? { menu: cm, fx: null, hours: hh }
+          : b.action === 'order' ? (hh.open ? { ok: true, ticket: 700, total_kgs: 350, currency: 'KGS', total_cur: null, lines: [{ name: 'Plov', qty: 1, sum: 350 }] } : { __status: 409, error: 'closed', hours: hh }) : {};
+        var cst = co.__status || 200; delete co.__status;
+        return new Promise(function (res) { setTimeout(function () { res(new Response(JSON.stringify(co), { status: cst, headers: { 'Content-Type': 'application/json' } })); }, 80); });
+      }
+      var out = b.action === 'hello' ? { card: { phone: '+996 555 000 000', wifi_name: 'KHotel', wifi_pass: 'test1234' }, services: [] }
+        : b.action === 'status' ? { tickets: [{ id: 101, status: 'accepted', accepted_by: 'Айгуль', guest_rating: null }].concat(window.__tk || []), messages: window.__newMsgs, read: window.__read, stay: window.__stay === undefined ? new Date(Date.now() - 3 * 86400e3).toISOString() : window.__stay }
         : b.action === 'ask' ? (window.__ask ? window.__ask(b) : b.tile ? { reply: 'Your request has been passed to our staff. We will take care of it shortly.', lang: 'en', verdict: 'ok', ticket: 200 + window.__calls.length }
           : /help|плохо|fire/i.test(b.text) ? { reply: 'I have urgently passed this to our staff. Someone is coming to you now.', lang: 'en', verdict: 'urgent', ticket: 300 + window.__calls.length }
           : /fail/i.test(b.text) ? null
+          : /towels and pizza/i.test(b.text) ? { draft: 'd11', summary: 'Bring 2 towels', lang: 'en', verdict: 'confirm', note: 'Food and drinks are ordered from the café menu: tap the button below to see the dishes and prices.', cafe: true }
+          : /pizza/i.test(b.text) ? { reply: 'Food and drinks are ordered from the café menu: tap the button below to see the dishes and prices.', lang: 'en', verdict: 'ok', ticket: null, tickets: [], parts: [], cafe: true }
+          : /busy/i.test(b.text) ? { reply: 'Too many messages from this room. Please call reception.', lang: 'en', verdict: 'busy', ticket: null, tickets: [], parts: [], call: 'rec' }
+          : /mumble/i.test(b.text) ? { reply: 'Could you please tell me a bit more about what you need?', lang: 'en', verdict: 'clarify', ticket: null }
+          : /breakfast time/i.test(b.text) ? { reply: 'Breakfast is included in your rate. Let me check this with our reception. They will reply to you here shortly.', lang: 'en', verdict: 'human', ticket: 620, tickets: [620], parts: [{ id: 620, staff_role: 'front', due_at: null }] }
           : /towels and taxi/i.test(b.text) ? { reply: 'I have passed both requests to our staff.', lang: 'en', verdict: 'ok', ticket: 501, tickets: [501, 502], parts: [{ id: 501, staff_role: 'maid', due_at: null }, { id: 502, staff_role: 'front', due_at: new Date(Date.now() + 9 * 3600e3).toISOString() }] }
           : /late check/i.test(b.text) ? { reply: 'This needs a decision by our reception. I have passed your message to them.', lang: 'en', verdict: 'human', ticket: 503, tickets: [503], parts: [{ id: 503, staff_role: 'front', due_at: null, ask_decision: true }] }
           : /until 20/i.test(b.text) ? { draft: 'd10', summary: 'Bring 2 towels', lang: 'en', verdict: 'confirm', note: 'Sorry, late check-out is possible until 18:00 only.' }

@@ -7,7 +7,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { decide, decideOne, DECIDE, HK_FIRST, HK_ROLES, INTENT_NAMES, roleOk, STAFF, type Action } from "./rules.ts";
 import { admin } from "./admin.ts";
 import { review as aiReview, stats as analyticsStats } from "./analytics.ts";
-import { guestSubscribe, guestUnsubscribe, loginsByName, loginsWhere, notifyGuest, notifyLogins, notifyRoles, notifyTicket, pushKey, subscribe as pushSubscribe, test as pushTest, unsubscribe as pushUnsubscribe } from "./push.ts";
+import { guestSubscribe, guestUnsubscribe, loginsByName, loginsCan, loginsWhere, notifyGuest, notifyLogins, notifyRoles, notifyTicket, pushKey, roomTitle, subscribe as pushSubscribe, test as pushTest, unsubscribe as pushUnsubscribe } from "./push.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const KEY = Deno.env.get("ANTHROPIC_API_KEY");
@@ -21,6 +21,7 @@ const FAST = (m: string) => m.startsWith("claude-haiku")
 const EFFORT = Deno.env.get("CONCIERGE_EFFORT") || "low";
 const ai = KEY ? new Anthropic({ apiKey: KEY }) : null;
 const PER_HOUR = 40;
+const AI_WAIT_MS = 15000;
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -81,6 +82,20 @@ const T: Record<string, Record<string, string>> = {
     ru: "Остальное передал сотрудникам.",
     ky: "Калганын кызматкерлерге жөнөттүм.",
   },
+  urgent: {
+    en: "Your message has been sent to our staff as urgent. If you need help right now, call reception or 112.",
+    zh: "您的消息已作为紧急情况转给工作人员。如需立即帮助，请致电前台或拨打112。",
+    tr: "Mesajınız acil olarak personele iletildi. Hemen yardım gerekiyorsa resepsiyonu veya 112'yi arayın.",
+    ru: "Сообщение срочно передано сотрудникам. Если помощь нужна прямо сейчас, позвоните на ресепшн или 112.",
+    ky: "Билдирүүңүз кызматкерлерге шашылыш жөнөтүлдү. Жардам азыр керек болсо, ресепшнге же 112ге чалыңыз.",
+  },
+  cafe: {
+    en: "Food and drinks are ordered from the café menu: tap the button below to see the dishes and prices.",
+    zh: "餐饮请在咖啡厅菜单中点单：点击下方按钮查看菜品和价格。",
+    tr: "Yiyecek ve içecekler kafe menüsünden sipariş edilir: yemekleri ve fiyatları görmek için aşağıdaki düğmeye dokunun.",
+    ru: "Еду и напитки заказывают в меню кафе: нажмите кнопку ниже, там блюда и цены.",
+    ky: "Тамак-аш менен суусундуктар кафенин менюсунан буйрутма берилет: төмөнкү баскычты басыңыз, анда тамактар жана баалар бар.",
+  },
   busy: {
     en: "Too many messages from this room. Please call reception.",
     zh: "此房间消息过多，请致电前台。",
@@ -126,7 +141,7 @@ smalltalk; feedback — благодарность или отзыв; unclear �
 amenity{item,n} — принести вещь в номер (полотенце, вода, утюг, тапочки, подушка, одеяло, зубная щётка, адаптер…);
 cleaning — уборка или смена белья; dnd — не беспокоить; complaint — жалоба на сервис или чистоту;
 luggage — помочь с багажом; laundry — стирка или глажка; charger{type} — зарядка;
-food_order{items,n} — заказ еды; menu_info{known}; table_book — забронировать столик;
+food_order{items,n,known} — заказ еды (known=false, если такого блюда или напитка нет в меню кафе); menu_info{known}; table_book — забронировать столик;
 tech_fix — что-то сломалось (не срочно); tech_urgent — протечка, вода на полу, нет света, запах газа;
 alarm{h} — звонок-побудка, h = через сколько часов от текущего времени;
 taxi; key — потерял ключ; room_change; extend — продлить проживание; early_checkin; late_checkout{hour} — час выезда 0–24;
@@ -185,6 +200,54 @@ export function unsupportedFacts(reply: string, sources: string) {
   return [...new Set(bad)];
 }
 
+// Карточка гостя (settings.guest_card): те же Wi-Fi, телефон и адрес, что гость видит на плитках.
+// ИИ отвечает по ним, чтобы ответ в чате не расходился с плиткой.
+function cardText(raw: string | undefined) {
+  try {
+    const c = JSON.parse(raw || "{}") as Record<string, string>;
+    const rows: string[] = [];
+    if (c.wifi_name) rows.push(`Wi-Fi: сеть «${c.wifi_name}»${c.wifi_pass ? `, пароль ${c.wifi_pass}` : ""} (то же показывает плитка «Wi-Fi»)`);
+    if (c.phone) rows.push(`Телефон ресепшна: ${c.phone}`);
+    if (c.address_ru) rows.push(`Адрес отеля: ${c.address_ru}`);
+    return rows.length ? "\nКарточка гостя (тоже справка):\n" + rows.map((r) => "- " + r).join("\n") : "";
+  } catch { return ""; }
+}
+
+// Меню кафе (settings.cafe_menu) одной строкой на раздел: названия и цены в сомах. Заказ гость делает сам в плитке «Кафе».
+function menuText(raw: string | undefined, hoursRaw = "") {
+  try {
+    // deno-lint-ignore no-explicit-any
+    const m = JSON.parse(raw || "{}") as any;
+    if (!Array.isArray(m.sections) || !m.sections.length) return "";
+    // deno-lint-ignore no-explicit-any
+    const line = (it: any) => Array.isArray(it.v) && it.v.length
+      // deno-lint-ignore no-explicit-any
+      ? `${it.n?.ru} (${it.v.map((v: any) => `${v.n?.ru} ${v.p}`).join(", ")})` : `${it.n?.ru} ${it.p}`;
+    // deno-lint-ignore no-explicit-any
+    const text = m.sections.map((sec: any) => `- ${sec.n?.ru}: ${(sec.items || []).map(line).join("; ")}`).join("\n");
+    let h = "";
+    try { const hh = JSON.parse(hoursRaw || "{}"); if (hh?.open && hh?.close) h = ` Часы работы кафе: ${hh.open}–${hh.close}.`; } catch { /* часы не заданы */ }
+    return `\nМеню кафе «${m.name?.ru || "Кафе"}» (цены в сомах; заказ — кнопкой «Кафе»).${h}\n` + text.slice(0, 6000);
+  } catch { return ""; }
+}
+
+// Слова, по которым сообщение считаем срочным без ИИ (ИИ недоступен или номер исчерпал лимит сообщений):
+// пожар и дым, плохое самочувствие, угроза. Лучше лишний раз поднять тревогу, чем пропустить.
+const SOS_RE = new RegExp([
+  // по-русски: границы слов и исключения, чтобы «молодым», «пожарить», «от всего сердца», «скорая доставка» тревогу не поднимали
+  "пожар(?![иью]|н\\S* (выход|лестниц))", "горим", "загорел(ся|ась|ось|ись)", "(?<![а-яёөүң])дым", "задымл", "запах газа", "пахнет газом", "задыха", "не могу дышать", "не дышит",
+  "(мне|ему|ей|нам|мужу|жене|реб[её]нку|человеку|маме|папе|сыну|дочери|дочке|другу|подруге|гостю) (стало |очень |совсем )?плохо(?! (слыш|вид|спит|спал|понят|работа|ловит|пахн|греет|убра))", "стало плохо(?! (слыш|вид|работа|ловит|пахн|греть))", "плохо с сердцем",
+  "(?<!всего |всем )сердц", "скор(ую|ая|ой)(?![а-яё]| (доставк|встреч))", "нужен (врач|доктор)", "вызовите (врача|доктора)", "теряю сознание", "без сознания", "потерял[аи]? сознание",
+  "кровь", "кровотеч", "спасите", "полици", "милици", "драк[аиу](?![а-яё])", "угрожа", "ломится", "ломятся", "напал",
+  "\\bfire\\b(?! ?(exit|escape|door|extinguisher|place|tv|pit|stick))", "on fire", "(?<!\\b(i|we|to|you|can|may) )smoke (in|from|is|coming)", "smells? (of|like) smoke", "gas (leak|smell)", "smell of gas",
+  "can'?t breathe", "cannot breathe", "ambulance", "need a doctor", "call a doctor", "heart attack", "chest pain", "unconscious", "bleeding",
+  "emergency(?! (exit|contact|number|stairs|door))", "police(?! (registration|station))",
+  "着火", "起火", "火灾", "失火", "冒烟", "浓烟", "煤气", "救命", "急救", "救护车", "叫医生", "心脏", "呼吸困难", "喘不过气", "晕倒", "流血", "报警", "警察", "打架",
+  // по-турецки: и без точек над буквами («yangin», «YANGIN»)
+  "yang[ıi]n", "duman", "gaz kokusu", "ambulans", "doktor [çc]a[ğg][ıi]r", "kalp(?!ak|ten)", "kalbim", "nefes alam", "bay[ıi]l", "kanama", "imdat", "polis", "kavga",
+  "(?<![а-яёөүң])өрт", "түтүн", "тез жардам", "жүрөг",
+].join("|"), "i");
+
 // Платные услуги (settings.services): [{id, ru, price, role, names:{en,zh,tr,ky}}]
 type Service = { id: string; ru: string; price: string; role: string; names?: Record<string, string> };
 function parseServices(raw: string | undefined): Service[] {
@@ -201,7 +264,7 @@ async function understand(text: string, room: string, history: { role: string; t
 
 Справка отеля (используй только её, ничего не придумывай):
 ${s.hotel_info || ""}
-${kbText(s.kb_learned)}${servicesText(s.services)}
+${kbText(s.kb_learned)}${servicesText(s.services)}${cardText(s.guest_card)}${menuText(s.cafe_menu, s.cafe_hours)}
 
 Правила: ${s.rules || ""}
 Поздний выезд — не позже 18:00. Побудка — только в ближайшие 48 часов. Больше 10 штук за раз — через менеджера.
@@ -218,6 +281,9 @@ ${INTENT_HELP}
   · task — что сделать сотруднику именно по этой части просьбы, по-русски, коротко и без номера комнаты («2 полотенца», «такси в аэропорт на 05:30», «поздний выезд до 15:00»); null, если сотрудник не нужен.
   · at — время исполнения по времени Бишкека, если гость назвал конкретное время или срок («разбудите в 7», «такси на 05:30», «уборка в 14:00», «через час» — посчитай от текущего времени). Если это сегодня или ближайшее такое время — «ЧЧ:ММ»; если гость назвал другой день (завтра, послезавтра, число) — «ГГГГ-ММ-ДД ЧЧ:ММ». null, если время не названо, нужно прямо сейчас или это вопрос-согласование («можно выехать в 15:00?»). Для побудки заполняй и h, и at.
 - reply — ответ гостю на его языке, 1–2 коротких тёплых предложения. Если нужен сотрудник — скажи, что просьба передана сотруднику; не пиши, что уже сделано или настроено. Если ответ есть в справке — дай его.
+  · Вопрос, на который в справке нет ответа (known=false): в reply дай только ту часть ответа, которая в справке есть (например, что завтрак включён), и НЕ пиши, что уточнишь у администратора — эту фразу добавит система. Если в справке по вопросу нет ничего — reply пустая строка.
+  · Еда и напитки из кафе (food_order): заявку не создаём, task = null. В reply скажи, что заказать можно в меню кафе по кнопке ниже. Если гость просит блюдо или напиток, которого в меню кафе нет, поставь known=false и в reply скажи, что этого в меню нет и что посмотреть меню и заказать другое можно по кнопке ниже; не обещай, что блюдо приготовят или что просьба передана. Вопрос о блюдах и ценах — menu_info: отвечай по меню кафе (known=true, если ответ в меню есть).
+  · Угроза жизни или здоровью (sos_medical, sos_fire, sos_security): не обещай, что к гостю уже идут, и не называй время. Скажи, что сообщение срочно передано сотрудникам, и что при необходимости нужно звонить на ресепшн или 112.
 - reply_declined — вежливый отказ на языке гостя на случай, если правила отеля это запрещают (коротко, с причиной).
 - clarify_question — уточняющий вопрос на языке гостя, если не хватает данных (например, во сколько разбудить); иначе пустая строка.
 - staff_task_ru — заявка сотруднику по-русски, коротко: «Номер ${room} · что сделать». Пусто, если сотрудник не нужен.
@@ -230,15 +296,25 @@ ${INTENT_HELP}
 ${dialog ? "Предыдущий диалог:\n" + dialog + "\n" : ""}${staffWaits ? `Сотрудник отеля (${staffWaits}) сейчас занимается заявкой гостя и переписывается с ним в этом чате. Если новое сообщение — ответ этому сотруднику или уточнение той же заявки, это staff_answer.\n` : ""}Новое сообщение гостя:
 ${text}`;
 
+  // Гость не ждёт ИИ дольше 15 секунд: дальше сообщение уходит сотрудникам как есть (запасной путь в ask)
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), AI_WAIT_MS);
   // deno-lint-ignore no-explicit-any
-  const msg: any = await (ai!.beta.messages.create as any)({
-    model: MODEL,
-    max_tokens: 4000,
-    ...FAST(MODEL),
-    system,
-    messages: [{ role: "user", content: user }],
-    output_config: { effort: EFFORT, format: { type: "json_schema", schema: SCHEMA } },
-  });
+  let msg: any;
+  try {
+    // deno-lint-ignore no-explicit-any
+    msg = await (ai!.beta.messages.create as any)({
+      model: MODEL,
+      max_tokens: 4000,
+      ...FAST(MODEL),
+      system,
+      messages: [{ role: "user", content: user }],
+      output_config: { effort: EFFORT, format: { type: "json_schema", schema: SCHEMA } },
+    }, { signal: ac.signal, timeout: AI_WAIT_MS, maxRetries: 1 });
+  } catch (e) {
+    if (ac.signal.aborted) throw new Error("ИИ не ответил за 15 секунд");
+    throw e;
+  } finally { clearTimeout(timer); }
   if (msg.stop_reason === "refusal") throw new Error("refusal");
   if (msg.stop_reason === "max_tokens") throw new Error("max_tokens");
   const txt = msg.content.filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("");
@@ -287,8 +363,11 @@ async function stayStart(room: string): Promise<number> {
 }
 
 // Гость открыл консьерж: панель по этой отметке понимает, дойдёт ли до него сообщение в чате
-function touchRoom(room: string) {
-  background(Promise.resolve(db.from("room_presence").upsert({ room, seen_at: new Date().toISOString() })).catch((e) => console.error("presence", e)));
+// lang — язык, выбранный гостем в приложении: на него переводим сообщение сотрудника, пока гость сам ничего не писал
+const LANG_RE = /^[a-z]{2}(-[A-Za-z]{2,4})?$/;
+function touchRoom(room: string, lang = "") {
+  const row = { room, seen_at: new Date().toISOString(), ...(LANG_RE.test(lang) ? { lang } : {}) };
+  background(Promise.resolve(db.from("room_presence").upsert(row)).catch((e) => console.error("presence", e)));
 }
 
 // Переписка с номером: сотрудник недавно писал гостю — по ещё открытой заявке или просто в чат номера (без заявки).
@@ -324,7 +403,7 @@ async function relayToStaff(room: string, lang: string, text: string, textRu: st
   background((async () => {
     // у автора вопроса уведомления могут быть выключены: тогда ответ гостя получают его служба, ресепшн и дежурный
     if (await notifyLogins(db, who, note)) return;
-    const more = [...new Set([...await loginsWhere(db, th.role), ...await loginsWhere(db, "front"), ...await loginsWhere(db, "duty")])].filter((l) => !who.includes(l));
+    const more = [...new Set([...await loginsWhere(db, th.role), ...await loginsCan(db, "tickets_all")])].filter((l) => !who.includes(l));
     await notifyLogins(db, more, note);
   })());
   return row.id as number;
@@ -339,11 +418,15 @@ async function ask(body: Record<string, unknown>) {
   const history = Array.isArray(body.history) ? (body.history as { role: string; text: string }[]).slice(-6) : [];
   if (!text) return json({ error: "empty" }, 400);
 
+  // Лимит: 40 сообщений в час с номера. Непонятые фразы («уточните, что нужно») в него не входят: их плодит голосовой режим,
+  // когда слышит разговор в комнате. Общий потолок вместе с ними — 160 в час.
   const since = new Date(Date.now() - 3600e3).toISOString();
-  const { count } = await db.from("conversation_log").select("id", { count: "exact", head: true }).eq("room", room).gte("created_at", since).eq("demo", false);
-  if ((count || 0) >= PER_HOUR) return json({ reply: tr("busy", hint), lang: hint, verdict: "busy" });
+  const { data: recent } = await db.from("conversation_log").select("verdict").eq("room", room).gte("created_at", since).eq("demo", false).limit(400);
+  const rows = recent || [];
+  const real = rows.filter((r) => !/^(busy|clarify)/.test(String(r.verdict || ""))).length;
+  if (real >= PER_HOUR || rows.length >= PER_HOUR * 4) return await overLimit(room, text, hint, rows.length);
 
-  if (typeof body.token === "string" && body.token) touchRoom(room);
+  if (typeof body.token === "string" && body.token) touchRoom(room, hint);
   const s = await settings();
   const t0 = Date.now();
   const thread = await openThread(room);
@@ -361,10 +444,17 @@ async function ask(body: Record<string, unknown>) {
   // сразу сотрудникам, без подтверждения гостем: вопрос без ответа в справке; просьба, собранная кнопками плитки
   // (гость уже выбрал и нажал «Отправить»); жалоба, шум, кража, потеря документов (ждать второго нажатия нельзя)
   let direct = body.tile === true;
-  if (!u) {
-    // ИИ недоступен: передаём администратору как есть
+  let cafe = false; // гость просит еду: заявку не создаём, страница покажет кнопку «Меню кафе»
+  if (!u && SOS_RE.test(text)) {
+    // ИИ недоступен, а в тексте слова о пожаре, здоровье или угрозе: срочная заявка без разбора
+    verdict = { v: "urgent", s: ["duty"], why: "ИИ недоступен: срочные слова в тексте" };
+    reply = tr("urgent", hint);
+    tks = [{ staff_role: "duty", task_ru: `Номер ${room} · СРОЧНО, гость написал (без перевода): ${text}`, urgent: true, reason: "срочно" }];
+  } else if (!u) {
+    // ИИ недоступен: передаём администратору как есть и сразу, без «Подтвердить» (гость не знает, что разбора не было)
     verdict = { v: "human", s: ["front"], why: "ИИ недоступен" };
     reply = tr("sent", hint);
+    direct = true;
     tks = [{ staff_role: "front", task_ru: `Номер ${room} · гость написал (без перевода): ${text}`, urgent: false, reason: "ИИ недоступен" }];
   } else {
     lang = (u.lang || hint).slice(0, 5);
@@ -381,18 +471,21 @@ async function ask(body: Record<string, unknown>) {
     const split = (want: string[]) => {
       // страница, открытая до обновления, умеет показывать только одну заявку: ей всё одной заявкой первой службе, как раньше
       const multi = body.multi === true;
-      const by = new Map<string, { role: string; ask: boolean; acts: Action[]; why: string | null }>();
+      const by = new Map<string, { role: string; ask: boolean; acts: Action[]; why: string | null; also: Set<string> }>();
       let cut = false; // часть просьбы в заявки не вошла (отклонена или требует уточнения)
       for (const a of actions) {
         const r = decideOne(a);
-        if (!r.s.length) continue;
+        // еда заказывается в меню кафе: в заявки не входит, и общий текст просьбы (с едой) для заявки не годится
+        if (!r.s.length) { if (a.i === "food_order") cut = true; continue; }
         if (!want.includes(r.v)) { cut = true; continue; }
         const role = r.s.find((x) => STAFF[x]) || "front";
         // согласование (поздний выезд, продление…) — всегда своя заявка: на неё отвечают «Одобрить / Отказать», а не «Сделано»
         const ask = DECIDE.includes(a.i);
         const key = multi ? role + (ask ? ":ask" : "") : "one";
-        const g = by.get(key) || { role, ask: false, acts: [], why: null };
+        const g = by.get(key) || { role, ask: false, acts: [], why: null, also: new Set<string>() };
         g.acts.push(a); if (ask) g.ask = true;
+        // вторая служба из правил (кража: охрана и дежурный; трансфер: водитель и ресепшн) получит уведомление о той же заявке
+        for (const x of r.s) if (x !== g.role && STAFF[x]) g.also.add(x);
         if (r.v === "human" && r.why) g.why = r.why;
         by.set(key, g);
       }
@@ -407,33 +500,49 @@ async function ask(body: Record<string, unknown>) {
           ...(due ? { due_at: due } : {}), ...(g.ask && g.acts.length === g.acts.filter((a) => DECIDE.includes(a.i)).length ? { ask_decision: true } : {}),
           // «не беспокоить»: кроме заявки горничным — отметка на доске «Номера» (mark — служебное поле, не колонка заявки)
           ...(g.acts.some((a) => a.i === "dnd") ? { mark: "dnd" } : {}),
+          ...(g.also.size ? { also: [...g.also] } : {}),
         } as Record<string, unknown>;
       });
     };
+    const foodOnly = actions.length > 0 && actions.every((a) => a.i === "food_order");
+    // откуда ИИ мог взять цифры: справка, ответы персонала, карточка гостя, услуги, меню кафе, слова самого гостя
+    const sources = [s.hotel_info, s.kb_learned, s.guest_card, s.services, s.cafe_menu, s.cafe_hours, s.rules, text, history.map((h) => h.text).join(" "), room, bishkekNow(), "18:00 48 10 112"].join("\n");
     switch (verdict.v) {
       case "urgent":
-        reply = u.reply || tr("sent", lang);
-        tks = [{ staff_role: staff, task_ru: task, urgent: true, reason: "срочно" }];
+        // фиксированный текст: без обещаний «к вам уже идут», с ресепшном и 112; на редком языке — ответ ИИ и та же строка по-английски
+        reply = T.urgent[lang] ? tr("urgent", lang) : [String(u.reply || "").trim(), T.urgent.en].filter(Boolean).join(" ");
+        // вторая служба из правил (охрана и дежурный) тоже получает уведомление
+        tks = [{ staff_role: staff, task_ru: task, urgent: true, reason: "срочно", also: verdict.s.filter((x) => x !== staff && STAFF[x]) }];
         break;
-      case "human":
-        reply = tr(/справке|прайсе/.test(verdict.why || "") ? "unknown" : "human", lang);
+      case "human": {
+        const noKb = /справке|прайсе/.test(verdict.why || "");
+        reply = tr(noKb ? "unknown" : "human", lang);
+        if (noKb) {
+          // вопрос без ответа в справке — сразу администратору: гость спрашивал, а не заказывал, подтверждать ему нечего.
+          // Ту часть ответа, которая в справке есть, отдаём сразу (если в ней нет цифр не из справки).
+          direct = true;
+          const part = String(u.reply || "").trim();
+          if (part && !unsupportedFacts(part, sources).length) reply = part + " " + reply;
+        }
         tks = split(["human", "ok"]);
         if (!tks.length) tks = [{ staff_role: staff, task_ru: task, urgent: false, reason: verdict.why }];
         break;
+      }
       case "ok": {
         reply = u.reply || tr("sent", lang);
         tks = split(["ok"]);
         // цифр, которых нет в справке, гостю не называем
-        const sources = [s.hotel_info, s.kb_learned, s.guest_card, s.services, s.rules, text, history.map((h) => h.text).join(" "), room, bishkekNow(), "18:00 48 10"].join("\n");
-        const bad = unsupportedFacts(reply, sources);
-        if (bad.length) {
-          error = (error ? error + "; " : "") + "нет в справке: " + bad.join(", ");
+        const bad = foodOnly ? [] : unsupportedFacts(reply, sources); // ответ на заказ еды заменит готовая фраза про меню кафе
+        // ИИ не нашёл ответа в справке и вернул пустой ответ, не пометив вопрос: «просьба передана» без заявки было бы неправдой
+        const blank = !tks.length && !foodOnly && !answer && !String(u.reply || "").trim();
+        if (bad.length || blank) {
+          if (bad.length) error = (error ? error + "; " : "") + "нет в справке: " + bad.join(", ");
           if (tks.length) reply = tr("sent", lang);
           else {
             verdict = { v: "human", s: ["front"], why: "в справке нет ответа" };
             reply = tr("unknown", lang);
             direct = true;
-            tks = [{ staff_role: "front", task_ru: `Номер ${room} · гость спросил: ${u.guest_text_ru || text}`, urgent: false, reason: `в справке нет ответа (ИИ хотел назвать: ${bad.join(", ")})` }];
+            tks = [{ staff_role: "front", task_ru: `Номер ${room} · гость спросил: ${u.guest_text_ru || text}`, urgent: false, reason: bad.length ? `в справке нет ответа (ИИ хотел назвать: ${bad.join(", ")})` : "в справке нет ответа (ИИ не дал ответа)" }];
           }
         }
         break;
@@ -451,6 +560,15 @@ async function ask(body: Record<string, unknown>) {
       default: // deny
         reply = u.reply_declined || tr("declined", lang);
     }
+    // Еда: заявки нет, гость получает кнопку «Меню кафе» (там блюда, цены и заказ службе «Кафе»)
+    if (actions.some((a) => a.i === "food_order")) {
+      cafe = true;
+      // блюда нет в меню кафе (known=false): гостю отвечает ИИ («этого в меню нет, посмотрите меню»), если в ответе нет цифр не из меню
+      const own = String(u.reply || "").trim();
+      const off = actions.some((a) => a.i === "food_order" && a.known === false);
+      if (foodOnly) reply = off && own && !unsupportedFacts(own, sources).length ? own : T.cafe[lang] ? tr("cafe", lang) : own || tr("cafe", lang);
+      else if (verdict.v !== "clarify" && verdict.v !== "deny") reply = `${reply} ${tr("cafe", lang)}`;
+    }
   }
 
   const ids: number[] = [], parts: Record<string, unknown>[] = [];
@@ -465,11 +583,11 @@ async function ask(body: Record<string, unknown>) {
   } else if (tks.length) {
     // обычный заказ — сначала черновик, гость подтверждает
     // при частичном отказе подтверждать нужно только выполнимую часть, а не всю просьбу
-    summary = declined ? tks.map((t) => taskText(String(t.task_ru))).join("; ") : (u?.order_summary || "").trim() || text;
+    summary = declined || cafe ? tks.map((t) => taskText(String(t.task_ru))).join("; ") : (u?.order_summary || "").trim() || text;
     // страховка: строку подтверждения гость читает сам — если она не на языке гостя, переводим
     if (ai && u && !scriptOk(summary, lang)) { try { summary = await translate(summary, lang, true); } catch { /* оставляем как есть */ } }
     const { data, error: e } = await db.from("ticket_drafts").insert({
-      room, lang, guest_text: text, guest_text_ru: u?.guest_text_ru || null, ticket: tks.length === 1 ? tks[0] : tks, reply: declined ? tr("sent", lang) : reply, summary,
+      room, lang, guest_text: text, guest_text_ru: u?.guest_text_ru || null, ticket: tks.length === 1 ? tks[0] : tks, reply: declined || cafe ? tr("sent", lang) : reply, summary,
     }).select("id").single();
     if (e) error = (error ? error + "; " : "") + "draft: " + e.message;
     draftId = data?.id ?? null;
@@ -482,9 +600,39 @@ async function ask(body: Record<string, unknown>) {
   if (relay && !answer && (draftId || ids.length)) relay = false;
   let msgId: number | null = null; // id сообщения в переписке: по нему гость видит синие галочки, когда сотрудник прочитал
   if (relay && thread) msgId = await relayToStaff(room, lang, text, u?.guest_text_ru || null, thread);
-  if (draftId) return json({ draft: draftId, summary, lang, verdict: "confirm", ...(declined ? { note: declined } : {}) });
+  // при еде в составе просьбы гость до подтверждения остального видит, что еду заказывают в меню кафе
+  const cafeNote = cafe ? tr("cafe", lang) : "";
+  if (draftId) return json({ draft: draftId, summary, lang, verdict: "confirm", ...(declined || cafeNote ? { note: [declined, cafeNote].filter(Boolean).join(" ") } : {}), ...(cafe ? { cafe: true } : {}) });
   // ticket — первая заявка (так её ждут страницы, открытые до обновления), tickets — все, parts — их служба и срок
-  return json({ reply, lang, verdict: verdict.v, ticket: ids[0] ?? null, tickets: ids, parts, relayed: relay && !!thread, msg: msgId });
+  return json({ reply, lang, verdict: verdict.v, ticket: ids[0] ?? null, tickets: ids, parts, relayed: relay && !!thread, msg: msgId, ...(cafe ? { cafe: true } : {}) });
+}
+
+// Номер исчерпал лимит сообщений за час. Молча отказывать нельзя: гость мог писать о дыме или плохом самочувствии.
+// Срочные слова — срочная заявка (не чаще раза в 5 минут); иначе раз в 30 минут заявка ресепшну «гость пишет, лимит исчерпан».
+// Гостю — готовый текст и кнопка звонка на ресепшн. Попытка пишется в журнал диалогов (в лимит такие записи не входят).
+async function overLimit(room: string, text: string, lang: string, logged: number) {
+  const sos = SOS_RE.test(text);
+  const reason = sos ? "срочно: лимит сообщений" : "лимит сообщений";
+  const win = new Date(Date.now() - (sos ? 5 : 30) * 60e3).toISOString();
+  const { count } = await db.from("tickets").select("id", { count: "exact", head: true }).eq("room", room).eq("reason", reason).eq("demo", false).gte("created_at", win);
+  let id: number | null = null;
+  if (!count) {
+    const r = await createTicket(room, lang, text, null, sos
+      ? { staff_role: "duty", task_ru: `Номер ${room} · СРОЧНО, гость написал (без перевода): ${text}`, urgent: true, reason }
+      : { staff_role: "front", task_ru: `Номер ${room} · гость пишет, но лимит сообщений за час исчерпан: свяжитесь с номером. Последнее сообщение (без перевода): ${text}`, urgent: false, reason });
+    id = r.id;
+  } else if (sos) {
+    // срочная заявка за последние 5 минут уже есть: уточнение гостя («дым из розетки, мы в ванной») дописываем
+    // в переписку номера по этой заявке и ещё раз уведомляем сотрудников
+    const { data: last } = await db.from("tickets").select("id,staff_role").eq("room", room).eq("reason", reason).eq("demo", false).gte("created_at", win)
+      .order("id", { ascending: false }).limit(1).maybeSingle();
+    if (last) { id = last.id as number; await relayToStaff(room, lang, text, null, { ticket: id, role: last.staff_role as string, staff: "" }); }
+  }
+  const reply = tr(sos ? "urgent" : "busy", lang);
+  if (logged < 400) await db.from("conversation_log").insert({ room, lang, guest_text: text, verdict: sos ? "busy: срочные слова" : "busy", reply, ticket_id: id, model: null, ms: 0 });
+  // заявку «лимит исчерпан» гостю не показываем (отменять и оценивать в ней нечего): только текст и кнопка звонка; срочную — показываем
+  const shown = sos ? id : null;
+  return json({ reply, lang, verdict: sos ? "urgent" : "busy", ticket: shown, tickets: shown ? [shown] : [], parts: [], call: "rec" });
 }
 
 // Что гостевой странице нужно знать о только что созданной заявке, не дожидаясь опроса статусов
@@ -519,13 +667,15 @@ function dueOf(acts: Action[]): string | null {
 // Заявка в базу + пуш сотрудникам (в фоне, чтобы гость не ждал)
 async function createTicket(room: string, lang: string, text: string, textRu: string | null, ticket: Record<string, unknown>) {
   // mark — служебная пометка из разбора просьбы, в таблицу заявок она не пишется
-  const { mark, ...row } = ticket;
+  // also — вторая служба из правил: уведомление получает и она (в таблицу не пишется)
+  const { mark, also, ...row } = ticket;
   const { data, error: e } = await db.from("tickets").insert({
     room, lang, guest_text: text, guest_text_ru: textRu, ...row,
-  }).select("id").single();
+  }).select("id,staff_role").single();
   const id: number | null = data?.id ?? null;
   if (id) {
-    const p = notifyTicket(db, { id, room, staff_role: row.staff_role as string, task_ru: row.task_ru as string, urgent: !!row.urgent });
+    // служба в ответе базы может отличаться от запрошенной: заявку службе без сотрудников база передаёт ресепшну (tickets.from_role)
+    const p = notifyTicket(db, { id, room, staff_role: (data?.staff_role || row.staff_role) as string, task_ru: row.task_ru as string, urgent: !!row.urgent }, "", Array.isArray(also) ? also as string[] : []);
     // deno-lint-ignore no-explicit-any
     const rt = (globalThis as any).EdgeRuntime;
     if (rt?.waitUntil) rt.waitUntil(p); else await p;
@@ -581,15 +731,27 @@ async function status(room: string, sinceMsg: number, seenUpto = 0, own = true) 
   // гость открыл приложение и видел сообщения сотрудников до этого id: у сотрудника галочки станут синими
   if (own && seenUpto > 0) await db.from("guest_messages").update({ seen_at: new Date().toISOString() }).eq("room", room).eq("from_guest", false)
     .eq("demo", false).lte("id", seenUpto).is("seen_at", null);
-  // заявки «ко времени» (побудка на утро) держим в ответе до срока и сутки после, даже если созданы раньше
-  const { data: rows } = await db.from("tickets").select("id,status,created_at,accepted_by,guest_rating,staff_role,due_at,ask_decision,decision").eq("room", room)
-    .or(`created_at.gte."${since}",due_at.gte."${since}"`).eq("demo", false).order("id");
+  const ss = await stayStart(room);
+  // Заявки — за всё нынешнее проживание (не дольше 14 дней): стирка, принятая вчера, должна дойти до «Сделано»,
+  // а второй телефон в номере или иконка на главном экране — показать те же заявки. Границу проживания не знаем
+  // или вход по общему QR — только последние сутки. Заявки «ко времени» держим до срока и сутки после.
+  const known = own && ss > 0;
+  const tFrom = known ? new Date(Math.max(ss, Date.now() - 14 * 86400e3)).toISOString() : since;
+  // Поручения сотрудников по номеру (reason = staff: «Поручение по номеру», заявка инженеру из заметки «Поломка») и служебную
+  // заявку «лимит сообщений» гостю не отдаём: страница показывает и заявки, которых нет в переписке телефона,
+  // и внутреннее поручение выглядело бы как «ваша просьба».
+  let tq = db.from("tickets").select("id,status,created_at,done_at,accepted_by,guest_rating,staff_role,due_at,ask_decision,decision,urgent").eq("room", room)
+    .or('reason.is.null,reason.not.in.("staff","лимит сообщений")').eq("demo", false);
+  // Граница проживания известна — только заявки, созданные после неё: заявка «ко времени» прежнего гостя новому не нужна.
+  // Не известна — последние сутки и заявки «ко времени» со сроком не старше суток.
+  tq = known ? tq.gte("created_at", tFrom) : tq.or(`created_at.gte."${since}",due_at.gte."${since}"`);
+  const { data: rows } = await tq.order("id", { ascending: false }).limit(60);
+  (rows || []).reverse();
   // гостю показываем только имя сотрудника, без фамилии
   const data = (rows || []).map((t) => ({ ...t, accepted_by: t.accepted_by ? String(t.accepted_by).trim().split(/\s+/)[0] : null }));
   // Сообщения сотрудников — за всё нынешнее проживание (с выезда прежнего гостя, не дольше 14 дней), а не за сутки:
   // сотрудник мог написать до того, как гость впервые открыл консьерж, или гость не заходил больше суток.
   // Границу проживания не знаем или вход по общему QR — только последние сутки, как раньше.
-  const ss = await stayStart(room);
   const stay = own && ss ? Math.max(ss, Date.now() - 14 * 86400e3) : Math.max(ss, Date.now() - 24 * 3600e3);
   let q = db.from("guest_messages").select("id,text_guest,text_ru,created_at,staff_name,delivered_at")
     .eq("room", room).gt("id", sinceMsg).gt("created_at", new Date(stay).toISOString()).eq("demo", false).eq("from_guest", false);
@@ -604,7 +766,9 @@ async function status(room: string, sinceMsg: number, seenUpto = 0, own = true) 
   // какие сообщения гостя сотрудники уже прочитали (синие галочки у гостя)
   const { data: rd } = await db.from("guest_messages").select("id").eq("room", room).eq("from_guest", true).eq("demo", false)
     .gte("created_at", since).not("seen_at", "is", null);
-  return json({ tickets: data || [], messages, read: (rd || []).map((x) => x.id) });
+  // stay — с какого момента идёт нынешнее проживание (null — границу не знаем): по ней страница решает,
+  // показывать ли заявки, которых нет в переписке телефона, и убирает переписку прежнего проживания
+  return json({ tickets: data || [], messages, read: (rd || []).map((x) => x.id), stay: known ? tFrom : null });
 }
 
 const LANG_NAMES: Record<string, string> = { en: "English", zh: "Chinese (Simplified)", tr: "Turkish", ru: "Russian", ky: "Kyrgyz", de: "German", fr: "French", ko: "Korean", ar: "Arabic", fa: "Persian", kk: "Kazakh", uz: "Uzbek" };
@@ -684,6 +848,20 @@ async function push(req: Request, body: Record<string, unknown>) {
   return json({ error: "action" }, 400);
 }
 
+// На какой язык переводить сообщение сотрудника, если панель язык не назвала: язык последнего сообщения нынешнего гостя,
+// иначе язык, который он выбрал в приложении (room_presence.lang). Прежний жилец номера не в счёт: только с начала проживания.
+async function guestLang(room: string) {
+  const ss = await stayStart(room);
+  const from = new Date(Math.max(ss, Date.now() - 30 * 86400e3)).toISOString();
+  const [{ data: last }, { data: pr }] = await Promise.all([
+    db.from("conversation_log").select("lang").eq("room", room).eq("demo", false).gte("created_at", from).order("id", { ascending: false }).limit(1).maybeSingle(),
+    db.from("room_presence").select("lang,seen_at").eq("room", room).maybeSingle(),
+  ]);
+  if (last?.lang) return String(last.lang);
+  if (pr?.lang && new Date(pr.seen_at).getTime() >= ss) return String(pr.lang);
+  return "en";
+}
+
 // Ответ сотрудника гостю: только для вошедших сотрудников
 async function staffReply(req: Request, body: Record<string, unknown>) {
   const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
@@ -695,11 +873,11 @@ async function staffReply(req: Request, body: Record<string, unknown>) {
   const room = String(body.room || ""), textRu = String(body.text || "").trim().slice(0, 1000);
   const ticketId = typeof body.ticket === "number" ? body.ticket : null;
   if (!ROOM_RE.test(room) || !textRu) return json({ error: "empty" }, 400);
+  // черновик ИИ оставляет место для решения сотрудника в квадратных скобках («[во сколько]»): с ними гостю не отправляем
+  const gap = /\[[^\]\n]{0,80}\]/.exec(textRu);
+  if (gap) return json({ error: `Впишите ответ вместо ${gap[0]} и отправьте ещё раз` }, 400);
   let lang = typeof body.lang === "string" && body.lang ? body.lang : "";
-  if (!lang) {
-    const { data: last } = await db.from("conversation_log").select("lang").eq("room", room).eq("demo", false).order("id", { ascending: false }).limit(1).maybeSingle();
-    lang = last?.lang || "en";
-  }
+  if (!lang) lang = await guestLang(room);
   let textGuest = textRu;
   try { textGuest = await translate(textRu, lang); } catch (e) { console.error(e); }
   const { data, error } = await db.from("guest_messages").insert({ room, ticket_id: ticketId, staff_name: st.name, text_ru: textRu, text_guest: textGuest, lang })
@@ -843,7 +1021,7 @@ async function escalate(body: Record<string, unknown>) {
     const age = minsSince(t.created_at), [l1, l2] = t.urgent ? [3, 5] : [10, 20];
     const m = Math.round(age);
     const note = (title: string) => ({
-      title: `${t.urgent ? "🔴 " : ""}⏰ ${title} ${m} мин · Номер ${t.room}`,
+      title: `${t.urgent ? "🔴 " : ""}⏰ ${title} ${m} мин · ${roomTitle(t.room)}`,
       body: `${STAFF[t.staff_role] || t.staff_role}: ${taskText(t.task_ru)}`.slice(0, 180),
       tag: `esc-${t.id}`,
     });
@@ -851,8 +1029,9 @@ async function escalate(body: Record<string, unknown>) {
     if (next > t.esc_level) {
       const { data: took } = await db.from("tickets").update({ esc_level: next, nag_at: new Date().toISOString() }).eq("id", t.id).eq("esc_level", t.esc_level).eq("status", "new").select("id");
       if (!took?.length) continue;
-      // заявку хаускипинга на первом шаге получает и ресепшн: при создании ему её могли не слать
-      const lvl1 = [...await loginsWhere(db, "duty"), ...(HK_FIRST.includes(t.staff_role) ? await loginsWhere(db, "front") : [])];
+      // первый шаг — те, кто видит заявки всех служб (ресепшн, дежурный, своя служба с этим правом), кроме владельцев:
+      // заявку хаускипинга им при создании могли не слать, остальные они получали и теперь получают напоминание
+      const lvl1 = await loginsCan(db, "tickets_all");
       const owners = await loginsWhere(db, "owners");
       // первый шаг пропущен (проверка не запускалась) — на втором шлём и его получателям
       const who = next === 2 ? [...new Set([...owners, ...(t.esc_level === 0 ? lvl1 : [])])] : lvl1;
@@ -874,9 +1053,40 @@ async function escalate(body: Record<string, unknown>) {
     const { data: took } = await db.from("tickets").update({ nag_at: new Date().toISOString() }).eq("id", t.id).eq("status", "new")
       .or(`nag_at.is.null,nag_at.lt."${cut}"`).select("id");
     if (!took?.length) continue;
-    const who = [...new Set([...await loginsWhere(db, t.staff_role), ...await loginsWhere(db, "front"), ...await loginsWhere(db, "duty")])];
+    const who = [...new Set([...await loginsWhere(db, t.staff_role), ...await loginsCan(db, "tickets_all")])];
     sent += await notifyLogins(db, who, note("Всё ещё не принято"), true, !!t.urgent);
   }
+  // Заявку приняли и забыли нажать «Сделано»: через 40 минут напоминаем принявшему, через 90 — ещё и тем, кто видит все заявки.
+  // Что уже ушло — tickets.work_level (1, 2). Заявки «ко времени» до срока не трогаем: у них свои напоминания.
+  const w0 = new Date(Date.now() - 24 * 3600e3).toISOString(), w1 = new Date(Date.now() - 40 * 60e3).toISOString();
+  const { data: work } = await db.from("tickets").select("id,room,staff_role,task_ru,accepted_by,accepted_at,work_level,due_at")
+    .eq("status", "accepted").eq("demo", false).lt("work_level", 2).gte("accepted_at", w0).lte("accepted_at", w1);
+  for (const t of work || []) {
+    if (t.due_at && new Date(t.due_at).getTime() > Date.now() - 30 * 60e3) continue;
+    const m = minsSince(t.accepted_at), want = m >= 90 ? 2 : 1;
+    if (want <= t.work_level) continue;
+    const { data: took } = await db.from("tickets").update({ work_level: want }).eq("id", t.id).eq("work_level", t.work_level).eq("status", "accepted").select("id");
+    if (!took?.length) continue;
+    const mine = await loginsByName(db, t.accepted_by || "");
+    const who = want === 1 ? mine : [...new Set([...mine, ...await loginsCan(db, "tickets_all")])];
+    sent += await notifyLogins(db, who, {
+      title: `⏳ ${roomTitle(t.room)}: сделано?`,
+      body: `В работе ${Math.round(m)} мин${t.accepted_by ? " · " + String(t.accepted_by).trim().split(/\s+/)[0] : ""}: ${taskText(t.task_ru)}`.slice(0, 180),
+      tag: `work-${t.id}`,
+    });
+  }
+  // Вызовы из базы (уведомления о ленте, номерах, статусе заявки), которые функция не выполнила: сбой или выкладка в тот момент.
+  // Повторяем начиная со 2-й минуты, не больше 4 раз, не старше 30 минут.
+  const { data: pend } = await db.from("hook_queue").select("id,body,tries").is("done_at", null).lt("tries", 4)
+    .lt("created_at", new Date(Date.now() - 2 * 60e3).toISOString()).gt("created_at", new Date(Date.now() - 30 * 60e3).toISOString()).order("id").limit(20);
+  let retried = 0;
+  for (const h of pend || []) {
+    const { data: took } = await db.from("hook_queue").update({ tries: h.tries + 1 }).eq("id", h.id).eq("tries", h.tries).is("done_at", null).select("id");
+    if (!took?.length) continue;
+    try { await runHook({ ...(h.body as Record<string, unknown>), secret: body.secret, q: h.id }); retried++; } catch (e) { console.error("hook retry", h.id, e); }
+  }
+  // старые строки очереди чистим раз в час
+  if (new Date().getUTCMinutes() === 7) await db.from("hook_queue").delete().lt("created_at", new Date(Date.now() - 3 * 86400e3).toISOString());
   // Заявки «ко времени» (побудка, такси на время): за 10 минут до срока, в срок и через 10 минут после, если не закрыта.
   // Какие напоминания уже ушли — tickets.due_level (1, 2, 3).
   const soon = new Date(Date.now() + 11 * 60e3).toISOString(), back = new Date(Date.now() - 3 * 3600e3).toISOString();
@@ -890,16 +1100,16 @@ async function escalate(body: Record<string, unknown>) {
     if (!took?.length) continue;
     const hm = new Date(new Date(t.due_at).getTime() + 6 * 3600e3).toISOString().slice(11, 16);
     const who = [...new Set([
-      ...await loginsByName(db, t.accepted_by || ""), ...await loginsWhere(db, t.staff_role), ...await loginsWhere(db, "front"), ...await loginsWhere(db, "duty"),
+      ...await loginsByName(db, t.accepted_by || ""), ...await loginsWhere(db, t.staff_role), ...await loginsCan(db, "tickets_all"),
       ...(want === 3 ? await loginsWhere(db, "owners") : []),
     ])];
     sent += await notifyLogins(db, who, {
-      title: `${want === 1 ? `⏰ Через ${Math.max(1, Math.round(left))} мин` : want === 2 ? "⏰ Пора" : "🔴 Срок прошёл"} · ${hm} · Номер ${t.room}`,
+      title: `${want === 1 ? `⏰ Через ${Math.max(1, Math.round(left))} мин` : want === 2 ? "⏰ Пора" : "🔴 Срок прошёл"} · ${hm} · ${roomTitle(t.room)}`,
       body: `${STAFF[t.staff_role] || t.staff_role}: ${taskText(t.task_ru)}`.slice(0, 180),
       tag: `due-${t.id}`,
     }, true);
   }
-  return json({ ok: true, checked: (list || []).length, due: (due || []).length, sent });
+  return json({ ok: true, checked: (list || []).length, due: (due || []).length, sent, retried });
 }
 
 // Каждое утро в 08:00 по Бишкеку (pg_cron): сводка за ночь владельцу + совет от ИИ
@@ -946,6 +1156,15 @@ async function digest(body: Record<string, unknown>) {
   return json({ ok: true, sent, text });
 }
 
+// Вызовы из базы идут через очередь hook_queue (функция базы hook_send): строка помечается выполненной, когда вызов отработал.
+// Невыполненные (функция не отвечала) повторяет ежеминутная проверка escalate.
+async function runHook(body: Record<string, unknown>) {
+  const r = body.action === "ticket_hook" ? await ticketHook(body) : body.action === "hk_hook" ? await hkHook(body) : await feedHook(body);
+  const q = Number(body.q) || 0;
+  if (q && r.status === 200) await db.from("hook_queue").update({ done_at: new Date().toISOString() }).eq("id", q).is("done_at", null);
+  return r;
+}
+
 // Вызов из базы (триггер tickets_status_hook): заявку приняли или выполнили → пуш гостю
 async function ticketHook(body: Record<string, unknown>) {
   const { data: sec } = await db.from("settings").select("value").eq("key", "hook_secret").maybeSingle();
@@ -973,36 +1192,46 @@ async function hkHook(body: Record<string, unknown>) {
   const { data: e } = await db.from("room_events").select("*").eq("id", id).maybeSingle();
   if (!e) return json({ ok: false });
   const who = e.by_name || "сотрудник", r = e.room;
-  let roles: string[] = [], title = "", text = "";
-  if (e.kind === "status" && e.hk === "cleaned") { roles = ["senior", "duty"]; title = `🧹 Номер ${r} убран, проверьте`; text = `Убрал(а): ${who}`; }
+  // roles — службы-получатели; items — права из «Доступов»: уведомление получает каждый, кому право выдано
+  // (hk_inspect «Принимает уборку», hk_front «Отмечает заселение и выезд»), а не только встроенные «Администратор» и «Дежурный»
+  let roles: string[] = [], items: string[] = [], title = "", text = "";
+  if (e.kind === "status" && e.hk === "cleaned") { items = ["hk_inspect"]; title = `🧹 Номер ${r} убран, проверьте`; text = `Убрал(а): ${who}`; }
   else if (e.kind === "inspect" && e.ok === false) { roles = ["maid"]; title = `↩️ Номер ${r}: вернули на уборку`; text = e.text || `Вернул(а): ${who}`; }
-  else if (e.kind === "inspect" && e.ok) { roles = ["front"]; title = `✅ Номер ${r} готов к заселению`; text = `Проверил(а): ${who}`; }
+  else if (e.kind === "inspect" && e.ok) { items = ["hk_front"]; title = `✅ Номер ${r} готов к заселению`; text = `Проверил(а): ${who}`; }
   else if (e.kind === "checkout") {
     // выезд отметил хаускипинг (уточнение старшей горничной) — сообщаем и ресепшну
     const { data: au } = await db.from("staff").select("role").eq("login", e.by_login || "").maybeSingle();
     const byHk = HK_ROLES.includes(au?.role || "");
     const lug = /вещи в номере/.test(e.text || "");
-    roles = byHk ? ["maid", "front", "duty"] : ["maid"]; title = `🚪 Номер ${r}: гость выехал${e.text ? " · " + e.text : ""}`;
+    roles = ["maid"]; if (byHk) items = ["hk_front"]; title = `🚪 Номер ${r}: гость выехал${e.text ? " · " + e.text : ""}`;
     text = (byHk ? `Уточнил(а): ${who}. ` : "") + (lug ? "Не убирать, пока не заберут вещи. Проверьте мини-бар" : "Проверьте мини-бар, затем уборка");
   }
   else if (e.kind === "minibar") {
     // результат проверки мини-бара (после выезда или при текущей уборке) — сразу ресепшну, чтобы внести в счёт
-    const items: { name: string; n: number }[] = Array.isArray(e.items) ? e.items : [];
-    roles = ["front", "duty"];
-    title = items.length ? `🍫 Номер ${r}: мини-бар${e.total ? ` · ${e.total} сом` : ""}` : `✅ Номер ${r}: мини-бар — норма`;
-    text = items.length ? `${items.map((i) => `${i.name} ×${i.n}`).join(", ")} (${who})` : `Проверил(а): ${who}`;
+    const taken: { name: string; n: number }[] = Array.isArray(e.items) ? e.items : [];
+    items = ["hk_front"];
+    title = taken.length ? `🍫 Номер ${r}: мини-бар${e.total ? ` · ${e.total} сом` : ""}` : `✅ Номер ${r}: мини-бар — норма`;
+    text = taken.length ? `${taken.map((i) => `${i.name} ×${i.n}`).join(", ")} (${who})` : `Проверил(а): ${who}`;
   }
-  else if (e.kind === "extend") { roles = ["front", "duty"]; title = `🗓 Номер ${r}: гость продлил${e.text ? " " + e.text : ""}`; text = `Уточнил(а): ${who}. Проверьте бронь`; }
-  else if (e.kind === "status" && e.hk === "ooo") { roles = ["front", "eng", "duty"]; title = `⛔ Номер ${r} снят с продажи`; text = e.text || who; }
+  else if (e.kind === "extend") { items = ["hk_front"]; title = `🗓 Номер ${r}: гость продлил${e.text ? " " + e.text : ""}`; text = `Уточнил(а): ${who}. Проверьте бронь`; }
+  else if (e.kind === "status" && e.hk === "ooo") { roles = ["eng"]; items = ["hk_front"]; title = `⛔ Номер ${r} снят с продажи`; text = e.text || who; }
   else if (e.kind === "note") {
     const t = String(e.text || "");
-    // категория заметки: раньше с эмодзи в начале, теперь словом (иконки в панели рисуются отдельно)
-    roles = /^(🔧|Поломка)/.test(t) ? ["eng", "duty"] : /^(⚠️|Порча)/.test(t) ? ["duty", "front"] : /^(🧳|Забыт)/.test(t) ? ["front"]
-      : /^(Поздний выезд|Не беспокоить|Вещи забрали|Отметка снята)/.test(t) ? ["maid", "front", "duty"] : ["duty"];
+    // «Поломка» становится заявкой инженеру (триггер базы room_note_to_ticket): уведомление придёт по заявке, второе не нужно
+    if (/^(🔧|Поломка)/.test(t)) {
+      // заявки нет (триггер не сработал) — уведомляем о заметке, как раньше, и инженера тоже: о поломке должны узнать
+      const { count } = await db.from("tickets").select("id", { count: "exact", head: true }).eq("room", e.room).eq("reason", "staff")
+        .gte("created_at", new Date(new Date(e.created_at).getTime() - 60e3).toISOString());
+      if (count) return json({ ok: true, sent: 0 });
+      roles = ["eng"];
+    }
+    // отметки номера (поздний выезд, не беспокоить, вещи) — ещё и горничным; остальное — тем, кто отмечает заселение и выезд
+    if (/^(Поздний выезд|Не беспокоить|Вещи забрали|Отметка снята)/.test(t)) roles = ["maid"];
+    items = ["hk_front"];
     title = `Номер ${r} · ${t.split(":")[0]}`; text = (t.includes(":") ? t.slice(t.indexOf(":") + 1).trim() : "") + (e.photo ? " 📷" : "") + ` (${who})`;
   }
-  if (!roles.length) return json({ ok: true, sent: 0 });
-  const sent = await notifyRoles(db, roles, { title, body: text.slice(0, 180), tag: `hk-${r}-${e.kind}` }, e.by_login || "");
+  if (!roles.length && !items.length) return json({ ok: true, sent: 0 });
+  const sent = await notifyRoles(db, roles, { title, body: text.slice(0, 180), tag: `hk-${r}-${e.kind}` }, e.by_login || "", items);
   return json({ ok: true, sent });
 }
 
@@ -1036,18 +1265,14 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method" }, 405);
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: "bad json" }, 400); }
-  if (body.action === "ticket_hook") {
-    try { return await ticketHook(body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
+  if (["ticket_hook", "hk_hook", "feed_hook"].includes(String(body.action))) {
+    try { return await runHook(body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
   }
   if (body.action === "escalate") {
     try { return await escalate(body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
   }
   if (body.action === "digest") {
     try { return await digest(body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
-  }
-  if (body.action === "feed_hook") return await feedHook(body);
-  if (body.action === "hk_hook") {
-    try { return await hkHook(body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
   }
   if (body.action === "services_save") {
     try { return await servicesSave(req, body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
@@ -1106,12 +1331,12 @@ Deno.serve(async (req) => {
       if (c?.length) background(notifyTicket(db, c[0], "Гость отменил"));
       // заявку хаускипинга уже передавали ресепшну как непринятую — сообщаем им и об отмене (тот же tag заменит старое уведомление)
       if (c?.length && HK_FIRST.includes(c[0].staff_role) && !c[0].urgent && c[0].esc_level >= 1) {
-        background(notifyLogins(db, [...await loginsWhere(db, "duty"), ...await loginsWhere(db, "front")], { title: `Гость отменил · Номер ${c[0].room}`, body: taskText(c[0].task_ru).slice(0, 180), tag: `esc-${c[0].id}` }));
+        background(notifyLogins(db, await loginsCan(db, "tickets_all"), { title: `Гость отменил · Номер ${c[0].room}`, body: taskText(c[0].task_ru).slice(0, 180), tag: `esc-${c[0].id}` }));
       }
       return json({ ok: !!c?.length });
     }
     if (body.action === "hello") {
-      if (typeof body.token === "string" && body.token) touchRoom(body.room as string);
+      if (typeof body.token === "string" && body.token) touchRoom(body.room as string, String(body.lang || ""));
       const s = await settings();
       let card = {};
       try { card = JSON.parse(s.guest_card || "{}"); } catch { /* пустая карточка */ }

@@ -61,17 +61,43 @@ async function awake(db: SupabaseClient, logins: string[]) {
   return logins.filter((l) => !off.has(l));
 }
 
-// Новая заявка: уведомляем службу заявки, администраторов (ресепшн координирует всё) и тех, кто видит всё.
+// Кому что открыто в «Доступах» (role_access): своя настройка сотрудника (user:логин) важнее настройки его службы,
+// владельцу открыто всё. Получателей уведомлений определяем по этим правам, а не по названию службы:
+// своя служба владельца с правом «Видит заявки всех служб» получает то же, что встроенный ресепшн.
+type Person = { login: string; role: string; owner?: boolean; rest_until?: string | null };
+const BASE = ["tickets", "hk", "info"];
+async function people(db: SupabaseClient) {
+  const [{ data: st }, { data: acc }] = await Promise.all([
+    db.from("staff").select("login,role,owner,rest_until").eq("active", true),
+    db.from("role_access").select("role,items"),
+  ]);
+  const items = new Map((acc || []).map((a) => [a.role as string, (a.items || []) as string[]]));
+  const can = (p: Person, item: string) => !!p.owner || (items.get(`user:${p.login}`) ?? items.get(p.role) ?? BASE).includes(item);
+  return { staff: (st || []) as Person[], can };
+}
+
+// Логины сотрудников, которым в «Доступах» открыт пункт item. Владельцев по умолчанию не берём:
+// в цепочке «никто не принял» владелец — второй шаг, после ресепшна.
+// Поручение без номера (общее дело на этаже) хранится с номером «—»: в заголовке пишем «Без номера»
+export const roomTitle = (room: unknown) => String(room) === "—" ? "Без номера" : `Номер ${room}`;
+
+export async function loginsCan(db: SupabaseClient, item: string, owners = false) {
+  const { staff, can } = await people(db);
+  return staff.filter((s) => (owners || !s.owner) && can(s, item)).map((s) => s.login);
+}
+
+// Новая заявка: уведомляем службу заявки, тех, кто видит заявки всех служб (ресепшн координирует всё), и «Все службы».
+// also — вторая служба из правил (кража: охрана и дежурный): уведомление получает и она.
 // Срочное — всем. Число телефонов, до которых дошло первое уведомление, пишем в заявку (tickets.push_sent):
 // панель показывает его на карточке, чтобы «никому не дошло» было видно сразу.
-export async function notifyTicket(db: SupabaseClient, t: { id: number; room: string; staff_role: string; task_ru: string; urgent: boolean }, note = "") {
+export async function notifyTicket(db: SupabaseClient, t: { id: number; room: string; staff_role: string; task_ru: string; urgent: boolean }, note = "", also: string[] = []) {
   let sent = 0;
   try {
     await init(db);
-    const { data: all } = await db.from("staff").select("login,role,rest_until").eq("active", true);
+    const { staff: all, can } = await people(db);
     // срочное получают все; обычное — только те, кто не нажал «Смена закончена»
-    const staff = (all || []).filter((s) => t.urgent || !resting(s));
-    const own = (s: { role: string }) => s.role === t.staff_role || (ALSO[s.role] || []).includes(t.staff_role);
+    const staff = all.filter((s) => t.urgent || !resting(s));
+    const own = (s: { role: string }) => s.role === t.staff_role || (ALSO[s.role] || []).includes(t.staff_role) || also.includes(s.role);
     // Заявки хаускипинга (горничные, прачечная) сначала идут только хаускипингу, ресепшн узнаёт, если их не приняли.
     // Но только когда уведомления включены у ВСЕХ горничных и старших, которые сейчас не отдыхают: иначе дежурная без подписки
     // заявку не получит, а ресепшн узнает о ней лишь через 10 минут — поэтому до тех пор шлём и ресепшну сразу.
@@ -83,11 +109,11 @@ export async function notifyTicket(db: SupabaseClient, t: { id: number; room: st
       const have = new Set((hs || []).map((s) => s.login));
       hkFirst = hk.length > 0 && hk.every((l) => have.has(l));
     }
-    const logins = (staff || []).filter((s) => t.urgent || s.role === "all" || (!hkFirst && s.role === "front") || own(s)).map((s) => s.login);
+    const logins = (staff || []).filter((s) => t.urgent || s.role === "all" || (!hkFirst && can(s, "tickets_all")) || own(s)).map((s) => s.login);
     const { data: subs } = logins.length ? await db.from("push_subscriptions").select("endpoint,sub,login").in("login", logins) : { data: [] };
     if (subs?.length) {
       const payload = JSON.stringify({
-        title: (note ? note + " · " : t.urgent ? "🔴 СРОЧНО · " : "") + `Номер ${t.room} · ${STAFF[t.staff_role] || t.staff_role}`,
+        title: (note ? note + " · " : t.urgent ? "🔴 СРОЧНО · " : "") + `${roomTitle(t.room)} · ${STAFF[t.staff_role] || t.staff_role}`,
         body: t.task_ru.replace(/^Номер\s+\S+\s+·\s*/, ""),
         tag: "ticket-" + t.id, urgent: t.urgent && !note, url: "./staff.html",
       });
@@ -101,13 +127,15 @@ export async function notifyTicket(db: SupabaseClient, t: { id: number; room: st
   return sent;
 }
 
-// Уведомление службам по разделу «Номера»: roles — службы, кому слать; «Все службы» получают всегда.
-// except — логин автора события, ему самому не шлём.
-export async function notifyRoles(db: SupabaseClient, roles: string[], msg: { title: string; body: string; tag: string }, except = "") {
+// Уведомление по разделу «Номера»: roles — службы, кому слать; items — права из «Доступов», владельцы которых
+// тоже получают («Принимает уборку» → «убран, проверьте»; «Отмечает заселение и выезд» → «готов», «продлил», мини-бар).
+// «Все службы» получают всегда. except — логин автора события, ему самому не шлём.
+export async function notifyRoles(db: SupabaseClient, roles: string[], msg: { title: string; body: string; tag: string }, except = "", items: string[] = []) {
   try {
     await init(db);
-    const { data: staff } = await db.from("staff").select("login,role,rest_until").eq("active", true);
-    const logins = (staff || []).filter((s) => !resting(s) && (s.role === "all" || roles.includes(s.role) || (ALSO[s.role] || []).some((r) => roles.includes(r))) && s.login !== except).map((s) => s.login);
+    const { staff, can } = await people(db);
+    const logins = staff.filter((s) => !resting(s) && s.login !== except
+      && (s.role === "all" || roles.includes(s.role) || (ALSO[s.role] || []).some((r) => roles.includes(r)) || items.some((i) => can(s, i)))).map((s) => s.login);
     if (!logins.length) return 0;
     const { data: subs } = await db.from("push_subscriptions").select("endpoint,sub").in("login", logins);
     if (!subs?.length) return 0;

@@ -52,7 +52,9 @@ export const INTENTS: Record<string, Def> = {
   amenity: { s: ['maid'], need: ['item'], ck: a => (a.n ?? 1) > RULES.maxQty ? many : null },
   cleaning: { s: ['maid'] }, dnd: { s: ['maid'] }, complaint: { s: ['duty', 'front'] },
   luggage: { s: ['bell'] }, laundry: { s: ['laundry'] }, charger: { s: ['front'] },
-  food_order: { s: ['kitchen'], need: ['items'], ck: a => (a.n ?? 1) > RULES.maxQty ? many : null },
+  // еду и напитки гость заказывает сам в плитке «Кафе» (меню с ценами, заказ уходит службе «Кафе»):
+  // заявки из чата не создаём, консьерж отвечает ссылкой на меню
+  food_order: { s: [] },
   menu_info: { s: [], ck: known }, table_book: { s: ['front'] },
   tech_fix: { s: ['eng'] }, tech_urgent: { s: ['eng', 'duty'], urgent: true },
   alarm: { s: ['front'], need: ['h'], ck: a => (a.h! <= 0 || a.h! > RULES.alarmMaxH) ? rej('побудка — только в ближайшие 48 часов') : null },
