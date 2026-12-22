@@ -428,6 +428,15 @@ const LOLD = {
   ky: 'Өтүнүч жөнөтүлгөн жок: убактысы өтүп кетти. Кайра жөнөтүңүз.',
 };
 for (const k in LOLD) L[k].draftOld = LOLD[k];
+// Заявки «ко времени», согласования и названия служб (когда из одной просьбы получилось несколько заявок)
+const LS3 = {
+  en: { sched: t => `Scheduled for ${t}`, approved: 'Approved', notOk: 'Unfortunately, not possible this time', svc: { front: 'Reception', duty: 'Manager', maid: 'Housekeeping', senior: 'Housekeeping', laundry: 'Laundry', eng: 'Maintenance', kitchen: 'Kitchen', security: 'Security', bell: 'Bellboy', driver: 'Driver', tours: 'Tours' } },
+  zh: { sched: t => `已安排在 ${t}`, approved: '已批准', notOk: '很抱歉，这次无法安排', svc: { front: '前台', duty: '值班经理', maid: '客房服务', senior: '客房服务', laundry: '洗衣服务', eng: '维修', kitchen: '厨房', security: '保安', bell: '行李员', driver: '司机', tours: '旅游服务' } },
+  tr: { sched: t => `${t} için planlandı`, approved: 'Onaylandı', notOk: 'Maalesef bu kez mümkün değil', svc: { front: 'Resepsiyon', duty: 'Müdür', maid: 'Kat hizmetleri', senior: 'Kat hizmetleri', laundry: 'Çamaşırhane', eng: 'Teknik servis', kitchen: 'Mutfak', security: 'Güvenlik', bell: 'Bellboy', driver: 'Şoför', tours: 'Turlar' } },
+  ru: { sched: t => `Запланировано на ${t}`, approved: 'Одобрено', notOk: 'К сожалению, не получится', svc: { front: 'Ресепшн', duty: 'Менеджер', maid: 'Горничная', senior: 'Горничная', laundry: 'Прачечная', eng: 'Инженер', kitchen: 'Кухня', security: 'Охрана', bell: 'Беллбой', driver: 'Водитель', tours: 'Экскурсии' } },
+  ky: { sched: t => `${t} убакытына пландалды`, approved: 'Макулдашылды', notOk: 'Тилекке каршы, мүмкүн эмес', svc: { front: 'Ресепшн', duty: 'Менеджер', maid: 'Тазалык кызматы', senior: 'Тазалык кызматы', laundry: 'Кир жуу', eng: 'Инженер', kitchen: 'Ашкана', security: 'Күзөт', bell: 'Беллбой', driver: 'Айдоочу', tours: 'Экскурсиялар' } },
+};
+for (const k in LS3) Object.assign(L[k], LS3[k]);
 Object.assign(L.en, { brandSub: 'concierge' }); Object.assign(L.zh, { brandSub: '礼宾' }); Object.assign(L.tr, { brandSub: 'konsiyerj' });
 Object.assign(L.ru, { brandSub: 'консьерж' }); Object.assign(L.ky, { brandSub: 'консьерж' });
 const $ = s => document.querySelector(s);
@@ -465,10 +474,14 @@ const CYR = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж
 // «Айгуль» гостю из Китая или Турции не прочитать: для языков без кириллицы показываем «Aygul»
 const guestName = n => ['ru', 'ky'].includes(ui) ? n : String(n || '').replace(/[а-яёңөү]/gi, c => { const l = CYR[c.toLowerCase()] ?? c; return c === c.toLowerCase() ? l : l.charAt(0).toUpperCase() + l.slice(1); });
 const hotelPhone = () => card.phone || '+996709966955';
+// заявки сообщения: обычно одна, но из составной просьбы («полотенца и такси») получается по заявке на службу
+const tids = m => m.tickets && m.tickets.length ? m.tickets : m.ticket ? [m.ticket] : [];
+// сервер вернул созданные заявки (служба, срок): запоминаем сразу, не дожидаясь опроса статусов
+const seedTickets = r => { for (const p of (r && r.parts) || []) { tickets[p.id] = tickets[p.id] || 'new'; tinfo[p.id] = { ...(tinfo[p.id] || {}), ...p }; } if (r && r.ticket && !tickets[r.ticket]) tickets[r.ticket] = 'new'; };
 const save = () => {
   S.ts = Date.now(); S.msgs = S.msgs.slice(-60);
   for (const m of S.msgs) m.at ??= Date.now();
-  S.tk = {}; for (const m of S.msgs) if (m.ticket && tickets[m.ticket]) S.tk[m.ticket] = { ...(tinfo[m.ticket] || {}), status: tickets[m.ticket] };
+  S.tk = {}; for (const m of S.msgs) for (const id of tids(m)) if (tickets[id]) S.tk[id] = { ...(tinfo[id] || {}), status: tickets[id] };
   store(KEY(), S);
 };
 
@@ -507,24 +520,34 @@ function render() {
     }
     d.append(document.createTextNode(m.text));
     if (m.at > 0) d.insertAdjacentHTML('beforeend', `<span class="meta">${hm(m.at)}${m.k === 'me' && m.tk ? TICK(m.tk) : ''}</span>`);
-    if (m.ticket) {
-      const st = (tickets[m.ticket] || 'new'), info = tinfo[m.ticket] || {};
+    const ids = tids(m);
+    ids.forEach(id => {
+      const st = tickets[id] || 'new', info = tinfo[id] || {};
+      // согласование (поздний выезд, продление…): гость видит не «Сделано», а «Одобрено» или «не получится»
+      const dec = st === 'done' && (info.decision === 'yes' || info.decision === 'no') ? info.decision : '';
+      // заявка «ко времени» (побудка, такси на 05:30): вместо «обычно до 10 минут» — её время
+      const due = info.due_at && !info.ask_decision ? hm(info.due_at) : '';
       const s = document.createElement('div');
-      s.className = 'st ' + st;
-      s.textContent = st === 'cancelled' ? T('reqCancelled') : st === 'done' ? T('done') : st === 'accepted' ? (info.accepted_by ? T('acc')(guestName(info.accepted_by)) : T('accepted')) : m.call === 'sos' ? T('sent') : `${T('sent')} · ${T('eta')}`;
+      s.className = 'st ' + (dec === 'no' ? 'cancelled' : st);
+      let label = st === 'cancelled' ? T('reqCancelled') : dec ? T(dec === 'yes' ? 'approved' : 'notOk') : st === 'done' ? T('done')
+        : st === 'accepted' ? (due ? T('sched')(due) : info.accepted_by ? T('acc')(guestName(info.accepted_by)) : T('accepted'))
+        : m.call === 'sos' ? T('sent') : `${T('sent')} · ${due || T('eta')}`;
+      // несколько заявок из одной просьбы: перед статусом — какая служба
+      if (ids.length > 1) label = ((T('svc') || {})[info.staff_role] || T('staff')) + ': ' + label;
+      s.textContent = label;
       d.append(s);
       // пока заявку никто не принял, гость может её отменить (два нажатия, чтобы не случайно)
       if (st === 'new') {
-        const x = document.createElement('button'); x.className = 'tcancel' + (cancelArm === m.ticket ? ' arm' : ''); x.dataset.cancelT = m.ticket;
-        x.textContent = cancelArm === m.ticket ? T('cancelSure') : T('cancelReq'); d.append(x);
+        const x = document.createElement('button'); x.className = 'tcancel' + (cancelArm === id ? ' arm' : ''); x.dataset.cancelT = id;
+        x.textContent = cancelArm === id ? T('cancelSure') : T('cancelReq'); d.append(x);
       }
       // заявка выполнена: гость ставит 👍 / 👎 (один раз)
-      if (st === 'done') {
+      if (st === 'done' && !dec) {
         const r = document.createElement('div'); r.className = 'rate';
-        r.innerHTML = info.guest_rating ? T('rated') : `${T('doneQ')} <button data-rate="1" data-t="${m.ticket}" aria-label="good">${ic('up')}</button><button data-rate="-1" data-t="${m.ticket}" aria-label="bad">${ic('down')}</button>`;
+        r.innerHTML = info.guest_rating ? T('rated') : `${T('doneQ')} <button data-rate="1" data-t="${id}" aria-label="good">${ic('up')}</button><button data-rate="-1" data-t="${id}" aria-label="bad">${ic('down')}</button>`;
         d.append(r);
       }
-    }
+    });
     // срочная просьба или нет связи: ждать ответа в чате нельзя — крупная кнопка звонка на ресепшн
     if (m.call) {
       const ph = hotelPhone();
@@ -534,7 +557,7 @@ function render() {
     // быстрые ответы под последним ответом консьержа
     if (mi === lastBot && !busy && !m.draft) c.insertAdjacentHTML('beforeend', `<div class="qr2"><button data-q="thanks" class="ico-t">${ic('heart')}${T('thanks')}</button><button data-q="more" class="ico-t">${ic('plus')}${T('more')}</button></div>`);
   });
-  if (pushAsk() && S.msgs.some(m => m.ticket)) c.insertAdjacentHTML('beforeend', `<div class="pushcta"><div class="t">${T('pushT')}</div><button data-push="on" class="ico-t" style="justify-content:center">${ic('bell')}${T('pushBtn')}</button><button class="x" data-push="x" aria-label="close">${ic('x')}</button></div>`);
+  if (pushAsk() && S.msgs.some(m => tids(m).length)) c.insertAdjacentHTML('beforeend', `<div class="pushcta"><div class="t">${T('pushT')}</div><button data-push="on" class="ico-t" style="justify-content:center">${ic('bell')}${T('pushBtn')}</button><button class="x" data-push="x" aria-label="close">${ic('x')}</button></div>`);
   if ($('#install').classList.contains('on')) showInstall(deferredInstall ? 'android' : 'ios');
   if (busy) { const t = document.createElement('div'); t.className = 'typing'; t.textContent = T('think'); c.append(t); }
   c.scrollTop = c.scrollHeight;
@@ -713,19 +736,23 @@ async function send(text, opt = {}) {
   if ($('#text').value.trim() === text) { $('#text').value = ''; grow(); }
   let r = null;
   try {
-    r = await call({ action: 'ask', text, lang: ui, history: historyForAi, ...(opt.tile ? { tile: true } : {}) });
+    // multi — эта страница умеет показывать несколько заявок из одной просьбы (по одной на службу)
+    r = await call({ action: 'ask', text, lang: ui, history: historyForAi, multi: true, ...(opt.tile ? { tile: true } : {}) });
     // ответ ушёл сотруднику — синие галочки, когда он прочитает; иначе прочитал и ответил консьерж
     if (r.relayed && r.msg) { mine.tk = 'dlv'; mine.mid = r.msg; } else mine.tk = 'read';
     if (r.verdict === 'confirm' && r.draft) {
       // просьба ещё никуда не ушла: синие галочки появятся только после «Подтвердить»
       mine.tk = 'dlv';
+      // часть просьбы отклонена правилами отеля: отказ гость видит сразу, подтверждает только остальное
+      if (r.note) S.msgs.push({ k: 'bot', text: r.note });
       S.msgs.push({ k: 'bot', draft: r.draft, summary: r.summary, state: 'pending', text: r.summary });
-      say(T('confirmQ') + ' ' + r.summary, r.lang);
+      say((r.note ? r.note + ' ' : '') + T('confirmQ') + ' ' + r.summary, r.lang);
     } else {
       const sos = r.verdict === 'urgent';
-      S.msgs.push({ k: 'bot', text: r.reply, ticket: r.ticket || null, ...(sos ? { call: 'sos' } : {}) });
+      S.msgs.push({ k: 'bot', text: r.reply, ticket: r.ticket || null, ...(r.tickets && r.tickets.length > 1 ? { tickets: r.tickets } : {}), ...(sos ? { call: 'sos' } : {}) });
+      seedTickets(r);
       // после срочной просьбы инструкцию «Добавьте на главный экран» не показываем
-      if (r.ticket) { tickets[r.ticket] = 'new'; if (!sos) maybeGuide(); }
+      if (r.ticket && !sos) maybeGuide();
       say(r.reply, r.lang);
     }
   } catch (e) {
@@ -744,7 +771,7 @@ async function poll() {
     let changed = false;
     for (const t of r.tickets) {
       const o = tinfo[t.id] || {};
-      if (tickets[t.id] !== t.status || o.accepted_by !== t.accepted_by || o.guest_rating !== t.guest_rating) changed = true;
+      if (tickets[t.id] !== t.status || o.accepted_by !== t.accepted_by || o.guest_rating !== t.guest_rating || o.decision !== t.decision || o.due_at !== t.due_at || o.staff_role !== t.staff_role) changed = true;
       tickets[t.id] = t.status; tinfo[t.id] = t;
     }
     // Сервер отдаёт сообщения сотрудников за всё нынешнее проживание (с выезда прежнего гостя):
@@ -793,8 +820,8 @@ $('#chat').addEventListener('click', async e => {
       m.state = 'confirmed';
       // просьба ушла сотрудникам — у сообщения гостя перед ней синие галочки
       for (let i = S.msgs.indexOf(m) - 1; i >= 0; i--) if (S.msgs[i].k === 'me') { if (S.msgs[i].tk === 'dlv' && !S.msgs[i].mid) S.msgs[i].tk = 'read'; break; }
-      S.msgs.push({ k: 'bot', text: r.reply || T('sent'), ticket: r.ticket || null });
-      if (r.ticket) tickets[r.ticket] = 'new';
+      S.msgs.push({ k: 'bot', text: r.reply || T('sent'), ticket: r.ticket || null, ...(r.tickets && r.tickets.length > 1 ? { tickets: r.tickets } : {}) });
+      seedTickets(r);
       say(r.reply || '', ui);
       maybeGuide();
     }

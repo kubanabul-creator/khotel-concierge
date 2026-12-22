@@ -58,7 +58,7 @@ export async function admin(db: SupabaseClient, req: Request, body: Record<strin
   if (!me?.owner) return json({ error: "Только владелец" }, 403);
 
   if (body.action === "users_list") {
-    const { data } = await db.from("staff").select("login,name,role,owner,active,created_at,user_id").order("created_at");
+    const { data } = await db.from("staff").select("login,name,role,owner,active,created_at,user_id,rest_until").order("created_at");
     // когда сотрудник последний раз входил и включены ли у него уведомления: без этого владелец не видит,
     // до кого заявки на самом деле доходят
     const signin: Record<string, string | null> = {};
@@ -84,6 +84,37 @@ export async function admin(db: SupabaseClient, req: Request, body: Record<strin
     const { error: e2 } = await db.from("staff").insert({ email: emailOf(login), login, name, role, owner: !!body.owner, user_id: u.user.id });
     if (e2) return json({ error: e2.message }, 400);
     return json({ ok: true });
+  }
+
+  // Владелец создаёт сразу несколько сотрудников из подготовленного списка: пароль один на всех, его вводит сам владелец.
+  // Уже существующие логины пропускаются; созданные убираются из подготовленного списка (settings.staff_import).
+  if (body.action === "users_bulk") {
+    const password = String(body.password || "");
+    if (password.length < 8) return json({ error: "Пароль: не короче 8 символов" }, 400);
+    const list = (Array.isArray(body.users) ? body.users : []).slice(0, 60) as Record<string, unknown>[];
+    const created: string[] = [], failed: { login: string; error: string }[] = [];
+    for (const x of list) {
+      const login = String(x?.login || "").trim().toLowerCase(), name = String(x?.name || "").trim(), role = String(x?.role || "");
+      const bad = checkNew(login, password, name, role);
+      if (bad) { failed.push({ login: login || name, error: bad }); continue; }
+      if (NO_STAFF.includes(role)) { failed.push({ login, error: MERGED }); continue; }
+      if (role !== "all" && !(await roleOk(db, role))) { failed.push({ login, error: "Неизвестная служба" }); continue; }
+      const { data: exists } = await db.from("staff").select("login").eq("login", login).maybeSingle();
+      if (exists) { failed.push({ login, error: "Такой логин уже есть" }); continue; }
+      const { data: u, error } = await db.auth.admin.createUser({ email: emailOf(login), password, email_confirm: true });
+      if (error || !u?.user) { failed.push({ login, error: error?.message || "не создан" }); continue; }
+      const { error: e2 } = await db.from("staff").insert({ email: emailOf(login), login, name, role, owner: false, user_id: u.user.id });
+      if (e2) { failed.push({ login, error: e2.message }); continue; }
+      created.push(login);
+    }
+    if (created.length) {
+      const { data: imp } = await db.from("settings").select("value").eq("key", "staff_import").maybeSingle();
+      try {
+        const rest = (JSON.parse(imp?.value || "[]") as { login?: string }[]).filter((r) => !created.includes(String(r.login || "").toLowerCase()));
+        await db.from("settings").update({ value: JSON.stringify(rest), updated_at: new Date().toISOString() }).eq("key", "staff_import");
+      } catch { /* список не разобрался — оставляем как есть */ }
+    }
+    return json({ ok: true, created, failed });
   }
 
   if (body.action === "user_update") {

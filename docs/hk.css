@@ -64,3 +64,15 @@
 .hk-ev .tm{color:#8e8e93;font-size:12.5px;padding-top:2px}
 .hk-ev img{display:block;max-width:180px;max-height:140px;border-radius:10px;margin-top:6px;cursor:pointer;object-fit:cover;background:#eee}
 @media (max-width:560px){.hk-grid{grid-template-columns:repeat(3,1fr);gap:8px}.hk-tile{padding:10px 8px 8px}.hk-tile .n{font-size:19px}.hk-acts{grid-template-columns:1fr}}
+/* отметки номера, проверка мини-бара после выезда, редактор мини-бара */
+.hk-tile .td.dnd{color:#5B3FC4}.hk-tile .td.mb{color:var(--blue)}
+.hk-tile .td svg{width:12px;height:12px;vertical-align:-1px}
+.hk-flag{display:flex;align-items:center;gap:8px;border-radius:14px;padding:10px 14px;font-size:15px;font-weight:700;background:#FFF1D6;color:#9A5B00;margin-bottom:10px}
+.hk-flag.late{background:#FFE8E6;color:#D70015}.hk-flag.dnd{background:#F1E9FF;color:#5B3FC4}
+.hk-flag svg{width:18px;height:18px;flex:none}
+.hk-mbc{border:1.5px solid var(--blue);background:#F3F8FF}
+.hk-mbc h4{display:flex;align-items:center;gap:6px;color:#0A5BD3}.hk-mbc h4 svg{width:16px;height:16px}
+.hk-mba{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:8px;align-items:center;margin-bottom:8px}
+.hk-mba input.n,.hk-mba input.p{font-size:16px;padding:9px 12px}
+.hk-mba .chk{font-size:13.5px;white-space:nowrap}
+@media (max-width:560px){.hk-mba{grid-template-columns:minmax(0,1fr) 92px}.hk-mba .chk{grid-column:1/-1}}

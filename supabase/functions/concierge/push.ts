@@ -51,6 +51,16 @@ async function sendOne(db: SupabaseClient, row: { endpoint: string; sub: any }, 
   }
 }
 
+// «Смена закончена»: сотрудник отдыхает до staff.rest_until, обычные уведомления ему не шлём.
+// Отметка снимается сама (ставится на 16 часов), поэтому забытая кнопка никого не оставит без заявок навсегда.
+const resting = (s: { rest_until?: string | null }) => !!s.rest_until && new Date(s.rest_until).getTime() > Date.now();
+async function awake(db: SupabaseClient, logins: string[]) {
+  if (!logins.length) return logins;
+  const { data } = await db.from("staff").select("login,rest_until").in("login", logins);
+  const off = new Set((data || []).filter(resting).map((s) => s.login as string));
+  return logins.filter((l) => !off.has(l));
+}
+
 // Новая заявка: уведомляем службу заявки, администраторов (ресепшн координирует всё) и тех, кто видит всё.
 // Срочное — всем. Число телефонов, до которых дошло первое уведомление, пишем в заявку (tickets.push_sent):
 // панель показывает его на карточке, чтобы «никому не дошло» было видно сразу.
@@ -58,11 +68,14 @@ export async function notifyTicket(db: SupabaseClient, t: { id: number; room: st
   let sent = 0;
   try {
     await init(db);
-    const { data: staff } = await db.from("staff").select("login,role").eq("active", true);
+    const { data: all } = await db.from("staff").select("login,role,rest_until").eq("active", true);
+    // срочное получают все; обычное — только те, кто не нажал «Смена закончена»
+    const staff = (all || []).filter((s) => t.urgent || !resting(s));
     const own = (s: { role: string }) => s.role === t.staff_role || (ALSO[s.role] || []).includes(t.staff_role);
     // Заявки хаускипинга (горничные, прачечная) сначала идут только хаускипингу, ресепшн узнаёт, если их не приняли.
-    // Но только когда уведомления включены у ВСЕХ горничных и старших: иначе дежурная без подписки заявку не получит,
-    // а ресепшн узнает о ней лишь через 10 минут — поэтому до тех пор шлём и ресепшну сразу.
+    // Но только когда уведомления включены у ВСЕХ горничных и старших, которые сейчас не отдыхают: иначе дежурная без подписки
+    // заявку не получит, а ресепшн узнает о ней лишь через 10 минут — поэтому до тех пор шлём и ресепшну сразу.
+    // Если отдыхают все — хаускипинга на смене нет, заявка тоже сразу идёт ресепшну.
     let hkFirst = !t.urgent && HK_FIRST.includes(t.staff_role);
     if (hkFirst) {
       const hk = (staff || []).filter((s) => HK_ROLES.includes(s.role)).map((s) => s.login);
@@ -93,8 +106,8 @@ export async function notifyTicket(db: SupabaseClient, t: { id: number; room: st
 export async function notifyRoles(db: SupabaseClient, roles: string[], msg: { title: string; body: string; tag: string }, except = "") {
   try {
     await init(db);
-    const { data: staff } = await db.from("staff").select("login,role").eq("active", true);
-    const logins = (staff || []).filter((s) => (s.role === "all" || roles.includes(s.role) || (ALSO[s.role] || []).some((r) => roles.includes(r))) && s.login !== except).map((s) => s.login);
+    const { data: staff } = await db.from("staff").select("login,role,rest_until").eq("active", true);
+    const logins = (staff || []).filter((s) => !resting(s) && (s.role === "all" || roles.includes(s.role) || (ALSO[s.role] || []).some((r) => roles.includes(r))) && s.login !== except).map((s) => s.login);
     if (!logins.length) return 0;
     const { data: subs } = await db.from("push_subscriptions").select("endpoint,sub").in("login", logins);
     if (!subs?.length) return 0;
@@ -107,9 +120,11 @@ export async function notifyRoles(db: SupabaseClient, roles: string[], msg: { ti
   }
 }
 
-// Уведомление конкретным сотрудникам (по логинам): эскалация, плохие оценки, утренняя сводка
-export async function notifyLogins(db: SupabaseClient, logins: string[], msg: { title: string; body: string; tag: string; url?: string }, urgent = false) {
+// Уведомление конкретным сотрудникам (по логинам): эскалация, плохие оценки, утренняя сводка.
+// force — слать и тем, кто отдыхает («Смена закончена»): происшествие, объявление всем.
+export async function notifyLogins(db: SupabaseClient, logins: string[], msg: { title: string; body: string; tag: string; url?: string }, urgent = false, force = false) {
   try {
+    if (!force) logins = await awake(db, logins);
     if (!logins.length) return 0;
     await init(db);
     const { data: subs } = await db.from("push_subscriptions").select("endpoint,sub").in("login", logins);
@@ -183,6 +198,8 @@ export async function test(db: SupabaseClient, login: string) {
 const GT: Record<string, Record<string, string>> = {
   accepted: { en: "👌 Staff is on it", zh: "👌 工作人员正在处理", tr: "👌 Personel ilgileniyor", ru: "👌 Сотрудник взял в работу", ky: "👌 Кызматкер аткарып жатат" },
   done: { en: "✅ Done", zh: "✅ 已完成", tr: "✅ Tamamlandı", ru: "✅ Сделано", ky: "✅ Аткарылды" },
+  yes: { en: "✅ Approved", zh: "✅ 已批准", tr: "✅ Onaylandı", ru: "✅ Одобрено", ky: "✅ Макулдашылды" },
+  no: { en: "K Hotel reception replied", zh: "K Hotel 前台已回复", tr: "K Hotel resepsiyon yanıtladı", ru: "Ресепшн K Hotel ответил", ky: "K Hotel ресепшн жооп берди" },
   msg: { en: "💬 K Hotel reception", zh: "💬 K Hotel 前台", tr: "💬 K Hotel resepsiyon", ru: "💬 Ресепшн K Hotel", ky: "💬 K Hotel ресепшн" },
 };
 const gt = (k: string, lang: string) => GT[k][lang] || GT[k].en;
@@ -204,8 +221,8 @@ async function sendGuest(db: SupabaseClient, row: { endpoint: string; sub: any }
   }
 }
 
-// kind: accepted | done | msg; text — уже на языке гостя
-export async function notifyGuest(db: SupabaseClient, room: string, kind: "accepted" | "done" | "msg", text: string, tag: string, msgId = 0) {
+// kind: accepted | done | yes | no (решение по согласованию) | msg; text — уже на языке гостя
+export async function notifyGuest(db: SupabaseClient, room: string, kind: "accepted" | "done" | "yes" | "no" | "msg", text: string, tag: string, msgId = 0) {
   try {
     await init(db);
     const since = new Date(Date.now() - 48 * 3600e3).toISOString();

@@ -24,10 +24,13 @@
       var b = {}; try { b = JSON.parse(opt.body); } catch (e) {}
       window.__calls.push(b);
       var out = b.action === 'hello' ? { card: {}, services: [] }
-        : b.action === 'status' ? { tickets: [{ id: 101, status: 'accepted', accepted_by: 'Айгуль', guest_rating: null }], messages: window.__newMsgs, read: window.__read }
+        : b.action === 'status' ? { tickets: [{ id: 101, status: 'accepted', accepted_by: 'Айгуль', guest_rating: null }].concat(window.__tk || []), messages: window.__newMsgs, read: window.__read }
         : b.action === 'ask' ? (window.__ask ? window.__ask(b) : b.tile ? { reply: 'Your request has been passed to our staff. We will take care of it shortly.', lang: 'en', verdict: 'ok', ticket: 200 + window.__calls.length }
           : /help|плохо|fire/i.test(b.text) ? { reply: 'I have urgently passed this to our staff. Someone is coming to you now.', lang: 'en', verdict: 'urgent', ticket: 300 + window.__calls.length }
           : /fail/i.test(b.text) ? null
+          : /towels and taxi/i.test(b.text) ? { reply: 'I have passed both requests to our staff.', lang: 'en', verdict: 'ok', ticket: 501, tickets: [501, 502], parts: [{ id: 501, staff_role: 'maid', due_at: null }, { id: 502, staff_role: 'front', due_at: new Date(Date.now() + 9 * 3600e3).toISOString() }] }
+          : /late check/i.test(b.text) ? { reply: 'This needs a decision by our reception. I have passed your message to them.', lang: 'en', verdict: 'human', ticket: 503, tickets: [503], parts: [{ id: 503, staff_role: 'front', due_at: null, ask_decision: true }] }
+          : /until 20/i.test(b.text) ? { draft: 'd10', summary: 'Bring 2 towels', lang: 'en', verdict: 'confirm', note: 'Sorry, late check-out is possible until 18:00 only.' }
           : /pillow/i.test(b.text) ? { draft: 'd9', summary: 'Bring 1 extra pillow to room 204', lang: 'en', verdict: 'confirm' }
           : { reply: 'Thank you, I have passed your reply to our staff member.', lang: 'en', verdict: 'clarify', ticket: null, relayed: true, msg: 7 })
         : b.action === 'confirm' ? (window.__expired ? { state: 'expired' } : { state: 'confirmed', ticket: 400, reply: 'Your request has been passed to our staff.' })

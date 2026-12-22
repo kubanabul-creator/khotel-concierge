@@ -517,9 +517,31 @@ dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
 .nag span{flex:1;min-width:0}.nag i{font-style:normal;font-weight:700;white-space:nowrap;background:rgba(255,255,255,.22);border-radius:99px;padding:4px 12px}
 .menu-btn .tbadge{margin-left:0}
 .pushcta{display:flex!important}.pushcta.hide{display:none!important}
+.hint.rest{background:#FFF1D6;color:#5E3A00;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.hint.rest b{margin:0}.hint.rest .btn{margin-left:auto;padding:7px 14px}
+/* Заявки «ко времени» и согласования */
+.pill.due{display:inline-flex;align-items:center;gap:4px;background:#E8F1FF;color:#0A5BD3;font-weight:700}
+.pill.due svg{width:13px;height:13px}
+.pill.due.warn{background:#FFF1D6;color:#9A5B00}.pill.due.bad{background:#FFE8E6;color:#D70015}
+.pill.ask{background:#F1E9FF;color:#5B3FC4;font-weight:700}
+.btn.nob{color:#D70015}
+.duebar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:10px 12px;box-shadow:var(--shadow)}
+.duebar>b{display:inline-flex;align-items:center;gap:6px;font-size:14px;margin-right:4px;color:#0A5BD3}.duebar>b svg{width:16px;height:16px}
+.duebar button{display:inline-flex;align-items:center;gap:8px;max-width:100%;border:0;border-radius:12px;background:#E8F1FF;color:var(--ink);font:inherit;font-size:14px;line-height:1.3;padding:8px 12px;cursor:pointer;text-align:left}
+.duebar button i{font-style:normal;font-weight:800;color:#0A5BD3;white-space:nowrap}
+.duebar button u{text-decoration:none;font-size:12px;font-weight:700;color:#9A5B00;background:#FFF1D6;border-radius:99px;padding:1px 8px;white-space:nowrap}
+.duebar button.bad{background:#FFE8E6}.duebar button.bad i{color:#D70015}
+.tk em{display:block;font-style:normal;font-size:12.5px;font-weight:700;color:#0A5BD3;margin-top:2px}
+@media(max-width:640px){.duebar button{width:100%}}
 /* Чат: имя коллеги в синем сообщении, подсказка «гость не получил» */
 .bw.s .b .who{color:rgba(255,255,255,.85)}
 .ev.warn{background:#FFE8E6;color:#B3261E;max-width:92%}
+/* «Сотрудники»: подготовленный список */
+.improw{display:grid;grid-template-columns:auto minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;margin-bottom:8px}
+.improw small{grid-column:2/-1;color:var(--muted);font-size:12.5px;margin-top:-4px}
+.improw input:not([type=checkbox]),.improw select{min-width:0;width:100%}
+#impBox .adduser{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:12px}
+@media(max-width:640px){.improw{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr)}.improw select{grid-column:2/-1}#impBox .adduser{grid-template-columns:minmax(0,1fr)}}
 /* «Сотрудники»: вход и уведомления */
 .uconn span,.uconn small{display:block;font-size:13px;line-height:1.4;white-space:nowrap}
 .uconn .bad{color:#D70015;font-weight:600}.uconn .ok{color:#248A3D;font-weight:600}.uconn small{color:var(--muted)}
@@ -617,6 +639,7 @@ table.log tbody tr.day td{padding:14px 4px 4px}
     <div class="who"><span class="av" id="meAv">K</span><div><b id="me"></b><small id="meRole"></small></div></div>
     <button class="btn ghost" id="pushBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg> Уведомления на телефон</button>
     <button class="btn ghost" id="soundBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg> Звук вкл.</button>
+    <button class="btn ghost" id="restBtn"></button>
     <button class="btn ghost" id="logout">Выйти</button>
   </div>
   </div>
@@ -624,6 +647,7 @@ table.log tbody tr.day td{padding:14px 4px 4px}
 
 <main class="main">
   <button type="button" class="nag hide" id="nagBar"></button>
+  <div class="hint rest hide" id="restBar"></div>
   <div class="head"><div><h1 id="pageTitle">Заявки гостей</h1><p class="lede" id="pageLede">Новые просьбы появляются здесь сами, со звуком. Срочные — сверху и красным.</p></div></div>
   <div class="hint hide" id="iosHint"><b>Уведомления на iPhone</b>Нажмите «Поделиться» ⎙ внизу Safari → «На экран «Домой»». Откройте приложение «K Персонал» с главного экрана, войдите и нажмите «Уведомления на телефон».</div>
   <div class="hint hide" id="pushHint"></div>
@@ -631,6 +655,7 @@ table.log tbody tr.day td{padding:14px 4px 4px}
   <div class="wrap" id="tab-tickets">
     <div class="pushcta hide" id="pushCta"><div class="t"><b>Включите уведомления</b>Новые заявки будут приходить на телефон, даже когда панель закрыта.</div><button class="btn" id="pushCtaBtn">Включить</button></div>
     <div class="kpis" id="kpis"></div>
+    <div class="duebar hide" id="dueBar"></div>
     <div class="f" id="filters">
       <select id="roleSel"><option value="">Все службы</option></select>
       <span class="orig" id="dndHint">Перетаскивайте карточки между колонками или жмите кнопки на карточке.</span>
@@ -695,6 +720,13 @@ table.log tbody tr.day td{padding:14px 4px 4px}
         <button class="btn" id="uAdd">Добавить</button>
       </div>
       <span class="err" id="uErr"></span>
+    </div>
+    <div class="panel hide" id="impBox">
+      <h2>Подготовленный список сотрудников</h2>
+      <p class="orig">Список составлен по вашему перечню: имя, логин и служба. Поправьте, что нужно, снимите галочку у тех, кому вход не нужен, введите пароль и нажмите «Создать отмеченных». Пароль вводите только вы: он один на всех из списка, не короче 8 символов. Потом каждому можно задать свой кнопкой «Новый пароль».</p>
+      <div id="impRows"></div>
+      <div class="adduser"><input id="impPass" type="text" placeholder="Пароль для всех (от 8 символов)" autocomplete="off"><button class="btn" id="impGo">Создать отмеченных</button></div>
+      <span class="err" id="impErr"></span>
     </div>
     <div class="scroll"><table><thead><tr><th>Имя</th><th>Логин</th><th>Служба</th><th>Статус</th><th>Вход и уведомления</th><th></th></tr></thead><tbody id="uBody"></tbody></table></div>
   </div>
@@ -891,6 +923,26 @@ function waitPill(t) {
   const [w, b] = t.urgent ? [2, 3] : [5, 10];
   return `<span class="pill wait ${m >= b ? 'bad' : m >= w ? 'warn' : ''}">ждёт ${fwait(m)}</span>`;
 }
+// Заявка «ко времени» (побудка, такси на 05:30): к какому сроку. Красная — срок прошёл, а заявка не закрыта.
+function dueText(t) {
+  const d = new Date(t.due_at), a = new Date(); a.setHours(0, 0, 0, 0); const b = new Date(d); b.setHours(0, 0, 0, 0);
+  const n = Math.round((b - a) / 864e5), hm = pad(d.getHours()) + ':' + pad(d.getMinutes());
+  return (n === 0 ? '' : n === 1 ? 'завтра ' : n === -1 ? 'вчера ' : `${d.getDate()} ${MON[d.getMonth()]} `) + 'к ' + hm;
+}
+function duePill(t) {
+  if (!t.due_at) return '';
+  const late = isOpen(t) && new Date(t.due_at) < Date.now(), soon = isOpen(t) && !late && new Date(t.due_at) - Date.now() < 15 * 60e3;
+  return `<span class="pill due ${late ? 'bad' : soon ? 'warn' : ''}">${ic('clock')} ${dueText(t)}${late ? ' · срок прошёл' : ''}</span>`;
+}
+// Заявки «ко времени», которые ещё впереди или просрочены: отдельным списком над доской, чтобы смена их не забыла
+function dueBar() {
+  const list = tickets.filter(t => t.due_at && isOpen(t) && (seeAll() || myRole(t))).sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
+  const el = $('#dueBar'); el.classList.toggle('hide', !list.length);
+  el.innerHTML = list.length ? `<b>${ic('clock')} Ко времени</b>` + list.map(t => {
+    const late = new Date(t.due_at) < Date.now();
+    return `<button type="button" data-due="${t.id}" class="${late ? 'bad' : ''}"><i>${dueText(t).replace(/^к /, '')}</i>Номер ${esc(t.room)} · ${esc(taskText(t))}${t.status === 'new' ? ' <u>не принята</u>' : ''}</button>`;
+  }).join('') : '';
+}
 // На скольких телефонах сотрудников сработало уведомление о заявке. 0 — никто его не получил: передайте лично.
 function pushPill(t) {
   if (t.status !== 'new' || t.push_sent == null) return '';
@@ -941,7 +993,7 @@ function render() {
   const nNew = tickets.filter(t => t.status === 'new').length;
   const nBadge = tickets.filter(t => mine(t) && (t.status === 'new' || awaiting(t))).length;
   $('#newCnt').textContent = nBadge; $('#newCnt').classList.toggle('hide', !nBadge);
-  menuBadge(); nag();
+  menuBadge(); nag(); dueBar();
   // в заголовке вкладки — новые заявки и чаты с непрочитанным (без повторов)
   const nTitle = nBadge + Object.values(CH).filter(c => c.unread && !c.tks.some(t => mine(t) && awaiting(t))).length;
   document.title = (nTitle ? `(${nTitle}) ` : '') + 'K Hotel · Панель персонала';
@@ -969,6 +1021,7 @@ function render() {
         <span class="room">Номер ${esc(t.room)}</span>
         ${t.urgent ? '<span class="pill red">СРОЧНО</span>' : ''}
         ${awaiting(t) ? '<span class="pill ans">Гость ответил</span>' : ''}
+        ${duePill(t)}${t.ask_decision && isOpen(t) ? '<span class="pill ask">нужен ответ: да или нет</span>' : ''}
         ${waitPill(t)}${pushPill(t)}
         <span class="pill">${esc(ROLES[t.staff_role] || t.staff_role)}</span>
         <span class="pill">${esc(LANGS[t.lang] || t.lang || '?')}</span>
@@ -978,10 +1031,10 @@ function render() {
       <div class="guest"><b>Гость:</b> «${esc(t.guest_text)}»${t.guest_text_ru && t.lang !== 'ru' ? '<br><b>Перевод:</b> «' + esc(t.guest_text_ru) + '»' : ''}</div>
       ${t.reason ? `<div class="reason">Почему передано: ${esc(t.reason)}</div>` : ''}
       ${lastLine(t)}
-      <div><span class="pill dot ${t.status}">${t.status === 'new' ? 'Новая' : t.status === 'accepted' ? 'В работе · ' + esc(t.accepted_by) : t.status === 'done' ? 'Сделано · ' + esc(t.accepted_by) : t.status}</span>${t.guest_rating === 1 ? '<span class="rate-b up" title="Оценка гостя">' + ic('up') + ' гость доволен</span>' : t.guest_rating === -1 ? '<span class="rate-b down" title="Оценка гостя">' + ic('down') + ' гость недоволен</span>' : ''}</div>
+      <div><span class="pill dot ${t.status}">${t.status === 'new' ? 'Новая' : t.status === 'accepted' ? 'В работе · ' + esc(t.accepted_by) : t.status === 'done' ? (t.decision === 'yes' ? 'Одобрено · ' : t.decision === 'no' ? 'Отказано · ' : 'Сделано · ') + esc(t.accepted_by) : t.status}</span>${t.guest_rating === 1 ? '<span class="rate-b up" title="Оценка гостя">' + ic('up') + ' гость доволен</span>' : t.guest_rating === -1 ? '<span class="rate-b down" title="Оценка гостя">' + ic('down') + ' гость недоволен</span>' : ''}</div>
       <div class="btns">
         ${t.status === 'new' ? `<button class="btn" data-a="accept">Принять</button>` : ''}
-        ${t.status === 'new' || t.status === 'accepted' ? `<button class="btn okb" data-a="done">Сделано</button>` : ''}
+        ${!isOpen(t) ? '' : t.ask_decision ? `<button class="btn okb" data-a="yes">Одобрить</button><button class="btn ghost nob" data-a="no">Отказать</button>` : `<button class="btn okb" data-a="done">Сделано</button>`}
         ${t.status === 'done' ? `<button class="btn ghost" data-a="reopen">Вернуть в работу</button>` : ''}
         <button class="btn ghost" data-a="reply">${ic('chat')} ${awaiting(t) ? 'Ответить гостю' : 'Написать гостю'}</button>
       </div>
@@ -1022,23 +1075,32 @@ async function kbSave(t, card, btn) {
   kbDone.add(t.id); localStorage.setItem('kh-kb-done', JSON.stringify([...kbDone].slice(-300))); render();
 }
 
-async function setStatus(id, status, quiet = false) {
+// decision — 'yes' | 'no' для согласований (поздний выезд, продление…): гость увидит «Одобрено» или «не получится».
+// Возвращает true, если запись прошла.
+async function setStatus(id, status, quiet = false, decision = null) {
   const cur = tickets.find(t => t.id === id);
+  // заявку «ко времени» закрывают после срока: закрытая накануне побудка утром никому не напомнит о себе
+  if (status === 'done' && !decision && cur && cur.due_at && new Date(cur.due_at) - Date.now() > 15 * 60e3 &&
+    !confirm(`Срок этой заявки — ${dueText(cur)}. Если закрыть её сейчас, напоминание к сроку не придёт.\n\nЗакрыть сейчас?`)) return false;
   const patch = status === 'new' ? { status, accepted_by: null, accepted_at: null, done_at: null } : { status, accepted_by: me.name };
   if (status === 'accepted') patch.accepted_at = new Date().toISOString();
   if (status === 'done') patch.done_at = new Date().toISOString();
+  if (cur && (cur.ask_decision || cur.decision)) patch.decision = status === 'done' ? decision : null;
   // «Принять» срабатывает только у первого нажавшего; отменённую гостем заявку не воскрешаем
   let q = sb.from('tickets').update(patch).eq('id', id).neq('status', 'cancelled');
   if (status === 'accepted' && cur && cur.status === 'new') q = q.eq('status', 'new');
+  // ответ по согласованию — один раз: уже решённую заявку второй ответ не перезаписывает
+  if (decision) q = q.in('status', ['new', 'accepted']);
   const { data, error } = await q.select('*');
-  if (error) { alert('Не удалось: ' + error.message); return; }
+  if (error) { alert('Не удалось: ' + error.message); return false; }
   if (!data || !data.length) {
     await loadTickets();
     const now = tickets.find(t => t.id === id);
-    if (!quiet) alert(!now || now.status === 'cancelled' ? 'Гость отменил эту просьбу.' : 'Заявку уже принял(а) ' + (now.accepted_by || 'другой сотрудник') + '.');
-    return;
+    if (!quiet) alert(!now || now.status === 'cancelled' ? 'Гость отменил эту просьбу.' : decision && now.status === 'done' ? 'По этой просьбе уже ответил(а) ' + (now.accepted_by || 'другой сотрудник') + '.' : 'Заявку уже принял(а) ' + (now.accepted_by || 'другой сотрудник') + '.');
+    return false;
   }
   Object.assign(cur || {}, data[0]); render();
+  return true;
 }
 
 // ---- Сообщения: один чат на номер. Внутри — слова гостя, ответы сотрудников и заявки как отметки ----
@@ -1122,7 +1184,7 @@ function buildChats() {
       const what = taskText(t), staffTask = t.reason === 'staff';
       ev.push([+new Date(t.created_at), (staffTask ? 'Поручение: ' : t.status === 'cancelled' ? 'Гость отменил: ' : 'Заявка: ') + what]);
       if (t.accepted_at && t.status !== 'new') ev.push([+new Date(t.accepted_at), 'Принято: ' + what]);
-      if (t.done_at && t.status === 'done') ev.push([+new Date(t.done_at), 'Сделано: ' + what]);
+      if (t.done_at && t.status === 'done') ev.push([+new Date(t.done_at), (t.decision === 'yes' ? 'Одобрено: ' : t.decision === 'no' ? 'Отказано: ' : 'Сделано: ') + what]);
     }
     ev.sort((a, b) => a[0] - b[0]);
     const l = ev.at(-1); if (l) { c.lastAt = l[0]; c.last = l[1]; c.lastTick = l[2] ?? null; }
@@ -1168,7 +1230,7 @@ function chatItems(c) {
     if (t.guest_text && t.reason !== 'staff' && !inLog(t.guest_text, t.created_at, 2 * 3600e3)) it.push({ at: at - 1, k: 'g', text: tr ? t.guest_text_ru : t.guest_text, sub: tr ? t.guest_text : '' });
     it.push({ at, k: 'tk', t });
     if (t.accepted_at && t.status !== 'new') it.push({ at: +new Date(t.accepted_at), k: 'ev', text: 'Принято · ' + first(t.accepted_by) });
-    if (t.done_at && t.status === 'done') it.push({ at: +new Date(t.done_at), k: 'ev', text: 'Сделано' + (t.guest_rating === 1 ? ' · гость доволен' : t.guest_rating === -1 ? ' · гость недоволен' : '') });
+    if (t.done_at && t.status === 'done') it.push({ at: +new Date(t.done_at), k: 'ev', text: (t.decision === 'yes' ? 'Одобрено' : t.decision === 'no' ? 'Отказано' : 'Сделано') + (t.guest_rating === 1 ? ' · гость доволен' : t.guest_rating === -1 ? ' · гость недоволен' : '') });
   }
   for (const m of c.ms) {
     const tr = m.text_guest && m.text_guest !== m.text_ru;
@@ -1197,8 +1259,8 @@ function drawRoom() {
     prevAt = x.at;
     if (x.k === 'tk') {
       const t = x.t, wait = Math.max(0, Math.round((Date.now() - new Date(t.created_at)) / 60000));
-      const st = t.status === 'new' ? 'Новая' + (wait >= 1 ? ' · ждёт ' + fwait(wait) : '') : t.status === 'accepted' ? 'В работе · ' + esc(first(t.accepted_by)) : t.status === 'done' ? 'Сделано' : t.status === 'cancelled' ? 'Гость отменил' : esc(t.status);
-      h += `<button type="button" class="tk ${t.urgent && isOpen(t) ? 'urgent' : ''}" data-tk="${t.id}" title="Показать заявку на доске"><i>${t.urgent ? 'Срочно · ' : ''}${t.reason === 'staff' ? 'Поручение' : 'Заявка'} #${t.id} · ${esc(ROLES[t.staff_role] || t.staff_role)}</i><b>${esc(taskText(t))}</b><span class="${t.status}">${st}</span></button>`;
+      const st = t.status === 'new' ? 'Новая' + (wait >= 1 ? ' · ждёт ' + fwait(wait) : '') : t.status === 'accepted' ? 'В работе · ' + esc(first(t.accepted_by)) : t.status === 'done' ? (t.decision === 'yes' ? 'Одобрено' : t.decision === 'no' ? 'Отказано' : 'Сделано') : t.status === 'cancelled' ? 'Гость отменил' : esc(t.status);
+      h += `<button type="button" class="tk ${t.urgent && isOpen(t) ? 'urgent' : ''}" data-tk="${t.id}" title="Показать заявку на доске"><i>${t.urgent ? 'Срочно · ' : ''}${t.reason === 'staff' ? 'Поручение' : 'Заявка'} #${t.id} · ${esc(ROLES[t.staff_role] || t.staff_role)}</i><b>${esc(taskText(t))}</b>${t.due_at ? `<em>${dueText(t)}</em>` : ''}<span class="${t.status}">${st}</span></button>`;
     } else if (x.k === 'ev') h += `<div class="ev">${esc(x.text)} · ${dt(x.at)}</div>`;
     else {
       const fst = prevK !== x.k || prevBy !== (x.by || '');
@@ -1357,17 +1419,33 @@ const chatClick = e => {
 $('#chatWin').onclick = chatClick; $('#chatListM').onclick = chatClick;
 document.querySelectorAll('.cl-q').forEach(inp => inp.addEventListener('input', () => { chatQuery = inp.value; document.querySelectorAll('.cl-q').forEach(x => { if (x !== inp) x.value = inp.value; }); renderChat(); }));
 
+$('#dueBar').onclick = e => { const b = e.target.closest('[data-due]'); if (b) goTicket(+b.dataset.due); };
 $('#mSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; mCol = b.dataset.c; render(); window.scrollTo({ top: 0 }); };
 $('#list').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   const card = b.closest('.card'), id = +card.dataset.id, t = tickets.find(x => x.id === id);
   if (b.dataset.a === 'accept') setStatus(id, 'accepted');
   if (b.dataset.a === 'done') setStatus(id, 'done');
+  if (b.dataset.a === 'yes') setStatus(id, 'done', false, 'yes');
+  if (b.dataset.a === 'no') decline(t);
   if (b.dataset.a === 'reopen') setStatus(id, 'accepted');
   if (b.dataset.a === 'reply') openChat(t.room, isOpen(t) ? id : null);
   if (b.dataset.a === 'kb') { card.querySelector('.kbbox').classList.toggle('hide'); }
   if (b.dataset.a === 'kbsave') kbSave(t, card, b);
 };
+// «Отказать»: гостю уходит «не получится» и, если сотрудник написал причину, сообщение с переводом
+async function decline(t) {
+  const why = prompt(`Номер ${t.room}: ${taskText(t)}\n\nЧто передать гостю? Напишите по-русски причину или что можно предложить взамен. Можно оставить пустым.`);
+  if (why === null) return;
+  // причину отправляем гостю, только если отказ записал именно этот сотрудник
+  if (await setStatus(t.id, 'done', false, 'no') && why.trim()) {
+    try {
+      const j = await fn({ action: 'staff_reply', room: t.room, ticket: t.id, lang: t.lang || '', text: why.trim() });
+      addMsg({ id: j.id, ticket_id: t.id, room: t.room, staff_name: me.name, text_ru: why.trim(), text_guest: j.text_guest, lang: j.lang, from_guest: false, created_at: new Date().toISOString() });
+      render();
+    } catch (e) { alert('Отказ записан, но сообщение гостю не отправилось: ' + e.message); }
+  }
+}
 // Перетаскивание карточек между колонками (мышью на компьютере)
 const board = $('#list');
 // перерисовку откладываем: иначе нажатие «Отправить» сразу после набора текста терялось вместе с текстом
@@ -1380,7 +1458,10 @@ board.addEventListener('dragleave', e => { const col = e.target.closest('.col');
 board.addEventListener('drop', e => {
   const col = e.target.closest('.col'); if (!col) return; e.preventDefault(); col.classList.remove('over');
   const id = +e.dataTransfer.getData('text/plain'), t = tickets.find(x => x.id === id);
-  if (t && t.status !== col.dataset.s) setStatus(id, col.dataset.s);
+  if (!t || t.status === col.dataset.s) return;
+  // согласование нельзя «сделать» перетаскиванием: нужен ответ «да» или «нет»
+  if (t.ask_decision && col.dataset.s === 'done') { toast('Нужен ответ гостю', 'Нажмите на карточке «Одобрить» или «Отказать».'); return; }
+  setStatus(id, col.dataset.s);
 });
 $('#filters').onclick = e => { const s = e.target.dataset && e.target.dataset.s; if (!s) return; filter = s; document.querySelectorAll('#filters button').forEach(x => x.classList.toggle('on', x.dataset.s === s)); render(); };
 $('#roleSel').onchange = e => { role = e.target.value; render(); };
@@ -1417,7 +1498,7 @@ $('#tabs').onclick = e => {
   if (b.dataset.t === 'rooms' && can('rooms')) loadRooms();
   if (b.dataset.t === 'info') loadInfo();
   if (b.dataset.t === 'log') loadLog();
-  if (b.dataset.t === 'users') loadUsers();
+  if (b.dataset.t === 'users') { loadUsers(); if (me.owner) loadImport(); }
   if (b.dataset.t === 'access') openAccess();
   if (b.dataset.t === 'analytics') { loadAnalytics(false); loadDigest(); }
   if (b.dataset.t === 'cafe' && cafe) cafe.load();
@@ -1549,7 +1630,8 @@ $('#qrZip').onclick = e => busy(e.currentTarget, async () => {
 });
 
 async function loadRooms() {
-  const { data } = await sb.from('rooms').select('*').eq('active', true).order('number');
+  // ключи номеров сотрудникам напрямую из таблицы не отдаются: только этой функцией и только тем, кому открыт раздел «QR-коды»
+  const { data } = await sb.rpc('rooms_qr');
   const base = new URL('./', location.href).href;
   const out = [];
   qrCards = {};
@@ -1762,7 +1844,7 @@ function listen() {
 async function start() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { $('#authWrap').classList.remove('hide'); $('#loginBox').classList.remove('hide'); $('#app').classList.add('hide'); return; }
-  const { data } = await sb.from('staff').select('login,name,role,owner,active').ilike('email', session.user.email).maybeSingle();
+  const { data } = await sb.from('staff').select('login,name,role,owner,active,rest_until').ilike('email', session.user.email).maybeSingle();
   if (!data || !data.active) { $('#loginErr').textContent = 'Нет доступа. Обратитесь к владельцу.'; await sb.auth.signOut(); $('#authWrap').classList.remove('hide'); $('#loginBox').classList.remove('hide'); return; }
   me = data;
   try { chatSeen = JSON.parse(localStorage.getItem(seenKey()) || '{}') || {}; } catch (e) { chatSeen = {}; }
@@ -1780,7 +1862,7 @@ async function start() {
   await loadAccess();
   applyAccess();
   $('#loginBox').classList.add('hide'); $('#authWrap').classList.add('hide'); $('#app').classList.remove('hide');
-  pushState();
+  pushState(); restDraw(); setInterval(restDraw, 60000);
   await loadTickets(); tickets.forEach(t => seen.add(t.id));
   // на компьютере возвращаем окно сообщений, если оно было открыто до обновления страницы
   try { const st = JSON.parse(sessionStorage.getItem('kh-chat') || 'null'); chatReady = true; if (st && st.o && !isPhone() && can('tickets')) { if (st.r) openChat(st.r, st.t || null); else { chatOpen = true; render(); } } } catch (e) {}
@@ -2045,9 +2127,37 @@ function uConn(u) {
   if (!u.active) return '';
   const inn = u.last_in ? `<span>входил ${dayTime(u.last_in)}</span>` : '<span class="bad">ни разу не входил</span>';
   const p = u.push, on = p && p.n > 0;
+  const rest = u.rest_until && new Date(u.rest_until) > Date.now() ? `<small>отдыхает до ${dayTime(u.rest_until)}: обычные заявки не приходят</small>` : '';
   const push = on ? `<span class="ok">уведомления включены${p.n > 1 ? ' · ' + p.n + ' устр.' : ''}</span><small>${p.ok ? 'последнее дошло ' + dayTime(p.ok) : 'ещё ни одно не дошло'}${p.err ? ' · были сбои' : ''}</small>` : '<span class="bad">уведомления не включены</span>';
-  return inn + push + (on ? '<button class="btn ghost" data-a="ptest" title="Отправить на его устройства пробное уведомление">Пробное</button>' : '');
+  return inn + push + rest + (on ? '<button class="btn ghost" data-a="ptest" title="Отправить на его устройства пробное уведомление">Пробное</button>' : '');
 }
+// Подготовленный список (settings.staff_import): владелец проверяет его и создаёт всех одним нажатием, вводя пароль сам
+let impList = [];
+async function loadImport() {
+  const { data } = await sb.from('settings').select('value').eq('key', 'staff_import').maybeSingle();
+  try { impList = JSON.parse((data && data.value) || '[]'); } catch (e) { impList = []; }
+  if (!Array.isArray(impList)) impList = [];
+  $('#impBox').classList.toggle('hide', !impList.length);
+  $('#impRows').innerHTML = impList.map((x, i) => `<div class="improw" data-i="${i}"><label class="chk"><input type="checkbox" data-f="on"${x.on === false ? '' : ' checked'}></label><input data-f="name" value="${esc(x.name || '')}" placeholder="Имя"><input data-f="login" value="${esc(x.login || '')}" placeholder="Логин" autocapitalize="off"><select data-f="role">${roleOpts(x.role)}</select>${x.note ? `<small>${esc(x.note)}</small>` : ''}</div>`).join('');
+}
+$('#impGo').onclick = async () => {
+  $('#impErr').textContent = '';
+  const pass = $('#impPass').value;
+  const rows = [...document.querySelectorAll('.improw')].map(r => ({ on: r.querySelector('[data-f=on]').checked, name: r.querySelector('[data-f=name]').value.trim(), login: r.querySelector('[data-f=login]').value.trim().toLowerCase(), role: r.querySelector('[data-f=role]').value }));
+  const users = rows.filter(x => x.on && x.name && x.login);
+  if (!users.length) { $('#impErr').textContent = 'Отметьте хотя бы одного сотрудника'; return; }
+  if (pass.length < 8) { $('#impErr').textContent = 'Пароль: не короче 8 символов'; return; }
+  if (!confirm(`Создать ${users.length} сотрудников с этим паролем?`)) return;
+  const b = $('#impGo'); b.disabled = true;
+  try {
+    const r = await fn({ action: 'users_bulk', users, password: pass });
+    $('#impPass').value = '';
+    if (r.created.length) showCreds(`Создано сотрудников: ${r.created.length}`, r.created.map(l => { const u = users.find(x => x.login === l); return credsText(u && u.name, l, pass); }).join('\n\n'));
+    if (r.failed.length) $('#impErr').textContent = 'Не созданы: ' + r.failed.map(f => `${f.login} — ${f.error}`).join('; ');
+    await loadImport(); loadUsers();
+  } catch (e) { $('#impErr').textContent = e.message; }
+  b.disabled = false;
+};
 async function loadUsers() {
   try {
     let { users } = await fn({ action: 'users_list' });
@@ -2106,6 +2216,26 @@ const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const pushOk = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 function b64(s) { const p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); }
 function pushHint(text) { $('#pushHint').textContent = text; $('#pushHint').classList.toggle('hide', !text); }
+// «Смена закончена»: 16 часов обычные заявки не приходят на устройства этого сотрудника (срочные и происшествия приходят).
+// Отметка снимается сама, поэтому забытая кнопка не оставит без уведомлений на следующей смене.
+const REST_H = 16;
+const resting = () => !!(me && me.rest_until && new Date(me.rest_until) > Date.now());
+function restDraw() {
+  if (!me) return;
+  const on = resting(), till = on ? dayTime(me.rest_until) : '';
+  $('#restBtn').innerHTML = on ? ic('bell') + ' Я на смене' : ic('moon') + ' Смена закончена';
+  const bar = $('#restBar'); bar.classList.toggle('hide', !on);
+  if (on) bar.innerHTML = `<b>Вы отдыхаете до ${till}</b>Обычные заявки на ваши устройства не приходят, срочные и происшествия придут. <button class="btn" id="restOff">Я на смене</button>`;
+}
+async function restSet(hours) {
+  try { const r = await fn({ action: 'rest_set', hours }); me.rest_until = r.rest_until; restDraw(); }
+  catch (e) { alert('Не получилось: ' + e.message); }
+}
+$('#restBtn').onclick = () => {
+  if (resting()) return restSet(0);
+  if (confirm(`Смена закончена? Следующие ${REST_H} часов обычные заявки не будут приходить на ваши устройства. Срочные заявки и происшествия придут. Вернуть уведомления раньше можно кнопкой «Я на смене».`)) restSet(REST_H);
+};
+$('#restBar').onclick = e => { if (e.target.closest('#restOff')) restSet(0); };
 let pushOn = false;
 function pushBtnDraw() { $('#pushBtn').innerHTML = pushOn ? ic('smartphone') + ' Уведомления включены' : ic('smartphone') + ' Уведомления на телефон'; }
 async function pushState() {

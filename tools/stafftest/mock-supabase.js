@@ -2,7 +2,7 @@
 const now = Date.now(), ago = m => new Date(now - m * 60000).toISOString(), day = n => new Date(now + n * 864e5).toISOString().slice(0, 10);
 const DB = window.__DB = {
   staff: [{ login: 'aigul', email: 'aigul@staff.khotel.internal', name: 'Айгуль Тестова', role: 'front', owner: false, active: true }],
-  settings: [{ key: 'custom_roles', value: '[]' }],
+  settings: [{ key: 'custom_roles', value: '[]' }, { key: 'staff_import', value: JSON.stringify([{ name: 'Бурул Тестова', login: 'burul_kh', role: 'front', note: 'ресепшен' }, { name: 'Таалайбек Тестов', login: 'taalaibek_kh', role: 'bell', note: 'беллбой' }, { name: 'Азиза', login: 'aziza_kh', role: 'maid', note: 'флорист · вход не нужен', on: false }]) }],
   role_access: [{ role: 'front', items: ['tickets', 'feed', 'hk', 'log', 'info', 'tickets_all', 'hk_front'], name: null }],
   tickets: [
     { id: 101, room: '204', lang: 'en', guest_text: 'Could you bring two towels to my room please', guest_text_ru: 'Принесите, пожалуйста, два полотенца в номер', staff_role: 'maid', task_ru: 'Номер 204 · принести 2 полотенца', urgent: false, reason: null, status: 'accepted', accepted_by: 'Айгуль Тестова', created_at: ago(14), accepted_at: ago(12), done_at: null, demo: false },
@@ -104,12 +104,23 @@ function q(table) {
 DB.room_presence = [{ room: '204', seen_at: ago(20) }];
 for (const [id, n] of [[101, 3], [104, 0]]) Object.assign(DB.tickets.find(t => t.id === id) || {}, { push_sent: n });
 DB.guest_messages.forEach(m => { if (!m.from_guest && m.room === '204') { m.delivered_at = m.created_at; m.seen_at = m.created_at; } });
+Object.assign(DB.room_state.find(r => r.room === '211') || {}, { hk: 'dirty', mb_check: true });
+Object.assign(DB.room_state.find(r => r.room === '208') || {}, { flag: 'late_out', flag_note: 'до 15:00', flag_at: ago(40) });
+DB.minibar_items = [{ id: 11, name: 'Сникерс', price: 150, active: true, sort: 11 }, { id: 12, name: 'Боржоми', price: 0, active: true, sort: 12 }, { id: 13, name: 'Кола', price: 120, active: true, sort: 13 }];
+// шаг 3: заявка «ко времени» (побудка завтра утром, принята), такси через 12 минут (не принято), согласование позднего выезда
+const inMin = m => new Date(now + m * 60000).toISOString();
+Object.assign(DB.tickets.find(t => t.id === 104) || {}, { ask_decision: true });
+DB.tickets.unshift(
+  { id: 108, room: '203', lang: 'en', guest_text: 'Please wake me up at 7', guest_text_ru: 'Разбудите меня в 7', staff_role: 'front', task_ru: 'Номер 203 · побудка в 07:00', urgent: false, reason: null, status: 'accepted', accepted_by: 'Айгуль Тестова', accepted_at: ago(30), created_at: ago(35), demo: false, esc_level: 0, due_at: inMin(60 * 14), due_level: 0, push_sent: 2 },
+  { id: 109, room: '210', lang: 'en', guest_text: 'Taxi to the airport at 05:30', guest_text_ru: 'Такси в аэропорт на 05:30', staff_role: 'front', task_ru: 'Номер 210 · такси в аэропорт', urgent: false, reason: null, status: 'new', created_at: ago(3), demo: false, esc_level: 0, due_at: inMin(12), due_level: 0, push_sent: 2 },
+);
+
 const chans = window.__CH = {};
 export function createClient() {
   return {
     auth: { getSession: async () => ({ data: { session: { access_token: 'x', user: { email: DB.staff[0].email } } } }), signOut: async () => ({}), signInWithPassword: async () => ({ error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
     from: q,
-    rpc: async (name, args) => { window.__LOG.push({ rpc: name, args }); return { data: null, error: null }; },
+    rpc: async (name, args) => { window.__LOG.push({ rpc: name, args }); return { data: name === 'rooms_qr' ? DB.rooms.map(r => ({ ...r, token: 'test' })) : null, error: null }; },
     channel(name) { const c = { on(_t, f, cb) { (chans[f.table] ||= []).push(cb); return c; }, subscribe() { return c; } }; return c; },
     removeChannel() {}, storage: { from: () => ({ upload: async () => ({ error: null }), getPublicUrl: () => ({ data: { publicUrl: '' } }), createSignedUrl: async () => ({ data: null }), createSignedUrls: async paths => ({ data: paths.map(() => ({ signedUrl: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#d9dde8"/><circle cx="190" cy="110" r="26" fill="#b5544f"/></svg>') })) }) }) },
   };
@@ -120,7 +131,7 @@ const realFetch = window.fetch.bind(window);
 window.fetch = async (url, opt) => {
   if (String(url).includes('/functions/v1/')) {
     const b = JSON.parse(opt?.body || '{}'); window.__LOG.push({ fn: b.action, body: b });
-    const out = b.action === 'staff_reply' ? { ok: true, id: 900 + window.__LOG.length, text_guest: '[EN] ' + b.text, lang: 'en' } : b.action === 'users_list' ? { users: [{ login: 'aigul', name: 'Айгуль Тестова', role: 'all', owner: true, active: true, last_in: ago(60 * 5), push: { n: 2, ok: ago(42), err: false } }, { login: 'gulnara', name: 'Гульнара Тестова', role: 'maid', owner: false, active: true, last_in: null, push: null }, { login: 'nurlan', name: 'Нурлан Тестов', role: 'front', owner: false, active: true, last_in: ago(60 * 30), push: { n: 1, ok: null, err: true } }, { login: 'shirin', name: 'Ширин Тестова', role: 'maid', owner: false, active: true, last_in: ago(60 * 70), push: null }] } : b.action === 'push_test_to' ? { sent: 1 } : b.action === 'staff_draft' ? { draft: 'Здравствуйте! Поздний выезд возможен до [время], стоимость [сумма].' } : {};
+    const out = b.action === 'staff_reply' ? { ok: true, id: 900 + window.__LOG.length, text_guest: '[EN] ' + b.text, lang: 'en' } : b.action === 'users_list' ? { users: [{ login: 'aigul', name: 'Айгуль Тестова', role: 'all', owner: true, active: true, last_in: ago(60 * 5), push: { n: 2, ok: ago(42), err: false } }, { login: 'gulnara', name: 'Гульнара Тестова', role: 'maid', owner: false, active: true, last_in: null, push: null }, { login: 'nurlan', name: 'Нурлан Тестов', role: 'front', owner: false, active: true, last_in: ago(60 * 30), push: { n: 1, ok: null, err: true } }, { login: 'shirin', name: 'Ширин Тестова', role: 'maid', owner: false, active: true, last_in: ago(60 * 70), push: null }] } : b.action === 'push_test_to' ? { sent: 1 } : b.action === 'users_bulk' ? { ok: true, created: b.users.map(u => u.login), failed: [] } : b.action === 'rest_set' ? { ok: true, rest_until: b.hours ? new Date(Date.now() + b.hours * 3600e3).toISOString() : null } : b.action === 'staff_draft' ? { draft: 'Здравствуйте! Поздний выезд возможен до [время], стоимость [сумма].' } : {};
     return new Response(JSON.stringify(out), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }
   return realFetch(url, opt);

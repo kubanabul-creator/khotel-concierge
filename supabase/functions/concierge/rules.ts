@@ -8,6 +8,8 @@
 export type Action = {
   i: string; item?: string | null; n?: number | null; items?: string[] | null;
   hour?: number | null; h?: number | null; age?: number | null; known?: boolean | null; type?: string | null;
+  // at — время исполнения «ЧЧ:ММ» по Бишкеку, если гость назвал конкретное время; task — что сделать по этой части просьбы (по-русски)
+  at?: string | null; task?: string | null;
 };
 export type Verdict = { v: string; s: string[]; why?: string };
 
@@ -27,6 +29,8 @@ export const NO_STAFF = ['laundry'];
 // Заявки хаускипинга сначала получает сам хаускипинг; ресепшн — если их никто не принял (escalate)
 export const HK_FIRST = ['maid', 'laundry'];
 export const HK_ROLES = ['senior', 'maid'];
+// Согласования: сотрудник отвечает гостю «Одобрить» или «Отказать», а не «Сделано»
+export const DECIDE = ['late_checkout', 'early_checkin', 'extend', 'room_change'];
 
 // Свои службы владельца: список названий в settings.custom_roles (ключ службы = её название)
 // deno-lint-ignore no-explicit-any
@@ -79,7 +83,7 @@ export const INTENTS: Record<string, Def> = {
 
 export const INTENT_NAMES = Object.keys(INTENTS);
 
-function decideOne(a: Action): Verdict {
+export function decideOne(a: Action): Verdict {
   const d = INTENTS[a.i];
   if (!d) return { v: 'human', s: ['front'], why: 'неизвестное намерение' };
   if (d.urgent) return { v: 'urgent', s: d.s };
