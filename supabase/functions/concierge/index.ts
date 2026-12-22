@@ -4,7 +4,7 @@
 // Без ключа консьерж всё равно работает: просьба уходит администратору как есть.
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { decide, INTENT_NAMES, roleOk, STAFF, type Action } from "./rules.ts";
+import { decide, HK_FIRST, HK_ROLES, INTENT_NAMES, roleOk, STAFF, type Action } from "./rules.ts";
 import { admin } from "./admin.ts";
 import { review as aiReview, stats as analyticsStats } from "./analytics.ts";
 import { guestSubscribe, guestUnsubscribe, loginsByName, loginsWhere, notifyGuest, notifyLogins, notifyRoles, notifyTicket, pushKey, subscribe as pushSubscribe, test as pushTest } from "./push.ts";
@@ -664,7 +664,10 @@ async function escalate(body: Record<string, unknown>) {
     if (next <= t.esc_level) continue;
     const { data: took } = await db.from("tickets").update({ esc_level: next }).eq("id", t.id).eq("esc_level", t.esc_level).eq("status", "new").select("id");
     if (!took?.length) continue;
-    const who = next === 2 ? await loginsWhere(db, "owners") : await loginsWhere(db, "duty");
+    // заявку хаускипинга на первом шаге получает и ресепшн: при создании ему её не слали
+    const l1 = [...await loginsWhere(db, "duty"), ...(HK_FIRST.includes(t.staff_role) ? await loginsWhere(db, "front") : [])];
+    // первый шаг пропущен (проверка не запускалась) — на втором шлём и его получателям
+    const who = next === 2 ? [...new Set([...await loginsWhere(db, "owners"), ...(t.esc_level === 0 ? l1 : [])])] : l1;
     const m = Math.round(age);
     sent += await notifyLogins(db, who, {
       title: `${t.urgent ? "🔴 " : ""}⏰ Никто не принял ${m} мин · Номер ${t.room}`,
@@ -748,7 +751,13 @@ async function hkHook(body: Record<string, unknown>) {
   if (e.kind === "status" && e.hk === "cleaned") { roles = ["senior", "duty"]; title = `🧹 Номер ${r} убран, проверьте`; text = `Убрал(а): ${who}`; }
   else if (e.kind === "inspect" && e.ok === false) { roles = ["maid"]; title = `↩️ Номер ${r}: вернули на уборку`; text = e.text || `Вернул(а): ${who}`; }
   else if (e.kind === "inspect" && e.ok) { roles = ["front"]; title = `✅ Номер ${r} готов к заселению`; text = `Проверил(а): ${who}`; }
-  else if (e.kind === "checkout") { roles = ["maid"]; title = `🚪 Номер ${r}: гость выехал`; text = "Нужна уборка"; }
+  else if (e.kind === "checkout") {
+    // выезд отметил хаускипинг (уточнение старшей горничной) — сообщаем и ресепшну
+    const { data: au } = await db.from("staff").select("role").eq("login", e.by_login || "").maybeSingle();
+    const byHk = HK_ROLES.includes(au?.role || "");
+    roles = byHk ? ["maid", "front", "duty"] : ["maid"]; title = `🚪 Номер ${r}: гость выехал`; text = byHk ? `Уточнил(а): ${who}. Нужна уборка` : "Нужна уборка";
+  }
+  else if (e.kind === "extend") { roles = ["front", "duty"]; title = `🗓 Номер ${r}: гость продлил${e.text ? " " + e.text : ""}`; text = `Уточнил(а): ${who}. Проверьте бронь`; }
   else if (e.kind === "status" && e.hk === "ooo") { roles = ["front", "eng", "duty"]; title = `⛔ Номер ${r} снят с продажи`; text = e.text || who; }
   else if (e.kind === "note") {
     const t = String(e.text || "");
@@ -831,8 +840,12 @@ Deno.serve(async (req) => {
     if (body.action === "guest_cancel") {
       // гость передумал: отменить можно только заявку, которую ещё никто не принял
       const { data: c } = await db.from("tickets").update({ status: "cancelled" }).eq("id", Number(body.ticket)).eq("room", body.room as string)
-        .eq("status", "new").eq("demo", false).select("id,room,staff_role,task_ru,urgent");
+        .eq("status", "new").eq("demo", false).select("id,room,staff_role,task_ru,urgent,esc_level");
       if (c?.length) background(notifyTicket(db, c[0], "Гость отменил"));
+      // заявку хаускипинга уже передавали ресепшну как непринятую — сообщаем им и об отмене (тот же tag заменит старое уведомление)
+      if (c?.length && HK_FIRST.includes(c[0].staff_role) && !c[0].urgent && c[0].esc_level >= 1) {
+        background(notifyLogins(db, [...await loginsWhere(db, "duty"), ...await loginsWhere(db, "front")], { title: `Гость отменил · Номер ${c[0].room}`, body: taskText(c[0].task_ru).slice(0, 180), tag: `esc-${c[0].id}` }));
+      }
       return json({ ok: !!c?.length });
     }
     if (body.action === "hello") {

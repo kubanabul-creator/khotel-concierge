@@ -18,11 +18,18 @@ export function initHK({ sb, me, esc, root, can, chat, canChat }) {
   let rooms = [], state = {}, today = {}, items = [], filter = 'all', openRoom = null, login = '', chan = null, minibar = {};
   const canInspect = () => can ? can('hk_inspect') : me.owner || ['all', 'senior', 'duty'].includes(me.role);
   const canFront = () => can ? can('hk_front') : me.owner || ['all', 'front', 'duty'].includes(me.role);
+  // уточнить статус гостя (выехал / продлил) может и старшая горничная; снять с продажи и назначить генеральную — не рядовая горничная
+  const canStay = () => canFront() || (can ? can('hk_stay') : me.role === 'senior');
+  const canManage = () => can ? can('hk_manage') : true;
+  const bishkek = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bishkek' });
+  // гость продлил: отметка действует до названной даты, а без даты — только в день отметки
+  const extOn = s => { const day = bishkek(); return !!s.occupied && !!s.ext_on && (s.ext_to ? day < s.ext_to : day <= s.ext_on); };
   const q = s => root.querySelector(s);
   const t = d => new Date(d).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const d = v => v && v >= '2000' ? v.slice(8, 10) + '.' + v.slice(5, 7) : '—';
   const short = n => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 ? w[0] + ' ' + w[1][0] + '.' : w[0]; };
   const floor = n => /^\d{3}$/.test(n) ? n[0] : '—';
+  const nextDay = v => { const x = new Date(v + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); };
 
   root.innerHTML = `
     <div class="hk-top">
@@ -72,7 +79,7 @@ export function initHK({ sb, me, esc, root, can, chat, canChat }) {
     q('#hkBoard').innerHTML = keys.length ? keys.map(f => `<section><h3>${f === '—' ? 'Другие' : f + ' этаж'}</h3><div class="hk-grid">${floors[f].map(rm => {
       const s = state[rm.number], [l, c] = label(s), td = today[rm.number] || {};
       const late = td.status === 'Выезд' && td.check_out && td.check_out >= '2000' && td.date && td.check_out < td.date;
-      const tags = (td.status === 'Выезд' ? (late ? `<span class="td late">${ic('alert')} выезд просрочен (${d(td.check_out)})</span>` : '<span class="td out">' + ic('luggage') + ' выезд сегодня</span>') : '') + (td.arr_guest ? `<span class="td in">${ic('arrowr')} ${esc(short(td.arr_guest))}${td.arr_pax ? ' · ' + td.arr_pax : ''}</span>` : '');
+      const tags = (td.status === 'Выезд' ? extOn(s) ? `<span class="td ext">${ic('checkc')} продлил${s.ext_to ? ' до ' + d(s.ext_to) : ''}</span>` : (late ? `<span class="td late">${ic('alert')} выезд просрочен (${d(td.check_out)})</span>` : '<span class="td out">' + ic('luggage') + ' выезд сегодня</span>') : '') + (td.arr_guest ? `<span class="td in">${ic('arrowr')} ${esc(short(td.arr_guest))}${td.arr_pax ? ' · ' + td.arr_pax : ''}</span>` : '');
       return `<button class="hk-tile ${c}" data-room="${esc(rm.number)}"><span class="n">${esc(rm.number)}</span><span class="ty">${TYPES[rm.type] || ''}</span><span class="st">${l}</span>${tags}<span class="ic">${s.deep ? ic('sparkles') : ''}${s.wish ? ic('chat') : ''}${td.breakfast && td.guest ? ic('coffee') : ''}</span></button>`;
     }).join('')}</div></section>`).join('') : '<p class="orig">Нет номеров с таким статусом</p>';
   }
@@ -106,6 +113,7 @@ export function initHK({ sb, me, esc, root, can, chat, canChat }) {
     else if (e.kind === 'note') { const k = Object.keys(NOTE_CAT).find(k => (e.text || '').startsWith(NOTE_CAT[k])); x = (k ? ic(NOTE_IC[k]) + ' ' : '') + esc(e.text || ''); }
     else if (e.kind === 'checkin') x = ic('user') + ' Гость заселился';
     else if (e.kind === 'checkout') x = ic('door') + ' Гость выехал, номер в уборку';
+    else if (e.kind === 'extend') x = `${ic('checkc')} Гость продлил${e.text ? ' ' + esc(e.text) : ''}`;
     else if (e.kind === 'wish') x = `${ic('chat')} Пожелание: ${esc(e.text || '—')}`;
     else if (e.kind === 'handover') x = `${ic('clipboard')} ${esc(e.text || '')}`;
     return `<div class="hk-ev"><span class="tm">${t(e.created_at)}</span><div>${who}${x}${e.photo ? `<img data-photo="${esc(e.photo)}" alt="фото">` : ''}</div></div>`;
@@ -137,17 +145,28 @@ export function initHK({ sb, me, esc, root, can, chat, canChat }) {
     if (s.hk === 'cleaning') acts.push(['clean_done', ic('sparkles') + ' Убрано']);
     if (s.hk === 'cleaned' && canInspect()) acts.push(['ok', ic('checkc') + ' Принять уборку'], ['back', ic('undo') + ' Вернуть на уборку']);
     if (s.hk === 'cleaned' && !canInspect()) acts.push(['', '⏳ Ждёт проверки старшей горничной']);
-    if (canFront()) acts.push(s.occupied ? ['checkout', ic('door') + ' Гость выехал'] : ['checkin', ic('user') + ' Гость заселился']);
+    // выезд по сводке ещё стоит, а номер уже отмечен выехавшим (последнее событие проживания — выезд): кнопки статуса гостя не нужны
+    const lastStay = (evs || []).find(e => ['checkin', 'checkout', 'extend'].includes(e.kind));
+    const td = today[room] || {}, leaving = td.status === 'Выезд' && !(!s.occupied && lastStay && lastStay.kind === 'checkout');
+    if (canFront() && !s.occupied) acts.push(['checkin', ic('user') + ' Гость заселился']);
+    if (canStay() && (s.occupied || leaving && s.hk === 'inspected')) acts.push(['checkout', ic('door') + ' Гость выехал']);
+    if (canStay() && (s.occupied || leaving) && s.hk !== 'ooo') acts.push(['extend', ic('checkc') + (extOn(s) ? ' Продление: изменить дату' : ' Гость продлил')]);
     // переписка с гостем номера: открывает окно «Сообщения»
     if (chat && s.occupied && (!canChat || canChat())) acts.push(['chat', ic('chat') + ' Написать гостю']);
-    acts.push(s.hk === 'ooo' ? ['ooo_off', ic('undo') + ' Вернуть в продажу'] : ['ooo', ic('ban') + ' Снять с продажи']);
-    acts.push([s.deep ? 'deep_off' : 'deep', s.deep ? ic('sparkles') + ' Генеральная уборка: снять' : ic('sparkles') + ' Нужна генеральная уборка']);
+    if (canManage()) acts.push(s.hk === 'ooo' ? ['ooo_off', ic('undo') + ' Вернуть в продажу'] : ['ooo', ic('ban') + ' Снять с продажи']);
+    if (canManage()) acts.push([s.deep ? 'deep_off' : 'deep', s.deep ? ic('sparkles') + ' Генеральная уборка: снять' : ic('sparkles') + ' Нужна генеральная уборка']);
     const card = q('#hkSheet .hk-card');
+    // карточка перерисовывается при любом обновлении номера: открытый блок «Гость продлил» и выбранную дату сохраняем
+    const ex = q('#hkExt'), keepExt = ex && card.dataset.room === room && !ex.classList.contains('hide') ? q('#hkExtTo').value : null;
+    card.dataset.room = room;
     card.innerHTML = `
       <div class="hk-hd"><div><h2>Номер ${esc(room)}</h2><span class="hk-st ${c}">${l}</span>${s.deep ? ' <span class="hk-st orange">генеральная</span>' : ''}</div><button class="hk-x" data-a="close" aria-label="Закрыть">${ic('x')}</button></div>
       ${me.owner ? `<div class="seg hk-type">${Object.entries(TYPES).map(([k, v]) => `<button data-type="${k}" class="${rm.type === k ? 'on' : ''}">${v}</button>`).join('')}</div>` : `<p class="orig">${TYPES[rm.type] || ''}${s.by_name ? ` · обновил(а) ${esc(s.by_name)}, ${t(s.updated_at)}` : ''}</p>`}
       <div class="hk-acts">${acts.map(([a, txt]) => `<button class="btn ${a === 'ok' || a === 'clean_done' || a === 'clean_start' ? '' : 'ghost'}" data-a="${a}" ${a ? '' : 'disabled'}>${txt}</button>`).join('')}</div>
 
+      <div class="hk-grp hk-ext hide" id="hkExt"><h4>Гость продлил: до какого числа</h4>
+        <div class="hk-row"><input type="date" id="hkExtTo" min="${nextDay(bishkek())}" value="${s.ext_to || ''}"><button class="btn" data-a="extend_ok">Сохранить</button></div>
+        <p class="orig">Не знаете дату — оставьте пустым: отметка «продлил» будет стоять до конца дня. Ресепшн получит уведомление.</p></div>
       ${guestBlock(room)}
       <div class="hk-grp"><h4>Пожелание гостя</h4>
         <div class="hk-row"><input id="hkWish" placeholder="Например: уборка после 12:00, аллергия на перо" value="${esc(s.wish || '')}"><button class="btn ghost" data-a="wish">Сохранить</button></div></div>
@@ -166,6 +185,7 @@ export function initHK({ sb, me, esc, root, can, chat, canChat }) {
         <p class="orig">Попадёт во вкладку «Заявки» нужной службе.</p></div>
 
       <div class="hk-grp"><h4>История</h4><div class="hk-hist">${(evs || []).map(evText).join('') || '<p class="orig">Пока пусто</p>'}</div></div>`;
+    if (keepExt !== null) { q('#hkExt').classList.remove('hide'); q('#hkExtTo').value = keepExt; }
     q('#hkSheet').classList.remove('hide');
     photos(card);
   }
@@ -178,8 +198,15 @@ export function initHK({ sb, me, esc, root, can, chat, canChat }) {
     if (a === 'clean_done') return setState(room, { hk: 'cleaned' }, { kind: 'status', hk: 'cleaned' });
     if (a === 'ok') return setState(room, { hk: 'inspected', deep: false }, { kind: 'inspect', ok: true });
     if (a === 'back') { const why = prompt('Что переделать? (горничная увидит это в истории)'); if (why === null) return; return setState(room, { hk: 'dirty' }, { kind: 'inspect', ok: false, text: why }); }
-    if (a === 'checkin') return setState(room, { occupied: true }, { kind: 'checkin' });
-    if (a === 'checkout') { if (!confirm(`Номер ${room}: гость выехал? Номер станет «Грязный», пожелание гостя очистится.`)) return; return setState(room, { occupied: false, hk: 'dirty', wish: null }, { kind: 'checkout' }); }
+    if (a === 'checkin') return setState(room, { occupied: true, ext_on: null, ext_to: null }, { kind: 'checkin' });
+    if (a === 'extend') { const b = q('#hkExt'); b.classList.toggle('hide'); if (!b.classList.contains('hide')) b.scrollIntoView({ block: 'nearest' }); return; }
+    if (a === 'extend_ok') {
+      const day = bishkek(), to = q('#hkExtTo').value || null;
+      if (to && to <= day) { alert('Дата выезда должна быть позже сегодняшнего дня'); return; }
+      q('#hkExt').classList.add('hide');
+      return setState(room, { occupied: true, ext_on: day, ext_to: to }, { kind: 'extend', text: to ? 'до ' + d(to) : null });
+    }
+    if (a === 'checkout') { if (!confirm(`Номер ${room}: гость выехал? Номер станет «Грязный», пожелание гостя очистится.`)) return; return setState(room, { occupied: false, hk: 'dirty', wish: null, ext_on: null, ext_to: null }, { kind: 'checkout' }); }
     if (a === 'ooo') { const why = prompt('Почему номер снимаем с продажи?'); if (why === null) return; return setState(room, { hk: 'ooo' }, { kind: 'status', hk: 'ooo', text: why }); }
     if (a === 'ooo_off') return setState(room, { hk: 'dirty' }, { kind: 'status', hk: 'dirty', text: 'вернули в продажу, нужна уборка' });
     if (a === 'deep' || a === 'deep_off') return setState(room, { deep: a === 'deep' }, { kind: 'status', hk: s.hk, text: a === 'deep' ? 'нужна генеральная уборка' : 'генеральная уборка снята' });

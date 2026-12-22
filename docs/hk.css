@@ -15,6 +15,7 @@
 .hk-tile .td.out{color:var(--orange)}
 .hk-tile .td.late{color:var(--red)}
 .hk-tile .td.in{color:var(--blue)}
+.hk-tile .td.ext{color:var(--green)}
 .hk-kv{display:flex;justify-content:space-between;gap:12px;font-size:14.5px;padding:4px 0;border-bottom:1px solid #f0f0f3}
 .hk-kv:last-of-type{border-bottom:0}
 .hk-kv span{color:#8e8e93}

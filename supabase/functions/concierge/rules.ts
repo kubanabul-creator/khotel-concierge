@@ -19,8 +19,14 @@ export const STAFF: Record<string, string> = {
   duty: 'Дежурный менеджер', senior: 'Старшая горничная', laundry: 'Прачечная', bell: 'Беллбой', driver: 'Водитель', tours: 'Менеджер услуг',
 };
 
-// Старшая горничная получает и заявки горничных (уведомления и список)
-export const ALSO: Record<string, string[]> = { senior: ['maid'] };
+// Хаускипинг — одна служба: горничные и старшая горничная. Прачечная входит в него:
+// «laundry» остаётся видом заявки, но сотрудников в такой службе нет (NO_STAFF).
+// Старшая получает заявки горничных и прачечной, горничные — ещё и прачечной (уведомления и список).
+export const ALSO: Record<string, string[]> = { senior: ['maid', 'laundry'], maid: ['laundry'] };
+export const NO_STAFF = ['laundry'];
+// Заявки хаускипинга сначала получает сам хаускипинг; ресепшн — если их никто не принял (escalate)
+export const HK_FIRST = ['maid', 'laundry'];
+export const HK_ROLES = ['senior', 'maid'];
 
 // Свои службы владельца: список названий в settings.custom_roles (ключ службы = её название)
 // deno-lint-ignore no-explicit-any

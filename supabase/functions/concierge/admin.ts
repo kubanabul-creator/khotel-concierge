@@ -1,7 +1,8 @@
 // Учётные записи сотрудников: логин и пароль выдаёт владелец, почта не нужна.
 // В Supabase Auth логин хранится как служебный адрес login@staff.khotel.internal (писем туда не бывает).
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { roleOk } from "./rules.ts";
+import { NO_STAFF, roleOk } from "./rules.ts";
+const MERGED = "Прачечная входит в хаускипинг: выберите «Горничная» или «Старшая горничная»";
 
 export const STAFF_DOMAIN = "staff.khotel.internal";
 const LOGIN_RE = /^[a-z0-9._-]{3,32}$/;
@@ -65,6 +66,7 @@ export async function admin(db: SupabaseClient, req: Request, body: Record<strin
     const name = String(body.name || "").trim(), role = String(body.role || "all");
     const bad = checkNew(login, password, name, role);
     if (bad) return json({ error: bad }, 400);
+    if (NO_STAFF.includes(role)) return json({ error: MERGED }, 400);
     if (role !== "all" && !(await roleOk(db, role))) return json({ error: "Неизвестная служба" }, 400);
     const { data: exists } = await db.from("staff").select("login").eq("login", login).maybeSingle();
     if (exists) return json({ error: "Такой логин уже есть" }, 400);
@@ -85,7 +87,7 @@ export async function admin(db: SupabaseClient, req: Request, body: Record<strin
       if (!body.owner && login === me.login) return json({ error: "Нельзя снять права владельца с самого себя" }, 400);
       patch.owner = body.owner;
     }
-    if (typeof body.role === "string") { if (body.role !== "all" && !(await roleOk(db, body.role))) return json({ error: "Неизвестная служба" }, 400); patch.role = body.role; }
+    if (typeof body.role === "string") { if (NO_STAFF.includes(body.role)) return json({ error: MERGED }, 400); if (body.role !== "all" && !(await roleOk(db, body.role))) return json({ error: "Неизвестная служба" }, 400); patch.role = body.role; }
     let newLogin = login;
     if (typeof body.new_login === "string" && body.new_login.trim().toLowerCase() !== login) {
       newLogin = body.new_login.trim().toLowerCase();

@@ -23,8 +23,8 @@ const DB = window.__DB = {
     { id: 0.5, room: '204', ticket_id: null, staff_name: 'Айгуль Тестова', text_ru: 'Счастливого пути!', text_guest: 'Have a safe trip!', lang: 'en', from_guest: false, created_at: ago(60 * 30), demo: false },
   ],
   // раздел «Номера»: пара номеров, чтобы открыть карточку номера
-  rooms: [{ number: '204', type: 'std', active: true }, { number: '211', type: 'std', active: true }],
-  room_state: [{ room: '204', occupied: true, hk: 'inspected', deep: false, wish: null }, { room: '211', occupied: false, hk: 'inspected', deep: false, wish: null }],
+  rooms: [{ number: '204', type: 'std', active: true }, { number: '208', type: 'std', active: true }, { number: '211', type: 'std', active: true }],
+  room_state: [{ room: '204', occupied: true, hk: 'inspected', deep: false, wish: null }, { room: '208', occupied: true, hk: 'inspected', deep: false, wish: null }, { room: '211', occupied: false, hk: 'inspected', deep: false, wish: null }],
   minibar_items: [],
   // заезды и выезды: с последнего начинается чат нынешнего гостя
   room_events: [
@@ -54,6 +54,12 @@ if (new URLSearchParams(location.search).get('as') === 'maid') {
   Object.assign(DB.staff[0], { login: 'gulnara', email: 'gulnara@staff.khotel.internal', name: 'Гульнара Тестова', role: 'maid' });
   DB.role_access.push({ role: 'maid', items: ['tickets', 'hk', 'log', 'info'], name: null });
 }
+// ?as=senior — войти старшей горничной: заявки хаускипинга и прачечной, приёмка уборки, «выехал / продлил»
+if (new URLSearchParams(location.search).get('as') === 'senior') {
+  Object.assign(DB.staff[0], { login: 'gulnara', email: 'gulnara@staff.khotel.internal', name: 'Гульнара Тестова', role: 'senior' });
+  DB.role_access.push({ role: 'senior', items: ['tickets', 'hk', 'log', 'info', 'hk_inspect', 'hk_stay', 'hk_manage'], name: null });
+}
+if (['senior', 'maid'].includes(new URLSearchParams(location.search).get('as'))) DB.tickets.push({ id: 107, room: '208', lang: 'en', guest_text: 'Please pick up my clothes from the room for laundry', guest_text_ru: 'Заберите, пожалуйста, вещи в стирку', staff_role: 'laundry', task_ru: 'Номер 208 · забрать вещи в стирку', urgent: false, reason: null, status: 'new', accepted_by: null, created_at: ago(2), demo: false });
 // ?as=owner — войти владельцем: видит всё, включая QR-коды номеров
 if (new URLSearchParams(location.search).get('as') === 'owner') Object.assign(DB.staff[0], { owner: true });
 // ?as=owner — войти владельцем: видны «Сотрудники» и «Доступы»

@@ -2,7 +2,7 @@
 // Ключи VAPID хранятся в settings.vapid_jwk (созданы раньше; сотрудникам не видны).
 import webpush from "npm:web-push@3.6.7";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { STAFF, ALSO } from "./rules.ts";
+import { STAFF, ALSO, HK_FIRST, HK_ROLES } from "./rules.ts";
 
 const SUBJECT = "https://kubanabul-creator.github.io/khotel-concierge/";
 let ready = false, publicKey = "";
@@ -57,11 +57,20 @@ export async function notifyTicket(db: SupabaseClient, t: { id: number; room: st
   try {
     await init(db);
     const { data: staff } = await db.from("staff").select("login,role").eq("active", true);
-    const logins = (staff || [])
-      .filter((s) => t.urgent || s.role === "all" || s.role === "front" || s.role === t.staff_role || (ALSO[s.role] || []).includes(t.staff_role))
-      .map((s) => s.login);
-    if (!logins.length) return 0;
-    const { data: subs } = await db.from("push_subscriptions").select("endpoint,sub").in("login", logins);
+    const own = (s: { role: string }) => s.role === t.staff_role || (ALSO[s.role] || []).includes(t.staff_role);
+    // заявки хаускипинга (горничные, прачечная) сначала идут только хаускипингу; ресепшн узнаёт, если их не приняли
+    const hkFirst = !t.urgent && HK_FIRST.includes(t.staff_role);
+    const pick = (front: boolean) => (staff || []).filter((s) => t.urgent || s.role === "all" || (front && s.role === "front") || own(s)).map((s) => s.login);
+    let logins = pick(!hkFirst);
+    let { data: subs } = logins.length ? await db.from("push_subscriptions").select("endpoint,sub,login").in("login", logins) : { data: [] };
+    if (hkFirst) {
+      // ни у кого из хаускипинга нет подписки на уведомления — заявка не должна пропасть: шлём и ресепшну
+      const hk = new Set((staff || []).filter((s) => HK_ROLES.includes(s.role)).map((s) => s.login));
+      if (!(subs || []).some((s) => hk.has(s.login))) {
+        logins = pick(true);
+        subs = logins.length ? (await db.from("push_subscriptions").select("endpoint,sub,login").in("login", logins)).data : [];
+      }
+    }
     if (!subs?.length) return 0;
     const payload = JSON.stringify({
       title: (note ? note + " · " : t.urgent ? "🔴 СРОЧНО · " : "") + `Номер ${t.room} · ${STAFF[t.staff_role] || t.staff_role}`,
@@ -120,10 +129,9 @@ export async function loginsByName(db: SupabaseClient, name: string) {
 
 // Логины по признаку: владельцы или сотрудники службы
 export async function loginsWhere(db: SupabaseClient, who: "owners" | string) {
-  let q = db.from("staff").select("login").eq("active", true);
-  q = who === "owners" ? q.eq("owner", true) : q.eq("role", who);
-  const { data } = await q;
-  return (data || []).map((s) => s.login as string);
+  const { data } = await db.from("staff").select("login,role,owner").eq("active", true);
+  // служба — вместе с теми, кто получает её заявки (старшая горничная и горничные для прачечной)
+  return (data || []).filter((s) => who === "owners" ? s.owner : s.role === who || (ALSO[s.role] || []).includes(who)).map((s) => s.login as string);
 }
 
 // Подписка телефона сотрудника и пробное уведомление
