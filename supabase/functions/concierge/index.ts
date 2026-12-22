@@ -255,7 +255,7 @@ const SOS_RE = new RegExp([
 ].join("|"), "i");
 // Срочные слова в тексте гостя. Перед проверкой приводим то, что телефон пишет по-своему:
 // турецкую заглавную İ (флаг i её не сводит к i) и типографский апостроф («can’t»).
-const isSos = (t: string) => SOS_RE.test(String(t || "").replace(/İ/g, "i").replace(/[’‘`´]/g, "'"));
+const isSos = (t: string) => SOS_RE.test(String(t || "").replace(/İ/g, "i").replace(/[’‘\u0060´]/g, "'"));
 
 // Платные услуги (settings.services): [{id, ru, price, role, names:{en,zh,tr,ky}}]
 type Service = { id: string; ru: string; price: string; role: string; names?: Record<string, string> };
