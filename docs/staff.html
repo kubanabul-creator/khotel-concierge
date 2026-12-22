@@ -509,6 +509,60 @@ dialog.creds::backdrop{background:rgba(10,14,30,.4)}
 dialog.creds h3{margin:0 0 10px;font-size:17px}
 dialog.creds textarea{width:100%;box-sizing:border-box;font:14px/1.5 ui-monospace,Menlo,monospace;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#f6f7fb;resize:none}
 dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
+/* ── Аудит 22.12: быстрые исправления ── */
+/* Полоса «Не принято» на всех вкладках, пока заявку моей службы никто не принял */
+.nag{display:flex;align-items:center;gap:10px;width:100%;padding:12px 16px;border:0;border-radius:16px;background:#FF9500;color:#fff;font:inherit;font-size:15px;line-height:1.3;text-align:left;cursor:pointer;box-shadow:0 6px 18px rgba(255,149,0,.28);position:sticky;top:12px;z-index:30}
+.nag.urg{background:#FF3B30;box-shadow:0 6px 18px rgba(255,59,48,.3)}
+.nag svg{width:20px;height:20px;flex:none}
+.nag span{flex:1;min-width:0}.nag i{font-style:normal;font-weight:700;white-space:nowrap;background:rgba(255,255,255,.22);border-radius:99px;padding:4px 12px}
+.menu-btn .tbadge{margin-left:0}
+.pushcta{display:flex!important}.pushcta.hide{display:none!important}
+/* Чат: имя коллеги в синем сообщении, подсказка «гость не получил» */
+.bw.s .b .who{color:rgba(255,255,255,.85)}
+.ev.warn{background:#FFE8E6;color:#B3261E;max-width:92%}
+/* «Сотрудники»: вход и уведомления */
+.uconn span,.uconn small{display:block;font-size:13px;line-height:1.4;white-space:nowrap}
+.uconn .bad{color:#D70015;font-weight:600}.uconn .ok{color:#248A3D;font-weight:600}.uconn small{color:var(--muted)}
+.uconn .btn{margin-top:6px;padding:5px 10px;font-size:13px}
+/* «Доступы»: кнопка «Сохранить» всегда под рукой, пока есть несохранённые изменения */
+.acc-float{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 16px);z-index:45;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 24px);background:rgba(28,28,30,.94);color:#fff;border-radius:18px;padding:10px 10px 10px 18px;font-size:14.5px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.acc-float span{white-space:nowrap}
+/* Компьютер: меню прокручивается само, имя и «Выйти» всегда на экране; широкое окно — чат не закрывает доску */
+@media(min-width:1000px){
+.side{height:100vh;min-height:0;overflow-y:auto;padding-bottom:0;scrollbar-width:thin}
+.me{position:sticky;bottom:0;background:var(--panel);padding-bottom:18px;z-index:1}
+}
+@media(min-width:1500px){body.chat-open .main{padding-right:440px}}
+/* Телефон: поля не мельче 16 px (иначе iPhone увеличивает страницу при нажатии), переключатели прокручиваются */
+@media(max-width:999px){
+.nag{position:static}
+/* шапка в одну строку даже с длинным названием раздела («Журнал диалогов») и счётчиком */
+.side{flex-wrap:nowrap}
+.side .brand{flex:1 1 0;min-width:0}.side .brand>div{min-width:0}.side .brand b,.side .brand small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.menu-btn{flex:0 1 auto;min-width:0}
+#menuCur{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app input:not([type=checkbox]):not([type=radio]):not([type=range]),#app select,#app textarea,.login input{font-size:16px!important}
+}
+@media(max-width:640px){
+.seg{gap:2px;scrollbar-width:none}.seg::-webkit-scrollbar{display:none}
+.seg button{flex:1 0 auto}
+.ios-bar .seg{order:-1}
+/* «Журнал диалогов»: запись карточкой, а не строкой таблицы шириной в полтора экрана */
+table.log,table.log tbody{display:block}
+table.log thead{display:none}
+table.log tbody tr{display:grid;grid-template-columns:auto auto 1fr;align-items:baseline;gap:4px 10px;padding:12px 14px;margin-bottom:8px;border-radius:14px;background:#F2F3F7}
+table.log tbody tr.day{display:block;padding:0;margin:0;background:transparent}
+table.log tbody td{display:block;padding:0;background:transparent!important;border-radius:0!important;min-width:0;overflow-wrap:anywhere}
+table.log tbody td:nth-child(n+4){grid-column:1/-1}
+table.log tbody td:nth-child(3){justify-self:start;color:var(--muted);font-size:13px;text-transform:uppercase}
+table.log tbody td:nth-child(4){font-weight:600;margin-top:2px}
+table.log tbody td:nth-child(n+5):not(:empty)::before{display:block;font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+table.log tbody td:nth-child(5):not(:empty)::before{content:"Решение"}
+table.log tbody td:nth-child(6):not(:empty)::before{content:"Ответ консьержа"}
+table.log tbody td:nth-child(7):not(:empty)::before{content:"Ответ персонала"}
+table.log tbody tr.day td{padding:14px 4px 4px}
+.uconn span,.uconn small{white-space:normal}
+}
 </style>
 <script src="press.js"></script>
 </head>
@@ -542,7 +596,7 @@ dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
 <aside class="side" id="side">
   <div class="brand"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16"/><path d="M2 21h20M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-4h4v4"/></svg></span><div><b>K Hotel</b><small>Консьерж · персонал</small></div></div>
   <button type="button" class="chat-top hide" id="chatTop" aria-label="Сообщения"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg><span class="cbadge hide" id="chatTopN"></span></button>
-  <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false"><span id="menuCur">Заявки</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+  <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false"><span id="menuCur">Заявки</span><span class="tbadge hide" id="menuN"></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="side-menu">
   <nav class="tabs" id="tabs">
     <div class="tabsec">Работа</div>
@@ -569,6 +623,7 @@ dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
 </aside>
 
 <main class="main">
+  <button type="button" class="nag hide" id="nagBar"></button>
   <div class="head"><div><h1 id="pageTitle">Заявки гостей</h1><p class="lede" id="pageLede">Новые просьбы появляются здесь сами, со звуком. Срочные — сверху и красным.</p></div></div>
   <div class="hint hide" id="iosHint"><b>Уведомления на iPhone</b>Нажмите «Поделиться» ⎙ внизу Safari → «На экран «Домой»». Откройте приложение «K Персонал» с главного экрана, войдите и нажмите «Уведомления на телефон».</div>
   <div class="hint hide" id="pushHint"></div>
@@ -641,7 +696,7 @@ dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
       </div>
       <span class="err" id="uErr"></span>
     </div>
-    <div class="scroll"><table><thead><tr><th>Имя</th><th>Логин</th><th>Служба</th><th>Статус</th><th></th></tr></thead><tbody id="uBody"></tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>Имя</th><th>Логин</th><th>Служба</th><th>Статус</th><th>Вход и уведомления</th><th></th></tr></thead><tbody id="uBody"></tbody></table></div>
   </div>
 
   <div class="wrap hide" id="tab-access">
@@ -686,6 +741,7 @@ dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
     <div class="an-grid" id="anGrid"></div>
   </div>
 </main>
+<div class="acc-float hide" id="accFloat"><span id="accFloatT"></span><button class="btn" id="accSave2">Сохранить</button></div>
 <button type="button" class="chat-fab hide" id="chatFab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>Сообщения<span class="cbadge hide" id="chatFabN"></span></button>
 <section class="chat-win cx" id="chatWin" aria-label="Сообщения">
   <div class="chat-pane chat-list-pane">
@@ -776,13 +832,20 @@ function ago(t) {
   return d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 
-function beep() {
+let beepCtx = null;
+function beep(times = 2) {
   if (!sound) return;
   try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    [0, 0.25].forEach(d => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(ctx.destination); g.gain.setValueAtTime(0.25, ctx.currentTime + d); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + d + 0.2); o.start(ctx.currentTime + d); o.stop(ctx.currentTime + d + 0.2); });
+    beepCtx = beepCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = beepCtx;
+    // браузер ещё не разрешил звук (не было нажатия) или контекст уснул в фоне: будим его и ничего не планируем,
+    // иначе накопленные сигналы прозвучат разом, когда звук включится
+    if (ctx.state !== 'running') { ctx.resume().catch(() => {}); return; }
+    for (let i = 0; i < times; i++) { const d = i * 0.25, o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(ctx.destination); g.gain.setValueAtTime(0.25, ctx.currentTime + d); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + d + 0.2); o.start(ctx.currentTime + d); o.stop(ctx.currentTime + d + 0.2); }
   } catch (e) {}
 }
+// любое нажатие в панели «открывает» звук (на iPhone контекст засыпает после фона, поэтому обработчик постоянный)
+addEventListener('pointerdown', () => { try { beepCtx = beepCtx || new (window.AudioContext || window.webkitAudioContext)(); if (beepCtx.state !== 'running') beepCtx.resume().catch(() => {}); } catch (e) {} }, true);
 
 function notify(t) {
   if (!mine(t)) return; // чужие службы не дёргаем звуком
@@ -796,19 +859,22 @@ async function loadTickets() {
   const { data, error } = await sb.from('tickets').select('*').or(`created_at.gte."${since}",status.in.(new,accepted)`).eq('demo', false).order('id', { ascending: false }).limit(800);
   if (error) { console.warn(error); return; }
   tickets = data;
-  const [{ data: gm }, { data: ev }, { data: td }] = await Promise.all([
+  const [{ data: gm }, { data: ev }, { data: td }, { data: pr }] = await Promise.all([
     sb.from('guest_messages').select('*').gte('created_at', since).eq('demo', false).order('id', { ascending: false }).limit(1000),
-    // заезды и выезды: с последнего из них начинается чат нынешнего гостя
+    // заезды и выезды: чат нынешнего гостя начинается с выезда прежнего (см. setStays)
     sb.from('room_events').select('room,kind,created_at').in('kind', ['checkin', 'checkout']).gte('created_at', new Date(Date.now() - 45 * 24 * 3600e3).toISOString()).order('created_at', { ascending: false }).limit(1000),
     sb.from('room_today').select('room,status,guest,check_in,check_out'),
+    // когда гость номера последний раз открывал консьерж: по этому видно, дойдёт ли до него сообщение
+    sb.from('room_presence').select('room,seen_at'),
   ]);
+  guestSeen = {}; for (const r of pr || []) guestSeen[r.room] = r.seen_at;
   allMsgs = (gm || []).sort((a, b) => a.id - b.id);
   msgs = {};
   for (const m of allMsgs) (msgs[m.ticket_id || 'room-' + m.room] ||= []).push(m);
-  stayFrom = {};
-  for (const e of ev || []) if (!stayFrom[e.room] || e.created_at > stayFrom[e.room]) stayFrom[e.room] = e.created_at;
+  stayEv = ev || [];
   roomToday = {};
   for (const r of td || []) roomToday[r.room] = r;
+  setStays();
   if (chatRoom && chatAi.has(chatRoom)) loadChatLog(chatRoom);
   render();
 }
@@ -825,6 +891,32 @@ function waitPill(t) {
   const [w, b] = t.urgent ? [2, 3] : [5, 10];
   return `<span class="pill wait ${m >= b ? 'bad' : m >= w ? 'warn' : ''}">ждёт ${fwait(m)}</span>`;
 }
+// На скольких телефонах сотрудников сработало уведомление о заявке. 0 — никто его не получил: передайте лично.
+function pushPill(t) {
+  if (t.status !== 'new' || t.push_sent == null) return '';
+  return t.push_sent ? `<span class="pill" title="Уведомление о заявке получили столько телефонов сотрудников">дошло до ${t.push_sent} тел.</span>` : '<span class="pill wait bad" title="Ни один телефон не получил уведомление: у сотрудников службы они не включены">уведомление никому не дошло</span>';
+}
+// Непринятые заявки моей службы: повторяем звук и держим полосу на всех вкладках, пока их не примут
+const waitingMine = () => can('tickets') ? tickets.filter(t => t.status === 'new' && (seeAll() || myRole(t)) && Date.now() - new Date(t.created_at) > 60e3) : [];
+let nagN = 0;
+function nag() {
+  const w = waitingMine(), bar = $('#nagBar');
+  if (!w.length || !me) { bar.classList.add('hide'); nagN = 0; return; }
+  const old = w.reduce((a, t) => new Date(t.created_at) < new Date(a.created_at) ? t : a), m = Math.round((Date.now() - new Date(old.created_at)) / 60000);
+  const urg = w.some(t => t.urgent);
+  bar.classList.toggle('urg', urg);
+  bar.innerHTML = `${ic('bell')}<span><b>Не принято: ${w.length}</b> · Номер ${esc(old.room)} ждёт ${fwait(m)}</span><i>Открыть</i>`;
+  bar.classList.toggle('hide', document.body.dataset.tab === 'tickets' || !document.body.dataset.tab);
+}
+function nagTick() {
+  nag();
+  // звук — пока заявка «свежая»: обычная до 2 часов, срочная до 30 минут (столько же напоминает сервер);
+  // дальше остаётся только полоса, иначе забытая заявка пищала бы без конца
+  const w = waitingMine().filter(t => Date.now() - new Date(t.created_at) < (t.urgent ? 30 : 120) * 60e3); if (!w.length) return;
+  // срочные — каждые 30 секунд, обычные — каждые полторы минуты
+  nagN++;
+  if (w.some(t => t.urgent) || nagN % 3 === 0) { beep(3); const t = w[0]; toast(`Не принято: ${w.length}`, `Номер ${t.room} · ${taskText(t)}`); }
+}
 let toastT;
 function toast(title, text) {
   let el = $('#toast'); if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; document.body.append(el); }
@@ -834,6 +926,12 @@ function toast(title, text) {
 const QUICK = ['Уже идём к вам', 'Будет через 10 минут', 'Будет через 20–30 минут', 'К сожалению, сейчас это недоступно'];
 
 let mCol = 'new'; // какая колонка открыта на телефоне
+// На телефоне меню свёрнуто: счётчики «Заявок» и «Ленты» выносим на саму кнопку меню
+let feedUnread = 0;
+function menuBadge() {
+  const n = (+$('#newCnt').textContent || 0) * !$('#newCnt').classList.contains('hide') + feedUnread, b = $('#menuN');
+  b.textContent = n > 99 ? '99+' : n; b.classList.toggle('hide', !n);
+}
 let renderLater = false;
 function render() {
   renderChat(); // сначала чаты: по ним считается «Гость ответил» на карточках
@@ -843,6 +941,7 @@ function render() {
   const nNew = tickets.filter(t => t.status === 'new').length;
   const nBadge = tickets.filter(t => mine(t) && (t.status === 'new' || awaiting(t))).length;
   $('#newCnt').textContent = nBadge; $('#newCnt').classList.toggle('hide', !nBadge);
+  menuBadge(); nag();
   // в заголовке вкладки — новые заявки и чаты с непрочитанным (без повторов)
   const nTitle = nBadge + Object.values(CH).filter(c => c.unread && !c.tks.some(t => mine(t) && awaiting(t))).length;
   document.title = (nTitle ? `(${nTitle}) ` : '') + 'K Hotel · Панель персонала';
@@ -870,7 +969,7 @@ function render() {
         <span class="room">Номер ${esc(t.room)}</span>
         ${t.urgent ? '<span class="pill red">СРОЧНО</span>' : ''}
         ${awaiting(t) ? '<span class="pill ans">Гость ответил</span>' : ''}
-        ${waitPill(t)}
+        ${waitPill(t)}${pushPill(t)}
         <span class="pill">${esc(ROLES[t.staff_role] || t.staff_role)}</span>
         <span class="pill">${esc(LANGS[t.lang] || t.lang || '?')}</span>
         <span class="time">${ago(t.created_at)} · #${t.id}</span>
@@ -943,22 +1042,43 @@ async function setStatus(id, status, quiet = false) {
 }
 
 // ---- Сообщения: один чат на номер. Внутри — слова гостя, ответы сотрудников и заявки как отметки ----
-let allMsgs = [], stayFrom = {}, roomToday = {}, CH = {};
+let allMsgs = [], stayFrom = {}, stayEv = [], guestSeen = {}, roomToday = {}, CH = {};
 let chatReady = false, chatOpen = false, chatRoom = null, chatTicket = null, chatQuery = '', chatHist = false, chatSeen = {}, chatShown = null, chatHtml = '', chatListCache = '';
 const chatDraft = {}, chatAi = new Set(), chatLog = {};
 const seenKey = () => 'kh-chat-seen-' + (me ? me.login : '');
 const isPhone = () => matchMedia('(max-width:999px)').matches;
+// сотрудник сейчас смотрит в панель: вкладка на экране и окно в фокусе
+const watching = () => document.visibilityState === 'visible' && document.hasFocus();
 // Все чаты видят владелец и те, кому открыты заявки всех служб (ресепшн, дежурные); остальные — номера со своими заявками
 const seeAll = () => !!me && (me.owner || me.role === 'all' || can('tickets_all'));
 const myRole = t => t.staff_role === me.role || (ALSO_ROLES[me.role] || []).includes(t.staff_role);
 const first = n => String(n || '').trim().split(/\s+/)[0] || '';
 const shortName = n => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 ? w[0] + ' ' + w[1][0] + '.' : w[0]; };
 const taskText = t => String(t.task_ru || '').replace(/^Номер\s+\S+\s+·\s*/, '');
-// галочки: две серые — доставлено, но не прочитано; две синие — прочитано
-const TICK = read => `<svg class="tick${read ? ' read' : ''}" viewBox="0 0 18 12" aria-label="${read ? 'прочитано' : 'доставлено'}"><path d="M1 6.5l3.5 3.5L12 2"/><path d="M7.6 10 16 2"/></svg>`;
+// галочки по факту: одна серая — отправлено (телефон гостя сообщение ещё не получил), две серые — получил, две синие — прочитано
+const TICK = st => st === 'sent' ? '<svg class="tick" viewBox="0 0 18 12" aria-label="отправлено, гость ещё не получил"><path d="M4 6.5l3.5 3.5L15 2"/></svg>'
+  : `<svg class="tick${st === 'read' ? ' read' : ''}" viewBox="0 0 18 12" aria-label="${st === 'read' ? 'прочитано' : 'доставлено'}"><path d="M1 6.5l3.5 3.5L12 2"/><path d="M7.6 10 16 2"/></svg>`;
+const tickOf = m => m.seen_at ? 'read' : m.delivered_at ? 'dlv' : 'sent';
 const nmsg = n => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'сообщение' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'сообщения' : 'сообщений');
-// Чат начинается с последнего заезда или выезда: следующий гость не видит и не продолжает чужую переписку
+// Чат начинается с выезда прежнего гостя: следующий гость не видит и не продолжает чужую переписку.
+// Отметка «заселился» границей не служит: сводка ставит её с опозданием до суток, и она отрезала бы заявки
+// и сообщения уже живущего гостя. Если выездов в журнале нет — с последнего заезда.
+// Вторая граница — дата заезда нынешнего гостя из сводки (с 00:00 по Бишкеку): спасает, когда выезд прежнего
+// в журнал не попал (заезд в день выезда). Берём более позднюю. То же правило на сервере (stayStart).
+function setStays() {
+  const out = {}, inn = {};
+  for (const e of stayEv) { const m = e.kind === 'checkout' ? out : inn; if (!m[e.room] || e.created_at > m[e.room]) m[e.room] = e.created_at; }
+  stayFrom = { ...inn, ...out };
+  for (const r of Object.values(roomToday)) {
+    const day = String(r.check_in || '').slice(0, 10);
+    if (day < '2000' || !/^(Занят|Выезд)$/i.test(String(r.status || '').trim())) continue;
+    const t = Date.parse(day + 'T00:00:00+06:00');
+    if (t && t <= Date.now() && (!stayFrom[r.room] || t > +new Date(stayFrom[r.room]))) stayFrom[r.room] = new Date(t).toISOString();
+  }
+}
 const inStay = (room, at) => !stayFrom[room] || new Date(at) > new Date(stayFrom[room]);
+// гость открывал консьерж в нынешнем проживании?
+const guestOnline = room => !!guestSeen[room] && inStay(room, guestSeen[room]);
 const guestOf = room => { const r = roomToday[room]; return r && r.guest && /Занят|Выезд/.test(r.status || '') && can('hk') ? r : null; };
 const dm = v => v && v >= '2000' ? `${+v.slice(8, 10)} ${MON[+v.slice(5, 7) - 1]}` : '';
 const clock = at => { const d = new Date(at), a = new Date(); a.setHours(0, 0, 0, 0); const b = new Date(d); b.setHours(0, 0, 0, 0); const n = Math.round((a - b) / 864e5); return n === 0 ? dt(d) : n === 1 ? 'Вчера' : `${d.getDate()} ${MON[d.getMonth()]}`; };
@@ -997,7 +1117,7 @@ function buildChats() {
     c.unread = c.unreadIds.size;
     const ev = [];
     const lm = c.ms.at(-1);
-    if (lm) ev.push([+new Date(lm.created_at), (lm.from_guest ? 'Гость: ' : (lm.staff_name === me.name ? 'Вы: ' : first(lm.staff_name) + ': ')) + (lm.text_ru || ''), lm.from_guest ? null : !!lm.seen_at]);
+    if (lm) ev.push([+new Date(lm.created_at), (lm.from_guest ? 'Гость: ' : (lm.staff_name === me.name ? 'Вы: ' : first(lm.staff_name) + ': ')) + (lm.text_ru || ''), lm.from_guest ? null : tickOf(lm)]);
     for (const t of c.tks) {
       const what = taskText(t), staffTask = t.reason === 'staff';
       ev.push([+new Date(t.created_at), (staffTask ? 'Поручение: ' : t.status === 'cancelled' ? 'Гость отменил: ' : 'Заявка: ') + what]);
@@ -1053,7 +1173,7 @@ function chatItems(c) {
   for (const m of c.ms) {
     const tr = m.text_guest && m.text_guest !== m.text_ru;
     if (m.from_guest) { if (!inLog(m.text_guest, m.created_at, 120e3)) it.push({ at: +new Date(m.created_at), k: 'g', text: m.text_ru, sub: tr ? m.text_guest : '' }); }
-    else it.push({ at: +new Date(m.created_at), k: 's', text: m.text_ru, sub: tr ? 'Гость видит: ' + m.text_guest : '', by: m.staff_name === me.name ? '' : first(m.staff_name), tick: !!m.seen_at });
+    else it.push({ at: +new Date(m.created_at), k: 's', text: m.text_ru, sub: tr ? 'Гость видит: ' + m.text_guest : '', by: m.staff_name === me.name ? '' : first(m.staff_name), tick: tickOf(m) });
   }
   for (const l of log) {
     if (/^\[Услуги\]/.test(l.guest_text || '')) continue;
@@ -1086,6 +1206,9 @@ function drawRoom() {
     }
     prevK = x.k; prevBy = x.by || '';
   }
+  // сотрудник написал, а телефон гостя сообщение не получил и гость в этом проживании консьерж не открывал
+  const lastS = [...c.ms].reverse().find(m => !m.from_guest);
+  if (lastS && !lastS.seen_at && !lastS.delivered_at && !guestOnline(room)) h += `<div class="ev warn">Гость ещё не открывал консьерж в этом проживании и сообщение не получил. Надёжнее позвонить в номер.</div>`;
   if (!items.length) h += `<div class="cr-empty">Сообщений пока нет. Напишите гостю по-русски — он получит перевод на своём языке, когда откроет консьерж по QR-коду. Если гость ещё не пользовался консьержем, надёжнее позвонить в номер.</div>`;
   const sc = $('#chatScroll'), fresh = chatShown !== room, stick = fresh || sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80;
   if (fresh || h !== chatHtml) { sc.innerHTML = h; chatHtml = h; if (stick) sc.scrollTop = sc.scrollHeight; }
@@ -1094,11 +1217,11 @@ function drawRoom() {
 function renderChat() {
   if (!me) return;
   // открытый чат считается прочитанным, пока панель на экране
-  if (chatRoom && document.visibilityState === 'visible') {
+  if (chatRoom && watching()) {
     const max = allMsgs.reduce((a, m) => m.room === chatRoom && m.id > a ? m.id : a, 0);
     if (max > (chatSeen[chatRoom] || 0)) { chatSeen[chatRoom] = max; try { localStorage.setItem(seenKey(), JSON.stringify(chatSeen)); } catch (e) {} }
   }
-  if (chatRoom && document.visibilityState === 'visible') markRead(chatRoom);
+  if (chatRoom && watching()) markRead(chatRoom);
   CH = buildChats();
   const n = Object.values(CH).filter(c => c.unread).length, ok = can('tickets');
   for (const id of ['chatFabN', 'chatTopN', 'chatTabN']) { const el = document.getElementById(id); el.textContent = n; el.classList.toggle('hide', !n); }
@@ -1108,6 +1231,7 @@ function renderChat() {
   if (lh !== chatListCache) { chatListCache = lh; $('#chatList').innerHTML = lh; $('#chatListM').innerHTML = lh; }
   const w = $('#chatWin'); w.classList.toggle('open', chatOpen && ok); w.classList.toggle('inroom', !!chatRoom);
   document.body.classList.toggle('chat-lock', !!chatRoom && isPhone());
+  document.body.classList.toggle('chat-open', chatOpen && ok && !isPhone());
   if (chatRoom) drawRoom(); else chatShown = null;
   fitChat();
   // открытое окно переживает тихое обновление страницы (pwa-refresh.js)
@@ -1160,6 +1284,7 @@ function closeRoom(viaBack = false) {
 }
 window.addEventListener('popstate', () => { if (chatHist) { chatHist = false; closeRoom(true); } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && chatRoom) render(); });
+window.addEventListener('focus', () => { if (chatRoom) render(); });
 async function loadChatLog(room) {
   const week = new Date(Date.now() - 7 * 864e5).toISOString(), from = stayFrom[room] && stayFrom[room] > week ? stayFrom[room] : week;
   const { data } = await sb.from('conversation_log').select('id,guest_text,ru:ai_json->>guest_text_ru,reply,lang,created_at').eq('room', room).eq('demo', false).gte('created_at', from).order('id', { ascending: false }).limit(200);
@@ -1215,6 +1340,12 @@ $('#chatSend').onclick = chatSend;
 $('#chatAiBtn').onclick = chatDraftAi;
 $('#chatFab').onclick = () => { chatOpen = true; render(); };
 $('#chatTop').onclick = () => $('#tabs button[data-t=chat]').click();
+$('#nagBar').onclick = () => {
+  if (!can('tickets')) return;
+  if (chatRoom && isPhone()) closeRoom();
+  mCol = 'new'; if (role && !$('#roleSel').disabled) { role = ''; $('#roleSel').value = ''; }
+  $('#tabs button[data-t=tickets]').click(); render(); window.scrollTo({ top: 0 });
+};
 const chatClick = e => {
   const r = e.target.closest('.cl-r'); if (r) return openChat(r.dataset.room);
   const tk = e.target.closest('[data-tk]'); if (tk) return goTicket(+tk.dataset.tk);
@@ -1271,11 +1402,15 @@ const PAGES = {
 $('#menuBtn').onclick = () => { const o = $('#side').classList.toggle('open'); $('#menuBtn').setAttribute('aria-expanded', o); };
 $('#tabs').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
+  // уходим из «Доступов» с несохранёнными галочками — спрашиваем (изменения остаются в памяти до перезагрузки)
+  if (document.body.dataset.tab === 'access' && b.dataset.t !== 'access' && accDirtyN() && !confirm('В «Доступах» есть несохранённые изменения. Уйти со вкладки? Они не применятся, пока вы не нажмёте «Сохранить».')) return;
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
   document.body.dataset.tab = b.dataset.t;
+  $('#accFloat').classList.toggle('hide', b.dataset.t !== 'access' || !accDirtyN());
   const pg = PAGES[b.dataset.t]; $('#pageTitle').textContent = pg[0]; $('#pageLede').textContent = pg[1]; $('#menuCur').textContent = pg[0];
   $('#side').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', false);
   for (const t of ['tickets', 'chat', 'feed', 'hk', 'rooms', 'info', 'log', 'users', 'access', 'analytics', 'cafe']) $('#tab-' + t).classList.toggle('hide', t !== b.dataset.t);
+  nag();
   if (b.dataset.t === 'chat') renderChat();
   if (b.dataset.t === 'hk' && hk) hk.load();
   if (b.dataset.t === 'feed' && feed) feed.load();
@@ -1339,7 +1474,7 @@ async function loadAnalytics(withAi) {
     $('#anGrid').innerHTML = panels.map(([h, b], i) => `<div class="panel${i === 0 ? ' wide' : ''}"><h2>${h}</h2>${b}</div>`).join('');
     if (review) { $('#anReviewText').innerHTML = mdReview(review); $('#anReview').classList.remove('hide'); }
     $('#anInfo').textContent = segVal('#anSrc') === 'demo' ? 'Демо-неделя: смоделированные данные, настоящих гостей тут нет.' : s.tickets < 20 ? `Данных пока мало (${s.tickets} заявок) — выводы предварительные.` : '';
-  } catch (e) { $('#anInfo').textContent = e.message; }
+  } catch (e) { $('#anInfo').textContent = 'Не удалось загрузить: ' + (/fetch|network|load failed/i.test(e.message) ? 'нет связи с сервером, попробуйте ещё раз' : e.message); }
   $('#anAi').disabled = false;
 }
 const segVal = sel => $(sel + ' button.on').dataset.v;
@@ -1609,18 +1744,19 @@ function listen() {
   }).subscribe();
   sb.channel('gmsgs-read').on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'guest_messages' }, p => {
     const m = p.new && allMsgs.find(x => x.id === p.new.id);
-    if (m && m.seen_at !== p.new.seen_at) { m.seen_at = p.new.seen_at; renderChat(); }
+    if (m && (m.seen_at !== p.new.seen_at || m.delivered_at !== p.new.delivered_at)) { m.seen_at = p.new.seen_at; m.delivered_at = p.new.delivered_at; renderChat(); }
   }).subscribe();
   // гость заехал или выехал — чат номера начинается заново; обновилась сводка ресепшна — имя гостя в чате
   sb.channel('stays').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'room_events' }, p => {
     const e = p.new; if (!e || !['checkin', 'checkout'].includes(e.kind)) return;
-    if (!stayFrom[e.room] || e.created_at > stayFrom[e.room]) stayFrom[e.room] = e.created_at;
+    stayEv.push({ room: e.room, kind: e.kind, created_at: e.created_at }); setStays();
     render();
   }).on('postgres_changes', { event: '*', schema: 'public', table: 'room_today' }, p => {
-    if (p.new && p.new.room) { roomToday[p.new.room] = p.new; renderChat(); }
+    if (p.new && p.new.room) { roomToday[p.new.room] = p.new; setStays(); renderChat(); }
   }).subscribe();
   setInterval(loadTickets, 60000);   // подстраховка, если realtime отвалился
   setInterval(render, 30000);        // обновить «мин назад»
+  setInterval(nagTick, 30000);       // непринятая заявка: повтор звука, пока её не примут
 }
 
 async function start() {
@@ -1631,7 +1767,10 @@ async function start() {
   me = data;
   try { chatSeen = JSON.parse(localStorage.getItem(seenKey()) || '{}') || {}; } catch (e) { chatSeen = {}; }
   hk = initHK({ sb, me, esc, root: $('#tab-hk'), can, chat: openChat, canChat: () => can('tickets') && seeAll() });
-  feed = initFeed({ sb, me, esc, root: $('#tab-feed'), roleName: k => k === 'all' ? 'Все службы' : ROLES[k] || k, onUnread: n => { const b = $('#feedTabN'); b.textContent = n > 99 ? '99+' : n; b.classList.toggle('hide', !n); } });
+  feed = initFeed({ sb, me, esc, root: $('#tab-feed'), roleName: k => k === 'all' ? 'Все службы' : ROLES[k] || k, onUnread: n => { const b = $('#feedTabN'); b.textContent = n > 99 ? '99+' : n; b.classList.toggle('hide', !n); feedUnread = can('feed') ? n : 0; menuBadge(); },
+    // новое сообщение в ленте, пока она не на экране: звук и плашка, как было в группе (события из «Номеров» — без звука)
+    onNew: x => { if (!can('feed') || x.kind === 'event') return; beep(x.kind === 'incident' ? 4 : 2);
+      toast(x.kind === 'incident' ? 'Происшествие' : x.kind === 'announce' ? 'Объявление всем' : 'Лента смены', (x.room ? 'Номер ' + x.room + ' · ' : '') + (x.by_name ? x.by_name + ': ' : '') + (x.text || (x.audio ? 'голосовое сообщение' : x.photo ? 'фото' : ''))); } });
   cafe = initCafe({ sb, esc, root: $('#tab-cafe'), canReport: () => can('cafe') });
   $('#me').textContent = me.name;
   $('#meAv').textContent = (me.name || '?').trim().charAt(0).toUpperCase();
@@ -1734,7 +1873,7 @@ function editRow(tr) {
     <td><input data-f="login" value="${esc(u.login)}" autocapitalize="off" placeholder="Логин"></td>
     <td><select data-f="role">${roleOpts(u.role)}</select></td>
     <td><input data-f="pass" type="text" autocomplete="off" placeholder="Новый пароль" title="Оставьте пустым, чтобы не менять пароль"></td>
-    <td><div class="ubtns"><button class="btn" data-a="save">Сохранить</button> <button class="btn ghost" data-a="cancel">Отмена</button></div></td>`;
+    <td colspan="2"><div class="ubtns"><button class="btn" data-a="save">Сохранить</button> <button class="btn ghost" data-a="cancel">Отмена</button></div></td>`;
   tr.querySelector('[data-f=name]').focus();
 }
 // ---- Доступы (как в кассе): службы с разделами + сотрудники со службой или своей настройкой ----
@@ -1768,7 +1907,10 @@ function accState() {
   const n = accDirtyN();
   $('#accSave').disabled = !n;
   $('#accState').textContent = n ? 'Есть несохранённые изменения: ' + n : '';
+  $('#accFloatT').textContent = 'Не сохранено: ' + n;
+  $('#accFloat').classList.toggle('hide', !n || document.body.dataset.tab !== 'access');
 }
+$('#accSave2').onclick = () => $('#accSave').click();
 const sameSet = (a, b) => JSON.stringify([...(a || [])].sort()) === JSON.stringify([...(b || [])].sort());
 const roleKeys = () => ['all', ...staffRoles().map(([k]) => k)];
 const roleCur = k => accRoleDirty.get(k) || { name: roleName(k), items: [...accOf(k)] };
@@ -1897,6 +2039,15 @@ async function accDelRole(name) {
   await sb.from('role_access').delete().eq('role', name);
   customRoles = list; delete ROLES[name]; delete ACCESS[name]; accRoleDirty.delete(name); fillRoleSels(); accRender(); accState();
 }
+// Вход и уведомления сотрудника: без включённых уведомлений заявки до него не доходят
+const dayTime = t => { const d = new Date(t); return `${d.getDate()} ${MON[d.getMonth()]} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+function uConn(u) {
+  if (!u.active) return '';
+  const inn = u.last_in ? `<span>входил ${dayTime(u.last_in)}</span>` : '<span class="bad">ни разу не входил</span>';
+  const p = u.push, on = p && p.n > 0;
+  const push = on ? `<span class="ok">уведомления включены${p.n > 1 ? ' · ' + p.n + ' устр.' : ''}</span><small>${p.ok ? 'последнее дошло ' + dayTime(p.ok) : 'ещё ни одно не дошло'}${p.err ? ' · были сбои' : ''}</small>` : '<span class="bad">уведомления не включены</span>';
+  return inn + push + (on ? '<button class="btn ghost" data-a="ptest" title="Отправить на его устройства пробное уведомление">Пробное</button>' : '');
+}
 async function loadUsers() {
   try {
     let { users } = await fn({ action: 'users_list' });
@@ -1905,7 +2056,8 @@ async function loadUsers() {
     users = [...users].sort((a, b) => (b.owner - a.owner) || rank(a) - rank(b) || String(a.name).localeCompare(String(b.name), 'ru'));
     const grp = u => u.owner ? 'Владелец' : (u.role ? roleName(u.role) : 'Без службы');
     let last = null;
-    $('#uBody').innerHTML = users.map(u => { const g = grp(u), head = g !== last ? `<tr class="ugrp"><td colspan="5">${esc(g)}<small>${users.filter(x => grp(x) === g).length}</small></td></tr>` : ''; last = g; return head + `<tr data-l="${esc(u.login)}"><td><b>${esc(u.name)}</b>${u.owner ? ' <span class="pill new">владелец</span>' : ''}</td><td>${esc(u.login)}</td><td>${esc(u.role === 'all' ? 'Все службы' : ROLES[u.role] || u.role)}</td><td><span class="pill dot ${u.active ? 'done' : ''}">${u.active ? 'работает' : 'отключён'}</span></td>
+    $('#uBody').innerHTML = users.map(u => { const g = grp(u), head = g !== last ? `<tr class="ugrp"><td colspan="6">${esc(g)}<small>${users.filter(x => grp(x) === g).length}</small></td></tr>` : ''; last = g; return head + `<tr data-l="${esc(u.login)}"><td><b>${esc(u.name)}</b>${u.owner ? ' <span class="pill new">владелец</span>' : ''}</td><td>${esc(u.login)}</td><td>${esc(u.role === 'all' ? 'Все службы' : ROLES[u.role] || u.role)}</td><td><span class="pill dot ${u.active ? 'done' : ''}">${u.active ? 'работает' : 'отключён'}</span></td>
+      <td class="uconn">${uConn(u)}</td>
       <td><div class="ubtns"><button class="btn ghost" data-a="copy" title="Ссылка и логин одним текстом">Скопировать вход</button> ${u.login === me.login ? '' : '<button class="btn ghost" data-a="pass" title="Задать новый пароль и сразу скопировать вход вместе с ним">Новый пароль</button> '}<button class="btn ghost" data-a="edit">Изменить</button> <button class="btn ghost" data-a="${u.active ? 'off' : 'on'}">${u.active ? 'Отключить' : 'Включить'}</button></div></td></tr>`; }).join('');
     usersCache = users;
   } catch (e) { $('#uErr').textContent = e.message; }
@@ -1926,6 +2078,7 @@ $('#uBody').onclick = async e => {
   try {
     if (b.dataset.a === 'edit') { $('#uErr').textContent = ''; editRow(b.closest('tr')); return; }
     if (b.dataset.a === 'pass') { passDialog(usersCache.find(x => x.login === login)); return; }
+    if (b.dataset.a === 'ptest') { b.disabled = true; const r = await fn({ action: 'push_test_to', login }).finally(() => { b.disabled = false; }); b.textContent = r.sent ? `Дошло: ${r.sent} ✓` : 'Не дошло'; setTimeout(() => { b.textContent = 'Пробное'; }, 4000); return; }
     if (b.dataset.a === 'copy') { const u = usersCache.find(x => x.login === login); const ok = await copyText(credsText(u?.name, login, '')); b.textContent = ok ? 'Скопировано ✓' : 'Не скопировалось'; setTimeout(() => { b.textContent = 'Скопировать вход'; }, 2000); return; }
     if (b.dataset.a === 'save') {
       const tr = b.closest('tr'), v = f => tr.querySelector(`[data-f=${f}]`);
@@ -1947,12 +2100,14 @@ $('#uBody').onclick = async e => {
 // ---- Приложение и пуш-уведомления ----
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 // нажали на уведомление о сообщении в ленте при открытой панели — переходим в «Ленту смены»
-if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.khOpen === '#feed' && me && can('feed')) $('#tabs button[data-t=feed]').click(); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.khOpen === '#feed' && me && can('feed')) { if (chatRoom && isPhone()) closeRoom(); $('#tabs button[data-t=feed]').click(); } });
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const pushOk = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 function b64(s) { const p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); }
 function pushHint(text) { $('#pushHint').textContent = text; $('#pushHint').classList.toggle('hide', !text); }
+let pushOn = false;
+function pushBtnDraw() { $('#pushBtn').innerHTML = pushOn ? ic('smartphone') + ' Уведомления включены' : ic('smartphone') + ' Уведомления на телефон'; }
 async function pushState() {
   if (isIos && !standalone) { $('#iosHint').classList.remove('hide'); $('#pushBtn').classList.add('hide'); return; }
   if (!pushOk) { $('#pushBtn').classList.add('hide'); return; }
@@ -1960,13 +2115,36 @@ async function pushState() {
   try {
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
-    if (sub && Notification.permission === 'granted') $('#pushBtn').innerHTML = ic('smartphone') + ' Уведомления включены';
-    else $('#pushCta').classList.remove('hide');
+    if (sub && Notification.permission === 'granted') {
+      // Устройство принадлежит тому, кто в нём вошёл: молча привязываем подписку к этому логину.
+      // Иначе после смены сотрудника на общем компьютере уведомления шли бы прежнему, а надпись «включены» оставалась.
+      await fn({ action: 'push_subscribe', sub: sub.toJSON(), silent: true });
+      pushOn = true; pushBtnDraw();
+    } else $('#pushCta').classList.remove('hide');
+  } catch (e) { $('#pushCta').classList.remove('hide'); }
+}
+// Снять подписку этого устройства: на сервере и в самом браузере
+async function pushOff() {
+  try {
+    if (!pushOk) return;
+    // getRegistration, а не .ready: без зарегистрированного service worker .ready не завершается никогда
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = reg && await reg.pushManager.getSubscription();
+    if (sub) {
+      await fn({ action: 'push_unsubscribe', endpoint: sub.endpoint }).catch(() => {});
+      await sub.unsubscribe().catch(() => {});
+    }
   } catch (e) {}
+  pushOn = false;
 }
 $('#pushCtaBtn').onclick = () => $('#pushBtn').click();
 $('#pushBtn').onclick = async () => {
   pushHint('');
+  if (pushOn) {
+    if (!confirm('Выключить уведомления на этом устройстве? Новые заявки перестанут приходить сюда, пока вы снова их не включите.')) return;
+    await pushOff(); pushBtnDraw(); $('#pushCta').classList.remove('hide');
+    pushHint('Уведомления на этом устройстве выключены.'); return;
+  }
   try {
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') { pushHint('Уведомления запрещены. Разрешите их для этого сайта в настройках браузера или телефона и нажмите кнопку ещё раз.'); return; }
@@ -1975,7 +2153,7 @@ $('#pushBtn').onclick = async () => {
     let sub = await reg.pushManager.getSubscription();
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) });
     const r = await fn({ action: 'push_subscribe', sub: sub.toJSON() });
-    $('#pushBtn').innerHTML = ic('smartphone') + ' Уведомления включены';
+    pushOn = true; pushBtnDraw();
     $('#pushCta').classList.add('hide');
     pushHint(r.sent ? 'Готово: на этот телефон пришло пробное уведомление. Новые заявки будут приходить так же, даже когда панель закрыта.' : 'Подписка сохранена, но пробное уведомление не дошло. Напишите об этом, проверим.');
   } catch (e) { pushHint('Не получилось включить уведомления: ' + e.message); }
@@ -1988,7 +2166,14 @@ $('#loginBtn').onclick = async () => {
   start();
 };
 $('#pass').addEventListener('keydown', e => { if (e.key === 'Enter') $('#loginBtn').click(); });
-$('#logout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+// «Выйти»: устройство перестаёт получать уведомления этого сотрудника (иначе на экране блокировки
+// и дальше появлялись бы номера комнат и тексты просьб, а на общем компьютере — чужие заявки)
+$('#logout').onclick = async () => {
+  $('#logout').disabled = true;
+  // отписку ждём не дольше 4 секунд: выход должен сработать и при зависшей сети
+  await Promise.race([pushOff(), new Promise(r => setTimeout(r, 4000))]);
+  await sb.auth.signOut(); location.reload();
+};
 start();
 </script>
 </body>

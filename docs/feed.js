@@ -12,7 +12,7 @@ const NEED_ACK = ['checkin', 'checkout', 'extend', 'back'];
 const KINDS = [['msg', 'Сообщение'], ['announce', 'Объявление'], ['incident', 'Происшествие']];
 const LATE_MIN = 3, PAGE = 150;
 
-export function initFeed({ sb, me, esc, root, roleName, onUnread }) {
+export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew }) {
   let items = [], rooms = [], loaded = false, loading = false, chan = null, pres = null, subbed = false, kind = 'msg', file = null, rec = null, recT = 0, recBusy = false, online = [], busy = false, more = true, moreBusy = false, pinUntil = 0, peekN = 0;
   // подписанные ссылки на фото и голосовые: выдаются на 6 часов, через 5 берём заново
   const urls = {}, TTL = 5 * 3600e3;
@@ -98,6 +98,8 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread }) {
         const show = visible();
         draw(i < 0 && show && (nearBottom() || mine(x)));
         if (show) markSeen(); else unread();
+        // новая запись, пока лента не на экране: панель даёт звук и плашку
+        if (i < 0 && p.eventType === 'INSERT' && !show && !mine(x) && onNew) onNew(x);
       });
     // после обрыва связи подписка восстанавливается сама — дочитываем пропущенное
     chan.subscribe(s => { if (s === 'SUBSCRIBED') { if (subbed) catchUp(); subbed = true; } });
@@ -289,7 +291,7 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread }) {
     const { data } = await sb.from('feed').select('id,by_login').gt('id', lastSeen()).order('id', { ascending: false }).limit(99);
     peekN = (data || []).filter(x => x.by_login !== me.login).length;
     if (onUnread) onUnread(peekN);
-    if (!chan) sb.channel('feed-peek').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'feed' }, p => { if (!loaded && p.new && p.new.by_login !== me.login) { peekN++; if (onUnread) onUnread(peekN); } }).subscribe();
+    if (!chan) sb.channel('feed-peek').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'feed' }, p => { if (!loaded && p.new && p.new.by_login !== me.login) { peekN++; if (onUnread) onUnread(peekN); if (onNew) onNew(p.new); } }).subscribe();
   }
 
   return { load, peek };

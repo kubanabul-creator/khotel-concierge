@@ -7,7 +7,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { decide, HK_FIRST, HK_ROLES, INTENT_NAMES, roleOk, STAFF, type Action } from "./rules.ts";
 import { admin } from "./admin.ts";
 import { review as aiReview, stats as analyticsStats } from "./analytics.ts";
-import { guestSubscribe, guestUnsubscribe, loginsByName, loginsWhere, notifyGuest, notifyLogins, notifyRoles, notifyTicket, pushKey, subscribe as pushSubscribe, test as pushTest } from "./push.ts";
+import { guestSubscribe, guestUnsubscribe, loginsByName, loginsWhere, notifyGuest, notifyLogins, notifyRoles, notifyTicket, pushKey, subscribe as pushSubscribe, test as pushTest, unsubscribe as pushUnsubscribe } from "./push.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const KEY = Deno.env.get("ANTHROPIC_API_KEY");
@@ -252,6 +252,34 @@ async function checkRoom(body: Record<string, unknown>) {
   return !error || error.code === "23505";
 }
 
+// С какого момента переписка номера относится к нынешнему гостю: с последнего выезда прежнего.
+// Отметка «заселился» границей не служит: сводка ставит её с опозданием до суток, и она отрезала бы
+// просьбы и сообщения уже живущего гостя. Если выездов в журнале нет — с последнего заезда.
+// Вторая граница — дата заезда нынешнего гостя из сводки (00:00 по Бишкеку): она спасает, когда выезд прежнего
+// в журнал не попал (заезд в день выезда: в сводке «Выезд» сразу сменился на «Занят»). Берём более позднюю.
+// 0 — границу не знаем (нет ни событий, ни гостя в сводке).
+async function stayStart(room: string): Promise<number> {
+  const [{ data }, { data: td }] = await Promise.all([
+    db.from("room_events").select("kind,created_at").eq("room", room).in("kind", ["checkin", "checkout"])
+      .order("created_at", { ascending: false }).limit(30),
+    db.from("room_today").select("status,check_in").eq("room", room).maybeSingle(),
+  ]);
+  const e = (data || []).find((x) => x.kind === "checkout") || (data || [])[0];
+  const ev = e ? new Date(e.created_at).getTime() : 0;
+  let ci = 0;
+  const day = String(td?.check_in || "").slice(0, 10);
+  if (day >= "2000" && ["занят", "выезд"].includes(String(td?.status || "").trim().toLowerCase())) {
+    const t = Date.parse(`${day}T00:00:00+06:00`);
+    if (t && t <= Date.now()) ci = t;
+  }
+  return Math.max(ev, ci);
+}
+
+// Гость открыл консьерж: панель по этой отметке понимает, дойдёт ли до него сообщение в чате
+function touchRoom(room: string) {
+  background(Promise.resolve(db.from("room_presence").upsert({ room, seen_at: new Date().toISOString() })).catch((e) => console.error("presence", e)));
+}
+
 // Переписка с номером: сотрудник недавно писал гостю — по ещё открытой заявке или просто в чат номера (без заявки).
 // fresh — гость пишет первым сообщением сразу после сотрудника (в течение 30 минут): почти наверняка это ответ ему.
 async function openThread(room: string) {
@@ -265,9 +293,8 @@ async function openThread(room: string) {
     if (!t || !["new", "accepted"].includes(t.status)) return null;
     ticket = t.id as number; role = t.staff_role as string;
   }
-  // после сообщения сотрудника в номере сменился гость (заезд или выезд) — новому гостю чужая переписка не нужна
-  const { count: moved } = await db.from("room_events").select("id", { count: "exact", head: true }).eq("room", room).in("kind", ["checkin", "checkout"]).gt("created_at", m.created_at);
-  if (moved) return null;
+  // после сообщения сотрудника прежний гость выехал — новому гостю чужая переписка не нужна
+  if (await stayStart(room) > new Date(m.created_at).getTime()) return null;
   let fresh = Date.now() - new Date(m.created_at).getTime() < 30 * 60e3;
   if (fresh) {
     const { count } = await db.from("conversation_log").select("id", { count: "exact", head: true }).eq("room", room).gt("created_at", m.created_at);
@@ -282,9 +309,17 @@ async function relayToStaff(room: string, lang: string, text: string, textRu: st
   if (error) { console.error("relay", error.message); return null; }
   let who = await loginsByName(db, th.staff);
   if (!who.length) who = await loginsWhere(db, th.role);
-  background(notifyLogins(db, who, { title: `💬 Номер ${room} ответил`, body: (textRu || text).slice(0, 180), tag: "thread-" + (th.ticket ?? "room-" + room) }));
+  const note = { title: `💬 Номер ${room} ответил`, body: (textRu || text).slice(0, 180), tag: "thread-" + (th.ticket ?? "room-" + room) };
+  background((async () => {
+    // у автора вопроса уведомления могут быть выключены: тогда ответ гостя получают его служба, ресепшн и дежурный
+    if (await notifyLogins(db, who, note)) return;
+    const more = [...new Set([...await loginsWhere(db, th.role), ...await loginsWhere(db, "front"), ...await loginsWhere(db, "duty")])].filter((l) => !who.includes(l));
+    await notifyLogins(db, more, note);
+  })());
   return row.id as number;
 }
+
+const NO_CONFIRM = ["complaint", "noise", "theft", "lost_doc"];
 
 async function ask(body: Record<string, unknown>) {
   const room = body.room as string;
@@ -297,6 +332,7 @@ async function ask(body: Record<string, unknown>) {
   const { count } = await db.from("conversation_log").select("id", { count: "exact", head: true }).eq("room", room).gte("created_at", since).eq("demo", false);
   if ((count || 0) >= PER_HOUR) return json({ reply: tr("busy", hint), lang: hint, verdict: "busy" });
 
+  if (typeof body.token === "string" && body.token) touchRoom(room);
   const s = await settings();
   const t0 = Date.now();
   const thread = await openThread(room);
@@ -309,7 +345,9 @@ async function ask(body: Record<string, unknown>) {
   let verdict, reply, lang = hint, ticket: Record<string, unknown> | null = null;
   let relay = !!thread && thread.fresh; // сообщение уходит в переписку с сотрудником
   let answer = false; // ИИ понял сообщение именно как ответ сотруднику
-  let direct = false; // вопрос без ответа в справке — сразу администратору, без подтверждения гостем
+  // сразу сотрудникам, без подтверждения гостем: вопрос без ответа в справке; просьба, собранная кнопками плитки
+  // (гость уже выбрал и нажал «Отправить»); жалоба, шум, кража, потеря документов (ждать второго нажатия нельзя)
+  let direct = body.tile === true;
   if (!u) {
     // ИИ недоступен: передаём администратору как есть
     verdict = { v: "human", s: ["front"], why: "ИИ недоступен" };
@@ -322,6 +360,7 @@ async function ask(body: Record<string, unknown>) {
     if (!thread) actions.forEach((a) => { if (a.i === "staff_answer") a.i = "other_request"; });
     else if (actions.some((a) => a.i === "staff_answer")) relay = answer = true;
     verdict = decide(actions);
+    if (actions.some((a) => NO_CONFIRM.includes(a.i))) direct = true;
     const staff = verdict.s.find((x) => STAFF[x]) || "front";
     const task = u.staff_task_ru || `Номер ${room} · ${u.guest_text_ru || text}`;
     switch (verdict.v) {
@@ -406,9 +445,10 @@ async function createTicket(room: string, lang: string, text: string, textRu: st
 // Гость подтвердил или отменил черновик заявки
 async function confirmDraft(body: Record<string, unknown>) {
   const room = body.room as string, id = String(body.draft || "");
-  const since = new Date(Date.now() - 2 * 3600e3).toISOString();
+  const since = new Date(Date.now() - 12 * 3600e3).toISOString();
   const { data: d } = await db.from("ticket_drafts").select("*").eq("id", id).eq("room", room).gte("created_at", since).maybeSingle();
-  if (!d) return json({ error: "draft" }, 404);
+  // устаревший или чужой черновик: гостевая страница предложит отправить просьбу заново (это не «нет связи»)
+  if (!d) return json({ state: "expired" });
   if (d.state !== "pending") return json({ state: d.state, ticket: d.ticket_id, reply: d.reply });
   if (body.action === "cancel") {
     await db.from("ticket_drafts").update({ state: "cancelled" }).eq("id", id).eq("state", "pending");
@@ -430,17 +470,30 @@ async function confirmDraft(body: Record<string, unknown>) {
   return r.id ? json({ state: "confirmed", ticket: r.id, reply: d.reply }) : json({ error: "ticket" }, 500);
 }
 
-async function status(room: string, sinceMsg: number, seenUpto = 0) {
+// own — вход по личному QR номера (ключ номера). По общему QR отеля историю и отметки «доставлено/прочитано» не даём.
+async function status(room: string, sinceMsg: number, seenUpto = 0, own = true) {
   const since = new Date(Date.now() - 24 * 3600e3).toISOString();
   // гость открыл приложение и видел сообщения сотрудников до этого id: у сотрудника галочки станут синими
-  if (seenUpto > 0) await db.from("guest_messages").update({ seen_at: new Date().toISOString() }).eq("room", room).eq("from_guest", false)
+  if (own && seenUpto > 0) await db.from("guest_messages").update({ seen_at: new Date().toISOString() }).eq("room", room).eq("from_guest", false)
     .eq("demo", false).lte("id", seenUpto).is("seen_at", null);
   const { data: rows } = await db.from("tickets").select("id,status,created_at,accepted_by,guest_rating").eq("room", room).gte("created_at", since).eq("demo", false).order("id");
   // гостю показываем только имя сотрудника, без фамилии
   const data = (rows || []).map((t) => ({ ...t, accepted_by: t.accepted_by ? String(t.accepted_by).trim().split(/\s+/)[0] : null }));
-  const { data: msgs } = await db.from("guest_messages").select("id,text_guest,text_ru,created_at,staff_name")
-    .eq("room", room).gt("id", sinceMsg).gte("created_at", since).eq("demo", false).eq("from_guest", false).order("id");
-  const messages = (msgs || []).map(({ staff_name, ...m }) => ({ ...m, by: staff_name ? String(staff_name).trim().split(/\s+/)[0] : null }));
+  // Сообщения сотрудников — за всё нынешнее проживание (с выезда прежнего гостя, не дольше 14 дней), а не за сутки:
+  // сотрудник мог написать до того, как гость впервые открыл консьерж, или гость не заходил больше суток.
+  // Границу проживания не знаем или вход по общему QR — только последние сутки, как раньше.
+  const ss = await stayStart(room);
+  const stay = own && ss ? Math.max(ss, Date.now() - 14 * 86400e3) : Math.max(ss, Date.now() - 24 * 3600e3);
+  let q = db.from("guest_messages").select("id,text_guest,text_ru,created_at,staff_name,delivered_at")
+    .eq("room", room).gt("id", sinceMsg).gt("created_at", new Date(stay).toISOString()).eq("demo", false).eq("from_guest", false);
+  // Телефон без истории (первый заход или память страницы сброшена): отдаём только то, что гость номера ещё не читал.
+  // Так переписка, уже прочитанная прежним гостем, новому не уйдёт, даже если выезд не попал в журнал.
+  if (!sinceMsg) q = q.is("seen_at", null);
+  const { data: msgs } = await q.order("id").limit(50);
+  // телефон гостя забрал сообщения — у сотрудника вторая серая галочка «доставлено»
+  const fresh = own ? (msgs || []).filter((m) => !m.delivered_at).map((m) => m.id) : [];
+  if (fresh.length) await db.from("guest_messages").update({ delivered_at: new Date().toISOString() }).in("id", fresh).is("delivered_at", null);
+  const messages = (msgs || []).map(({ staff_name, delivered_at: _d, ...m }) => ({ ...m, by: staff_name ? String(staff_name).trim().split(/\s+/)[0] : null }));
   // какие сообщения гостя сотрудники уже прочитали (синие галочки у гостя)
   const { data: rd } = await db.from("guest_messages").select("id").eq("room", room).eq("from_guest", true).eq("demo", false)
     .gte("created_at", since).not("seen_at", "is", null);
@@ -499,9 +552,20 @@ async function push(req: Request, body: Record<string, unknown>) {
   if (body.action === "push_subscribe") {
     const ok = await pushSubscribe(db, st.login, body.sub, req.headers.get("user-agent") || "");
     if (!ok) return json({ error: "Не удалось сохранить подписку" }, 400);
+    // silent — панель при каждом открытии молча привязывает устройство к вошедшему сотруднику, без пробного уведомления
+    if (body.silent === true) return json({ ok: true });
     return json({ ok: true, sent: await pushTest(db, st.login) });
   }
+  if (body.action === "push_unsubscribe") {
+    await pushUnsubscribe(db, st.login, String(body.endpoint || ""));
+    return json({ ok: true });
+  }
   if (body.action === "push_test") return json({ sent: await pushTest(db, st.login) });
+  if (body.action === "push_test_to") {
+    // владелец проверяет, доходят ли уведомления до сотрудника
+    if (!st.owner) return json({ error: "Только владелец" }, 403);
+    return json({ sent: await pushTest(db, String(body.login || "").trim().toLowerCase()) });
+  }
   return json({ error: "action" }, 400);
 }
 
@@ -526,7 +590,7 @@ async function staffReply(req: Request, body: Record<string, unknown>) {
   const { data, error } = await db.from("guest_messages").insert({ room, ticket_id: ticketId, staff_name: st.name, text_ru: textRu, text_guest: textGuest, lang })
     .select("id").single();
   if (error) return json({ error: error.message }, 500);
-  background(notifyGuest(db, room, "msg", textGuest, "msg-" + data.id));
+  background(notifyGuest(db, room, "msg", textGuest, "msg-" + data.id, data.id as number));
   return json({ ok: true, id: data.id, text_guest: textGuest, lang });
 }
 
@@ -652,28 +716,50 @@ const taskText = (t: string) => String(t || "").replace(/^Номер\s+\S+\s+·\
 
 // Раз в минуту (pg_cron): заявку гостя или поручение из панели никто не принял — сначала дежурному, потом владельцу.
 // Обычная: 10 и 20 минут, срочная: 3 и 5 минут. Уровень хранится в tickets.esc_level, чтобы не слать дважды.
+// Дальше напоминаем, пока заявку не примут: обычную каждые 10 минут (до 2 часов), срочную каждые 2 минуты (до 30 минут).
+// Время последнего напоминания — tickets.nag_at.
 async function escalate(body: Record<string, unknown>) {
   if (!(await hookOk(body))) return json({ error: "forbidden" }, 403);
   const since = new Date(Date.now() - 24 * 3600e3).toISOString();
-  const { data: list } = await db.from("tickets").select("id,room,staff_role,task_ru,urgent,created_at,esc_level,reason")
-    .eq("status", "new").eq("demo", false).lt("esc_level", 2).gte("created_at", since);
+  const { data: list } = await db.from("tickets").select("id,room,staff_role,task_ru,urgent,created_at,esc_level,reason,nag_at")
+    .eq("status", "new").eq("demo", false).gte("created_at", since);
   let sent = 0;
   for (const t of list || []) {
     const age = minsSince(t.created_at), [l1, l2] = t.urgent ? [3, 5] : [10, 20];
-    const next = age >= l2 ? 2 : age >= l1 ? 1 : 0;
-    if (next <= t.esc_level) continue;
-    const { data: took } = await db.from("tickets").update({ esc_level: next }).eq("id", t.id).eq("esc_level", t.esc_level).eq("status", "new").select("id");
-    if (!took?.length) continue;
-    // заявку хаускипинга на первом шаге получает и ресепшн: при создании ему её не слали
-    const lvl1 = [...await loginsWhere(db, "duty"), ...(HK_FIRST.includes(t.staff_role) ? await loginsWhere(db, "front") : [])];
-    // первый шаг пропущен (проверка не запускалась) — на втором шлём и его получателям
-    const who = next === 2 ? [...new Set([...await loginsWhere(db, "owners"), ...(t.esc_level === 0 ? lvl1 : [])])] : lvl1;
     const m = Math.round(age);
-    sent += await notifyLogins(db, who, {
-      title: `${t.urgent ? "🔴 " : ""}⏰ Никто не принял ${m} мин · Номер ${t.room}`,
+    const note = (title: string) => ({
+      title: `${t.urgent ? "🔴 " : ""}⏰ ${title} ${m} мин · Номер ${t.room}`,
       body: `${STAFF[t.staff_role] || t.staff_role}: ${taskText(t.task_ru)}`.slice(0, 180),
       tag: `esc-${t.id}`,
-    }, true);
+    });
+    const next = age >= l2 ? 2 : age >= l1 ? 1 : 0;
+    if (next > t.esc_level) {
+      const { data: took } = await db.from("tickets").update({ esc_level: next, nag_at: new Date().toISOString() }).eq("id", t.id).eq("esc_level", t.esc_level).eq("status", "new").select("id");
+      if (!took?.length) continue;
+      // заявку хаускипинга на первом шаге получает и ресепшн: при создании ему её могли не слать
+      const lvl1 = [...await loginsWhere(db, "duty"), ...(HK_FIRST.includes(t.staff_role) ? await loginsWhere(db, "front") : [])];
+      const owners = await loginsWhere(db, "owners");
+      // первый шаг пропущен (проверка не запускалась) — на втором шлём и его получателям
+      const who = next === 2 ? [...new Set([...owners, ...(t.esc_level === 0 ? lvl1 : [])])] : lvl1;
+      let n = await notifyLogins(db, who, note("Никто не принял"), true);
+      // первый шаг никому не дошёл (у дежурного нет уведомлений или он не подключён) — не ждём ещё 10 минут, сразу владельцу
+      if (!n && next === 1) {
+        await db.from("tickets").update({ esc_level: 2 }).eq("id", t.id).eq("esc_level", 1).eq("status", "new");
+        n = await notifyLogins(db, owners, note("Никто не принял"), true);
+      }
+      sent += n;
+      continue;
+    }
+    if (t.esc_level < 2) continue;
+    // оба шага пройдены, а заявка всё ещё новая: напоминаем её службе, ресепшну и дежурному
+    const [step, stop] = t.urgent ? [2, 30] : [10, 120];
+    if (age > stop) continue;
+    const cut = new Date(Date.now() - (step * 60 - 20) * 1000).toISOString();
+    const { data: took } = await db.from("tickets").update({ nag_at: new Date().toISOString() }).eq("id", t.id).eq("status", "new")
+      .or(`nag_at.is.null,nag_at.lt."${cut}"`).select("id");
+    if (!took?.length) continue;
+    const who = [...new Set([...await loginsWhere(db, t.staff_role), ...await loginsWhere(db, "front"), ...await loginsWhere(db, "duty")])];
+    sent += await notifyLogins(db, who, note("Всё ещё не принято"), true);
   }
   return json({ ok: true, checked: (list || []).length, sent });
 }
@@ -780,9 +866,11 @@ async function feedHook(body: Record<string, unknown>) {
     db.from("role_access").select("role,items"),
   ]);
   const items = new Map((acc || []).map((a) => [a.role as string, (a.items || []) as string[]]));
-  // своя настройка сотрудника (user:логин) важнее настройки его службы
+  // «Происшествие» и «Объявление всем» получают все действующие сотрудники (охрана, инженер, кухня тоже),
+  // обычное сообщение — те, кому открыта лента; своя настройка сотрудника (user:логин) важнее настройки его службы
+  const everyone = f.kind === "incident" || f.kind === "announce";
   const feedLogins = (people || [])
-    .filter((p) => p.login !== f.by_login && (p.owner || (items.get(`user:${p.login}`) ?? items.get(p.role) ?? []).includes("feed")))
+    .filter((p) => p.login !== f.by_login && (everyone || p.owner || (items.get(`user:${p.login}`) ?? items.get(p.role) ?? []).includes("feed")))
     .map((p) => p.login as string);
   const head = f.kind === "incident" ? "🚨 Происшествие" : f.kind === "announce" ? "📣 Объявление всем" : "💬 Лента";
   const feedText = String(f.text || (f.audio ? "Голосовое сообщение" : f.photo ? "Фото" : "")) + (f.text && f.photo ? " 📷" : "");
@@ -842,7 +930,7 @@ Deno.serve(async (req) => {
       return json({ stats: s, review });
     } catch (e) { console.error(e); return json({ error: "server" }, 500); }
   }
-  if (["push_key", "push_subscribe", "push_test"].includes(String(body.action))) {
+  if (["push_key", "push_subscribe", "push_unsubscribe", "push_test", "push_test_to"].includes(String(body.action))) {
     try { return await push(req, body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
   }
   if (["setup_owner", "users_list", "user_create", "user_update"].includes(String(body.action))) {
@@ -860,7 +948,7 @@ Deno.serve(async (req) => {
       await guestUnsubscribe(db, body.room as string, String(body.endpoint || ""));
       return json({ ok: true });
     }
-    if (body.action === "status") return await status(body.room as string, Number(body.since) || 0, Number(body.seen) || 0);
+    if (body.action === "status") return await status(body.room as string, Number(body.since) || 0, Number(body.seen) || 0, typeof body.token === "string" && !!body.token);
     if (body.action === "guest_cancel") {
       // гость передумал: отменить можно только заявку, которую ещё никто не принял
       const { data: c } = await db.from("tickets").update({ status: "cancelled" }).eq("id", Number(body.ticket)).eq("room", body.room as string)
@@ -873,6 +961,7 @@ Deno.serve(async (req) => {
       return json({ ok: !!c?.length });
     }
     if (body.action === "hello") {
+      if (typeof body.token === "string" && body.token) touchRoom(body.room as string);
       const s = await settings();
       let card = {};
       try { card = JSON.parse(s.guest_card || "{}"); } catch { /* пустая карточка */ }

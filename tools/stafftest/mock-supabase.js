@@ -100,6 +100,10 @@ function q(table) {
   } });
   return api;
 }
+// аудит 22.12: отметка «гость открывал консьерж», «доставлено» и число телефонов у заявки
+DB.room_presence = [{ room: '204', seen_at: ago(20) }];
+for (const [id, n] of [[101, 3], [104, 0]]) Object.assign(DB.tickets.find(t => t.id === id) || {}, { push_sent: n });
+DB.guest_messages.forEach(m => { if (!m.from_guest && m.room === '204') { m.delivered_at = m.created_at; m.seen_at = m.created_at; } });
 const chans = window.__CH = {};
 export function createClient() {
   return {
@@ -116,7 +120,7 @@ const realFetch = window.fetch.bind(window);
 window.fetch = async (url, opt) => {
   if (String(url).includes('/functions/v1/')) {
     const b = JSON.parse(opt?.body || '{}'); window.__LOG.push({ fn: b.action, body: b });
-    const out = b.action === 'staff_reply' ? { ok: true, id: 900 + window.__LOG.length, text_guest: '[EN] ' + b.text, lang: 'en' } : b.action === 'users_list' ? { users: [{ login: 'aigul', name: 'Айгуль Тестова', role: 'all', owner: true, active: true }, { login: 'gulnara', name: 'Гульнара Тестова', role: 'maid', owner: false, active: true }, { login: 'nurlan', name: 'Нурлан Тестов', role: 'front', owner: false, active: true }] } : b.action === 'staff_draft' ? { draft: 'Здравствуйте! Поздний выезд возможен до [время], стоимость [сумма].' } : {};
+    const out = b.action === 'staff_reply' ? { ok: true, id: 900 + window.__LOG.length, text_guest: '[EN] ' + b.text, lang: 'en' } : b.action === 'users_list' ? { users: [{ login: 'aigul', name: 'Айгуль Тестова', role: 'all', owner: true, active: true, last_in: ago(60 * 5), push: { n: 2, ok: ago(42), err: false } }, { login: 'gulnara', name: 'Гульнара Тестова', role: 'maid', owner: false, active: true, last_in: null, push: null }, { login: 'nurlan', name: 'Нурлан Тестов', role: 'front', owner: false, active: true, last_in: ago(60 * 30), push: { n: 1, ok: null, err: true } }, { login: 'shirin', name: 'Ширин Тестова', role: 'maid', owner: false, active: true, last_in: ago(60 * 70), push: null }] } : b.action === 'push_test_to' ? { sent: 1 } : b.action === 'staff_draft' ? { draft: 'Здравствуйте! Поздний выезд возможен до [время], стоимость [сумма].' } : {};
     return new Response(JSON.stringify(out), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }
   return realFetch(url, opt);

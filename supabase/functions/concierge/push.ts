@@ -52,37 +52,40 @@ async function sendOne(db: SupabaseClient, row: { endpoint: string; sub: any }, 
 }
 
 // Новая заявка: уведомляем службу заявки, администраторов (ресепшн координирует всё) и тех, кто видит всё.
-// Срочное — всем.
+// Срочное — всем. Число телефонов, до которых дошло первое уведомление, пишем в заявку (tickets.push_sent):
+// панель показывает его на карточке, чтобы «никому не дошло» было видно сразу.
 export async function notifyTicket(db: SupabaseClient, t: { id: number; room: string; staff_role: string; task_ru: string; urgent: boolean }, note = "") {
+  let sent = 0;
   try {
     await init(db);
     const { data: staff } = await db.from("staff").select("login,role").eq("active", true);
     const own = (s: { role: string }) => s.role === t.staff_role || (ALSO[s.role] || []).includes(t.staff_role);
-    // заявки хаускипинга (горничные, прачечная) сначала идут только хаускипингу; ресепшн узнаёт, если их не приняли
-    const hkFirst = !t.urgent && HK_FIRST.includes(t.staff_role);
-    const pick = (front: boolean) => (staff || []).filter((s) => t.urgent || s.role === "all" || (front && s.role === "front") || own(s)).map((s) => s.login);
-    let logins = pick(!hkFirst);
-    let { data: subs } = logins.length ? await db.from("push_subscriptions").select("endpoint,sub,login").in("login", logins) : { data: [] };
+    // Заявки хаускипинга (горничные, прачечная) сначала идут только хаускипингу, ресепшн узнаёт, если их не приняли.
+    // Но только когда уведомления включены у ВСЕХ горничных и старших: иначе дежурная без подписки заявку не получит,
+    // а ресепшн узнает о ней лишь через 10 минут — поэтому до тех пор шлём и ресепшну сразу.
+    let hkFirst = !t.urgent && HK_FIRST.includes(t.staff_role);
     if (hkFirst) {
-      // ни у кого из хаускипинга нет подписки на уведомления — заявка не должна пропасть: шлём и ресепшну
-      const hk = new Set((staff || []).filter((s) => HK_ROLES.includes(s.role)).map((s) => s.login));
-      if (!(subs || []).some((s) => hk.has(s.login))) {
-        logins = pick(true);
-        subs = logins.length ? (await db.from("push_subscriptions").select("endpoint,sub,login").in("login", logins)).data : [];
-      }
+      const hk = (staff || []).filter((s) => HK_ROLES.includes(s.role)).map((s) => s.login);
+      const { data: hs } = hk.length ? await db.from("push_subscriptions").select("login").in("login", hk) : { data: [] };
+      const have = new Set((hs || []).map((s) => s.login));
+      hkFirst = hk.length > 0 && hk.every((l) => have.has(l));
     }
-    if (!subs?.length) return 0;
-    const payload = JSON.stringify({
-      title: (note ? note + " · " : t.urgent ? "🔴 СРОЧНО · " : "") + `Номер ${t.room} · ${STAFF[t.staff_role] || t.staff_role}`,
-      body: t.task_ru.replace(/^Номер\s+\S+\s+·\s*/, ""),
-      tag: "ticket-" + t.id, urgent: t.urgent && !note, url: "./staff.html",
-    });
-    const res = await Promise.allSettled(subs.map((s) => sendOne(db, s, payload, t.urgent && !note)));
-    return res.filter((r) => r.status === "fulfilled" && r.value).length;
+    const logins = (staff || []).filter((s) => t.urgent || s.role === "all" || (!hkFirst && s.role === "front") || own(s)).map((s) => s.login);
+    const { data: subs } = logins.length ? await db.from("push_subscriptions").select("endpoint,sub,login").in("login", logins) : { data: [] };
+    if (subs?.length) {
+      const payload = JSON.stringify({
+        title: (note ? note + " · " : t.urgent ? "🔴 СРОЧНО · " : "") + `Номер ${t.room} · ${STAFF[t.staff_role] || t.staff_role}`,
+        body: t.task_ru.replace(/^Номер\s+\S+\s+·\s*/, ""),
+        tag: "ticket-" + t.id, urgent: t.urgent && !note, url: "./staff.html",
+      });
+      const res = await Promise.allSettled(subs.map((s) => sendOne(db, s, payload, t.urgent && !note)));
+      sent = res.filter((r) => r.status === "fulfilled" && r.value).length;
+    }
   } catch (e) {
     console.error("notifyTicket", e);
-    return 0;
   }
+  if (!note) { try { await db.from("tickets").update({ push_sent: Math.min(sent, 999) }).eq("id", t.id); } catch (e) { console.error("push_sent", e); } }
+  return sent;
 }
 
 // Уведомление службам по разделу «Номера»: roles — службы, кому слать; «Все службы» получают всегда.
@@ -134,13 +137,35 @@ export async function loginsWhere(db: SupabaseClient, who: "owners" | string) {
   return (data || []).filter((s) => who === "owners" ? s.owner : s.role === who || (ALSO[s.role] || []).includes(who)).map((s) => s.login as string);
 }
 
-// Подписка телефона сотрудника и пробное уведомление
+// Подписка телефона сотрудника и пробное уведомление.
+// Устройство принадлежит тому, кто в нём вошёл последним: строка с тем же адресом переходит к новому логину.
 export async function subscribe(db: SupabaseClient, login: string, sub: unknown, ua: string) {
   // deno-lint-ignore no-explicit-any
   const s = sub as any;
   if (!s?.endpoint || !s?.keys?.p256dh || !s?.keys?.auth) return false;
   const { error } = await db.from("push_subscriptions").upsert({ endpoint: s.endpoint, login, sub: s, user_agent: ua.slice(0, 200) });
+  // на этом же устройстве могли открывать гостевую страницу: телефон сотрудника не должен получать уведомления гостя
+  if (!error) await db.from("guest_push_subscriptions").delete().eq("endpoint", s.endpoint);
   return !error;
+}
+
+// «Выйти» или «выключить уведомления»: устройство больше не получает уведомления этого сотрудника
+export async function unsubscribe(db: SupabaseClient, login: string, endpoint: string) {
+  if (!endpoint) return;
+  await db.from("push_subscriptions").delete().eq("endpoint", endpoint).eq("login", login);
+}
+
+// Для вкладки «Сотрудники»: у кого уведомления включены и когда последнее дошло
+export async function pushInfo(db: SupabaseClient) {
+  const { data } = await db.from("push_subscriptions").select("login,last_ok_at,last_error,created_at");
+  const out: Record<string, { n: number; ok: string | null; err: boolean }> = {};
+  for (const r of data || []) {
+    const o = out[r.login] ||= { n: 0, ok: null, err: false };
+    o.n++;
+    if (r.last_ok_at && (!o.ok || r.last_ok_at > o.ok)) o.ok = r.last_ok_at;
+    if (r.last_error) o.err = true;
+  }
+  return out;
 }
 
 export async function test(db: SupabaseClient, login: string) {
@@ -180,7 +205,7 @@ async function sendGuest(db: SupabaseClient, row: { endpoint: string; sub: any }
 }
 
 // kind: accepted | done | msg; text — уже на языке гостя
-export async function notifyGuest(db: SupabaseClient, room: string, kind: "accepted" | "done" | "msg", text: string, tag: string) {
+export async function notifyGuest(db: SupabaseClient, room: string, kind: "accepted" | "done" | "msg", text: string, tag: string, msgId = 0) {
   try {
     await init(db);
     const since = new Date(Date.now() - 48 * 3600e3).toISOString();
@@ -189,7 +214,10 @@ export async function notifyGuest(db: SupabaseClient, room: string, kind: "accep
     const res = await Promise.allSettled(subs.map((s) => sendGuest(db, s, JSON.stringify({
       title: gt(kind, s.lang || "en"), body: text.slice(0, 180), tag, url: "./", icon: "icons/guest-192.png",
     }))));
-    return res.filter((r) => r.status === "fulfilled" && r.value).length;
+    const n = res.filter((r) => r.status === "fulfilled" && r.value).length;
+    // сообщение сотрудника дошло до телефона гостя уведомлением — в панели вторая серая галочка
+    if (n && msgId) await db.from("guest_messages").update({ delivered_at: new Date().toISOString() }).eq("id", msgId).is("delivered_at", null);
+    return n;
   } catch (e) {
     console.error("notifyGuest", e);
     return 0;
@@ -200,6 +228,9 @@ export async function guestSubscribe(db: SupabaseClient, room: string, sub: unkn
   // deno-lint-ignore no-explicit-any
   const s = sub as any;
   if (!s?.endpoint || !s?.keys?.p256dh || !s?.keys?.auth) return false;
+  // устройство сотрудника (та же подписка браузера, что и у панели) гостевым не делаем
+  const { data: st } = await db.from("push_subscriptions").select("endpoint").eq("endpoint", s.endpoint).maybeSingle();
+  if (st) return false;
   const { error } = await db.from("guest_push_subscriptions").upsert({
     endpoint: s.endpoint, room, sub: s, lang: lang.slice(0, 5), last_seen_at: new Date().toISOString(),
   });

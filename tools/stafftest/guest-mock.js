@@ -25,7 +25,14 @@
       window.__calls.push(b);
       var out = b.action === 'hello' ? { card: {}, services: [] }
         : b.action === 'status' ? { tickets: [{ id: 101, status: 'accepted', accepted_by: 'Айгуль', guest_rating: null }], messages: window.__newMsgs, read: window.__read }
-        : b.action === 'ask' ? { reply: 'Thank you, I have passed your reply to our staff member.', lang: 'en', verdict: 'clarify', ticket: null, relayed: true, msg: 7 } : {};
+        : b.action === 'ask' ? (window.__ask ? window.__ask(b) : b.tile ? { reply: 'Your request has been passed to our staff. We will take care of it shortly.', lang: 'en', verdict: 'ok', ticket: 200 + window.__calls.length }
+          : /help|плохо|fire/i.test(b.text) ? { reply: 'I have urgently passed this to our staff. Someone is coming to you now.', lang: 'en', verdict: 'urgent', ticket: 300 + window.__calls.length }
+          : /fail/i.test(b.text) ? null
+          : /pillow/i.test(b.text) ? { draft: 'd9', summary: 'Bring 1 extra pillow to room 204', lang: 'en', verdict: 'confirm' }
+          : { reply: 'Thank you, I have passed your reply to our staff member.', lang: 'en', verdict: 'clarify', ticket: null, relayed: true, msg: 7 })
+        : b.action === 'confirm' ? (window.__expired ? { state: 'expired' } : { state: 'confirmed', ticket: 400, reply: 'Your request has been passed to our staff.' })
+        : b.action === 'cancel' ? { state: 'cancelled' } : {};
+      if (out === null) return Promise.reject(new TypeError('Failed to fetch'));
       return new Promise(function (res) { setTimeout(function () { res(new Response(JSON.stringify(out), { status: 200, headers: { 'Content-Type': 'application/json' } })); }, b.action === 'ask' ? 1200 : 50); });
     }
     return rf(url, opt);

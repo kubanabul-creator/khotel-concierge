@@ -28,7 +28,7 @@ header{padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));display:
 .brand{font-weight:800;font-size:17px;letter-spacing:-.02em;line-height:1.2}
 .brand small{display:block;font-weight:500;font-size:12.5px;color:var(--mute);margin-top:1px;letter-spacing:0}
 .langs{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;padding:3px;border-radius:12px;background:var(--soft);border:1px solid var(--line)}
-.langs button{white-space:nowrap;border:0;background:transparent;border-radius:9px;padding:5px 8px;font:inherit;font-size:13px;font-weight:600;color:var(--mute);cursor:pointer}
+.langs button{white-space:nowrap;border:0;background:transparent;border-radius:9px;min-height:36px;padding:5px 9px;font:inherit;font-size:13px;font-weight:600;color:var(--mute);cursor:pointer}
 .langs button.on{background:var(--panel);color:var(--acc);box-shadow:var(--shadow)}
 /* Переписка как в «Ватсапе»: бежевый фон, свои сообщения синие справа, ответы белые слева, время и галочки внутри */
 main{flex:1;overflow-y:auto;padding:12px 14px 16px;display:flex;flex-direction:column;gap:3px;background:#EFEAE2}
@@ -172,10 +172,12 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
 .cbtns .no{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
 .cbtns button:disabled{opacity:.6}
 .st.cancelled{color:var(--mute)}
+.msg .callrec{display:flex;width:100%;box-sizing:border-box;align-items:center;justify-content:center;gap:8px;margin-top:10px;min-height:48px;padding:10px 14px;border-radius:14px;background:var(--ok);color:#fff;font-size:16px;font-weight:800;text-decoration:none}
+.msg .callrec.sos{background:#ff3b30;margin-top:8px}
 .msg>.st{display:flex;width:fit-content}
 .tcancel{display:block;margin-top:6px;border:0;background:none;padding:4px 0;font:inherit;font-size:13px;font-weight:600;color:var(--mute);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .tcancel.arm{color:#e5484d}
-.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 6px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;gap:8px;margin:4px 0 6px}
 .tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:78px;padding:8px 4px;border-radius:16px;border:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow);font:inherit;font-size:12px;font-weight:700;color:var(--ink);line-height:1.2;text-align:center;cursor:pointer}
 .tile .e{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;color:#fff;box-shadow:0 3px 8px rgba(20,30,60,.14)}.tile .e svg.ico{width:21px;height:21px;stroke-width:1.9}
 .e.blue{background:linear-gradient(150deg,#5b8cff,#3360f2)}.e.cyan{background:linear-gradient(150deg,#5fd3ff,#1a9be6)}.e.green{background:linear-gradient(150deg,#3ddc97,#17a463)}.e.indigo{background:linear-gradient(150deg,#8b7bff,#5b45e0)}.e.yellow{background:linear-gradient(150deg,#ffd54a,#f2a900)}.e.orange{background:linear-gradient(150deg,#ffb347,#f08a1c)}.e.brown{background:linear-gradient(150deg,#c99a6b,#8d5b34)}.e.violet{background:linear-gradient(150deg,#c17bff,#8e3ff0)}.e.teal{background:linear-gradient(150deg,#4fe0c8,#0fa596)}.e.red{background:linear-gradient(150deg,#ff7a7a,#e5383b)}.e.slate{background:linear-gradient(150deg,#94a0b8,#5d6880)}.e.pink{background:linear-gradient(150deg,#ff8fc8,#e0458f)}
@@ -417,6 +419,15 @@ const LTH = {
   ky: { staffBy: 'мейманкана кызматкери', yourReq: 'Сиздин өтүнүчүңүз', cancelReq: 'Өтүнүчтү жокко чыгаруу', cancelSure: 'Жокко чыгаруу үчүн дагы бир басыңыз', reqCancelled: 'Өтүнүч жокко чыгарылды', cancelLate: 'Кызматкер аткарып жатат — кереги жок болсо, ушул жерге жазыңыз.' },
 };
 for (const k in LTH) Object.assign(L[k], LTH[k]);
+// Устаревшая просьба (не подтвердили вовремя) — это не «нет связи»
+const LOLD = {
+  en: 'This request was not sent: too much time has passed. Please send it again.',
+  zh: '该请求未发送：已超过有效时间。请重新发送。',
+  tr: 'Bu talep gönderilmedi: süresi doldu. Lütfen yeniden gönderin.',
+  ru: 'Просьба не отправлена: прошло слишком много времени. Отправьте её ещё раз.',
+  ky: 'Өтүнүч жөнөтүлгөн жок: убактысы өтүп кетти. Кайра жөнөтүңүз.',
+};
+for (const k in LOLD) L[k].draftOld = LOLD[k];
 Object.assign(L.en, { brandSub: 'concierge' }); Object.assign(L.zh, { brandSub: '礼宾' }); Object.assign(L.tr, { brandSub: 'konsiyerj' });
 Object.assign(L.ru, { brandSub: 'консьерж' }); Object.assign(L.ky, { brandSub: 'консьерж' });
 const $ = s => document.querySelector(s);
@@ -447,9 +458,13 @@ const svcName = x => (x.names && x.names[ui]) || x.ru;
 // галочки: одна серая — отправляется, две серые — доставлено, две синие — прочитано
 const TICK = tk => tk === 'sent' ? '<svg class="tick" viewBox="0 0 18 12" aria-label="sent"><path d="M4 6.5l3.5 3.5L15 2"/></svg>'
   : `<svg class="tick${tk === 'read' ? ' read' : ''}" viewBox="0 0 18 12" aria-label="${tk === 'read' ? 'read' : 'delivered'}"><path d="M1 6.5l3.5 3.5L12 2"/><path d="M7.6 10 16 2"/></svg>`;
-const hm = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const hm = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return (d.toDateString() === new Date().toDateString() ? '' : p(d.getDate()) + '.' + p(d.getMonth() + 1) + ' ') + p(d.getHours()) + ':' + p(d.getMinutes()); };
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const T = k => (L[ui] || L.en)[k];
+const CYR = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', ң: 'ng', о: 'o', ө: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ү: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya' };
+// «Айгуль» гостю из Китая или Турции не прочитать: для языков без кириллицы показываем «Aygul»
+const guestName = n => ['ru', 'ky'].includes(ui) ? n : String(n || '').replace(/[а-яёңөү]/gi, c => { const l = CYR[c.toLowerCase()] ?? c; return c === c.toLowerCase() ? l : l.charAt(0).toUpperCase() + l.slice(1); });
+const hotelPhone = () => card.phone || '+996709966955';
 const save = () => {
   S.ts = Date.now(); S.msgs = S.msgs.slice(-60);
   for (const m of S.msgs) m.at ??= Date.now();
@@ -475,7 +490,7 @@ function render() {
     const d = document.createElement('div');
     const pk = mi ? S.msgs[mi - 1].k : '';
     d.className = 'msg ' + m.k + (pk !== m.k ? ' first' : '');
-    if (m.k === 'staff') { const b = document.createElement('b'); b.textContent = m.name ? m.name + ' · ' + T('staffBy') : T('staff'); d.append(b); }
+    if (m.k === 'staff') { const b = document.createElement('b'); b.textContent = m.name ? guestName(m.name) + ' · ' + T('staffBy') : T('staff'); d.append(b); }
     if (m.draft) {
       // черновик заявки: гость подтверждает, что именно уйдёт сотрудникам
       d.classList.add('draft');
@@ -496,7 +511,7 @@ function render() {
       const st = (tickets[m.ticket] || 'new'), info = tinfo[m.ticket] || {};
       const s = document.createElement('div');
       s.className = 'st ' + st;
-      s.textContent = st === 'cancelled' ? T('reqCancelled') : st === 'done' ? T('done') : st === 'accepted' ? (info.accepted_by ? T('acc')(info.accepted_by) : T('accepted')) : `${T('sent')} · ${T('eta')}`;
+      s.textContent = st === 'cancelled' ? T('reqCancelled') : st === 'done' ? T('done') : st === 'accepted' ? (info.accepted_by ? T('acc')(guestName(info.accepted_by)) : T('accepted')) : m.call === 'sos' ? T('sent') : `${T('sent')} · ${T('eta')}`;
       d.append(s);
       // пока заявку никто не принял, гость может её отменить (два нажатия, чтобы не случайно)
       if (st === 'new') {
@@ -510,6 +525,11 @@ function render() {
         d.append(r);
       }
     }
+    // срочная просьба или нет связи: ждать ответа в чате нельзя — крупная кнопка звонка на ресепшн
+    if (m.call) {
+      const ph = hotelPhone();
+      d.insertAdjacentHTML('beforeend', `<a class="callrec ico-t" href="tel:${ph.replace(/[^+\d]/g, '')}">${ic('phone')}${T('call')} · ${esc(ph)}</a>${m.call === 'sos' ? '<a class="callrec sos" href="tel:112">112</a>' : ''}`);
+    }
     c.append(d);
     // быстрые ответы под последним ответом консьержа
     if (mi === lastBot && !busy && !m.draft) c.insertAdjacentHTML('beforeend', `<div class="qr2"><button data-q="thanks" class="ico-t">${ic('heart')}${T('thanks')}</button><button data-q="more" class="ico-t">${ic('plus')}${T('more')}</button></div>`);
@@ -521,7 +541,10 @@ function render() {
 }
 
 async function call(body) {
-  const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, token, hotel, ...body }) });
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 45000);
+  let r;
+  try { r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, token, hotel, ...body }), signal: ac.signal }); }
+  finally { clearTimeout(tm); }
   if (r.status === 403) { if (!token) noRoom(); else blocked(); throw new Error('room'); }
   if (!r.ok) throw new Error('http ' + r.status);
   return r.json();
@@ -657,32 +680,63 @@ function phoneSay(text, lang) {
   } catch (e) { res(); } });
 }
 
-async function send(text) {
+// opt.tile — просьба собрана кнопками плитки: гость уже выбрал и нажал «Отправить», второе подтверждение не нужно.
+// Возвращает ответ сервера (или null), чтобы плитка «Выезд» знала, создана ли заявка.
+const waiting = new Set(); // тексты, которые ждут очереди, пока консьерж отвечает на прошлое сообщение
+async function send(text, opt = {}) {
   text = (text || '').trim();
-  if (!text || busy) return;
-  const historyForAi = S.msgs.slice(-6).map(m => ({ role: m.k === 'me' ? 'guest' : m.k === 'staff' ? 'staff' : 'concierge', text: m.text }));
-  const mine = { k: 'me', text, at: Date.now(), tk: 'sent' };
-  S.msgs.push(mine);
+  if (!text) return null;
+  let mine = null;
+  if (busy) {
+    // консьерж ещё отвечает на прошлое сообщение: показываем просьбу в чате сразу и ждём очереди, а не теряем её молча.
+    // Повторное нажатие с тем же текстом вторую копию не ставит.
+    if (waiting.has(text)) return null;
+    waiting.add(text);
+    mine = { k: 'me', text, at: Date.now(), tk: 'sent' };
+    S.msgs.push(mine);
+    if ($('#text').value.trim() === text) { $('#text').value = ''; grow(); }
+    save(); render();
+    for (let i = 0; busy && i < 250; i++) await new Promise(r => setTimeout(r, 200));
+    waiting.delete(text);
+    if (busy) { S.msgs.push({ k: 'bot', text: T('err'), call: 'rec' }); save(); render(); return null; }
+  }
+  // «да» или «нет», набранные текстом, — это ответ на вопрос «Передать сотрудникам?», а не новое сообщение
+  const pd = pendingDraft(), yn = !opt.tile && !mine && pd && yesNo(text);
+  if (yn) {
+    const b = document.querySelector(`button[data-draft="${pd.draft}"][data-act="${yn === 'yes' ? 'confirm' : 'cancel'}"]`);
+    if (b) { if ($('#text').value.trim() === text) { $('#text').value = ''; grow(); } b.click(); return null; }
+  }
+  const historyForAi = S.msgs.filter(m => m !== mine).slice(-6).map(m => ({ role: m.k === 'me' ? 'guest' : m.k === 'staff' ? 'staff' : 'concierge', text: m.text }));
+  if (!mine) { mine = { k: 'me', text, at: Date.now(), tk: 'sent' }; S.msgs.push(mine); }
   busy = true; save(); render();
-  $('#text').value = ''; grow();
+  // поле чистим, только если в нём отправленный текст: просьба с плитки не должна стирать то, что гость набирает
+  if ($('#text').value.trim() === text) { $('#text').value = ''; grow(); }
+  let r = null;
   try {
-    const r = await call({ action: 'ask', text, lang: ui, history: historyForAi });
+    r = await call({ action: 'ask', text, lang: ui, history: historyForAi, ...(opt.tile ? { tile: true } : {}) });
     // ответ ушёл сотруднику — синие галочки, когда он прочитает; иначе прочитал и ответил консьерж
     if (r.relayed && r.msg) { mine.tk = 'dlv'; mine.mid = r.msg; } else mine.tk = 'read';
     if (r.verdict === 'confirm' && r.draft) {
+      // просьба ещё никуда не ушла: синие галочки появятся только после «Подтвердить»
+      mine.tk = 'dlv';
       S.msgs.push({ k: 'bot', draft: r.draft, summary: r.summary, state: 'pending', text: r.summary });
       say(T('confirmQ') + ' ' + r.summary, r.lang);
     } else {
-      S.msgs.push({ k: 'bot', text: r.reply, ticket: r.ticket || null });
-      if (r.ticket) { tickets[r.ticket] = 'new'; maybeGuide(); }
+      const sos = r.verdict === 'urgent';
+      S.msgs.push({ k: 'bot', text: r.reply, ticket: r.ticket || null, ...(sos ? { call: 'sos' } : {}) });
+      // после срочной просьбы инструкцию «Добавьте на главный экран» не показываем
+      if (r.ticket) { tickets[r.ticket] = 'new'; if (!sos) maybeGuide(); }
       say(r.reply, r.lang);
     }
   } catch (e) {
-    if (e.message !== 'room') S.msgs.push({ k: 'bot', text: T('err') });
+    r = null;
+    if (e.message !== 'room') S.msgs.push({ k: 'bot', text: T('err'), call: 'rec' });
   }
   busy = false; save(); render();
+  return r;
 }
 
+let polled = false; // первый опрос после открытия страницы уже был
 async function poll() {
   if (!room || document.hidden) return;
   try {
@@ -693,16 +747,18 @@ async function poll() {
       if (tickets[t.id] !== t.status || o.accepted_by !== t.accepted_by || o.guest_rating !== t.guest_rating) changed = true;
       tickets[t.id] = t.status; tinfo[t.id] = t;
     }
-    // Новый телефон: старые ответы ресепшна (прошлому гостю) не показываем
-    if (!S.seen) { S.seen = true; for (const m of r.messages) S.lastMsg = Math.max(S.lastMsg || 0, m.id); save(); r.messages = []; }
-    for (const m of r.messages) {
-      if (m.id <= (S.lastMsg || 0)) continue;
+    // Сервер отдаёт сообщения сотрудников за всё нынешнее проживание (с выезда прежнего гостя):
+    // сотрудник мог написать до того, как гость впервые открыл консьерж
+    const fresh = r.messages.filter(m => m.id > (S.lastMsg || 0));
+    for (const m of fresh) {
       S.lastMsg = m.id;
       S.msgs.push({ k: 'staff', text: m.text_guest || m.text_ru, name: m.by || '', at: Date.parse(m.created_at) || Date.now() });
       S.readUpto = m.id; // гость видит это сообщение: при следующем опросе у сотрудника галочки станут синими
-      say(m.text_guest || m.text_ru, ui);
+      // вслух — только новое сообщение; пачку накопившихся при открытии страницы не зачитываем
+      if (polled || fresh.length === 1) say(m.text_guest || m.text_ru, ui);
       changed = true;
     }
+    polled = true;
     const rd = new Set(r.read || []);
     for (const m of S.msgs) if (m.mid && m.tk !== 'read' && rd.has(m.mid)) { m.tk = 'read'; changed = true; }
     if (changed) { save(); render(); }
@@ -732,15 +788,18 @@ $('#chat').addEventListener('click', async e => {
   try {
     const r = await call({ action: act, draft: id });
     if (r.state === 'cancelled') m.state = 'cancelled';
+    else if (r.state === 'expired') { m.state = 'cancelled'; if (act === 'confirm') S.msgs.push({ k: 'bot', text: T('draftOld') }); }
     else if (r.state === 'confirmed') {
       m.state = 'confirmed';
+      // просьба ушла сотрудникам — у сообщения гостя перед ней синие галочки
+      for (let i = S.msgs.indexOf(m) - 1; i >= 0; i--) if (S.msgs[i].k === 'me') { if (S.msgs[i].tk === 'dlv' && !S.msgs[i].mid) S.msgs[i].tk = 'read'; break; }
       S.msgs.push({ k: 'bot', text: r.reply || T('sent'), ticket: r.ticket || null });
       if (r.ticket) tickets[r.ticket] = 'new';
       say(r.reply || '', ui);
       maybeGuide();
     }
   } catch (err) {
-    if (err.message !== 'room') S.msgs.push({ k: 'bot', text: T('err') });
+    if (err.message !== 'room') S.msgs.push({ k: 'bot', text: T('err'), call: 'rec' });
   }
   save(); render();
 });
@@ -793,7 +852,7 @@ async function finishPick(o) {
   else if (k === 'clean') text = R.clean[o.v];
   else if (k === 'dnd') text = R.dnd[o.v];
   else if (k === 'laundry') text = R.laundry[o.v];
-  if (text) { closeSheet(); send(text); }
+  if (text) { closeSheet(); send(text, { tile: true }); }
 }
 $('#pick').onclick = async e => {
   if (e.target.id === 'pick') { closeSheet(); return; }
@@ -821,17 +880,22 @@ $('#pick').onclick = async e => {
   }
   const x = b.dataset.x;
   if (x === 'close') { closeSheet(); return; }
-  if (x === 'askwifi') { closeSheet(); send(R.wifi); return; }
+  if (x === 'askwifi') { closeSheet(); send(R.wifi, { tile: true }); return; }
   if (x === 'send') {
     const t = ($('#pkTime') || {}).value;
-    if (pk.kind === 'taxi') { if (!pk.w || !pk.t) return; closeSheet(); send(R.taxi(pk.w, pk.t === 'time' ? { t: t || nowPlus(60) } : { k: pk.t })); }
-    else if (pk.kind === 'wake') { const tt = t || '07:00'; const [h, m] = tt.split(':').map(Number); const d = new Date(); const tomorrow = h * 60 + m <= d.getHours() * 60 + d.getMinutes(); closeSheet(); send(R.wake(tt, tomorrow)); }
-    else if (pk.kind === 'checkout') { if (!(pk.m || []).length) return; const txt = R.checkout(pk.m); pk = { kind: 'rate' }; drawPick(); send(txt); }
+    if (pk.kind === 'taxi') { if (!pk.w || !pk.t) return; closeSheet(); send(R.taxi(pk.w, pk.t === 'time' ? { t: t || nowPlus(60) } : { k: pk.t }), { tile: true }); }
+    else if (pk.kind === 'wake') { const tt = t || '07:00'; const [h, m] = tt.split(':').map(Number); const d = new Date(); const tomorrow = h * 60 + m <= d.getHours() * 60 + d.getMinutes(); closeSheet(); send(R.wake(tt, tomorrow), { tile: true }); }
+    else if (pk.kind === 'checkout') {
+      if (!(pk.m || []).length) return;
+      // сначала заявка на счёт, багаж и такси уходит сотрудникам и гость видит «Передано», и только потом — окно оценки
+      const txt = R.checkout(pk.m); closeSheet();
+      const r = await send(txt, { tile: true });
+      if (r && r.ticket) setTimeout(() => { if (!busy && !vm && $('#pick').style.display === 'none') { pk = { kind: 'rate' }; drawPick(); } }, 2500);
+    }
     else if (pk.kind === 'rate') {
       if (!pk.stars) return;
       const comment = ($('#pkText') || {}).value || '';
       try { await call({ action: 'feedback', stars: pk.stars, comment, lang: ui }); } catch (err) {}
-      guestPushOff();
       const links = [['2ГИС', card.review_2gis], ['Google', card.review_google]].filter(x => /^https:\/\//.test(x[1] || ''));
       if (pk.stars === 5 && links.length) {
         S.msgs.push({ k: 'bot', text: T('rateThanks') }); save(); render();
@@ -896,9 +960,24 @@ function browserDictation() {
 }
 // ── Голосовой режим, как в ChatGPT: экран с кругом, гость говорит — консьерж отвечает голосом — снова слушает ──
 let vm = null; // { on, ac, stopNow, state }
-const YES = /^(да|давай|подтвер|конечно|ага|угу|ок|окей|верно|отправ|yes|yeah|yep|sure|ok|okay|confirm|send|是|好|对|可以|确认|行|evet|tamam|onay|olur|ооба|макул|ырас|жөнөт)/i;
-const NO = /^(нет|не надо|не нужно|отмен|no|nope|cancel|don'?t|不|别|取消|hayır|iptal|istemiyorum|жок|керек эмес|жокко)/i;
-const yesNo = t => { const x = t.toLowerCase().replace(/^[\s,.!?¡¿"«»]+/, ''); return NO.test(x) ? 'no' : YES.test(x) ? 'yes' : null; };
+// «Да» и «нет» — ответ на вопрос «Передать сотрудникам?» только когда реплика ЦЕЛИКОМ состоит из слов согласия или отказа
+// («да», «да, отправьте», «ok», «好的», «не надо»). «Давайте ещё полотенце», «нет горячей воды», «No towels» — новые просьбы.
+const YES_W = new Set(['да', 'давай', 'давайте', 'подтверждаю', 'подтвердить', 'конечно', 'ага', 'угу', 'ок', 'окей', 'хорошо', 'верно', 'отправь', 'отправьте', 'отправить',
+  'yes', 'yeah', 'yep', 'sure', 'ok', 'okay', 'confirm', 'send', '是', '是的', '好', '好的', '对', '对的', '可以', '确认', '行', 'evet', 'tamam', 'onay', 'onayla', 'olur', 'ооба', 'макул', 'ырас', 'жөнөт', 'жөнөтүңүз']);
+const NO_W = new Set(['нет', 'отмена', 'отмени', 'отмените', 'отменить', 'no', 'nope', 'cancel', '不', '不用', '不用了', '不要', '不要了', '别', '取消', 'hayır', 'hayir', 'iptal', 'istemiyorum', 'жок']);
+const YES_P = new Set(['send it', 'yes send', 'да отправить']);
+const NO_P = new Set(['не надо', 'не нужно', 'уже не надо', 'уже не нужно', "don't", 'dont', 'do not', 'no need', 'iptal et', 'керек эмес', 'кереги жок', 'жокко чыгар']);
+const POLITE = /\s+(?:пожалуйста|спасибо|please|thanks|thank you|lütfen|lutfen|谢谢|рахмат)$/;
+const yesNo = t => {
+  // «İptal» с заглавной: toLowerCase даёт i + точку (U+0307), убираем её; знаки препинания — в пробелы
+  let x = String(t || '').toLowerCase().replace(/\u0307/g, '').replace(/[’`]/g, "'").replace(/[.!?。！？,，;:"«»¡¿()]+/g, ' ').replace(/\s+/g, ' ').trim();
+  x = x.replace(POLITE, '').trim();
+  if (!x) return null;
+  const w = x.split(' ');
+  if (NO_P.has(x) || (w.length <= 3 && w.every(a => NO_W.has(a)))) return 'no';
+  if (YES_P.has(x) || (w.length <= 3 && w.every(a => YES_W.has(a)))) return 'yes';
+  return null;
+};
 const pendingDraft = () => { const m = S.msgs[S.msgs.length - 1]; return m && m.draft && m.state === 'pending' ? m : null; };
 
 function vmDraw() {
@@ -914,22 +993,28 @@ function vmDraw() {
 function vmSay(who, text) { const el = $(who === 'me' ? '#vMe' : '#vBot'); el.textContent = text || ''; if (who === 'me') $('#vBot').textContent = ''; }
 function vmLevel(v) { $('#vOrb').style.setProperty('--lv', Math.min(1, v).toFixed(3)); }
 
-async function listenOnce() {
+// my — сеанс голосового режима (объект, созданный в openVoice). Все проверки идут по нему, а не по общему vm:
+// после закрытия vm = null, и старый таймер раньше падал с ошибкой, не останавливая запись — микрофон оставался включён.
+async function listenOnce(my) {
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
   catch (e) { return { error: e && e.name === 'NotAllowedError' ? 'micDenied' : 'micErr' }; }
-  if (!vm || !vm.on) { stream.getTracks().forEach(t => t.stop()); return null; }
+  const drop = () => stream.getTracks().forEach(t => t.stop());
+  if (vm !== my || !my.on) { drop(); return null; }
   const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
   const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
   const chunks = []; mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   let heard = false, quietSince = 0, alive = false, timer = null, src = null;
-  const t0 = Date.now(); vm.stopNow = false;
+  const t0 = Date.now(); my.stopNow = false;
   const stop = () => { if (mr.state !== 'inactive') mr.stop(); };
+  // closeVoice вызывает это сразу: запись останавливается и микрофон отпускается, не дожидаясь таймера
+  my.kill = () => { try { stop(); } catch (e) {} drop(); };
   try {
-    if (vm.ac.state !== 'running') await vm.ac.resume().catch(() => {});
-    const an = vm.ac.createAnalyser(); an.fftSize = 1024; src = vm.ac.createMediaStreamSource(stream); src.connect(an);
+    if (my.ac.state !== 'running') await my.ac.resume().catch(() => {});
+    const an = my.ac.createAnalyser(); an.fftSize = 1024; src = my.ac.createMediaStreamSource(stream); src.connect(an);
     const buf = new Uint8Array(an.fftSize);
     timer = setInterval(() => {
+      if (my.stopNow || !my.on || vm !== my) { stop(); return; }
       an.getByteTimeDomainData(buf);
       let sum = 0; for (const v of buf) { if (v !== 128) alive = true; sum += (v - 128) * (v - 128); }
       const rms = Math.sqrt(sum / buf.length), now = Date.now();
@@ -938,20 +1023,25 @@ async function listenOnce() {
       if (loud) { heard = true; quietSince = 0; } else if (!quietSince) quietSince = now;
       // анализатор молчит (iPhone не дал звук) — не гадаем по тишине, гость сам нажимает на круг
       const vad = alive || now - t0 < 1500;
-      if (vm.stopNow || !vm.on) stop();
-      else if (vad && heard && quietSince && now - quietSince > 1400) stop();
+      if (vad && heard && quietSince && now - quietSince > 1400) stop();
       else if (vad && alive && !heard && now - t0 > 10000) stop();
       else if (now - t0 > 30000) stop();
-      if (!alive && now - t0 > 1500 && vm.state === 'listen') $('#vHint').textContent = T('vTapDone');
+      if (!alive && now - t0 > 1500 && my.state === 'listen') $('#vHint').textContent = T('vTapDone');
     }, 80);
-  } catch (e) { timer = setTimeout(stop, 30000); }
+  } catch (e) { timer = setInterval(() => { if (my.stopNow || !my.on || vm !== my || Date.now() - t0 > 30000) stop(); }, 200); }
   return await new Promise(res => {
-    mr.onstop = () => {
-      clearInterval(timer); clearTimeout(timer); try { src && src.disconnect(); } catch (e) {}
-      stream.getTracks().forEach(t => t.stop()); vmLevel(0);
-      const blob = new Blob(chunks, { type: mr.mimeType || type || 'audio/mp4' });
-      res({ blob, heard: heard || !alive || vm.stopNow });
+    const fin = () => {
+      clearInterval(timer); try { src && src.disconnect(); } catch (e) {}
+      drop(); vmLevel(0); my.kill = null;
     };
+    // режим закрыли, пока готовилась запись: не начинаем её вовсе
+    if (vm !== my || !my.on) { fin(); res(null); return; }
+    mr.onstop = () => {
+      fin();
+      const blob = new Blob(chunks, { type: mr.mimeType || type || 'audio/mp4' });
+      res({ blob, heard: heard || !alive || my.stopNow });
+    };
+    mr.onerror = () => { fin(); res({ error: 'micErr' }); };
     mr.start(250);
   });
 }
@@ -973,33 +1063,35 @@ async function answerDraft(m, a) {
   if (a === 'yes') { for (let i = 0; i < 40 && S.msgs.length === n; i++) await new Promise(r => setTimeout(r, 150)); const last = S.msgs[S.msgs.length - 1]; vmSay('bot', last && last.text); }
   else { vmSay('bot', T('cancelled')); await say(T('cancelled'), ui); }
 }
-async function voiceLoop() {
+// Каждому включению режима — свой сеанс: цикл прежнего сеанса после закрытия завершается и ничего не отправляет
+async function voiceLoop(my) {
   let silent = 0;
-  while (vm && vm.on) {
-    vm.state = 'listen'; vmDraw();
-    const rec = await listenOnce();
-    if (!vm || !vm.on) break;
+  const live = () => vm === my && my.on;
+  while (live()) {
+    my.state = 'listen'; vmDraw();
+    const rec = await listenOnce(my);
+    if (!live()) break;
     if (!rec || rec.error) { closeVoice(); micNote(rec ? rec.error : 'micErr'); break; }
     if (!rec.heard || !rec.blob.size) { if (++silent >= 2) { closeVoice(); break; } continue; }
     silent = 0;
-    vm.state = 'think'; vmDraw();
+    my.state = 'think'; vmDraw();
     let text = '';
     try { text = await recognize(rec.blob); }
     catch (e) {
+      if (!live()) break;
       if (e.code === 'stt_forbidden' || e.code === 'stt_off') { sttOff = true; closeVoice(); browserDictation(); break; }
       vmSay('bot', T('micErr')); continue;
     }
-    if (!vm || !vm.on) break;
+    if (!live()) break;
     if (!text) { vmSay('bot', T('micNone')); continue; }
     vmSay('me', text);
     const d = pendingDraft(), a = d && yesNo(text);
-    if (d && a) { vm.state = 'speak'; vmDraw(); await answerDraft(d, a); await lastSay; continue; }
-    while (busy) await new Promise(r => setTimeout(r, 150));
+    if (d && a) { my.state = 'speak'; vmDraw(); await answerDraft(d, a); await lastSay; continue; }
     await send(text);
-    if (!vm || !vm.on) break;
+    if (!live()) break;
     const last = S.msgs[S.msgs.length - 1];
     vmSay('bot', last && last.k !== 'me' ? (last.draft ? T('confirmQ') + ' ' + last.summary : last.text) : '');
-    vm.state = 'speak'; vmDraw();
+    my.state = 'speak'; vmDraw();
     await lastSay;
   }
 }
@@ -1008,14 +1100,17 @@ function openVoice() {
   let ac = null;
   try { ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume().catch(() => {}); } catch (e) {}
   try { speechSynthesis.cancel(); player.src = silentWav(); player.play().catch(() => {}); } catch (e) {}
-  vm = { on: true, ac, stopNow: false, state: 'listen' };
+  vm = { on: true, ac, stopNow: false, state: 'listen', kill: null };
   $('#vMe').textContent = ''; $('#vBot').textContent = '';
-  vmDraw(); voiceLoop();
+  vmDraw(); voiceLoop(vm);
 }
 function closeVoice() {
   if (!vm) return;
-  vm.on = false; vm.stopNow = true;
-  try { vm.ac && vm.ac.close(); } catch (e) {}
+  const my = vm;
+  my.on = false; my.stopNow = true;
+  // сначала останавливаем запись и отпускаем микрофон, потом сбрасываем состояние
+  try { my.kill && my.kill(); } catch (e) {}
+  try { my.ac && my.ac.close(); } catch (e) {}
   try { player.pause(); speechSynthesis.cancel(); } catch (e) {}
   vm = null; $('#voice').className = 'voice';
 }
@@ -1088,15 +1183,6 @@ async function guestPush(ask) {
   }
   const r = await call({ action: 'guest_push_subscribe', sub: sub.toJSON(), lang: ui });
   return !!(r && r.ok);
-}
-async function guestPushOff() {
-  try {
-    if (!pushOk()) return;
-    const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
-    if (!sub) return;
-    await call({ action: 'guest_push_unsubscribe', endpoint: sub.endpoint }).catch(() => {});
-    await sub.unsubscribe();
-  } catch (e) {}
 }
 $('#chat').addEventListener('click', async e => {
   const b = e.target.closest('button[data-push]'); if (!b) return;

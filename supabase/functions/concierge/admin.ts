@@ -2,6 +2,7 @@
 // В Supabase Auth логин хранится как служебный адрес login@staff.khotel.internal (писем туда не бывает).
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { NO_STAFF, roleOk } from "./rules.ts";
+import { pushInfo } from "./push.ts";
 const MERGED = "Прачечная входит в хаускипинг: выберите «Горничная» или «Старшая горничная»";
 
 export const STAFF_DOMAIN = "staff.khotel.internal";
@@ -57,8 +58,16 @@ export async function admin(db: SupabaseClient, req: Request, body: Record<strin
   if (!me?.owner) return json({ error: "Только владелец" }, 403);
 
   if (body.action === "users_list") {
-    const { data } = await db.from("staff").select("login,name,role,owner,active,created_at").order("created_at");
-    return json({ users: data || [] });
+    const { data } = await db.from("staff").select("login,name,role,owner,active,created_at,user_id").order("created_at");
+    // когда сотрудник последний раз входил и включены ли у него уведомления: без этого владелец не видит,
+    // до кого заявки на самом деле доходят
+    const signin: Record<string, string | null> = {};
+    try {
+      const { data: au } = await db.auth.admin.listUsers({ page: 1, perPage: 1000 });
+      for (const u of au?.users || []) signin[u.id] = u.last_sign_in_at || null;
+    } catch (e) { console.error("listUsers", e); }
+    const push = await pushInfo(db);
+    return json({ users: (data || []).map(({ user_id, ...u }) => ({ ...u, last_in: (user_id && signin[user_id]) || null, push: push[u.login] || null })) });
   }
 
   if (body.action === "user_create") {
