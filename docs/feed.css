@@ -1,0 +1,61 @@
+/* Раздел «Лента смены» (feed.js): общая лента хаускипинга и ресепшна */
+.fd{display:flex;flex-direction:column;gap:10px;max-width:760px}
+.fd-on{font-size:13.5px;color:var(--muted);line-height:1.5;min-height:0}
+.fd-on b{color:var(--ink);font-weight:600}.fd-on i,.fd-who i,.fd-ev small i{font-style:normal;color:var(--muted);font-weight:500}
+.fd-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:6px}
+.fd-list{display:flex;flex-direction:column;gap:8px;padding-bottom:8px}
+.fd-more{align-self:center}
+.fd-day{display:flex;justify-content:center;margin:8px 0 2px}
+.fd-day span{font-size:12.5px;font-weight:600;color:var(--muted);background:var(--soft);border-radius:99px;padding:3px 12px}
+.fd-room{display:inline-block;font-size:12.5px;font-weight:700;color:var(--blue);background:var(--blue-s);border-radius:8px;padding:1px 8px;margin-right:6px}
+/* автособытие из «Номеров» */
+.fd-ev{display:flex;gap:10px;align-items:flex-start;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;box-shadow:var(--shadow)}
+.fd-ei{flex:none;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--soft);color:var(--muted);font-size:16px}
+.fd-ev.blue .fd-ei{background:var(--blue-s);color:var(--blue)}.fd-ev.orange .fd-ei{background:#fdeeda;color:var(--orange)}
+.fd-ev.green .fd-ei{background:#dff5ea;color:var(--green)}.fd-ev.violet .fd-ei{background:#ece7fe;color:var(--violet)}.fd-ev.red .fd-ei{background:#fde4e4;color:var(--red)}
+.fd-eb{flex:1;min-width:0}.fd-eb p{margin:0;font-size:15px;line-height:1.4}.fd-eb b{font-weight:600}
+.fd-ev small,.fd-b small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+/* сообщение сотрудника */
+.fd-msg{display:flex}.fd-msg.me{justify-content:flex-end}
+.fd-b{max-width:min(86%,520px);background:var(--panel);border:1px solid var(--line);border-radius:18px 18px 18px 6px;padding:8px 12px;box-shadow:var(--shadow)}
+.fd-msg.me .fd-b{background:#e3ecff;border-color:#cfdcff;border-radius:18px 18px 6px 18px}
+.fd-b p{margin:2px 0 0;font-size:15.5px;line-height:1.4;overflow-wrap:anywhere}
+.fd-who{font-size:13px;font-weight:700;color:var(--blue)}.fd-msg.me .fd-who{display:none}
+.fd-b small{text-align:right}
+.fd-msg.announce,.fd-msg.incident{justify-content:stretch}
+.fd-msg.announce .fd-b,.fd-msg.incident .fd-b{max-width:none;flex:1;border-radius:16px}
+.fd-msg.announce .fd-b{background:#fff7e0;border-color:#f3dc9a}
+.fd-msg.incident .fd-b{background:#fdecec;border-color:#f3b9bb}
+.fd-tag{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#9a6a00;margin-bottom:2px}
+.fd-msg.incident .fd-tag{color:var(--red)}
+.fd-img{display:block;max-width:100%;max-height:260px;border-radius:12px;margin-top:6px;cursor:pointer;background:var(--soft);min-height:60px;min-width:90px}
+.fd-au{display:block;width:260px;max-width:100%;height:40px;margin-top:6px}
+.fd-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px}
+.fd-acks{font-size:12.5px;color:var(--green);font-weight:600}
+.fd-ok{margin-left:auto;font:inherit;font-size:13.5px;font-weight:700;color:#fff;background:var(--green);border:0;border-radius:10px;padding:7px 14px;cursor:pointer;min-height:34px}
+.fd-ok:disabled{opacity:.5}
+.fd-ok.soft{background:transparent;color:var(--green);border:1px solid #bfe6d2;padding:5px 12px;min-height:30px;font-weight:600}
+.fd-ev.late,.fd-msg.late .fd-b{border-color:var(--red);box-shadow:0 0 0 2px rgba(229,72,77,.15)}
+.fd-ev.late small::after,.fd-msg.late .fd-b>small::after{content:" · никто не принял";color:var(--red);font-weight:700}
+/* поле ввода прилипает к низу экрана */
+.fd-form{position:sticky;bottom:0;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 -4px 20px rgba(21,27,52,.08);padding:10px;margin:0 -2px calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+.fd-form[data-kind=announce]{border-color:#f3dc9a;background:#fffbee}.fd-form[data-kind=incident]{border-color:#f3b9bb;background:#fff5f5}
+.fd-opts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fd-opts select{padding:7px 10px;font-size:14px;font-weight:600;background:var(--panel)}
+.fd-kind{flex:1 1 260px;min-width:0;display:flex;overflow-x:auto;scrollbar-width:none}.fd-kind button{flex:1}.fd-kind::-webkit-scrollbar{display:none}
+.fd-kind button{white-space:nowrap;padding:6px 10px!important;font-size:13px!important}
+.fd-row{display:flex;gap:6px;align-items:flex-end}
+.fd-row textarea{flex:1;min-width:0;resize:none;border-radius:20px;padding:9px 14px;font-size:16px;line-height:1.35;max-height:132px}
+.fd-ib,.fd-send{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;border:0;background:var(--soft);color:var(--ink);cursor:pointer;font-size:19px;padding:0}
+.fd-send{background:var(--blue);color:#fff}.fd-send:disabled{opacity:.5}
+.fd-ib.rec{background:var(--red);color:#fff;width:auto;min-width:58px;padding:0 12px;border-radius:20px;animation:fdrec 1.2s ease-in-out infinite}
+.fd-rt{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+@keyframes fdrec{50%{opacity:.7}}
+.fd-pv{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--muted);background:var(--soft);border-radius:10px;padding:6px 10px}
+.fd-pv span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fd-pv button{border:0;background:transparent;color:var(--muted);cursor:pointer;padding:2px;font-size:16px}
+.fd-form .err{margin:0;font-size:13.5px}.fd-form .err:empty{display:none}
+@media (prefers-reduced-motion:reduce){.fd-ib.rec{animation:none}}
+@media (max-width:520px){.fd-kind button{padding:6px 5px!important;font-size:12.5px!important}.fd-opts select{padding:7px 6px}}
+/* кнопка «Сообщения» справа внизу не должна закрывать поле ввода */
+@media (min-width:1000px) and (max-width:1260px){body[data-tab=feed] .fd{max-width:calc(100% - 190px)}}

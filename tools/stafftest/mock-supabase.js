@@ -3,7 +3,7 @@ const now = Date.now(), ago = m => new Date(now - m * 60000).toISOString(), day 
 const DB = window.__DB = {
   staff: [{ login: 'aigul', email: 'aigul@staff.khotel.internal', name: 'Айгуль Тестова', role: 'front', owner: false, active: true }],
   settings: [{ key: 'custom_roles', value: '[]' }],
-  role_access: [{ role: 'front', items: ['tickets', 'hk', 'log', 'info', 'tickets_all', 'hk_front'], name: null }],
+  role_access: [{ role: 'front', items: ['tickets', 'feed', 'hk', 'log', 'info', 'tickets_all', 'hk_front'], name: null }],
   tickets: [
     { id: 101, room: '204', lang: 'en', guest_text: 'Could you bring two towels to my room please', guest_text_ru: 'Принесите, пожалуйста, два полотенца в номер', staff_role: 'maid', task_ru: 'Номер 204 · принести 2 полотенца', urgent: false, reason: null, status: 'accepted', accepted_by: 'Айгуль Тестова', created_at: ago(14), accepted_at: ago(12), done_at: null, demo: false },
     { id: 102, room: '301', lang: 'zh', guest_text: '房间的空调不工作', guest_text_ru: 'В номере не работает кондиционер', staff_role: 'eng', task_ru: 'Номер 301 · не работает кондиционер', urgent: false, reason: null, status: 'new', accepted_by: null, created_at: ago(12), demo: false },
@@ -26,6 +26,18 @@ const DB = window.__DB = {
   rooms: [{ number: '204', type: 'std', active: true }, { number: '208', type: 'std', active: true }, { number: '211', type: 'std', active: true }],
   room_state: [{ room: '204', occupied: true, hk: 'inspected', deep: false, wish: null }, { room: '208', occupied: true, hk: 'inspected', deep: false, wish: null }, { room: '211', occupied: false, hk: 'inspected', deep: false, wish: null }],
   minibar_items: [],
+  // «Лента смены»: автособытия из «Номеров» и сообщения сотрудников
+  feed: [
+    { id: 1, created_at: ago(190), kind: 'event', ev: 'checkout', room: '211', text: 'Выезд — номер в уборку', by_name: 'Нурсултан Ресепшн', by_login: 'nursultan', by_role: 'front', media_bucket: 'room-photos', acks: [{ login: 'shirin', name: 'Ширин Борошова', at: ago(189) }] },
+    { id: 2, created_at: ago(150), kind: 'event', ev: 'cleaned', room: '211', text: 'Убрано, ждёт проверки', by_name: 'Ширин Борошова', by_login: 'shirin', by_role: 'maid', media_bucket: 'room-photos', acks: [] },
+    { id: 3, created_at: ago(140), kind: 'event', ev: 'ready', room: '211', text: 'Готов к заселению', by_name: 'Гульнара Старшая', by_login: 'gulnara', by_role: 'senior', media_bucket: 'room-photos', acks: [] },
+    { id: 4, created_at: ago(60), kind: 'announce', room: '309', text: 'К 18:00 подготовьте 309 и доп. кровать: приедет важный гость.', by_name: 'Нурсултан Ресепшн', by_login: 'nursultan', by_role: 'front', media_bucket: 'feed-media', acks: [{ login: 'gulnara', name: 'Гульнара Старшая', at: ago(58) }] },
+    { id: 5, created_at: ago(31), kind: 'msg', room: '204', text: '204 просят ещё один халат и два полотенца', by_name: 'Нурсултан Ресепшн', by_login: 'nursultan', by_role: 'front', media_bucket: 'feed-media', acks: [] },
+    { id: 6, created_at: ago(29), kind: 'msg', room: '204', text: 'Отнесла', by_name: 'Айгуль Тестова', by_login: 'aigul', by_role: 'maid', media_bucket: 'feed-media', acks: [] },
+    { id: 7, created_at: ago(12), kind: 'msg', room: '306', text: 'Пятно на полотенце, не выходит', photo: 'demo/towel.jpg', by_name: 'Ширин Борошова', by_login: 'shirin', by_role: 'maid', media_bucket: 'feed-media', acks: [] },
+    { id: 8, created_at: ago(6), kind: 'event', ev: 'checkout', room: '208', text: 'Выезд — номер в уборку', by_name: 'Нурсултан Ресепшн', by_login: 'nursultan', by_role: 'front', media_bucket: 'room-photos', acks: [] },
+    { id: 9, created_at: ago(1), kind: 'event', ev: 'checkin', room: '212', text: 'Заезд', by_name: 'Нурсултан Ресепшн', by_login: 'nursultan', by_role: 'front', media_bucket: 'room-photos', acks: [] },
+  ],
   // заезды и выезды: с последнего начинается чат нынешнего гостя
   room_events: [
     { id: 1, room: '204', kind: 'checkout', created_at: ago(60 * 28) }, { id: 2, room: '204', kind: 'checkin', created_at: ago(60 * 26) },
@@ -52,12 +64,12 @@ const DB = window.__DB = {
 // ?as=maid — войти горничной: видит только заявки своей службы и чаты номеров с ними
 if (new URLSearchParams(location.search).get('as') === 'maid') {
   Object.assign(DB.staff[0], { login: 'gulnara', email: 'gulnara@staff.khotel.internal', name: 'Гульнара Тестова', role: 'maid' });
-  DB.role_access.push({ role: 'maid', items: ['tickets', 'hk', 'log', 'info'], name: null });
+  DB.role_access.push({ role: 'maid', items: ['tickets', 'feed', 'hk', 'log', 'info'], name: null });
 }
 // ?as=senior — войти старшей горничной: заявки хаускипинга и прачечной, приёмка уборки, «выехал / продлил»
 if (new URLSearchParams(location.search).get('as') === 'senior') {
   Object.assign(DB.staff[0], { login: 'gulnara', email: 'gulnara@staff.khotel.internal', name: 'Гульнара Тестова', role: 'senior' });
-  DB.role_access.push({ role: 'senior', items: ['tickets', 'hk', 'log', 'info', 'hk_inspect', 'hk_stay', 'hk_manage'], name: null });
+  DB.role_access.push({ role: 'senior', items: ['tickets', 'feed', 'hk', 'log', 'info', 'hk_inspect', 'hk_stay', 'hk_manage'], name: null });
 }
 if (['senior', 'maid'].includes(new URLSearchParams(location.search).get('as'))) DB.tickets.push({ id: 107, room: '208', lang: 'en', guest_text: 'Please pick up my clothes from the room for laundry', guest_text_ru: 'Заберите, пожалуйста, вещи в стирку', staff_role: 'laundry', task_ru: 'Номер 208 · забрать вещи в стирку', urgent: false, reason: null, status: 'new', accepted_by: null, created_at: ago(2), demo: false });
 // ?as=owner — войти владельцем: видит всё, включая QR-коды номеров
@@ -71,7 +83,7 @@ function q(table) {
     const all = DB[table] || (DB[table] = []);
     let r = all.filter(row => filters.every(f => f(row)));
     if (op === 'update') { r.forEach(x => Object.assign(x, patch)); window.__LOG.push({ table, op, patch, n: r.length }); r = r.map(x => ({ ...x })); }
-    if (op === 'insert' || op === 'upsert') { const rows = Array.isArray(patch) ? patch : [patch]; all.push(...rows); r = rows; window.__LOG.push({ table, op, patch }); }
+    if (op === 'insert' || op === 'upsert') { const rows = Array.isArray(patch) ? patch : [patch]; rows.forEach((x, i) => { if (x.id == null) x.id = Date.now() + i; if (!x.created_at) x.created_at = new Date().toISOString(); if (table === 'feed') Object.assign(x, { by_login: DB.staff[0].login, by_name: DB.staff[0].name, by_role: DB.staff[0].role, media_bucket: 'feed-media', acks: [] }); }); all.push(...rows); r = rows; window.__LOG.push({ table, op, patch }); }
     if (op === 'delete') { r.forEach(x => all.splice(all.indexOf(x), 1)); window.__LOG.push({ table, op, n: r.length }); }
     return { data: single ? (r[0] || null) : r.map(x => ({ ...x })), error: null, count: r.length };
   };
@@ -93,8 +105,9 @@ export function createClient() {
   return {
     auth: { getSession: async () => ({ data: { session: { access_token: 'x', user: { email: DB.staff[0].email } } } }), signOut: async () => ({}), signInWithPassword: async () => ({ error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
     from: q,
+    rpc: async (name, args) => { window.__LOG.push({ rpc: name, args }); return { data: null, error: null }; },
     channel(name) { const c = { on(_t, f, cb) { (chans[f.table] ||= []).push(cb); return c; }, subscribe() { return c; } }; return c; },
-    removeChannel() {}, storage: { from: () => ({ upload: async () => ({ error: null }), getPublicUrl: () => ({ data: { publicUrl: '' } }), createSignedUrl: async () => ({ data: null }) }) },
+    removeChannel() {}, storage: { from: () => ({ upload: async () => ({ error: null }), getPublicUrl: () => ({ data: { publicUrl: '' } }), createSignedUrl: async () => ({ data: null }), createSignedUrls: async paths => ({ data: paths.map(() => ({ signedUrl: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#d9dde8"/><circle cx="190" cy="110" r="26" fill="#b5544f"/></svg>') })) }) }) },
   };
 }
 // имитация события realtime: window.__emit('guest_messages', 'INSERT', row)

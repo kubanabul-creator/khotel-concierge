@@ -770,6 +770,29 @@ async function hkHook(body: Record<string, unknown>) {
   return json({ ok: true, sent });
 }
 
+// Вызов из базы (триггер feed_push_hook): сообщение в «Ленте смены» → пуш всем, кому открыт раздел, кроме автора
+async function feedHook(body: Record<string, unknown>) {
+  if (!(await hookOk(body))) return json({ error: "forbidden" }, 403);
+  const { data: f } = await db.from("feed").select("id,kind,room,text,photo,audio,by_name,by_login").eq("id", Number(body.id)).maybeSingle();
+  if (!f || f.kind === "event") return json({ ok: false });
+  const [{ data: people }, { data: acc }] = await Promise.all([
+    db.from("staff").select("login,role,owner").eq("active", true),
+    db.from("role_access").select("role,items"),
+  ]);
+  const items = new Map((acc || []).map((a) => [a.role as string, (a.items || []) as string[]]));
+  // своя настройка сотрудника (user:логин) важнее настройки его службы
+  const feedLogins = (people || [])
+    .filter((p) => p.login !== f.by_login && (p.owner || (items.get(`user:${p.login}`) ?? items.get(p.role) ?? []).includes("feed")))
+    .map((p) => p.login as string);
+  const head = f.kind === "incident" ? "🚨 Происшествие" : f.kind === "announce" ? "📣 Объявление всем" : "💬 Лента";
+  const feedText = String(f.text || (f.audio ? "Голосовое сообщение" : f.photo ? "Фото" : "")) + (f.text && f.photo ? " 📷" : "");
+  const sent = await notifyLogins(db, feedLogins, {
+    title: `${head}${f.room ? ` · Номер ${f.room}` : ""}${f.by_name ? ` · ${f.by_name}` : ""}`,
+    body: feedText.slice(0, 180), tag: `feed-${f.id}`, url: "./staff.html#feed",
+  }, f.kind === "incident");
+  return json({ ok: true, sent });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "method" }, 405);
@@ -784,6 +807,7 @@ Deno.serve(async (req) => {
   if (body.action === "digest") {
     try { return await digest(body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
   }
+  if (body.action === "feed_hook") return await feedHook(body);
   if (body.action === "hk_hook") {
     try { return await hkHook(body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
   }

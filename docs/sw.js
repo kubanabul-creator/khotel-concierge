@@ -1,6 +1,6 @@
 // Service worker K Hotel: делает страницы устанавливаемыми как приложение
 // и показывает пуш-уведомления о новых заявках на телефоне сотрудника.
-const VERSION = 'khotel-3';
+const VERSION = 'khotel-4';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
@@ -36,7 +36,8 @@ self.addEventListener('notificationclick', e => {
   const toStaff = url.includes('staff.html');
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     // панель для сотрудника, чат для гостя
-    for (const c of list) if (c.url.includes('staff.html') === toStaff && 'focus' in c) return c.focus();
+    // панель уже открыта: просим её перейти в нужный раздел (например, «Лента смены») и выводим вперёд
+    for (const c of list) if (c.url.includes('staff.html') === toStaff && 'focus' in c) { c.postMessage({ khOpen: new URL(url).hash }); return c.focus(); }
     return self.clients.openWindow(url);
   }));
 });
