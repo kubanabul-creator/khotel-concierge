@@ -665,9 +665,9 @@ async function escalate(body: Record<string, unknown>) {
     const { data: took } = await db.from("tickets").update({ esc_level: next }).eq("id", t.id).eq("esc_level", t.esc_level).eq("status", "new").select("id");
     if (!took?.length) continue;
     // заявку хаускипинга на первом шаге получает и ресепшн: при создании ему её не слали
-    const l1 = [...await loginsWhere(db, "duty"), ...(HK_FIRST.includes(t.staff_role) ? await loginsWhere(db, "front") : [])];
+    const lvl1 = [...await loginsWhere(db, "duty"), ...(HK_FIRST.includes(t.staff_role) ? await loginsWhere(db, "front") : [])];
     // первый шаг пропущен (проверка не запускалась) — на втором шлём и его получателям
-    const who = next === 2 ? [...new Set([...await loginsWhere(db, "owners"), ...(t.esc_level === 0 ? l1 : [])])] : l1;
+    const who = next === 2 ? [...new Set([...await loginsWhere(db, "owners"), ...(t.esc_level === 0 ? lvl1 : [])])] : lvl1;
     const m = Math.round(age);
     sent += await notifyLogins(db, who, {
       title: `${t.urgent ? "🔴 " : ""}⏰ Никто не принял ${m} мин · Номер ${t.room}`,
