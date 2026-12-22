@@ -104,8 +104,11 @@ async function sync(secret: string) {
     const status = (x.status || "").toLowerCase();
     // ручная отметка новее последней смены подписи: сводка с тех пор не менялась, значит, она отстаёт, а не знает больше
     if (status !== "ремонт" && manualAt[x.room] && manualAt[x.room] >= new Date(sigAt[x.room]).getTime()) continue;
-    // «гость продлил» действует: по названную дату включительно (в день выезда гость ещё в номере), а без даты — в день отметки
-    if (status === "свободен" && s.occupied && s.ext_on && (s.ext_to ? today <= s.ext_to : today <= s.ext_on)) { log.push(`${x.room}: в сводке свободен, но гость продлил`); continue; }
+    // «гость продлил» действует до названной даты, а без даты — в день отметки. В сам день выезда «Свободен» пропускаем,
+    // только если сводка говорит так не с сегодняшнего дня (она просто не знает о продлении): запись «Свободен»,
+    // появившаяся сегодня, — это настоящий выезд, его оформляем сразу.
+    const freeToday = new Date(sigAt[x.room]).getTime() >= Date.parse(`${today}T00:00:00+06:00`);
+    if (status === "свободен" && s.occupied && s.ext_on && (s.ext_to ? today < s.ext_to || (today === s.ext_to && !freeToday) : today <= s.ext_on)) { log.push(`${x.room}: в сводке свободен, но гость продлил`); continue; }
     if ((status === "занят" || status === "выезд") && !s.occupied) {
       await db.from("room_state").update({ occupied: true, by_name: BY, updated_at: now }).eq("room", x.room).eq("occupied", false);
       await db.from("room_events").insert({ room: x.room, kind: "checkin", by_name: BY, by_login: "svodka" });

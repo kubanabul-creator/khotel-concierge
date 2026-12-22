@@ -1365,6 +1365,8 @@ const myRole = t => t.staff_role === me.role || (ALSO_ROLES[me.role] || []).incl
 // Чат номера сотрудник видит по заявкам своей службы, по срочной открытой заявке любой службы (она стоит у него на доске
 // с кнопкой «Написать гостю») и по заявке, которую он сам принял или закрыл.
 const myTicket = t => myRole(t) || (t.urgent && isOpen(t)) || (!!t.accepted_by && t.accepted_by === me.name);
+// Звук и «непрочитанное» по ответу гостя — уже: срочную заявку чужой службы, которую принял коллега, ведёт он
+const myLoud = t => myRole(t) || (t.urgent && t.status === 'new') || (!!t.accepted_by && t.accepted_by === me.name);
 const first = n => String(n || '').trim().split(/\s+/)[0] || '';
 const shortName = n => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 ? w[0] + ' ' + w[1][0] + '.' : w[0]; };
 const taskText = t => String(t.task_ru || '').replace(/^Номер\s+\S+\s+·\s*/, '');
@@ -1436,7 +1438,7 @@ function buildChats() {
       if (c.ms.slice(i + 1).some(x => !x.from_guest && (x.ticket_id || null) === (m.ticket_id || null))) return;
       if (!all) {
         const t = m.ticket_id && c.tks.find(x => x.id === m.ticket_id);
-        if (t ? !myTicket(t) : (c.ms.slice(0, i).reverse().find(x => !x.from_guest) || {}).staff_name !== me.name) return;
+        if (t ? !myLoud(t) : (c.ms.slice(0, i).reverse().find(x => !x.from_guest) || {}).staff_name !== me.name) return;
       }
       c.unreadIds.add(m.id);
     });
@@ -2159,9 +2161,10 @@ $('#kbPend').onclick = async e => {
     const { data: r, error } = await sb.rpc('kb_resolve', { p_q: x.q, p_a: x.a, p_at: x.at || '', p_add: add });
     if (error) throw new Error(error.message || 'нет связи');
     const pend = r && Array.isArray(r.pending) ? r.pending : [];
-    if (!r || !r.found) { drawPend(pend); msg.textContent = 'Этот ответ уже разобрал другой сотрудник.'; return; }
+    // итог показываем плашкой: блок «Предложенные ответы» прячется, когда список пуст, и текст под ним был бы не виден
+    if (!r || !r.found) { drawPend(pend); toast('Предложенные ответы', 'Этот ответ уже разобрал другой сотрудник.'); return; }
     if (add) { try { drawKb(await readKb()); } catch (e2) {} }
-    drawPend(pend); msg.textContent = add ? 'Добавлено. Консьерж уже отвечает так гостям.' : 'Отклонено.';
+    drawPend(pend); toast('Предложенные ответы', add ? 'Добавлено в справку. Консьерж уже отвечает так гостям.' : 'Ответ отклонён.');
   } catch (er) { msg.textContent = 'Не удалось: ' + er.message; b.disabled = false; }
 };
 // «История изменений»: прежние тексты из settings_history (их записывает сама база при каждой замене, по 30 на настройку)

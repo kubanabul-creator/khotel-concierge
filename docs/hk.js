@@ -159,7 +159,7 @@ export function initHK({ sb, me, esc, root, can, chat, canChat }) {
   const fullToday = () => canFront() || canInspect() || canStay() || !!(can && can('tickets_all'));
   const bishkek = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bishkek' });
   // гость продлил: отметка действует до названной даты, а без даты — только в день отметки
-  const extOn = s => { const day = bishkek(); return !!s.occupied && !!s.ext_on && (s.ext_to ? day < s.ext_to : day <= s.ext_on); };
+  const extOn = s => { const day = bishkek(); return !!s.occupied && !!s.ext_on && (s.ext_to ? day <= s.ext_to : day <= s.ext_on); };
   const q = s => root.querySelector(s);
   const t = d => new Date(d).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const clock = d => new Date(d).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });

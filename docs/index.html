@@ -546,7 +546,8 @@ function ticketRows(d, m, ids) {
       const born = bornAt(id, m), age = born ? Date.now() - born : DAY_MS;
       if (age < ETA_MS) { label = `${T('sent')} · ${T('eta')}`; etaNext = Math.min(etaNext || Infinity, born + ETA_MS); }
       // «ещё не приняли» и кнопку звонка показываем только по свежему ответу сервера: статус из памяти телефона мог устареть
-      else if (age < DAY_MS && Date.now() - syncAt < SYNC_MS) { label = T('late'); cls += ' late'; needCall = true; }
+      // и только про заявку, которая есть в этом ответе: заявку вне нынешнего проживания сервер больше не отдаёт, её статус застыл
+      else if (age < DAY_MS && Date.now() - syncAt < SYNC_MS && live.has(+id)) { label = T('late'); cls += ' late'; needCall = true; }
       else label = T('sent');
     }
     // несколько заявок из одной просьбы: перед статусом — какая служба
@@ -875,11 +876,12 @@ async function poll() {
     let changed = Date.now() - syncAt > SYNC_MS / 2;
     if (stayOk !== !!r.stay) changed = true;
     syncAt = Date.now(); stayOk = !!r.stay; live = new Set(r.tickets.map(t => t.id));
-    // переписка прежнего проживания на этом телефоне (гость вернулся в тот же номер, телефон сотрудника): убираем её
-    // и её заявки. Запас 10 минут — на неточные часы телефона.
-    const st = Date.parse(r.stay) || 0;
-    if (st && S.msgs.some(m => m.at > 0 && m.at < st - 600e3)) {
-      S.msgs = S.msgs.filter(m => !(m.at > 0 && m.at < st - 600e3));
+    // Переписка прежнего проживания на этом телефоне (гость вернулся в тот же номер, телефон сотрудника): убираем её
+    // и её заявки. Только при первом ответе сервера после открытия страницы и только то, что старше суток:
+    // граница проживания может сдвинуться уже при госте (выезд прежнего отметили с опозданием), его свежие просьбы не трогаем.
+    const st = Date.parse(r.stay) || 0, cut = Math.min(st - 600e3, Date.now() - DAY_MS);
+    if (!polled && st && S.msgs.some(m => m.at > 0 && m.at < cut)) {
+      S.msgs = S.msgs.filter(m => !(m.at > 0 && m.at < cut));
       const keep = ownTickets();
       for (const id in tickets) if (!keep.has(+id) && !live.has(+id)) { delete tickets[id]; delete tinfo[id]; }
       changed = true;

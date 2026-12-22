@@ -74,7 +74,8 @@ export async function stats(db: SupabaseClient, days: number, src = "real") {
     if (v.startsWith("reject") || v.startsWith("deny")) declined++;
     for (const a of r.ai_json?.actions || []) {
       intents[a.i] = (intents[a.i] || 0) + 1;
-      if (a.known === false) unknown.push(r.ai_json?.guest_text_ru || r.guest_text);
+      // блюдо, которого нет в меню кафе (food_order с known=false), — не пробел в справке
+      if (a.known === false && a.i !== "food_order") unknown.push(r.ai_json?.guest_text_ru || r.guest_text);
     }
   }
 

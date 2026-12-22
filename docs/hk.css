@@ -110,6 +110,6 @@
 .hk-task-when{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .hk-task-when input{width:auto;flex:0 0 auto;min-width:112px;min-height:40px}
 .hk-task-when .seg.off{opacity:.45}
-.hk-task-lr{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:22px}
+.hk-task-lr{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px}
 .hk-task-clr{border:0;background:none;min-height:44px;padding:0 2px;font:inherit;font-size:14px;font-weight:600;color:var(--blue);cursor:pointer;white-space:nowrap}
 .hk-task-send{width:100%;min-height:44px;font-size:15px}

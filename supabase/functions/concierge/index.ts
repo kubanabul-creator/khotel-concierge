@@ -234,19 +234,28 @@ function menuText(raw: string | undefined, hoursRaw = "") {
 // Слова, по которым сообщение считаем срочным без ИИ (ИИ недоступен или номер исчерпал лимит сообщений):
 // пожар и дым, плохое самочувствие, угроза. Лучше лишний раз поднять тревогу, чем пропустить.
 const SOS_RE = new RegExp([
-  // по-русски: границы слов и исключения, чтобы «молодым», «пожарить», «от всего сердца», «скорая доставка» тревогу не поднимали
-  "пожар(?![иью]|н\\S* (выход|лестниц))", "горим", "загорел(ся|ась|ось|ись)", "(?<![а-яёөүң])дым", "задымл", "запах газа", "пахнет газом", "задыха", "не могу дышать", "не дышит",
-  "(мне|ему|ей|нам|мужу|жене|реб[её]нку|человеку|маме|папе|сыну|дочери|дочке|другу|подруге|гостю) (стало |очень |совсем )?плохо(?! (слыш|вид|спит|спал|понят|работа|ловит|пахн|греет|убра))", "стало плохо(?! (слыш|вид|работа|ловит|пахн|греть))", "плохо с сердцем",
-  "(?<!всего |всем )сердц", "скор(ую|ая|ой)(?![а-яё]| (доставк|встреч))", "нужен (врач|доктор)", "вызовите (врача|доктора)", "теряю сознание", "без сознания", "потерял[аи]? сознание",
-  "кровь", "кровотеч", "спасите", "полици", "милици", "драк[аиу](?![а-яё])", "угрожа", "ломится", "ломятся", "напал",
-  "\\bfire\\b(?! ?(exit|escape|door|extinguisher|place|tv|pit|stick))", "on fire", "(?<!\\b(i|we|to|you|can|may) )smoke (in|from|is|coming)", "smells? (of|like) smoke", "gas (leak|smell)", "smell of gas",
-  "can'?t breathe", "cannot breathe", "ambulance", "need a doctor", "call a doctor", "heart attack", "chest pain", "unconscious", "bleeding",
-  "emergency(?! (exit|contact|number|stairs|door))", "police(?! (registration|station))",
-  "着火", "起火", "火灾", "失火", "冒烟", "浓烟", "煤气", "救命", "急救", "救护车", "叫医生", "心脏", "呼吸困难", "喘不过气", "晕倒", "流血", "报警", "警察", "打架",
-  // по-турецки: и без точек над буквами («yangin», «YANGIN»)
-  "yang[ıi]n", "duman", "gaz kokusu", "ambulans", "doktor [çc]a[ğg][ıi]r", "kalp(?!ak|ten)", "kalbim", "nefes alam", "bay[ıi]l", "kanama", "imdat", "polis", "kavga",
-  "(?<![а-яёөүң])өрт", "түтүн", "тез жардам", "жүрөг",
+  // по-русски: границы слов и исключения, чтобы «молодым», «пожарить», «от всего сердца», «скорая доставка», «свекровь»,
+  // «загорелась лампочка», «мне плохо постирали» тревогу не поднимали
+  "пожар(?![иью]|н\\S* (выход|лестниц))", "горим", "что-то горит", "(?<!не )загорел(ся|ась|ось|ись)(?!( \\S+){0,2} (свет|ламп|индикатор|кнопк|экран))",
+  "(?<![а-яё])гар(ь|и|ью)(?![а-яё])", "(?<![а-яёөүң])дым", "задым", "запах газа", "пахнет газом", "задыха", "не могу дышать", "не дышит",
+  "(?<![а-яё])(мне|ему|ей|нам|мужу|жене|реб[её]нку|человеку|маме|папе|сыну|дочери|дочке|другу|подруге|гостю|бабушке|дедушке|отцу|брату|сестре|соседу|соседке) (стало |очень |совсем )?плохо(?=\\s*($|[.,!?…]|и |а |но |с |от ))",
+  "плохо (мужу|жене|реб[её]нку|человеку|маме|папе|бабушке|дедушке|отцу|гостю)", "стало плохо(?=\\s*($|[.,!?…]|и |а |но |с |от ))", "плохо с сердцем",
+  "(?<!всего |всем )сердц", "сердечн\\S* приступ", "(?<![а-яё])приступ(а|ом)?(?![а-яё])", "инфаркт", "инсульт", "обморок",
+  "скор(ую|ая|ой)(?![а-яё]| (доставк|встреч))", "нужен (врач|доктор)", "(вызовите|позовите|нужно|срочно) (врача|доктора)", "теряю сознание", "без сознания", "потерял[аи]? сознание",
+  "(?<![а-яё])кров(ь|и|ью)(?![а-яё])", "кровотеч", "спасите", "полици", "милици", "драк[аиу](?![а-яё])", "угрожа", "ломится", "ломятся", "напал",
+  "\\bfire\\b(?! ?(exit|escape|door|extinguisher|place|tv|pit|stick))", "\\bon fire\\b", "(?<!\\b(i|we|to|you|can|may) )smoke (in|from|is|coming)", "smells? (of|like) smoke",
+  "(smell|there's|there is|see) (a lot of )?smoke", "(?<!\\b(i|we|to|you|can|may) )\\bsmoke\\b[!.]*$", "gas (leak|smell)", "smell of gas",
+  "can'?t breathe", "cannot breathe", "ambulance", "need a doctor", "call a doctor", "heart attack", "chest pain", "unconscious", "bleeding", "\\bfaint(ed|ing)?\\b", "collapsed", "passed out",
+  "emergency(?! (exit|contact|stairs|door))", "police(?! (registration|station))",
+  "着火", "起火", "火灾", "失火", "冒烟", "浓烟", "有烟", "煤气", "救命", "急救", "救护车", "叫医生", "需要医生", "心脏", "胸口疼", "胸痛", "呼吸困难", "喘不过气", "晕倒", "流血", "报警", "警察", "打架",
+  // по-турецки: и без точек над буквами («yangin», «YANGIN»); «bayıldım» — ещё и «очень понравилось», его не берём
+  "yang[ıi]n", "duman", "gaz kokusu", "ambulans", "doktor [çc]a[ğg][ıi]r", "kalp(?!ak|ten)", "kalbim", "nefes alam", "bay[ıi]ld[ıi](?![mk])", "bay[ıi]l[ıi]yor", "kanama", "imdat",
+  "\\bpolis(i|e|ler)?\\b", "polis [çc]a[ğg]", "kavga",
+  "(?<![а-яёөүң])өрт", "түтүн", "тез жардам", "жүрө[кг](?!т[өо]н)", "(врач|дарыгер) керек",
 ].join("|"), "i");
+// Срочные слова в тексте гостя. Перед проверкой приводим то, что телефон пишет по-своему:
+// турецкую заглавную İ (флаг i её не сводит к i) и типографский апостроф («can’t»).
+const isSos = (t: string) => SOS_RE.test(String(t || "").replace(/İ/g, "i").replace(/[’‘`´]/g, "'"));
 
 // Платные услуги (settings.services): [{id, ru, price, role, names:{en,zh,tr,ky}}]
 type Service = { id: string; ru: string; price: string; role: string; names?: Record<string, string> };
@@ -445,7 +454,7 @@ async function ask(body: Record<string, unknown>) {
   // (гость уже выбрал и нажал «Отправить»); жалоба, шум, кража, потеря документов (ждать второго нажатия нельзя)
   let direct = body.tile === true;
   let cafe = false; // гость просит еду: заявку не создаём, страница покажет кнопку «Меню кафе»
-  if (!u && SOS_RE.test(text)) {
+  if (!u && isSos(text)) {
     // ИИ недоступен, а в тексте слова о пожаре, здоровье или угрозе: срочная заявка без разбора
     verdict = { v: "urgent", s: ["duty"], why: "ИИ недоступен: срочные слова в тексте" };
     reply = tr("urgent", hint);
@@ -611,7 +620,7 @@ async function ask(body: Record<string, unknown>) {
 // Срочные слова — срочная заявка (не чаще раза в 5 минут); иначе раз в 30 минут заявка ресепшну «гость пишет, лимит исчерпан».
 // Гостю — готовый текст и кнопка звонка на ресепшн. Попытка пишется в журнал диалогов (в лимит такие записи не входят).
 async function overLimit(room: string, text: string, lang: string, logged: number) {
-  const sos = SOS_RE.test(text);
+  const sos = isSos(text);
   const reason = sos ? "срочно: лимит сообщений" : "лимит сообщений";
   const win = new Date(Date.now() - (sos ? 5 : 30) * 60e3).toISOString();
   const { count } = await db.from("tickets").select("id", { count: "exact", head: true }).eq("room", room).eq("reason", reason).eq("demo", false).gte("created_at", win);
@@ -626,7 +635,13 @@ async function overLimit(room: string, text: string, lang: string, logged: numbe
     // в переписку номера по этой заявке и ещё раз уведомляем сотрудников
     const { data: last } = await db.from("tickets").select("id,staff_role").eq("room", room).eq("reason", reason).eq("demo", false).gte("created_at", win)
       .order("id", { ascending: false }).limit(1).maybeSingle();
-    if (last) { id = last.id as number; await relayToStaff(room, lang, text, null, { ticket: id, role: last.staff_role as string, staff: "" }); }
+    if (last) {
+      id = last.id as number;
+      const { error: e } = await db.from("guest_messages").insert({ room, ticket_id: id, staff_name: null, text_ru: text, text_guest: text, lang, from_guest: true });
+      if (e) console.error("sos follow-up", e.message);
+      // уведомление — всем, как и о самой срочной заявке (в том числе тому, кто её принял, и отдыхающим)
+      await notifyTicket(db, { id, room, staff_role: last.staff_role as string, task_ru: text, urgent: true }, "Гость дописал");
+    }
   }
   const reply = tr(sos ? "urgent" : "busy", lang);
   if (logged < 400) await db.from("conversation_log").insert({ room, lang, guest_text: text, verdict: sos ? "busy: срочные слова" : "busy", reply, ticket_id: id, model: null, ms: 0 });
