@@ -259,6 +259,19 @@ const realFetch = window.fetch.bind(window);
 window.fetch = async (url, opt) => {
   if (String(url).includes('/functions/v1/')) {
     const b = JSON.parse(opt?.body || '{}'); window.__LOG.push({ fn: b.action, body: b });
+    // пароли для владельца (функция staffpass): выдуманные значения в памяти. ?nopass=1 — функция не отвечает
+    if (String(url).includes('/staffpass')) {
+      const reply = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json' } });
+      if (new URLSearchParams(location.search).get('nopass')) return reply({ error: 'server' }, 500);
+      const kept = window.__PASS ||= { gulnara: 'Test-maid-2026', nurlan: 'Test <front> & "01"' };
+      if (b.action === 'set') { kept[b.login] = b.password; return reply({ ok: true }); }
+      return reply({ passwords: { ...kept } });
+    }
+    if (b.action === 'users_bulk') {
+      const row = DB.settings.find(x => x.key === 'staff_import'), made = (b.users || []).map(u => u.login);
+      row.value = JSON.stringify(JSON.parse(row.value || '[]').filter(x => !made.includes(x.login)));
+      return new Response(JSON.stringify({ ok: true, created: made, failed: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
     // как на сервере: сообщение с квадратными скобками («[во сколько]») гостю не уходит
     const gap = b.action === 'staff_reply' && /\[[^\]\n]{0,80}\]/.exec(b.text || '');
     if (gap) return new Response(JSON.stringify({ error: `Впишите ответ вместо ${gap[0]} и отправьте ещё раз` }), { status: 400, headers: { 'Content-Type': 'application/json' } });
