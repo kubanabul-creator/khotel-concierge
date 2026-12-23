@@ -5,7 +5,10 @@
 // Правила раздела «Номера» (согласованы с ним):
 //  - Занят / Выезд (гость ещё в номере в день выезда) → если occupied = false: occupied=true, событие 'checkin';
 //  - Свободен → если occupied = true: occupied=false, hk='dirty', событие 'checkout' (пуш горничным), отписка гостевых пушей;
-//  - Ремонт → hk='ooo', событие 'status';
+//    номер, убранный в день выезда, не становится снова «Грязным»: hk='cleaned' («Ждёт проверки»), идущая уборка не прерывается;
+//  - Ремонт → hk='ooo', событие 'status'; «Ремонт» убран из сводки → назад в продажу только то, что сняла сама сводка;
+//    «Вернуть в продажу» вручную действует, пока строка сводки по номеру не изменится;
+// Сводка не читается дольше 30 минут — днём один раз пишем в «Ленту смены» (settings.rooms_sync_fail).
 //  - номер, которого нет в rooms, пропускаем; TEST не трогаем.
 // Ручная отметка ресепшна или старшей горничной («заселился», «выехал») важнее сводки, пока сама сводка по этому номеру
 // не изменилась после отметки: у каждой строки храним «подпись» (занят/свободен + гость + дата заезда) и время её
@@ -18,6 +21,11 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 const KASSA_URL = "https://uahuayvbykjiwllmvqsk.supabase.co";
 const KASSA_KEY = "sb_publishable_OC9n5sstiYExQzjjaKs86g_rYrlmu0D"; // публичный ключ «Кассы», сам по себе доступа не даёт
 const BY = "Сводка";
+// отметки о генеральной тоже пишутся событием «статус»: это не уборка и не снятие с продажи
+const DEEP = ["нужна генеральная уборка", "генеральная уборка снята"];
+// время по Бишкеку (UTC+6, часы там не переводят): «ГГГГ-ММ-ДДTЧЧ:ММ…»
+const bishkek = (t: number) => new Date(t + 6 * 3600e3).toISOString();
+const hhmm = (t: number) => bishkek(t).slice(11, 16);
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json; charset=utf-8" } });
@@ -97,11 +105,47 @@ async function sync(secret: string) {
     .order("created_at", { ascending: false }).limit(2000);
   const manualAt: Record<string, number> = {};
   for (const e of manual || []) if (e.room && !manualAt[e.room]) manualAt[e.room] = new Date(e.created_at).getTime();
-  const today = new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10);
+  const today = bishkek(Date.now()).slice(0, 10);
+
+  // Кто последним снимал номер с продажи или возвращал. Спрашиваем только там, где сводка и доска спорят о ремонте
+  const dispute = mine.filter((x) => st[x.room] && (norm(x.status) === "ремонт") !== (st[x.room].hk === "ooo")).map((x) => x.room);
+  const sale: Record<string, { back: boolean; by: string; at: number }> = {};
+  let saleFail = false;
+  if (dispute.length) {
+    const { data, error } = await db.from("room_events").select("room,hk,text,by_login,created_at").eq("kind", "status").in("room", dispute)
+      .order("created_at", { ascending: false }).limit(500);
+    saleFail = !!error;
+    for (const e of data || []) {
+      if (sale[e.room]) continue;
+      const back = e.hk === "dirty" && String(e.text || "").startsWith("вернули в продажу");
+      // старые записи сводки о ремонте писались без статуса
+      const off = e.hk === "ooo" ? !DEEP.includes(e.text) : !e.hk && e.by_login === "svodka";
+      if (back || off) sale[e.room] = { back, by: e.by_login, at: new Date(e.created_at).getTime() };
+    }
+  }
+  // Последнее «Убрано» по номерам, которые сводка сейчас освободит
+  const leaving = mine.filter((x) => st[x.room]?.occupied && norm(x.status) === "свободен").map((x) => x.room);
+  const cleanedAt: Record<string, number> = {};
+  if (leaving.length) {
+    const { data } = await db.from("room_events").select("room,text,created_at").eq("kind", "status").eq("hk", "cleaned").in("room", leaving)
+      .gte("created_at", new Date(Date.now() - 48 * 3600e3).toISOString()).order("created_at", { ascending: false }).limit(500);
+    for (const e of data || []) if (!DEEP.includes(e.text) && !cleanedAt[e.room]) cleanedAt[e.room] = new Date(e.created_at).getTime();
+  }
+
   for (const x of mine) {
     const s = st[x.room];
     if (!s) { log.push(`нет номера ${x.room} в room_state`); continue; }
-    const status = (x.status || "").toLowerCase();
+    const status = norm(x.status);
+    const v = sale[x.room];
+    // «Ремонт» из сводки убрали: возвращаем в продажу только то, что сама сводка и сняла
+    if (status !== "ремонт" && s.hk === "ooo" && v && !v.back && v.by === "svodka") {
+      const { data } = await db.from("room_state").update({ hk: "dirty", by_name: BY, updated_at: now }).eq("room", x.room).eq("hk", "ooo").select("room");
+      if (data?.length) {
+        await db.from("room_events").insert({ room: x.room, kind: "status", hk: "dirty", text: "вернули в продажу, нужна уборка (в сводке ресепшна ремонт снят)", by_name: BY, by_login: "svodka" });
+        s.hk = "dirty";
+        log.push(`${x.room}: ремонт снят`);
+      }
+    }
     // ручная отметка новее последней смены подписи: сводка с тех пор не менялась, значит, она отстаёт, а не знает больше
     if (status !== "ремонт" && manualAt[x.room] && manualAt[x.room] >= new Date(sigAt[x.room]).getTime()) continue;
     // «гость продлил» действует до названной даты, а без даты — в день отметки. В сам день выезда «Свободен» пропускаем,
@@ -109,22 +153,59 @@ async function sync(secret: string) {
     // появившаяся сегодня, — это настоящий выезд, его оформляем сразу.
     const freeToday = new Date(sigAt[x.room]).getTime() >= Date.parse(`${today}T00:00:00+06:00`);
     if (status === "свободен" && s.occupied && s.ext_on && (s.ext_to ? today < s.ext_to || (today === s.ext_to && !freeToday) : today <= s.ext_on)) { log.push(`${x.room}: в сводке свободен, но гость продлил`); continue; }
+    // событие (а с ним уведомление и граница чата) — только когда статус действительно изменился: кнопку могли нажать только что
     if ((status === "занят" || status === "выезд") && !s.occupied) {
-      await db.from("room_state").update({ occupied: true, by_name: BY, updated_at: now }).eq("room", x.room).eq("occupied", false);
+      const { data } = await db.from("room_state").update({ occupied: true, by_name: BY, updated_at: now }).eq("room", x.room).eq("occupied", false).select("room");
+      if (!data?.length) continue;
       await db.from("room_events").insert({ room: x.room, kind: "checkin", by_name: BY, by_login: "svodka" });
       log.push(`${x.room}: занят`);
     } else if (status === "свободен" && s.occupied) {
-      await db.from("room_state").update({ occupied: false, hk: "dirty", wish: null, by_name: BY, updated_at: now }).eq("room", x.room).eq("occupied", true);
-      await db.from("room_events").insert({ room: x.room, kind: "checkout", by_name: BY, by_login: "svodka" });
+      // день выезда берём из прежней строки сводки; убранный в этот день номер не делаем снова «Грязным», а просим проверить
+      const o = old[x.room];
+      const left = o?.check_out && o.check_out >= "2000" && o.check_out <= today ? o.check_out : today; // досрочный выезд — сегодня
+      const c = cleanedAt[x.room];
+      const done = (s.hk === "cleaned" || s.hk === "inspected") && !!c && c >= Date.parse(`${left}T00:00:00+06:00`);
+      const hk = s.hk === "cleaning" ? {} : { hk: done ? "cleaned" : "dirty" };
+      // отметки прежнего гостя очищаем, как при ручном выезде
+      const { data } = await db.from("room_state").update({ occupied: false, ...hk, wish: null, flag: null, flag_note: null, flag_at: null, ext_on: null, ext_to: null, by_name: BY, updated_at: now })
+        .eq("room", x.room).eq("occupied", true).select("room");
+      if (!data?.length) continue;
+      await db.from("room_events").insert({ room: x.room, kind: "checkout", text: done ? `по сводке; убирали в ${hhmm(c)} — проверьте` : null, by_name: BY, by_login: "svodka" });
       await db.from("guest_push_subscriptions").delete().eq("room", x.room);
       log.push(`${x.room}: выехал`);
     } else if (status === "ремонт" && s.hk !== "ooo") {
-      await db.from("room_state").update({ hk: "ooo", by_name: BY, updated_at: now }).eq("room", x.room);
-      await db.from("room_events").insert({ room: x.room, kind: "status", by_name: BY, by_login: "svodka" });
+      if (saleFail) continue; // не знаем, не вернули ли номер вручную: решим в следующую сверку
+      // вернули в продажу вручную после того, как сводка написала «Ремонт»: не перебиваем, пока строка не изменится
+      if (v?.back && v.by !== "svodka" && v.at >= new Date(sigAt[x.room]).getTime()) { log.push(`${x.room}: в сводке ремонт, но номер вернули в продажу`); continue; }
+      const { data } = await db.from("room_state").update({ hk: "ooo", by_name: BY, updated_at: now }).eq("room", x.room).neq("hk", "ooo").select("room");
+      if (!data?.length) continue;
+      await db.from("room_events").insert({ room: x.room, kind: "status", hk: "ooo", text: "по сводке ресепшна: ремонт", by_name: BY, by_login: "svodka" });
       log.push(`${x.room}: ремонт`);
     }
   }
   return { rows: mine.length, changed: changed.length, date: rows[0].date, loaded_at: rows[0].loaded_at, log };
+}
+
+// Сводка не читается: через 30 минут один раз пишем об этом в «Ленту смены» (уведомление уйдёт триггером ленты).
+// Ночью молчим: лист нового дня появляется только в 04–08.
+async function health(saved: string | undefined, good: boolean) {
+  if (good) {
+    if (saved) await db.from("settings").delete().eq("key", "rooms_sync_fail");
+    return;
+  }
+  let f: { since?: string; told?: string } = {};
+  try { f = JSON.parse(saved || "{}"); } catch { /* испорченное значение начинаем заново */ }
+  const now = Date.now(), iso = new Date(now).toISOString();
+  const save = (v: typeof f) => db.from("settings").upsert({ key: "rooms_sync_fail", value: JSON.stringify(v), updated_at: iso });
+  if (!f.since) { await save({ since: iso }); return; }
+  const hour = Number(hhmm(now).slice(0, 2));
+  if (f.told || now - Date.parse(f.since) < 30 * 60e3 || hour < 9 || hour >= 23) return;
+  const { error } = await db.from("feed").insert({
+    kind: "msg", by_name: BY, by_login: "svodka",
+    text: `Сводка ресепшна не обновляется с ${hhmm(Date.parse(f.since))}: заезды и выезды на доске «Номера» могут быть неверны. Ресепшн, проверьте лист «Сводка» на сегодня.`,
+  });
+  if (error) console.error("feed", error.message);
+  else await save({ ...f, told: iso });
 }
 
 Deno.serve(async (req) => {
@@ -132,14 +213,17 @@ Deno.serve(async (req) => {
   // deno-lint-ignore no-explicit-any
   let body: any = {};
   try { body = await req.json(); } catch { /* пусто */ }
-  const { data } = await db.from("settings").select("key,value").in("key", ["hook_secret", "kassa_link_secret"]);
+  const { data } = await db.from("settings").select("key,value").in("key", ["hook_secret", "kassa_link_secret", "rooms_sync_fail"]);
   const s = Object.fromEntries((data || []).map((x) => [x.key, x.value]));
   if (!s.hook_secret || body.secret !== s.hook_secret) return json({ error: "forbidden" }, 403);
   if (!s.kassa_link_secret) return json({ error: "нет settings.kassa_link_secret" }, 500);
   try {
-    return json({ ok: true, ...(await sync(s.kassa_link_secret)) });
+    const res = await sync(s.kassa_link_secret);
+    await health(s.rooms_sync_fail, res.rows > 0); // пусто — тоже сбой: листа на сегодня нет или секрет неверен
+    return json({ ok: true, ...res });
   } catch (e) {
     console.error(e);
+    await health(s.rooms_sync_fail, false);
     return json({ error: String((e as Error).message || e).slice(0, 400) }, 500);
   }
 });

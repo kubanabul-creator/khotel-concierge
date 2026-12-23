@@ -62,6 +62,7 @@ const DB = window.__DB = {
   ],
 };
 // ?as=maid — войти горничной: видит только заявки своей службы и чаты номеров с ними
+(DB.room_today || []).forEach(r => { r.date ??= day(0); }); // в настоящей сводке у каждой строки есть дата листа
 if (new URLSearchParams(location.search).get('as') === 'maid') {
   Object.assign(DB.staff[0], { login: 'gulnara', email: 'gulnara@staff.khotel.internal', name: 'Гульнара Тестова', role: 'maid' });
   DB.role_access.push({ role: 'maid', items: ['tickets', 'feed', 'hk', 'info'], name: null });
@@ -145,7 +146,7 @@ DB.settings.push(
   // ответы, предложенные сотрудниками без права править справку
   { key: 'kb_pending', value: JSON.stringify([{ q: 'Можно ли с собакой?', a: 'С небольшими животными можно, доплата 500 сом в сутки.', by: 'Гульнара Тестова', at: ago(90) }, { q: 'Где ближайший банкомат?', a: 'В соседнем здании, вход с улицы, работает круглосуточно.', by: 'Ширин Тестова', at: ago(30) }]), updated_at: upd },
   { key: 'cafe_hours', value: JSON.stringify({ open: '08:00', close: '22:00' }), updated_at: upd },
-  { key: 'services', value: JSON.stringify([{ id: 's1', ru: 'Трансфер в аэропорт', price: '1 500 сом', role: 'front' }]), updated_at: upd },
+  { key: 'services', value: JSON.stringify([{ id: 's1', ru: 'Трансфер в аэропорт', price: '1 500 сом', role: 'front', names: { en: 'Airport transfer', zh: '机场接送', tr: 'Havalimanı transferi', ky: 'Аэропортко трансфер' }, prices: { en: '1,500 KGS', zh: '1500 索姆', tr: '1500 som', ky: '1 500 сом' } }]), updated_at: upd },
 );
 // прежние версии справки и правил: кто заменил и когда
 DB.settings_history = [
@@ -254,7 +255,13 @@ window.fetch = async (url, opt) => {
       const u = b.release === true ? { ok: true, released: 3 } : b.active === false ? { ok: true, login: b.login, self: false, released: 2, inwork: 0 } : { ok: true, login: b.new_login || b.login, self: false, released: 0, inwork: b.role && b.role !== was ? 3 : 0 };
       return new Response(JSON.stringify(u), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
-    if (b.action === 'services_save') return new Response(JSON.stringify({ ok: true, services: (b.services || []).map((x, i) => ({ id: 's' + i, ...x })) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    // шаг 5: перевод сервер берёт из прежней строки (по id), у новой услуги его «не получилось» — она в untranslated
+    if (b.action === 'services_save') {
+      const row = DB.settings.find(x => x.key === 'services'), prev = JSON.parse(row.value || '[]');
+      const services = (b.services || []).map((x, i) => { const o = prev.find(p => p.id === x.id); return { ...x, id: x.id || 'n' + i, names: o && o.ru === x.ru ? o.names : undefined, prices: o && o.price === x.price ? o.prices : undefined }; });
+      row.value = JSON.stringify(services);
+      return new Response(JSON.stringify({ ok: true, services, untranslated: OLD ? undefined : services.filter(x => !x.names).map(x => x.ru) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
     // язык перевода: панель назвала — на него, не назвала — сервер решает сам (здесь английский)
     const out = b.action === 'staff_reply' ? { ok: true, id: 900 + window.__LOG.length, text_guest: noTr() ? b.text : `[${(b.lang || 'en').toUpperCase()}] ` + b.text, lang: b.lang || 'en' } : b.action === 'analytics' ? { stats: stats(), review: b.ai ? '## Разбор\n- Инженер принимает заявки дольше 10 минут.' : null } : b.action === 'users_list' ? { users: [{ login: 'aigul', name: 'Айгуль Тестова', role: 'all', owner: true, active: true, last_in: ago(60 * 5), push: { n: 2, ok: ago(42), err: false } }, { login: 'gulnara', name: 'Гульнара Тестова', role: 'maid', owner: false, active: true, last_in: null, push: null }, { login: 'nurlan', name: 'Нурлан Тестов', role: 'front', owner: false, active: true, last_in: ago(60 * 30), push: { n: 1, ok: null, err: true } }, { login: 'shirin', name: 'Ширин Тестова', role: 'maid', owner: false, active: true, last_in: ago(60 * 70), push: null }] } : b.action === 'push_test_to' ? { sent: 1 } : b.action === 'users_bulk' ? { ok: true, created: b.users.map(u => u.login), failed: [] } : b.action === 'rest_set' ? { ok: true, rest_until: b.hours ? new Date(Date.now() + b.hours * 3600e3).toISOString() : null } : b.action === 'staff_draft' ? { draft: 'Здравствуйте! Поздний выезд возможен до [время], стоимость [сумма].' } : {};
     return new Response(JSON.stringify(out), { status: 200, headers: { 'Content-Type': 'application/json' } });

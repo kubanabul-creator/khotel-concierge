@@ -2,7 +2,7 @@
 // Ключи VAPID хранятся в settings.vapid_jwk (созданы раньше; сотрудникам не видны).
 import webpush from "npm:web-push@3.6.7";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { STAFF, ALSO, HK_FIRST, HK_ROLES } from "./rules.ts";
+import { ALSO, HK_FIRST, HK_ROLES, withNames } from "./rules.ts";
 
 const SUBJECT = "https://kubanabul-creator.github.io/khotel-concierge/";
 let ready = false, publicKey = "";
@@ -70,11 +70,11 @@ const BASE = ["tickets", "hk", "info"];
 async function people(db: SupabaseClient) {
   const [{ data: st }, { data: acc }] = await Promise.all([
     db.from("staff").select("login,role,owner,rest_until").eq("active", true),
-    db.from("role_access").select("role,items"),
+    db.from("role_access").select("role,items,name"),
   ]);
   const items = new Map((acc || []).map((a) => [a.role as string, (a.items || []) as string[]]));
   const can = (p: Person, item: string) => !!p.owner || (items.get(`user:${p.login}`) ?? items.get(p.role) ?? BASE).includes(item);
-  return { staff: (st || []) as Person[], can };
+  return { staff: (st || []) as Person[], can, names: withNames(acc) };
 }
 
 // Логины сотрудников, которым в «Доступах» открыт пункт item. Владельцев по умолчанию не берём:
@@ -96,7 +96,7 @@ export async function notifyTicket(db: SupabaseClient, t: { id: number; room: st
   let sent = 0;
   try {
     await init(db);
-    const { staff: all, can } = await people(db);
+    const { staff: all, can, names } = await people(db);
     // срочное получают все; обычное — только те, кто не нажал «Смена закончена»
     const staff = all.filter((s) => t.urgent || !resting(s));
     const own = (s: { role: string }) => s.role === t.staff_role || (ALSO[s.role] || []).includes(t.staff_role) || also.includes(s.role);
@@ -116,9 +116,10 @@ export async function notifyTicket(db: SupabaseClient, t: { id: number; room: st
     const { data: subs } = logins.length ? await db.from("push_subscriptions").select("endpoint,sub,login").in("login", logins) : { data: [] };
     if (subs?.length) {
       const payload = JSON.stringify({
-        title: (note ? note + " · " : t.urgent ? "🔴 СРОЧНО · " : "") + `${roomTitle(t.room)} · ${STAFF[t.staff_role] || t.staff_role}`,
+        // заявку проверочного номера сотрудник не должен принять за гостевую
+        title: (t.room === "TEST" ? "ТЕСТ · " : "") + (note ? note + " · " : t.urgent ? "🔴 СРОЧНО · " : "") + `${roomTitle(t.room)} · ${names[t.staff_role] || t.staff_role}`,
         body: t.task_ru.replace(/^Номер\s+\S+\s+·\s*/, ""),
-        tag: "ticket-" + t.id, urgent: t.urgent && !note, url: "./staff.html",
+        tag: "ticket-" + t.id, urgent: t.urgent && !note, url: "./staff.html#t=" + t.id,
       });
       const res = await Promise.allSettled(subs.map((s) => sendOne(db, s, payload)));
       sent = res.filter((r) => r.status === "fulfilled" && r.value).length;
@@ -133,7 +134,7 @@ export async function notifyTicket(db: SupabaseClient, t: { id: number; room: st
 // Уведомление по разделу «Номера»: roles — службы, кому слать; items — права из «Доступов», владельцы которых
 // тоже получают («Принимает уборку» → «убран, проверьте»; «Отмечает заселение и выезд» → «готов», «продлил», мини-бар).
 // «Все службы» получают всегда. except — логин автора события, ему самому не шлём.
-export async function notifyRoles(db: SupabaseClient, roles: string[], msg: { title: string; body: string; tag: string }, except = "", items: string[] = []) {
+export async function notifyRoles(db: SupabaseClient, roles: string[], msg: { title: string; body: string; tag: string; url?: string }, except = "", items: string[] = []) {
   try {
     await init(db);
     const { staff, can } = await people(db);
@@ -142,7 +143,7 @@ export async function notifyRoles(db: SupabaseClient, roles: string[], msg: { ti
     if (!logins.length) return 0;
     const { data: subs } = await db.from("push_subscriptions").select("endpoint,sub").in("login", logins);
     if (!subs?.length) return 0;
-    const payload = JSON.stringify({ ...msg, url: "./staff.html" });
+    const payload = JSON.stringify({ url: "./staff.html", ...msg });
     const res = await Promise.allSettled(subs.map((s) => sendOne(db, s, payload)));
     return res.filter((r) => r.status === "fulfilled" && r.value).length;
   } catch (e) {
@@ -214,9 +215,12 @@ export async function pushInfo(db: SupabaseClient) {
   return out;
 }
 
-export async function test(db: SupabaseClient, login: string) {
+// endpoint — пробное только на это устройство (на нём включили уведомления); без него — на все устройства логина
+export async function test(db: SupabaseClient, login: string, endpoint = "") {
   await init(db);
-  const { data: subs } = await db.from("push_subscriptions").select("endpoint,sub").eq("login", login);
+  let q = db.from("push_subscriptions").select("endpoint,sub").eq("login", login);
+  if (endpoint) q = q.eq("endpoint", endpoint);
+  const { data: subs } = await q;
   if (!subs?.length) return 0;
   const payload = JSON.stringify({ title: "K Hotel · уведомления включены", body: "Так будут приходить новые заявки гостей.", tag: "test", url: "./staff.html" });
   const res = await Promise.allSettled(subs.map((s) => sendOne(db, s, payload)));

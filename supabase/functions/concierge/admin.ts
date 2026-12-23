@@ -11,18 +11,21 @@ const emailOf = (login: string) => `${login}@${STAFF_DOMAIN}`;
 
 type J = (body: unknown, status?: number) => Response;
 
+// «_» и «%» в ilike означают любые символы: экранируем, чтобы находился ровно этот адрес
+export const likeExact = (s: string) => s.replace(/[\\%_]/g, "\\$&");
+
 async function caller(db: SupabaseClient, req: Request) {
   const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   if (!jwt) return null;
   const { data } = await db.auth.getUser(jwt);
   const email = data?.user?.email?.toLowerCase();
   if (!email) return null;
-  const { data: st } = await db.from("staff").select("name,login,owner,active").ilike("email", email).maybeSingle();
+  const { data: st } = await db.from("staff").select("name,login,owner,active").ilike("email", likeExact(email)).maybeSingle();
   return st && st.active ? st : null;
 }
 
 function checkNew(login: string, password: string, name: string, role: string) {
-  if (!LOGIN_RE.test(login)) return "Логин: 3–32 символа, латинские буквы, цифры, точка, дефис";
+  if (!LOGIN_RE.test(login)) return "Логин: 3–32 символа, латинские буквы, цифры, точка, дефис, подчёркивание";
   if (password.length < 8) return "Пароль: не короче 8 символов";
   if (!name) return "Укажите имя";
   return null;
@@ -71,7 +74,8 @@ export async function admin(db: SupabaseClient, req: Request, body: Record<strin
   }
 
   if (body.action === "user_create") {
-    const login = String(body.login || "").trim().toLowerCase(), password = String(body.password || "");
+    // пробел в конце пароля с телефона не виден, а войти потом не даёт: обрезаем
+    const login = String(body.login || "").trim().toLowerCase(), password = String(body.password || "").trim();
     const name = String(body.name || "").trim(), role = String(body.role || "all");
     const bad = checkNew(login, password, name, role);
     if (bad) return json({ error: bad }, 400);
@@ -79,6 +83,8 @@ export async function admin(db: SupabaseClient, req: Request, body: Record<strin
     if (role !== "all" && !(await roleOk(db, role))) return json({ error: "Неизвестная служба" }, 400);
     const { data: exists } = await db.from("staff").select("login").eq("login", login).maybeSingle();
     if (exists) return json({ error: "Такой логин уже есть" }, 400);
+    // чужая личная настройка, оставшаяся на этом логине, новому сотруднику не достаётся
+    await db.from("role_access").delete().eq("role", `user:${login}`);
     const { data: u, error } = await db.auth.admin.createUser({ email: emailOf(login), password, email_confirm: true });
     if (error) return json({ error: error.message }, 400);
     const { error: e2 } = await db.from("staff").insert({ email: emailOf(login), login, name, role, owner: !!body.owner, user_id: u.user.id });
@@ -89,7 +95,7 @@ export async function admin(db: SupabaseClient, req: Request, body: Record<strin
   // Владелец создаёт сразу несколько сотрудников из подготовленного списка: пароль один на всех, его вводит сам владелец.
   // Уже существующие логины пропускаются; созданные убираются из подготовленного списка (settings.staff_import).
   if (body.action === "users_bulk") {
-    const password = String(body.password || "");
+    const password = String(body.password || "").trim();
     if (password.length < 8) return json({ error: "Пароль: не короче 8 символов" }, 400);
     const list = (Array.isArray(body.users) ? body.users : []).slice(0, 60) as Record<string, unknown>[];
     const created: string[] = [], failed: { login: string; error: string }[] = [];
@@ -101,6 +107,7 @@ export async function admin(db: SupabaseClient, req: Request, body: Record<strin
       if (role !== "all" && !(await roleOk(db, role))) { failed.push({ login, error: "Неизвестная служба" }); continue; }
       const { data: exists } = await db.from("staff").select("login").eq("login", login).maybeSingle();
       if (exists) { failed.push({ login, error: "Такой логин уже есть" }); continue; }
+      await db.from("role_access").delete().eq("role", `user:${login}`);
       const { data: u, error } = await db.auth.admin.createUser({ email: emailOf(login), password, email_confirm: true });
       if (error || !u?.user) { failed.push({ login, error: error?.message || "не создан" }); continue; }
       const { error: e2 } = await db.from("staff").insert({ email: emailOf(login), login, name, role, owner: false, user_id: u.user.id });
@@ -141,11 +148,12 @@ export async function admin(db: SupabaseClient, req: Request, body: Record<strin
     let newLogin = login;
     if (typeof body.new_login === "string" && body.new_login.trim().toLowerCase() !== login) {
       newLogin = body.new_login.trim().toLowerCase();
-      if (!LOGIN_RE.test(newLogin)) return json({ error: "Логин: 3–32 символа, латинские буквы, цифры, точка, дефис" }, 400);
+      if (!LOGIN_RE.test(newLogin)) return json({ error: "Логин: 3–32 символа, латинские буквы, цифры, точка, дефис, подчёркивание" }, 400);
       const { data: taken } = await db.from("staff").select("login").eq("login", newLogin).maybeSingle();
       if (taken) return json({ error: "Такой логин уже есть" }, 400);
     }
-    if (typeof body.password === "string" && body.password && body.password.length < 8) return json({ error: "Пароль: не короче 8 символов" }, 400);
+    const password = typeof body.password === "string" ? body.password.trim() : "";
+    if (body.password && password.length < 8) return json({ error: "Пароль: не короче 8 символов" }, 400);
     if (newLogin !== login) {
       const { error } = await db.auth.admin.updateUserById(st.user_id, { email: emailOf(newLogin), email_confirm: true });
       if (error) return json({ error: /already been registered/i.test(error.message) ? "Такой логин уже есть" : error.message }, 400);
@@ -156,14 +164,20 @@ export async function admin(db: SupabaseClient, req: Request, body: Record<strin
       patch.active = body.active;
       await db.auth.admin.updateUserById(st.user_id, { ban_duration: body.active ? "none" : "876000h" });
     }
-    if (typeof body.password === "string" && body.password) {
-      if (body.password.length < 8) return json({ error: "Пароль: не короче 8 символов" }, 400);
-      const { error } = await db.auth.admin.updateUserById(st.user_id, { password: body.password });
+    if (password) {
+      const { error } = await db.auth.admin.updateUserById(st.user_id, { password });
       if (error) return json({ error: error.message }, 400);
     }
     if (Object.keys(patch).length) {
       const { error } = await db.from("staff").update(patch).eq("login", login);
       if (error) return json({ error: error.message }, 400);
+    }
+    if (newLogin !== login) {
+      // со сменой логина за сотрудником остаются своя настройка доступов, устройства с уведомлениями и заявки в «Аналитике»
+      await db.from("role_access").delete().eq("role", `user:${newLogin}`);
+      await db.from("role_access").update({ role: `user:${newLogin}` }).eq("role", `user:${login}`);
+      await db.from("push_subscriptions").update({ login: newLogin }).eq("login", login);
+      await db.from("tickets").update({ first_accepted_login: newLogin }).eq("first_accepted_login", login);
     }
     let released = 0, inwork = 0;
     if (body.active === false) released = await release();

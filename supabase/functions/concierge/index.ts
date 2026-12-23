@@ -4,8 +4,8 @@
 // Без ключа консьерж всё равно работает: просьба уходит администратору как есть.
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { decide, decideOne, DECIDE, HK_FIRST, HK_ROLES, INTENT_NAMES, roleOk, STAFF, type Action } from "./rules.ts";
-import { admin } from "./admin.ts";
+import { decide, decideOne, DECIDE, HK_FIRST, HK_ROLES, INTENT_NAMES, roleNames, roleOk, STAFF, type Action } from "./rules.ts";
+import { admin, likeExact } from "./admin.ts";
 import { review as aiReview, stats as analyticsStats } from "./analytics.ts";
 import { guestSubscribe, guestUnsubscribe, loginsByName, loginsCan, loginsWhere, notifyGuest, notifyLogins, notifyRoles, notifyTicket, pushKey, roomTitle, subscribe as pushSubscribe, test as pushTest, unsubscribe as pushUnsubscribe } from "./push.ts";
 
@@ -279,8 +279,8 @@ const SOS_RE = new RegExp([
 // турецкую заглавную İ (флаг i её не сводит к i) и типографский апостроф («can’t»).
 const isSos = (t: string) => SOS_RE.test(String(t || "").replace(/İ/g, "i").replace(/[’‘\u0060´]/g, "'"));
 
-// Платные услуги (settings.services): [{id, ru, price, role, names:{en,zh,tr,ky}}]
-type Service = { id: string; ru: string; price: string; role: string; names?: Record<string, string> };
+// Платные услуги (settings.services): [{id, ru, price, role, names:{en,zh,tr,ky}, prices:{en,zh,tr,ky}}]
+type Service = { id: string; ru: string; price: string; role: string; names?: Record<string, string>; prices?: Record<string, string> };
 function parseServices(raw: string | undefined): Service[] {
   try { const a = JSON.parse(raw || "[]"); return Array.isArray(a) ? a.filter((x) => x && x.id && x.ru) : []; } catch { return []; }
 }
@@ -423,7 +423,7 @@ async function relayToStaff(room: string, lang: string, text: string, textRu: st
   if (error) { console.error("relay", error.message); return null; }
   let who = await loginsByName(db, th.staff);
   if (!who.length) who = await loginsWhere(db, th.role);
-  const note = { title: `💬 Номер ${room} ответил`, body: (textRu || text).slice(0, 180), tag: "thread-" + (th.ticket ?? "room-" + room) };
+  const note = { title: `💬 Номер ${room} ответил`, body: (textRu || text).slice(0, 180), tag: "thread-" + (th.ticket ?? "room-" + room), url: "./staff.html#chat=" + encodeURIComponent(room) };
   background((async () => {
     // у автора вопроса уведомления могут быть выключены: тогда ответ гостя получают его служба, ресепшн и дежурный
     if (await notifyLogins(db, who, note)) return;
@@ -899,7 +899,7 @@ async function staffCaller(req: Request) {
   const { data: who } = await db.auth.getUser(jwt);
   const email = who?.user?.email?.toLowerCase();
   if (!email) return null;
-  const { data: st } = await db.from("staff").select("login,name,owner,role,rest_until").ilike("email", email).eq("active", true).maybeSingle();
+  const { data: st } = await db.from("staff").select("login,name,owner,role,rest_until").ilike("email", likeExact(email)).eq("active", true).maybeSingle();
   return st;
 }
 
@@ -922,7 +922,8 @@ async function push(req: Request, body: Record<string, unknown>) {
     if (!ok) return json({ error: "Не удалось сохранить подписку" }, 400);
     // silent — панель при каждом открытии молча привязывает устройство к вошедшему сотруднику, без пробного уведомления
     if (body.silent === true) return json({ ok: true });
-    return json({ ok: true, sent: await pushTest(db, st.login) });
+    // пробное — только на это устройство, где включили уведомления: панель так и пишет
+    return json({ ok: true, sent: await pushTest(db, st.login, String((body.sub as { endpoint?: string }).endpoint || "")) });
   }
   if (body.action === "push_unsubscribe") {
     await pushUnsubscribe(db, st.login, String(body.endpoint || ""));
@@ -965,7 +966,7 @@ async function staffReply(req: Request, body: Record<string, unknown>) {
   const { data: who } = await db.auth.getUser(jwt);
   const email = who?.user?.email?.toLowerCase();
   if (!email) return json({ error: "auth" }, 401);
-  const { data: st } = await db.from("staff").select("name").ilike("email", email).eq("active", true).maybeSingle();
+  const { data: st } = await db.from("staff").select("name").ilike("email", likeExact(email)).eq("active", true).maybeSingle();
   if (!st) return json({ error: "not staff" }, 403);
   const room = String(body.room || ""), textRu = String(body.text || "").trim().slice(0, 1000);
   const ticketId = typeof body.ticket === "number" ? body.ticket : null;
@@ -990,43 +991,55 @@ async function staffReply(req: Request, body: Record<string, unknown>) {
   return json({ ok: true, id: data.id, text_guest: textGuest, lang });
 }
 
-// Владелец сохраняет список услуг: ИИ переводит названия на языки гостей
+// Владелец сохраняет список услуг: ИИ переводит названия и цены на языки гостей
 async function servicesSave(req: Request, body: Record<string, unknown>) {
   const st = await staffCaller(req);
   if (!st?.owner) return json({ error: "Только владелец" }, 403);
-  const raw = Array.isArray(body.services) ? body.services.slice(0, 40) : [];
+  // пустые строки не считаем; лишнее не обрезаем молча, а говорим владельцу
+  const raw = (Array.isArray(body.services) ? body.services as Record<string, unknown>[] : []).filter((x) => String(x?.ru || "").trim());
+  if (raw.length > 40) return json({ error: "Не больше 40 услуг" }, 400);
   const old = parseServices((await db.from("settings").select("value").eq("key", "services").maybeSingle()).data?.value);
   const list: Service[] = [];
-  for (const x of raw as Record<string, unknown>[]) {
-    const ru = String(x?.ru || "").trim().slice(0, 80), price = String(x?.price || "").trim().slice(0, 40), role = String(x?.role || "front");
-    if (!ru) continue;
+  for (const x of raw) {
+    const ru = String(x.ru).trim(), price = String(x.price || "").trim(), role = String(x.role || "front");
     if (!price) return json({ error: `Нет цены: ${ru}` }, 400);
+    if (ru.length > 80) return json({ error: `Название длиннее 80 знаков: ${ru}` }, 400);
+    if (price.length > 40) return json({ error: `Цена длиннее 40 знаков: ${ru}` }, 400);
     if (!(await roleOk(db, role))) return json({ error: `Неизвестная служба: ${role}` }, 400);
-    const prev = old.find((o) => o.ru === ru);
-    list.push({ id: prev?.id || crypto.randomUUID().slice(0, 8), ru, price, role, names: prev?.names });
+    // услугу узнаём по id из панели (переименованная остаётся той же); перевод держим, пока не менялся сам текст
+    const prev = old.find((o) => x.id && o.id === x.id) || old.find((o) => o.ru === ru);
+    const id = prev && !list.some((o) => o.id === prev.id) ? prev.id : crypto.randomUUID().slice(0, 8);
+    list.push({ id, ru, price, role, names: prev?.ru === ru ? prev.names : undefined, prices: prev?.price === price ? prev.prices : undefined });
   }
-  const need = list.filter((x) => !x.names?.en);
+  const need = list.filter((x) => !x.names?.en || !x.prices?.en);
   if (need.length && ai) {
     try {
+      const keys = ["ru", "en", "zh", "tr", "ky", "price_en", "price_zh", "price_tr", "price_ky"];
       // deno-lint-ignore no-explicit-any
       const msg: any = await (ai.beta.messages.create as any)({
-        model: MODEL, max_tokens: 3000, ...FAST(MODEL), output_config: {
+        model: MODEL, max_tokens: 8000, ...FAST(MODEL), output_config: {
           effort: "low",
-          format: { type: "json_schema", schema: { type: "object", additionalProperties: false, required: ["items"], properties: { items: { type: "array", items: { type: "object", additionalProperties: false, required: ["ru", "en", "zh", "tr", "ky"], properties: { ru: { type: "string" }, en: { type: "string" }, zh: { type: "string" }, tr: { type: "string" }, ky: { type: "string" } } } } } } },
+          format: { type: "json_schema", schema: { type: "object", additionalProperties: false, required: ["items"], properties: { items: { type: "array", items: { type: "object", additionalProperties: false, required: keys, properties: Object.fromEntries(keys.map((k) => [k, { type: "string" }])) } } } } },
         },
-        system: "Translate hotel service names from Russian for a guest menu: en (English), zh (Simplified Chinese), tr (Turkish), ky (Kyrgyz, Cyrillic). Short and natural, as on a hotel menu. Keep ru exactly as given.",
-        messages: [{ role: "user", content: JSON.stringify(need.map((x) => x.ru)) }],
+        system: "Translate hotel service names from Russian for a guest menu: en (English), zh (Simplified Chinese), tr (Turkish), ky (Kyrgyz, Cyrillic). Short and natural, as on a hotel menu. Keep ru exactly as given. Translate the price note too into price_en, price_zh, price_tr, price_ky (currency and unit, e.g. сом/час → KGS per hour). Keep every digit exactly as given.",
+        messages: [{ role: "user", content: JSON.stringify(need.map((x) => ({ ru: x.ru, price: x.price }))) }],
       });
       if (msg.stop_reason !== "refusal") {
         const out = JSON.parse(msg.content.filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join(""));
-        for (const it of out.items || []) { const x = need.find((n) => n.ru === it.ru); if (x) x.names = { en: it.en, zh: it.zh, tr: it.tr, ky: it.ky }; }
+        for (const it of out.items || []) for (const x of need.filter((n) => n.ru === it.ru)) {
+          if (!x.names?.en) x.names = { en: it.en, zh: it.zh, tr: it.tr, ky: it.ky };
+          if (x.prices?.en) continue;
+          // перевод цены берём, только если цифры в нём те же: цену ИИ менять не должен
+          const good = ["en", "zh", "tr", "ky"].map((l) => [l, String(it["price_" + l] || "").trim()]).filter(([, v]) => v && digits(v) === digits(x.price));
+          if (good.length) x.prices = Object.fromEntries(good);
+        }
       }
     } catch (e) { console.error("services translate", e); }
   }
   const value = JSON.stringify(list);
   const { error } = await db.from("settings").upsert({ key: "services", value, updated_at: new Date().toISOString() });
   if (error) return json({ error: error.message }, 500);
-  return json({ ok: true, services: list });
+  return json({ ok: true, services: list, untranslated: list.filter((x) => !x.names?.en).map((x) => x.ru) });
 }
 
 // Гость заказал услугу из витрины: заявку сразу службе, к счёту при выезде
@@ -1118,6 +1131,7 @@ const taskText = (t: string) => String(t || "").replace(/^Номер\s+\S+\s+·\
 async function escalate(body: Record<string, unknown>) {
   if (!(await hookOk(body))) return json({ error: "forbidden" }, 403);
   const since = new Date(Date.now() - 24 * 3600e3).toISOString();
+  const names = await roleNames(db);
   const { data: list } = await db.from("tickets").select("id,room,staff_role,task_ru,urgent,created_at,esc_level,reason,nag_at")
     .eq("status", "new").eq("demo", false).gte("created_at", since);
   let sent = 0;
@@ -1126,8 +1140,8 @@ async function escalate(body: Record<string, unknown>) {
     const m = Math.round(age);
     const note = (title: string) => ({
       title: `${t.urgent ? "🔴 " : ""}⏰ ${title} ${m} мин · ${roomTitle(t.room)}`,
-      body: `${STAFF[t.staff_role] || t.staff_role}: ${taskText(t.task_ru)}`.slice(0, 180),
-      tag: `esc-${t.id}`,
+      body: `${names[t.staff_role] || t.staff_role}: ${taskText(t.task_ru)}`.slice(0, 180),
+      tag: `esc-${t.id}`, url: `./staff.html#t=${t.id}`,
     });
     const next = age >= l2 ? 2 : age >= l1 ? 1 : 0;
     if (next > t.esc_level) {
@@ -1176,9 +1190,32 @@ async function escalate(body: Record<string, unknown>) {
     sent += await notifyLogins(db, who, {
       title: `⏳ ${roomTitle(t.room)}: сделано?`,
       body: `В работе ${Math.round(m)} мин${t.accepted_by ? " · " + String(t.accepted_by).trim().split(/\s+/)[0] : ""}: ${taskText(t.task_ru)}`.slice(0, 180),
-      tag: `work-${t.id}`,
+      tag: `work-${t.id}`, url: `./staff.html#t=${t.id}`,
     });
   }
+  // Убранный номер не приняли: через 30 минут напоминаем принимающим уборку, через 60 — ещё и ресепшну (room_state.insp_nag).
+  // Свой try: сбой здесь не должен остановить напоминания по заявкам.
+  try {
+    const { data: wait } = await db.from("room_state").select("room,insp_nag").eq("hk", "cleaned").lt("insp_nag", 2);
+    if (wait?.length) {
+      const { data: ev } = await db.from("room_events").select("room,kind,text,by_name,created_at").in("room", wait.map((w) => w.room))
+        .or("and(kind.eq.status,hk.eq.cleaned),kind.eq.checkout").gte("created_at", since).order("created_at", { ascending: false }).limit(500);
+      for (const w of wait) {
+        const mine = (ev || []).filter((e) => e.room === w.room && !/генеральная уборка/.test(e.text || "")), cleaned = mine.find((e) => e.kind === "status");
+        if (!cleaned) continue;
+        // сводка отметила выезд уже убранного номера и вернула его на проверку: ждёт с этой отметки, а не с уборки
+        const m = Math.round(minsSince(mine[0].created_at)), want = m >= 60 ? 2 : m >= 30 ? 1 : 0;
+        if (want <= w.insp_nag) continue;
+        const { data: took } = await db.from("room_state").update({ insp_nag: want }).eq("room", w.room).eq("insp_nag", w.insp_nag).eq("hk", "cleaned").select("room");
+        if (!took?.length) continue;
+        sent += await notifyRoles(db, [], {
+          title: `⏳ ${roomTitle(w.room)} ждёт проверки ${m} мин`,
+          body: want === 1 ? `Убрал(а): ${cleaned.by_name || "сотрудник"}. Примите уборку или верните` : "Уборку не приняли. Проверьте номер или напомните старшей горничной",
+          tag: `hk-${w.room}-wait`, url: "./staff.html#room=" + encodeURIComponent(w.room),
+        }, "", want === 1 ? ["hk_inspect"] : ["hk_inspect", "hk_front"]);
+      }
+    }
+  } catch (e) { console.error("insp nag", e); }
   // Вызовы из базы (уведомления о ленте, номерах, статусе заявки), которые функция не выполнила: сбой или выкладка в тот момент.
   // Повторяем начиная со 2-й минуты, не больше 4 раз, не старше 30 минут.
   const { data: pend } = await db.from("hook_queue").select("id,body,tries").is("done_at", null).lt("tries", 4)
@@ -1209,8 +1246,8 @@ async function escalate(body: Record<string, unknown>) {
     ])];
     sent += await notifyLogins(db, who, {
       title: `${want === 1 ? `⏰ Через ${Math.max(1, Math.round(left))} мин` : want === 2 ? "⏰ Пора" : "🔴 Срок прошёл"} · ${hm} · ${roomTitle(t.room)}`,
-      body: `${STAFF[t.staff_role] || t.staff_role}: ${taskText(t.task_ru)}`.slice(0, 180),
-      tag: `due-${t.id}`,
+      body: `${names[t.staff_role] || t.staff_role}: ${taskText(t.task_ru)}`.slice(0, 180),
+      tag: `due-${t.id}`, url: `./staff.html#t=${t.id}`,
     }, true);
   }
   return json({ ok: true, checked: (list || []).length, due: (due || []).length, sent, retried });
@@ -1221,15 +1258,16 @@ async function digest(body: Record<string, unknown>) {
   if (!(await hookOk(body))) return json({ error: "forbidden" }, 403);
   const night = new Date(Date.now() - 12 * 3600e3).toISOString(), day = new Date(Date.now() - 24 * 3600e3).toISOString();
   const [{ data: tk }, { data: open }, { data: fb }] = await Promise.all([
-    db.from("tickets").select("id,room,task_ru,status,urgent,created_at,accepted_at,guest_rating,reason").eq("demo", false).gte("created_at", night).or("reason.is.null,reason.neq.staff"),
-    db.from("tickets").select("id,room,task_ru,created_at").eq("demo", false).eq("status", "new").gte("created_at", new Date(Date.now() - 7 * 86400e3).toISOString()).or("reason.is.null,reason.neq.staff"),
-    db.from("guest_feedback").select("room,stars,comment").eq("demo", false).gte("created_at", day),
+    db.from("tickets").select("id,room,task_ru,status,urgent,created_at,accepted_at,first_accepted_at,guest_rating,reason").eq("demo", false).neq("room", "TEST").gte("created_at", night).or("reason.is.null,reason.neq.staff"),
+    db.from("tickets").select("id,room,task_ru,created_at").eq("demo", false).neq("room", "TEST").eq("status", "new").gte("created_at", new Date(Date.now() - 7 * 86400e3).toISOString()).or("reason.is.null,reason.neq.staff"),
+    db.from("guest_feedback").select("room,stars,comment").eq("demo", false).neq("room", "TEST").gte("created_at", day),
   ]);
   const all = (tk || []).filter((t) => t.status !== "cancelled");
-  const acc = all.filter((t) => t.accepted_at).map((t) => (new Date(t.accepted_at).getTime() - new Date(t.created_at).getTime()) / 60000);
+  // время приёма — от первого касания: «Вернуть в работу» его не переписывает
+  const acc = all.filter((t) => t.first_accepted_at || t.accepted_at).map((t) => (new Date(t.first_accepted_at || t.accepted_at).getTime() - new Date(t.created_at).getTime()) / 60000);
   const avg = acc.length ? Math.round(acc.reduce((a, b) => a + b, 0) / acc.length) : null;
   const slow = acc.filter((m) => m >= 10).length;
-  const { data: down } = await db.from("tickets").select("room,task_ru").eq("demo", false).eq("guest_rating", -1).gte("done_at", day);
+  const { data: down } = await db.from("tickets").select("room,task_ru").eq("demo", false).neq("room", "TEST").eq("guest_rating", -1).gte("done_at", day);
   const low = (fb || []).filter((f) => f.stars <= 3);
   const stats = {
     night_requests: all.length, urgent: all.filter((t) => t.urgent).length, accept_avg_min: avg, accepted_slow: slow,
@@ -1301,6 +1339,8 @@ async function hkHook(body: Record<string, unknown>) {
   // roles — службы-получатели; items — права из «Доступов»: уведомление получает каждый, кому право выдано
   // (hk_inspect «Принимает уборку», hk_front «Отмечает заселение и выезд»), а не только встроенные «Администратор» и «Дежурный»
   let roles: string[] = [], items: string[] = [], title = "", text = "";
+  // передача смены идёт без номера: у каждой своя метка, чтобы новая не заменяла прежнюю на телефоне
+  let tag = e.room ? `hk-${r}-${e.kind}` : `hk-${e.kind}-${e.id}`;
   if (e.kind === "status" && e.hk === "cleaned") { items = ["hk_inspect"]; title = `🧹 Номер ${r} убран, проверьте`; text = `Убрал(а): ${who}`; }
   else if (e.kind === "inspect" && e.ok === false) { roles = ["maid"]; title = `↩️ Номер ${r}: вернули на уборку`; text = e.text || `Вернул(а): ${who}`; }
   else if (e.kind === "inspect" && e.ok) { items = ["hk_front"]; title = `✅ Номер ${r} готов к заселению`; text = `Проверил(а): ${who}`; }
@@ -1308,9 +1348,10 @@ async function hkHook(body: Record<string, unknown>) {
     // выезд отметил хаускипинг (уточнение старшей горничной) — сообщаем и ресепшну
     const { data: au } = await db.from("staff").select("role").eq("login", e.by_login || "").maybeSingle();
     const byHk = HK_ROLES.includes(au?.role || "");
-    const lug = /вещи в номере/.test(e.text || "");
+    const lug = /вещи в номере/.test(e.text || ""), redo = /убирали в/.test(e.text || ""); // сводка: номер уже убирали, он ждёт проверки
     roles = ["maid"]; if (byHk) items = ["hk_front"]; title = `🚪 Номер ${r}: гость выехал${e.text ? " · " + e.text : ""}`;
-    text = (byHk ? `Уточнил(а): ${who}. ` : "") + (lug ? "Не убирать, пока не заберут вещи. Проверьте мини-бар" : "Проверьте мини-бар, затем уборка");
+    text = (byHk ? `Уточнил(а): ${who}. ` : "") + (lug ? "Не убирать, пока не заберут вещи. Проверьте мини-бар" : redo ? "Проверьте мини-бар. Номер уже убирали: нужна проверка" : "Проверьте мини-бар, затем уборка");
+    if (redo) items = [...items, "hk_inspect"];
   }
   else if (e.kind === "minibar") {
     // результат проверки мини-бара (после выезда или при текущей уборке) — сразу ресепшну, чтобы внести в счёт
@@ -1321,6 +1362,7 @@ async function hkHook(body: Record<string, unknown>) {
   }
   else if (e.kind === "extend") { items = ["hk_front"]; title = `🗓 Номер ${r}: гость продлил${e.text ? " " + e.text : ""}`; text = `Уточнил(а): ${who}. Проверьте бронь`; }
   else if (e.kind === "status" && e.hk === "ooo") { roles = ["eng"]; items = ["hk_front"]; title = `⛔ Номер ${r} снят с продажи`; text = e.text || who; }
+  else if (e.kind === "handover") { roles = ["maid"]; items = ["hk_front", "hk_inspect"]; title = `📋 Передача смены · ${who}`; text = String(e.text || ""); }
   else if (e.kind === "note") {
     const t = String(e.text || "");
     // «Поломка» становится заявкой инженеру (триггер базы room_note_to_ticket): уведомление придёт по заявке, второе не нужно
@@ -1332,12 +1374,15 @@ async function hkHook(body: Record<string, unknown>) {
       roles = ["eng"];
     }
     // отметки номера (поздний выезд, не беспокоить, вещи) — ещё и горничным; остальное — тем, кто отмечает заселение и выезд
-    if (/^(Поздний выезд|Не беспокоить|Вещи забрали|Отметка снята)/.test(t)) roles = ["maid"];
-    items = ["hk_front"];
+    if (/^(Поздний выезд|Не беспокоить|Вещи забрали|Отметка снята|Пожелание гостя|Отмена)/.test(t)) roles = ["maid"];
+    // отмена ошибочного заезда или выезда — и тем, кто принимает уборку; отмена выезда заменяет на телефоне «гость выехал»
+    items = t.startsWith("Отмена") ? ["hk_front", "hk_inspect"] : ["hk_front"];
+    if (/^Отмена.*выех/i.test(t)) tag = `hk-${r}-checkout`;
     title = `Номер ${r} · ${t.split(":")[0]}`; text = (t.includes(":") ? t.slice(t.indexOf(":") + 1).trim() : "") + (e.photo ? " 📷" : "") + ` (${who})`;
   }
   if (!roles.length && !items.length) return json({ ok: true, sent: 0 });
-  const sent = await notifyRoles(db, roles, { title, body: text.slice(0, 180), tag: `hk-${r}-${e.kind}` }, e.by_login || "", items);
+  const url = e.room ? "./staff.html#room=" + encodeURIComponent(r) : "./staff.html";
+  const sent = await notifyRoles(db, roles, { title, body: text.slice(0, 180), tag, url }, e.by_login || "", items);
   return json({ ok: true, sent });
 }
 
@@ -1458,7 +1503,7 @@ Deno.serve(async (req) => {
       const s = await settings();
       let card = {};
       try { card = JSON.parse(s.guest_card || "{}"); } catch { /* пустая карточка */ }
-      const services = parseServices(s.services).map((x) => ({ id: x.id, ru: x.ru, price: x.price, names: x.names || {} }));
+      const services = parseServices(s.services).map((x) => ({ id: x.id, ru: x.ru, price: x.price, names: x.names || {}, prices: x.prices || {} }));
       return json({ ok: true, room: body.room, hotel: s.hotel_name || "K Hotel", card, services });
     }
     if (body.action === "service_order") return await serviceOrder(body);

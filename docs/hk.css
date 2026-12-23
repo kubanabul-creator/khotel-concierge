@@ -37,7 +37,8 @@
 .hk-card>*{flex:none}
 .hk-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 .hk-hd h2{font-size:24px;font-weight:800;letter-spacing:-.02em;margin:0 0 6px}
-.hk-x{border:0;background:#e5e5ea;color:#636366;width:30px;height:30px;border-radius:50%;font-size:15px;cursor:pointer;flex:none}
+.hk-x{border:0;background:#e5e5ea;color:#636366;width:30px;height:30px;border-radius:50%;font-size:15px;cursor:pointer;flex:none;position:relative}
+.hk-x::after{content:"";position:absolute;inset:-7px}/* на вид 30 px, нажимается 44 */
 .hk-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .hk-acts .btn{white-space:normal;padding:12px 10px}
 .hk-grp{background:#fff;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
@@ -113,3 +114,37 @@
 .hk-task-lr{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px}
 .hk-task-clr{border:0;background:none;min-height:44px;padding:0 2px;font:inherit;font-size:14px;font-weight:600;color:var(--blue);cursor:pointer;white-space:nowrap}
 .hk-task-send{width:100%;min-height:44px;font-size:15px}
+/* доска: уборка за сегодня, пожелание и генеральная словами; край фильтров растворяется, пока справа есть ещё */
+.hk-tile .td.todo{color:var(--orange)}
+.hk-tile .td.deep{color:var(--orange)}
+.hk-tile .td.wish{align-self:stretch;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;color:#9A5B00}
+.hk-filter.more{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+/* «Выбрать несколько»: отмеченные плитки и панель внизу */
+.hk-tile.sel{outline:2.5px solid var(--blue);outline-offset:-1px;background:var(--blue-s)}
+.hk-tile.sel .ic{color:var(--blue);font-size:18px}
+.hk-board.picking{padding-bottom:180px}
+.hk-pick{position:fixed;left:0;right:0;bottom:0;z-index:47;display:flex;justify-content:center;pointer-events:none}
+.hk-pick-in{pointer-events:auto;width:min(640px,100%);display:flex;flex-direction:column;gap:8px;background:#fff;border-radius:20px 20px 0 0;padding:14px 16px calc(env(safe-area-inset-bottom) + 14px);box-shadow:0 -10px 40px rgba(0,0,0,.18)}
+.hk-pick-btns{display:flex;flex-wrap:wrap;gap:8px}
+.hk-pick-btns .btn{flex:1 1 auto;min-height:48px}
+/* карточка номера: полоса «Отменить», «ручка» и свайп за шапку */
+.hk-undo{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#1c1c1e;color:#fff;border-radius:14px;padding:6px 6px 6px 14px;font-size:14.5px;font-weight:600}
+.hk-undo .btn{min-height:44px;flex:none}
+.hk-card{overscroll-behavior:contain}
+#hkSheet .hk-hd{position:relative;touch-action:none}
+#hkSheet .hk-hd::before{content:"";position:absolute;top:-11px;left:50%;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:#c7c7cc}
+@media (min-width:700px){#hkSheet .hk-hd::before{display:none}}
+/* лист вопроса вместо окон браузера (hk.js: ask) */
+.hk-ask{position:fixed;inset:0;z-index:56;background:rgba(21,27,52,.35);display:flex;align-items:flex-end;justify-content:center}
+.hk-askbox{width:min(640px,100%);max-height:92vh;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:12px;background:#fff;border-radius:20px 20px 0 0;padding:20px 16px calc(env(safe-area-inset-bottom) + 16px);box-shadow:0 -10px 40px rgba(0,0,0,.18)}
+.hk-askbox h3{margin:0;font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1.25}
+.hk-askbox p{margin:0;font-size:15px;line-height:1.4;color:var(--muted)}
+.hk-askopts{display:flex;flex-wrap:wrap;gap:8px}
+.hk-askopts .btn{min-height:44px;min-width:64px}
+.hk-askopts .btn.on{border-color:var(--blue);background-color:var(--blue-s);color:var(--blue)}
+.hk-askopts .btn.ghost:not(.on):hover{border-color:var(--line);color:var(--ink)}
+.hk-askbox input{width:100%;min-height:44px;font:inherit;font-size:17px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}
+.hk-askbtns{display:flex;gap:8px}
+.hk-askbtns .btn{flex:1;min-height:48px;font-size:16px;white-space:normal}
+.hk-askbtns .btn.danger{background-color:var(--red);border-color:var(--red)}
+@media (min-width:700px){.hk-ask{align-items:center}.hk-askbox{border-radius:20px}}

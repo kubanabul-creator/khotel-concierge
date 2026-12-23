@@ -21,6 +21,18 @@ export const STAFF: Record<string, string> = {
   duty: 'Дежурный менеджер', senior: 'Старшая горничная', laundry: 'Прачечная', bell: 'Беллбой', driver: 'Водитель', tours: 'Менеджер услуг',
 };
 
+// Подписи служб с переименованиями из «Доступов» (role_access.name): уведомления и аналитика называют службу так же, как панель.
+// Строки user:логин и «Все службы» — не названия служб. Ключи служб и маршрутизация от подписи не зависят.
+export function withNames(rows: { role: string; name?: string | null }[] | null): Record<string, string> {
+  const out: Record<string, string> = { ...STAFF };
+  for (const r of rows || []) if (r.name && r.role !== 'all' && !r.role.startsWith('user:')) out[r.role] = r.name;
+  return out;
+}
+// deno-lint-ignore no-explicit-any
+export async function roleNames(db: any) {
+  return withNames((await db.from("role_access").select("role,name")).data);
+}
+
 // Хаускипинг — одна служба: горничные и старшая горничная. Прачечная входит в него:
 // «laundry» остаётся видом заявки, но сотрудников в такой службе нет (NO_STAFF).
 // Старшая получает заявки горничных и прачечной, горничные — ещё и прачечной (уведомления и список).

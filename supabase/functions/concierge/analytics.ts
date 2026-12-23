@@ -1,7 +1,7 @@
 // Аналитика для владельца: как быстро персонал отвечает гостям, где слабые места, что понимает консьерж.
 // Цифры считаются здесь из заявок и журнала; по кнопке ИИ разбирает их и предлагает улучшения.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { STAFF } from "./rules.ts";
+import { roleNames } from "./rules.ts";
 
 const SLOW_MIN = 10; // заявка, принятая позже 10 минут, считается медленной
 
@@ -21,16 +21,20 @@ export async function stats(db: SupabaseClient, days: number, src = "real") {
   // «Сутки» — последние 24 часа; 7, 30 и 90 дней — календарные дни по Бишкеку, как в журнале и отчёте кафе
   const day0 = Date.parse(new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10) + "T00:00:00+06:00");
   const since = new Date(days === 1 ? Date.now() - 86400e3 : day0 - (days - 1) * 86400e3).toISOString();
-  const [{ data: tk }, { data: log }, { data: fb }, { data: wt }] = await Promise.all([
-    db.from("tickets").select("id,room,staff_role,task_ru,urgent,status,accepted_by,created_at,accepted_at,done_at,guest_rating,reason").gte("created_at", since).neq("room", skip).eq("demo", demo).order("id"),
+  const [{ data: tk }, { data: log }, { data: fb }, { data: wt }, { data: st }, names] = await Promise.all([
+    db.from("tickets").select("id,room,staff_role,task_ru,urgent,status,accepted_by,created_at,accepted_at,done_at,guest_rating,reason,first_accepted_at,first_accepted_by,first_accepted_login,done_by").gte("created_at", since).neq("room", skip).eq("demo", demo).order("id"),
     db.from("conversation_log").select("id,room,lang,guest_text,ai_json,verdict,error,created_at").gte("created_at", since).neq("room", skip).eq("demo", demo).order("id"),
     db.from("guest_feedback").select("room,stars,comment,created_at").gte("created_at", since).neq("room", skip).eq("demo", demo),
     // ждут принятия сейчас — без границы периода, как на доске «Заявки»
     db.from("tickets").select("id,room,task_ru,created_at").eq("status", "new").neq("room", skip).eq("demo", demo).order("created_at").limit(200),
+    db.from("staff").select("login,name"),
+    roleNames(db),
   ]);
   const now = new Date().toISOString();
-  // первая реакция на заявку — раннее из «принято» и «сделано»: «Сделано» без «Принять» и «Вернуть в работу» время не искажают
-  const react = (t: { accepted_at?: string | null; done_at?: string | null }) => {
+  // первую реакцию фиксирует база (tickets.first_accepted_at): «Вернуть в работу» и возврат в «Новые» её не переписывают.
+  // Где её нет — раннее из «принято» и «сделано»
+  const react = (t: { first_accepted_at?: string | null; accepted_at?: string | null; done_at?: string | null }) => {
+    if (t.first_accepted_at) return t.first_accepted_at;
     const a = Date.parse(t.accepted_at || "") || 0, d = Date.parse(t.done_at || "") || 0;
     const x = a && d ? Math.min(a, d) : a || d;
     return x ? new Date(x).toISOString() : null;
@@ -42,24 +46,29 @@ export async function stats(db: SupabaseClient, days: number, src = "real") {
   const acc = tickets.filter((t) => t.first).map((t) => mins(t.created_at, t.first!));
   const done = tickets.filter((t) => t.done_at).map((t) => mins(t.created_at, t.done_at));
   // не принятые дольше 10 минут считаются медленными вместе с принятыми поздно
-  const ignored = tickets.filter((t) => t.status === "new" && mins(t.created_at, now) >= SLOW_MIN);
+  const ignored = tickets.filter((t) => t.status === "new" && !t.first && mins(t.created_at, now) >= SLOW_MIN);
   const waiting = (wt || []).map((t) => ({ id: t.id, room: t.room, task: t.task_ru, min: Math.round(mins(t.created_at, now)) }));
   const up = tickets.filter((t) => t.guest_rating === 1).length, down = tickets.filter((t) => t.guest_rating === -1).length;
 
   // по службам
   const byRole: Record<string, { role: string; n: number; acc: number[]; done: number[]; slow: number; down: number }> = {};
   for (const t of tickets) {
-    const r = byRole[t.staff_role] ||= { role: STAFF[t.staff_role] || t.staff_role, n: 0, acc: [], done: [], slow: 0, down: 0 };
+    const r = byRole[t.staff_role] ||= { role: names[t.staff_role] || t.staff_role, n: 0, acc: [], done: [], slow: 0, down: 0 };
     r.n++;
     if (t.first) { const m = mins(t.created_at, t.first); r.acc.push(m); if (m >= SLOW_MIN) r.slow++; }
     else if (t.status === "new" && mins(t.created_at, now) >= SLOW_MIN) r.slow++;
     if (t.done_at) r.done.push(mins(t.created_at, t.done_at));
     if (t.guest_rating === -1) r.down++;
   }
-  // по сотрудникам
+  // по сотрудникам — кто первым взял заявку: считаем по логину, имя — нынешнее из «Сотрудников», чтобы смена имени не делила строку
+  const nameOf = new Map((st || []).map((s) => [s.login, s.name]));
+  const whoName = (t: { first_accepted_login?: string | null; first_accepted_by?: string | null; accepted_by?: string | null }) =>
+    nameOf.get(t.first_accepted_login) || t.first_accepted_by || t.accepted_by;
   const byStaff: Record<string, { name: string; n: number; acc: number[]; done: number[]; up: number; down: number }> = {};
-  for (const t of tickets.filter((x) => x.accepted_by)) {
-    const s = byStaff[t.accepted_by] ||= { name: t.accepted_by, n: 0, acc: [], done: [], up: 0, down: 0 };
+  for (const t of tickets) {
+    const key = t.first_accepted_login || t.first_accepted_by || t.accepted_by;
+    if (!key) continue;
+    const s = byStaff[key] ||= { name: whoName(t), n: 0, acc: [], done: [], up: 0, down: 0 };
     s.n++;
     if (t.first) s.acc.push(mins(t.created_at, t.first));
     if (t.done_at) s.done.push(mins(t.created_at, t.done_at));
@@ -112,9 +121,9 @@ export async function stats(db: SupabaseClient, days: number, src = "real") {
     by_role: Object.values(byRole).map((r) => ({ role: r.role, n: r.n, accept_avg: avg(r.acc), done_avg: avg(r.done), slow: r.slow, down: r.down })).sort((a, b) => b.n - a.n),
     by_staff: Object.values(byStaff).map((s) => ({ name: s.name, n: s.n, accept_avg: avg(s.acc), done_avg: avg(s.done), up: s.up, down: s.down })).sort((a, b) => b.n - a.n),
     by_hour: hours.filter((x) => x.n).map((x) => ({ h: x.h, n: x.n, accept_avg: avg(x.acc) })),
-    slowest: tickets.filter((t) => t.first).map((t) => ({ id: t.id, room: t.room, role: STAFF[t.staff_role] || t.staff_role, task: t.task_ru, by: t.accepted_by, min: Math.round(mins(t.created_at, t.first!)) }))
+    slowest: tickets.filter((t) => t.first).map((t) => ({ id: t.id, room: t.room, role: names[t.staff_role] || t.staff_role, task: t.task_ru, by: whoName(t), min: Math.round(mins(t.created_at, t.first!)) }))
       .sort((a, b) => b.min - a.min).slice(0, 8),
-    disliked: tickets.filter((t) => t.guest_rating === -1).map((t) => ({ id: t.id, task: t.task_ru, by: t.accepted_by })).slice(0, 10),
+    disliked: tickets.filter((t) => t.guest_rating === -1).map((t) => ({ id: t.id, task: t.task_ru, by: t.done_by || t.accepted_by })).slice(0, 10),
     messages: rows.length - tileOrders, clarify, human, declined, errors, guard, no_key: noKey, tile_orders: tileOrders, langs,
     top_intents: Object.entries(intents).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([i, n]) => ({ i, n })),
     unknown_questions: [...new Set(unknown)].slice(0, 15),

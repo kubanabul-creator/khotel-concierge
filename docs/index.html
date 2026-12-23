@@ -491,6 +491,7 @@ let tickets = {}, tinfo = {}, busy = false, card = {}, cancelArm = null, cancelA
 for (const id in (S.tk || {})) { tickets[id] = S.tk[id].status; tinfo[id] = S.tk[id]; }
 let services = []; // платные услуги отеля из hello: [{id, ru, price, names}]
 const svcName = x => (x.names && x.names[ui]) || x.ru;
+const svcPrice = x => (x.prices && x.prices[ui]) || x.price;
 // галочки: одна серая — отправляется, две серые — доставлено, две синие — прочитано
 const TICK = tk => tk === 'sent' ? '<svg class="tick" viewBox="0 0 18 12" aria-label="sent"><path d="M4 6.5l3.5 3.5L15 2"/></svg>'
   : `<svg class="tick${tk === 'read' ? ' read' : ''}" viewBox="0 0 18 12" aria-label="${tk === 'read' ? 'read' : 'delivered'}"><path d="M1 6.5l3.5 3.5L12 2"/><path d="M7.6 10 16 2"/></svg>`;
@@ -1004,7 +1005,7 @@ function drawPick() {
       ${pk.w === 'other' ? `<input type="text" id="pkWhere" maxlength="80" placeholder="${T('taxiPh')}" value="${esc(pk.to || '')}">` : ''}
       <div class="lbl">${T('when')}</div><div class="opts">${opt('t', 'now', T('now'))}${opt('t', '30', T('in30'))}${opt('t', 'time', T('atTime'))}</div>
       ${pk.t === 'time' ? `<input type="time" id="pkTime" value="${pk.time || nowPlus(60)}">${bkNote()}` : ''}`, true);
-  else if (k === 'services') sheet(`<span class="ico-t">${ic('concierge')}${T('svcT')}</span>`, `<p class="sub">${T('svcSub')}</p><div class="svcl">${services.map(x => `<div class="svci"><span><b>${esc(svcName(x))}</b><small>${esc(x.price)}</small></span><button data-svc="${esc(x.id)}" class="${pk.sel === x.id ? 'on' : ''}">${pk.sel === x.id ? T('svcOk') : T('svcAdd')}</button></div>`).join('')}</div>`, false);
+  else if (k === 'services') sheet(`<span class="ico-t">${ic('concierge')}${T('svcT')}</span>`, `<p class="sub">${T('svcSub')}</p><div class="svcl">${services.map(x => `<div class="svci"><span><b>${esc(svcName(x))}</b><small>${esc(svcPrice(x))}</small></span><button data-svc="${esc(x.id)}" class="${pk.sel === x.id ? 'on' : ''}">${pk.sel === x.id ? T('svcOk') : T('svcAdd')}</button></div>`).join('')}</div>`, false);
   else if (k === 'wake') sheet(T('tl').wake, `<div class="lbl">${T('wakeT')}</div><input type="time" id="pkTime" value="${pk.time || '07:00'}">${bkNote()}`, true);
   else if (k === 'checkout') sheet(T('coT'), `<p class="sub">${T('coSub')}</p><div class="opts">${['bill', 'bell', 'taxi'].map(x => `<button data-m="${x}" class="${(pk.m || []).includes(x) ? 'on' : ''}">${T({ bill: 'coBill', bell: 'coBell', taxi: 'coTaxi' }[x])}</button>`).join('')}</div>`, true);
   else if (k === 'rate') sheet(T('rateT'), `<div class="stars">${[1, 2, 3, 4, 5].map(n => `<button data-star="${n}" class="${(pk.stars || 0) >= n ? 'on' : ''}">★</button>`).join('')}</div><textarea id="pkText" placeholder="${T('ratePh')}">${pk.text || ''}</textarea>`, true);
@@ -1046,7 +1047,7 @@ $('#pick').onclick = async e => {
     const x = services.find(v => v.id === b.dataset.svc); b.disabled = true;
     try {
       const r = await call({ action: 'service_order', service: x.id, lang: ui });
-      closeSheet(); S.msgs.push({ k: 'bot', text: T('svcDone')(svcName(x), x.price), ticket: r.ticket || null });
+      closeSheet(); S.msgs.push({ k: 'bot', text: T('svcDone')(svcName(x), svcPrice(x)), ticket: r.ticket || null });
       if (r.ticket) tickets[r.ticket] = 'new';
     } catch (err) { closeSheet(); if (err.message !== 'room') S.msgs.push({ k: 'bot', text: T('svcErr') }); }
     save(); render(); return;

@@ -292,15 +292,19 @@ export function initCafe({ sb, esc, root, canReport = () => true, isOwner = () =
     const tmap = Object.fromEntries((tk || []).map(t => [t.id, t]));
     const stOf = o => (tmap[o.ticket_id] || {}).status || 'new';
     const live = orders.filter(o => stOf(o) !== 'cancelled');
-    const sum = live.reduce((s, o) => s + o.total_kgs, 0);
+    // выручка — только выполненные заказы: непринятый ещё могут не сделать
+    const total = list => list.reduce((s, o) => s + o.total_kgs, 0);
+    const doneO = live.filter(o => stOf(o) === 'done'), sumDone = total(doneO);
+    const sumWork = total(live.filter(o => stOf(o) === 'accepted')), sumWait = total(live.filter(o => stOf(o) === 'new'));
+    const rest = [sumWork && `в работе на ${som(sumWork)}`, sumWait && `не принято на ${som(sumWait)}`].filter(Boolean).join(' · ');
     const rooms = new Set(live.map(o => o.room)).size;
     const waiting = live.filter(o => stOf(o) === 'new').length;
 
     const kpi = (icon, color, label, v, sub) => `<div class="cf-kpi"><div class="top"><span class="cf-ic ${color}">${I(icon)}</span>${label}</div><div class="v">${v}</div><small>${sub}</small></div>`;
     $('#cfKpis').innerHTML =
       kpi('receipt', 'blue', 'Заказов', live.length, orders.length - live.length ? `${orders.length - live.length} отменено` : 'без отмен') +
-      kpi('cash', 'green', 'Выручка кафе', som(sum), 'по ценам меню') +
-      kpi('trend', 'violet', 'Средний чек', live.length ? som(sum / live.length) : '—', `${rooms} ${rooms % 10 === 1 && rooms % 100 !== 11 ? 'номер' : rooms % 10 >= 2 && rooms % 10 <= 4 && (rooms % 100 < 12 || rooms % 100 > 14) ? 'номера' : 'номеров'}`) +
+      kpi('cash', 'green', 'Выручка кафе', som(sumDone), rest || 'по выполненным заказам') +
+      kpi('trend', 'violet', 'Средний чек', doneO.length ? som(sumDone / doneO.length) : '—', `${rooms} ${rooms % 10 === 1 && rooms % 100 !== 11 ? 'номер' : rooms % 10 >= 2 && rooms % 10 <= 4 && (rooms % 100 < 12 || rooms % 100 > 14) ? 'номера' : 'номеров'}`) +
       kpi('clock', waiting ? 'red' : 'orange', 'Ждут принятия', waiting, waiting ? 'кафе ещё не взяло в работу' : 'все заказы приняты');
 
     const empty = (icon, txt) => `<div class="cf-empty"><span class="cf-ic blue">${I(icon)}</span>${txt}</div>`;
