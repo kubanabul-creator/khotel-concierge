@@ -1086,7 +1086,8 @@ $('#pick').onclick = async e => {
       const comment = ($('#pkText') || {}).value || '';
       try { await call({ action: 'feedback', stars: pk.stars, comment, lang: ui }); } catch (err) {}
       const links = [['2ГИС', card.review_2gis], ['Google', card.review_google]].filter(x => /^https:\/\//.test(x[1] || ''));
-      if (pk.stars === 5 && links.length) {
+      // ссылки показываем при любой оценке: Google запрещает просить отзывы только у довольных
+      if (links.length) {
         S.msgs.push({ k: 'bot', text: T('rateThanks') }); save(); render();
         sheet(T('rvT'), `<p class="sub">${T('rvSub')}</p><div class="opts">${links.map(x => `<a class="bigbtn" style="display:block;text-align:center;text-decoration:none;margin:0 auto 10px" href="${x[1].replace(/"/g, '')}" target="_blank" rel="noopener"><span class="ico-t">${ic('star')}${x[0]}</span></a>`).join('')}</div>`, false);
         return;
