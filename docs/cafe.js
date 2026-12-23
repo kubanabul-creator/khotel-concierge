@@ -74,10 +74,10 @@
   .cafe .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px}
   .cafe .chips::-webkit-scrollbar{display:none}
   .cafe .chips{gap:8px;padding:2px 12px 2px}
-  .cafe .chips button{flex:none;width:84px;display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:transparent;padding:2px 0;font:inherit;font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer;text-align:center;line-height:1.2}
+  .cafe .chips button{flex:none;width:84px;min-width:min-content;display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:transparent;padding:2px 0;font:inherit;font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer;text-align:center;line-height:1.2}
   .cafe .chips button .ti{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 13%,#fff);transition:background .18s,color .18s,transform .18s,box-shadow .18s}
   .cafe .chips button .ti .ico{width:27px;height:27px;stroke-width:1.9}
-  .cafe .chips button span.l{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;min-height:2.4em;color:var(--mute)}
+  .cafe .chips button span.l{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word;min-height:2.4em;color:var(--mute)}
   .cafe .chips button.on .ti{background:linear-gradient(160deg,var(--c2),var(--c));color:#fff;box-shadow:0 8px 16px -6px var(--c);transform:translateY(-1px)}
   .cafe .chips button.on span.l{color:var(--ink);font-weight:700}
   .cafe .chips button:active .ti{transform:scale(.94)}
