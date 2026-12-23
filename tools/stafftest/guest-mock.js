@@ -1,5 +1,12 @@
 // Подставные данные для гостевой страницы без сервера: переписка номера 204 и ответы сервера в памяти.
 // window.__read = [id…] — какие сообщения гостя «прочитал» сотрудник; window.__newMsgs — новые ответы сотрудника.
+// Шаг 5 аудита — что можно включить из консоли:
+//   window.__newMsgs.push({ id: 5, text_guest: 'Merhaba', text_ru: 'Здравствуйте', by: 'Айгуль', created_at: new Date().toISOString(), lang: 'tr' })
+//     — сообщение сотрудника с языком перевода (lang): вслух читается на нём; без text_guest — по-русски;
+//   window.__done = true — заявка 101 выполнена: появляются 👍 / 👎 (оценка запоминается и возвращается в status);
+//   window.__told = false — «старый сервер»: «Больше не нужно» по принятой заявке 101 отвечает { ok:false } без told;
+//   window.__cafeFail = 'busy' | 'err' — заказ в кафе не проходит (плашка и кнопка звонка в корзине);
+//   window.__card = { … } — своя карточка отеля вместо подставной (в подставной пароль Wi-Fi со знаками < & ").
 (function () {
   var now = Date.now(), room = '204', m = function (x) { return now - x * 60000; };
   if (!sessionStorage.getItem('g-seeded')) {
@@ -19,6 +26,7 @@
   }
   var rf = window.fetch.bind(window);
   window.__read = []; window.__calls = []; window.__newMsgs = [];
+  var rated = {}; // оценки гостя по заявкам: status отдаёт их обратно, как настоящий сервер
   window.fetch = function (url, opt) {
     if (String(url).indexOf('/functions/v1/') >= 0) {
       var b = {}; try { b = JSON.parse(opt.body); } catch (e) {}
@@ -27,14 +35,15 @@
       if (String(url).indexOf('/functions/v1/cafe') >= 0) {
         var hh = window.__hours || { open: true };
         var cm = { name: { ru: 'Кафе', en: 'Café' }, sections: [{ id: 'hot', n: { ru: 'Горячее', en: 'Hot dishes' }, items: [
-          { id: 'plov', n: { ru: 'Плов', en: 'Plov' }, p: 350 }, { id: 'lagman', n: { ru: 'Лагман', en: 'Lagman' }, p: 320 }] }] };
+          { id: 'plov', n: { ru: 'Плов', en: 'Plov' }, p: 350 }, { id: 'lagman', n: { ru: 'Лагман', en: 'Lagman' }, p: 320 }] },
+          { id: 'coffee', n: { ru: 'Кофе и горячие напитки', en: 'Coffee & hot drinks', ky: 'Кофе жана ысык суусундуктар', tr: 'Kahve ve sıcak içecekler', zh: '咖啡和热饮' }, items: [{ id: 'latte', n: { ru: 'Латте', en: 'Latte' }, p: 220 }] }] };
         var co = b.action === 'menu' ? { menu: cm, fx: null, hours: hh }
-          : b.action === 'order' ? (hh.open ? { ok: true, ticket: 700, total_kgs: 350, currency: 'KGS', total_cur: null, lines: [{ name: 'Plov', qty: 1, sum: 350 }] } : { __status: 409, error: 'closed', hours: hh }) : {};
+          : b.action === 'order' ? (window.__cafeFail ? { __status: window.__cafeFail === 'busy' ? 429 : 500, error: window.__cafeFail === 'busy' ? 'busy' : 'ticket' } : hh.open ? { ok: true, ticket: 700, total_kgs: 350, currency: 'KGS', total_cur: null, lines: [{ name: 'Plov', qty: 1, sum: 350 }] } : { __status: 409, error: 'closed', hours: hh }) : {};
         var cst = co.__status || 200; delete co.__status;
         return new Promise(function (res) { setTimeout(function () { res(new Response(JSON.stringify(co), { status: cst, headers: { 'Content-Type': 'application/json' } })); }, 80); });
       }
-      var out = b.action === 'hello' ? { card: { phone: '+996 555 000 000', wifi_name: 'KHotel', wifi_pass: 'test1234' }, services: [] }
-        : b.action === 'status' ? { tickets: [{ id: 101, status: 'accepted', accepted_by: 'Айгуль', guest_rating: null }].concat(window.__tk || []), messages: window.__newMsgs, read: window.__read, stay: window.__stay === undefined ? new Date(Date.now() - 3 * 86400e3).toISOString() : window.__stay }
+      var out = b.action === 'hello' ? { card: window.__card || { phone: '+996 555 000 000', wifi_name: 'KHotel', wifi_pass: 'te<st>&"1234' }, services: [] }
+        : b.action === 'status' ? { tickets: [{ id: 101, status: window.__done ? 'done' : 'accepted', accepted_by: 'Айгуль', guest_rating: null }].concat(window.__tk || []).map(function (t) { return rated[t.id] ? Object.assign({}, t, { guest_rating: rated[t.id] }) : t; }), messages: window.__newMsgs, read: window.__read, stay: window.__stay === undefined ? new Date(Date.now() - 3 * 86400e3).toISOString() : window.__stay }
         : b.action === 'ask' ? (window.__ask ? window.__ask(b) : b.tile ? { reply: 'Your request has been passed to our staff. We will take care of it shortly.', lang: 'en', verdict: 'ok', ticket: 200 + window.__calls.length }
           : /help|плохо|fire/i.test(b.text) ? { reply: 'I have urgently passed this to our staff. Someone is coming to you now.', lang: 'en', verdict: 'urgent', ticket: 300 + window.__calls.length }
           : /fail/i.test(b.text) ? null
@@ -49,7 +58,10 @@
           : /pillow/i.test(b.text) ? { draft: 'd9', summary: 'Bring 1 extra pillow to room 204', lang: 'en', verdict: 'confirm' }
           : { reply: 'Thank you, I have passed your reply to our staff member.', lang: 'en', verdict: 'clarify', ticket: null, relayed: true, msg: 7 })
         : b.action === 'confirm' ? (window.__expired ? { state: 'expired' } : { state: 'confirmed', ticket: 400, reply: 'Your request has been passed to our staff.' })
-        : b.action === 'cancel' ? { state: 'cancelled' } : {};
+        : b.action === 'cancel' ? { state: 'cancelled' }
+        // принятую заявку (101) сервер не отменяет, а передаёт сотруднику «больше не нужно»: { ok:false, told:true }; остальные отменяет
+        : b.action === 'guest_cancel' ? (b.ticket === 101 && !window.__done ? (window.__told === false ? { ok: false } : { ok: false, told: true }) : { ok: true })
+        : b.action === 'rate' ? (rated[b.ticket] = b.value, { ok: true }) : {};
       if (out === null) return Promise.reject(new TypeError('Failed to fetch'));
       return new Promise(function (res) { setTimeout(function () { res(new Response(JSON.stringify(out), { status: 200, headers: { 'Content-Type': 'application/json' } })); }, b.action === 'ask' ? 1200 : 50); });
     }

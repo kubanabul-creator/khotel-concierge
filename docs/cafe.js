@@ -23,18 +23,20 @@
   const secv = s => { const [i, c, c2] = SEC[s.id] || ['utensils', '#1f6bff', '#4f8cff']; return { i, st: `--c:${c};--c2:${c2}` }; };
 
   const TX = {
-    en: { tile: 'Café', title: 'Café', cart: 'Cart', empty: 'Cart is empty', total: 'Total', order: 'Place order', note: 'Comment for the café (optional)', pay: 'You pay the café in som when the order arrives.', fx: d => `Other currencies are approximate, National Bank of Kyrgyzstan rate${d ? ' for ' + d : ''}.`, choose: 'Choose', done: (s) => `Order sent to the café: ${s}. Café staff will contact you.`, err: 'Could not send the order. Please try again or write in the chat.', busy: 'Too many orders from this room. Please call reception.', load: 'Loading menu…', noload: 'Menu is unavailable right now.', add: 'Add', items: n => n + (n === 1 ? ' item' : ' items'), cur: 'Currency', back: 'Menu', closed: (f, t) => 'The café is closed now.' + (f && t ? ` Orders are accepted from ${f} to ${t}.` : ''), opens: f => f ? `Opens at ${f}` : 'Closed' },
-    zh: { tile: '咖啡厅', title: '咖啡厅', cart: '购物车', empty: '购物车是空的', total: '合计', order: '下单', note: '给咖啡厅的备注（可选）', pay: '取餐时以索姆向咖啡厅付款。', fx: d => `其他货币为约数，按吉尔吉斯斯坦国家银行${d ? d + ' ' : ''}汇率换算。`, choose: '请选择', done: (s) => `订单已发送至咖啡厅：${s}。咖啡厅工作人员会与您联系。`, err: '订单发送失败，请重试或在聊天中留言。', busy: '此房间订单过多，请致电前台。', load: '正在加载菜单…', noload: '菜单暂时无法显示。', add: '添加', items: n => n + ' 件', cur: '货币', back: '菜单', closed: (f, t) => '咖啡厅现在已关门。' + (f && t ? `点单时间：${f}–${t}。` : ''), opens: f => f ? `${f} 开始营业` : '已关门' },
-    tr: { tile: 'Kafe', title: 'Kafe', cart: 'Sepet', empty: 'Sepet boş', total: 'Toplam', order: 'Sipariş ver', note: 'Kafeye not (isteğe bağlı)', pay: 'Ödeme sipariş geldiğinde kafeye som olarak yapılır.', fx: d => `Diğer para birimleri yaklaşıktır, Kırgızistan Merkez Bankası kuru${d ? ' (' + d + ')' : ''}.`, choose: 'Seçin', done: (s) => `Sipariş kafeye iletildi: ${s}. Kafe personeli sizinle iletişime geçecek.`, err: 'Sipariş gönderilemedi. Tekrar deneyin veya sohbete yazın.', busy: 'Bu odadan çok fazla sipariş geldi. Lütfen resepsiyonu arayın.', load: 'Menü yükleniyor…', noload: 'Menü şu anda görüntülenemiyor.', add: 'Ekle', items: n => n + ' ürün', cur: 'Para birimi', back: 'Menü', closed: (f, t) => 'Kafe şu anda kapalı.' + (f && t ? ` Sipariş saatleri: ${f}–${t}.` : ''), opens: f => f ? `Açılış: ${f}` : 'Kapalı' },
+    en: { tile: 'Café', title: 'Café', cart: 'Cart', empty: 'Cart is empty', total: 'Total', order: 'Place order', note: 'Comment for the café (optional)', pay: 'You pay the café in Kyrgyz som (KGS) when you receive your order.', fx: d => `Other currencies are approximate, National Bank of Kyrgyzstan rate${d ? ' for ' + d : ''}.`, choose: 'Choose', done: (s) => `Order sent to the café: ${s}. Café staff will contact you.`, err: 'Could not send the order. Please try again or write in the chat.', busy: 'Too many orders from this room. Please call reception.', load: 'Loading menu…', noload: 'Menu is unavailable right now.', add: 'Add', items: n => n + (n === 1 ? ' item' : ' items'), cur: 'Currency', back: 'Menu', closed: (f, t) => 'The café is closed now.' + (f && t ? ` Orders are accepted from ${f} to ${t}.` : ''), opens: f => f ? `Opens at ${f}` : 'Closed' },
+    zh: { tile: '咖啡厅', title: '咖啡厅', cart: '购物车', empty: '购物车是空的', total: '合计', order: '下单', note: '给咖啡厅的备注（可选）', pay: '收到餐点时，以吉尔吉斯索姆（KGS）向咖啡厅付款。', fx: d => `其他货币为约数，按吉尔吉斯斯坦国家银行${d ? d + ' ' : ''}汇率换算。`, choose: '请选择', done: (s) => `订单已发送至咖啡厅：${s}。咖啡厅工作人员会与您联系。`, err: '订单发送失败，请重试或在聊天中留言。', busy: '此房间订单过多，请致电前台。', load: '正在加载菜单…', noload: '菜单暂时无法显示。', add: '添加', items: n => n + ' 件', cur: '货币', back: '菜单', closed: (f, t) => '咖啡厅现在已关门。' + (f && t ? `点单时间：${f}–${t}。` : ''), opens: f => f ? `${f} 开始营业` : '已关门' },
+    tr: { tile: 'Kafe', title: 'Kafe', cart: 'Sepet', empty: 'Sepet boş', total: 'Toplam', order: 'Sipariş ver', note: 'Kafeye not (isteğe bağlı)', pay: 'Ödeme, siparişi teslim alırken kafeye Kırgız somu (KGS) ile yapılır.', fx: d => `Diğer para birimleri yaklaşıktır, Kırgızistan Merkez Bankası kuru${d ? ' (' + d + ')' : ''}.`, choose: 'Seçin', done: (s) => `Sipariş kafeye iletildi: ${s}. Kafe personeli sizinle iletişime geçecek.`, err: 'Sipariş gönderilemedi. Tekrar deneyin veya sohbete yazın.', busy: 'Bu odadan çok fazla sipariş geldi. Lütfen resepsiyonu arayın.', load: 'Menü yükleniyor…', noload: 'Menü şu anda görüntülenemiyor.', add: 'Ekle', items: n => n + ' ürün', cur: 'Para birimi', back: 'Menü', closed: (f, t) => 'Kafe şu anda kapalı.' + (f && t ? ` Sipariş saatleri: ${f}–${t}.` : ''), opens: f => f ? `Açılış: ${f}` : 'Kapalı' },
     ru: { tile: 'Кафе', title: 'Кафе', cart: 'Корзина', empty: 'Корзина пуста', total: 'Итого', order: 'Заказать', note: 'Комментарий для кафе (необязательно)', pay: 'Оплата — кафе в сомах при получении заказа.', fx: d => `Другие валюты — примерно, по курсу Нацбанка КР${d ? ' на ' + d : ''}.`, choose: 'Выберите', done: (s) => `Заказ передан в кафе: ${s}. Сотрудник кафе свяжется с вами.`, err: 'Не получилось отправить заказ. Попробуйте ещё раз или напишите в чат.', busy: 'Слишком много заказов из номера. Позвоните на ресепшн.', load: 'Загружаем меню…', noload: 'Меню сейчас недоступно.', add: 'Добавить', items: n => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'позиция' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'позиции' : 'позиций'), cur: 'Валюта', back: 'Меню', closed: (f, t) => 'Кафе сейчас закрыто.' + (f && t ? ` Заказы принимаются с ${f} до ${t}.` : ''), opens: f => f ? `Откроется в ${f}` : 'Закрыто' },
     ky: { tile: 'Кафе', title: 'Кафе', cart: 'Себет', empty: 'Себет бош', total: 'Жалпы', order: 'Буйрутма берүү', note: 'Кафеге комментарий (милдеттүү эмес)', pay: 'Төлөм — буйрутманы алганда кафеге сом менен.', fx: d => `Башка валюталар болжолдуу, КР Улуттук банкынын курсу${d ? ' (' + d + ')' : ''}.`, choose: 'Тандаңыз', done: (s) => `Буйрутма кафеге жөнөтүлдү: ${s}. Кафенин кызматкери сиз менен байланышат.`, err: 'Буйрутма жөнөтүлгөн жок. Кайра аракет кылыңыз же чатка жазыңыз.', busy: 'Бөлмөдөн өтө көп буйрутма келди. Ресепшнге чалыңыз.', load: 'Меню жүктөлүүдө…', noload: 'Меню азыр жеткиликсиз.', add: 'Кошуу', items: n => n + ' даана', cur: 'Валюта', back: 'Меню', closed: (f, t) => 'Кафе азыр жабык.' + (f && t ? ` Буйрутма кабыл алуу убактысы: ${f}–${t}.` : ''), opens: f => f ? `Ачылат: ${f}` : 'Жабык' },
   };
   const tx = k => (TX[ui] || TX.en)[k];
   const nm = n => (n && (n[ui] || n.en || n.ru)) || '';
   const CURS = [['KGS', 'сом'], ['USD', '$'], ['RUB', '₽'], ['CNY', '¥']];
+  const som = () => (ui === 'ru' || ui === 'ky' ? 'сом' : 'KGS'); // функция, а не константа: язык меняется при открытой странице
 
   let menu = null, fx = null, cur = localStorage.getItem('kh-cafe-cur') || 'KGS', sec = null, view = 'menu', sending = false;
   let cart = {}; // ключ id|v|o → {id, v, o, q}
+  let fail = ''; // заказ не прошёл: 'busy' (лимит заказов с номера) или 'err' — плашка в корзине с кнопкой звонка
   // Часы приёма заказов (по времени Бишкека) приходят вместе с меню: {open:true} или {open:false, from, till}.
   // Старый сервер их не присылает — тогда считаем, что кафе открыто. Решает всегда сервер: вне часов заказ он не примет.
   let hours = null, hoursT = null;
@@ -50,7 +52,7 @@
   function money(kgs, c = cur) {
     const r = rate(c); if (!r) c = 'KGS';
     const v = kgs / (rate(c) || 1);
-    if (c === 'KGS') return grp(String(Math.round(v))) + ' сом';
+    if (c === 'KGS') return grp(String(Math.round(v))) + ' ' + som();
     if (c === 'RUB') return '≈ ' + grp(String(Math.round(v))) + ' ₽';
     if (c === 'USD') return '≈ $' + v.toFixed(2);
     return '≈ ¥' + v.toFixed(2);
@@ -72,10 +74,10 @@
   .cafe .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px}
   .cafe .chips::-webkit-scrollbar{display:none}
   .cafe .chips{gap:8px;padding:2px 12px 2px}
-  .cafe .chips button{flex:none;width:76px;display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:transparent;padding:2px 0;font:inherit;font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer;text-align:center;line-height:1.2}
+  .cafe .chips button{flex:none;width:84px;display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:transparent;padding:2px 0;font:inherit;font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer;text-align:center;line-height:1.2}
   .cafe .chips button .ti{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 13%,#fff);transition:background .18s,color .18s,transform .18s,box-shadow .18s}
   .cafe .chips button .ti .ico{width:27px;height:27px;stroke-width:1.9}
-  .cafe .chips button span.l{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.4em;color:var(--mute)}
+  .cafe .chips button span.l{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;min-height:2.4em;color:var(--mute)}
   .cafe .chips button.on .ti{background:linear-gradient(160deg,var(--c2),var(--c));color:#fff;box-shadow:0 8px 16px -6px var(--c);transform:translateY(-1px)}
   .cafe .chips button.on span.l{color:var(--ink);font-weight:700}
   .cafe .chips button:active .ti{transform:scale(.94)}
@@ -118,6 +120,7 @@
   .cafe .msgc{padding:40px 16px;text-align:center;color:var(--mute)}
   .cafe .shut{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#fff1dc;color:#7a3e00;font-size:14.5px;font-weight:600;line-height:1.35}
   .cafe .shut .ico{width:20px;height:20px;flex:none}
+  .cafe .callrec{display:flex;width:100%;box-sizing:border-box;align-items:center;justify-content:center;gap:8px;margin-top:10px;min-height:48px;padding:10px 14px;border-radius:14px;background:var(--ok);color:#fff;font-size:16px;font-weight:800;text-decoration:none}
   `;
   document.head.appendChild(css);
   const box = document.createElement('div'); box.className = 'cafe'; document.body.appendChild(box);
@@ -130,7 +133,8 @@
   }
 
   window.openCafe = async function () {
-    view = 'menu'; box.classList.add('on');
+    view = 'menu'; fail = ''; box.classList.add('on');
+    window.khArmBack && window.khArmBack(); // системное «Назад» закроет кафе, а не уведёт со страницы
     try { cart = JSON.parse(sessionStorage.getItem('kh-cart') || '{}'); } catch (e) { cart = {}; }
     if (!menu) {
       box.innerHTML = head() + `<div class="cb"><div class="msgc">${tx('load')}</div></div>`;
@@ -144,6 +148,8 @@
     draw(); checkHours();
   };
   const close = () => { box.classList.remove('on'); clearTimeout(hoursT); };
+  // системное «Назад» (вызывает страница): из корзины — в меню, корзина сохраняется; из меню — закрыть кафе. probe — только узнать, открыто ли
+  window.cafeBack = probe => { if (!box.classList.contains('on')) return false; if (probe) return true; if (view === 'cart') { view = 'menu'; draw(); } else close(); return true; };
   // Сверка часов с сервером. Экран перерисовываем, только если кафе открылось или закрылось: перерисовка сбрасывает прокрутку.
   async function checkHours() {
     clearTimeout(hoursT);
@@ -163,7 +169,7 @@
     const back = view === 'cart' ? `<button class="xbtn" data-c="back" aria-label="back">${ic('back')}</button>` : '';
     const title = view === 'cart' ? tx('cart') : (menu ? nm(menu.name) : tx('title'));
     return `<div class="ch"><div class="cht">${back}<b>${esc(title)}</b><button class="xbtn" data-c="close" aria-label="close">${ic('x')}</button></div>
-      ${shutBar()}<div class="seg">${CURS.filter(([c]) => rate(c)).map(([c, s]) => `<button data-cur="${c}" class="${c === cur ? 'on' : ''}">${s === 'сом' ? (ui === 'ru' || ui === 'ky' ? 'сом' : 'KGS') : s + ' ' + c}</button>`).join('')}</div>
+      ${shutBar()}<div class="seg">${CURS.filter(([c]) => rate(c)).map(([c, s]) => `<button data-cur="${c}" class="${c === cur ? 'on' : ''}">${s === 'сом' ? som() : s + ' ' + c}</button>`).join('')}</div>
       ${view === 'menu' && menu ? `<div class="chips">${menu.sections.map(s => { const v = secv(s); return `<button data-sec="${s.id}" class="${s.id === sec ? 'on' : ''}" style="${v.st}"><span class="ti">${ic(v.i)}</span><span class="l">${esc(nm(s.n))}</span></button>`; }).join('')}</div>` : ''}</div>`;
   }
 
@@ -206,6 +212,7 @@
     const kgs = money(t, 'KGS');
     box.innerHTML = head() + `<div class="cb">${lines.length ? `<div class="grp">${rows}</div>
       <textarea id="cafeNote" rows="2" maxlength="200" placeholder="${esc(tx('note'))}">${esc(sessionStorage.getItem('kh-cart-note') || '')}</textarea>
+      ${fail ? `<div class="shut" style="background:#ffe5e3;color:#8a1c16;margin-top:12px">${ic('phone')}<span>${esc(tx(fail))}</span></div>${typeof callBtn === 'function' ? callBtn(false) : ''}` : ''}
       <div class="tot"><div class="big"><span>${tx('total')}</span><span>${money(t)}</span></div>${cur !== 'KGS' && rate(cur) ? `<small>= ${kgs}</small>` : ''}</div>
       <p class="note">${tx('pay')}${cur !== 'KGS' ? ' ' + tx('fx')(fx && fx.date) : ''}</p>` : `<div class="msgc">${tx('empty')}</div>`}</div>
       <div class="foot"><button class="cartbtn" data-c="order" ${lines.length && !sending && !shut() ? '' : 'disabled'}>${ic(shut() ? 'clock' : 'send')}<b>${esc(shut() ? tx('opens')(hours.from) : tx('order'))}</b><span class="s">${money(t)}</span></button></div>`;
@@ -220,7 +227,7 @@
     const d = b.dataset, all = items();
     if (d.c === 'close') return close();
     if (d.c === 'back') { view = 'menu'; return draw(); }
-    if (d.c === 'cart') { view = 'cart'; return draw(); }
+    if (d.c === 'cart') { view = 'cart'; window.khArmBack && window.khArmBack(1); return draw(); } // корзина — второй слой для «Назад»
     if (d.cur) { cur = d.cur; localStorage.setItem('kh-cafe-cur', cur); return draw(); }
     if (d.sec) { sec = d.sec; pickOpt = null; draw(); box.querySelector('.cb').scrollTop = 0; return; }
     if (d.inc) { const it = all.get(d.inc); if (it.o) { pickOpt = pickOpt === it.id ? null : it.id; return draw(); } add(it.id); return draw(); }
@@ -230,7 +237,7 @@
     if (d.kinc) { cart[d.kinc].q = Math.min(20, cart[d.kinc].q + 1); keep(); return draw(); }
     if (d.kdec) { dec(d.kdec); return draw(); }
     if (d.c === 'order' && !sending && !shut()) {
-      sending = true; drawCart();
+      sending = true; fail = ''; drawCart();
       const note = (sessionStorage.getItem('kh-cart-note') || '').trim();
       try {
         const r = await api({ action: 'order', lang: ui, currency: cur, note, items: Object.values(cart).map(c => ({ id: c.id, v: c.v, o: c.o, q: c.q })) });
@@ -245,7 +252,12 @@
       } catch (er) {
         // кафе закрылось, пока гость выбирал: корзина остаётся, вверху появляется плашка с часами, кнопка заказа ждёт открытия
         if (er.code === 'closed') hours = { ...(er.hours || {}), open: false };
-        else alert(er.code === 'busy' ? tx('busy') : tx('err'));
+        else fail = er.code === 'busy' ? 'busy' : 'err'; // корзина остаётся, причина и номер ресепшна — над итогом
+        // гость закрыл кафе, пока заказ отправлялся: о неудаче говорим в чате, иначе он решит, что заказ ушёл
+        if (!box.classList.contains('on') && typeof S !== 'undefined' && S && S.msgs) {
+          S.msgs.push({ k: 'bot', text: er.code === 'closed' ? tx('closed')(hours.from, hours.till) : tx(fail), call: 'rec' });
+          try { save(); render(); } catch (e2) {}
+        }
       }
       sending = false; if (box.classList.contains('on')) draw();
       watchHours();

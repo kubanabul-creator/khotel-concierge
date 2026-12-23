@@ -33,10 +33,11 @@ export async function pushKey(db: SupabaseClient) {
   return publicKey;
 }
 
+// Приоритет доставки всегда высокий, как у гостя: с обычным телефон в режиме сна откладывает заявку на минуты
 // deno-lint-ignore no-explicit-any
-async function sendOne(db: SupabaseClient, row: { endpoint: string; sub: any }, payload: string, urgent: boolean) {
+async function sendOne(db: SupabaseClient, row: { endpoint: string; sub: any }, payload: string) {
   try {
-    const r = await webpush.sendNotification(row.sub, payload, { TTL: 3600, urgency: urgent ? "high" : "normal" });
+    const r = await webpush.sendNotification(row.sub, payload, { TTL: 3600, urgency: "high" });
     await db.from("push_subscriptions").update({ last_ok_at: new Date().toISOString(), last_error: null }).eq("endpoint", row.endpoint);
     console.log("push ok", r?.statusCode, row.endpoint.slice(0, 40));
     return true;
@@ -90,7 +91,8 @@ export async function loginsCan(db: SupabaseClient, item: string, owners = false
 // also — вторая служба из правил (кража: охрана и дежурный): уведомление получает и она.
 // Срочное — всем. Число телефонов, до которых дошло первое уведомление, пишем в заявку (tickets.push_sent):
 // панель показывает его на карточке, чтобы «никому не дошло» было видно сразу.
-export async function notifyTicket(db: SupabaseClient, t: { id: number; room: string; staff_role: string; task_ru: string; urgent: boolean }, note = "", also: string[] = []) {
+// opt.except — логины, которым не слать (автор поручения: своё уведомление ему не нужно).
+export async function notifyTicket(db: SupabaseClient, t: { id: number; room: string; staff_role: string; task_ru: string; urgent: boolean }, note = "", also: string[] = [], opt: { except?: string[] } = {}) {
   let sent = 0;
   try {
     await init(db);
@@ -109,7 +111,8 @@ export async function notifyTicket(db: SupabaseClient, t: { id: number; room: st
       const have = new Set((hs || []).map((s) => s.login));
       hkFirst = hk.length > 0 && hk.every((l) => have.has(l));
     }
-    const logins = (staff || []).filter((s) => t.urgent || s.role === "all" || (!hkFirst && can(s, "tickets_all")) || own(s)).map((s) => s.login);
+    const logins = (staff || []).filter((s) => t.urgent || s.role === "all" || (!hkFirst && can(s, "tickets_all")) || own(s)).map((s) => s.login)
+      .filter((l) => !(opt.except || []).includes(l));
     const { data: subs } = logins.length ? await db.from("push_subscriptions").select("endpoint,sub,login").in("login", logins) : { data: [] };
     if (subs?.length) {
       const payload = JSON.stringify({
@@ -117,7 +120,7 @@ export async function notifyTicket(db: SupabaseClient, t: { id: number; room: st
         body: t.task_ru.replace(/^Номер\s+\S+\s+·\s*/, ""),
         tag: "ticket-" + t.id, urgent: t.urgent && !note, url: "./staff.html",
       });
-      const res = await Promise.allSettled(subs.map((s) => sendOne(db, s, payload, t.urgent && !note)));
+      const res = await Promise.allSettled(subs.map((s) => sendOne(db, s, payload)));
       sent = res.filter((r) => r.status === "fulfilled" && r.value).length;
     }
   } catch (e) {
@@ -140,7 +143,7 @@ export async function notifyRoles(db: SupabaseClient, roles: string[], msg: { ti
     const { data: subs } = await db.from("push_subscriptions").select("endpoint,sub").in("login", logins);
     if (!subs?.length) return 0;
     const payload = JSON.stringify({ ...msg, url: "./staff.html" });
-    const res = await Promise.allSettled(subs.map((s) => sendOne(db, s, payload, false)));
+    const res = await Promise.allSettled(subs.map((s) => sendOne(db, s, payload)));
     return res.filter((r) => r.status === "fulfilled" && r.value).length;
   } catch (e) {
     console.error("notifyRoles", e);
@@ -158,7 +161,7 @@ export async function notifyLogins(db: SupabaseClient, logins: string[], msg: { 
     const { data: subs } = await db.from("push_subscriptions").select("endpoint,sub").in("login", logins);
     if (!subs?.length) return 0;
     const payload = JSON.stringify({ url: "./staff.html", ...msg, urgent });
-    const res = await Promise.allSettled(subs.map((s) => sendOne(db, s, payload, urgent)));
+    const res = await Promise.allSettled(subs.map((s) => sendOne(db, s, payload)));
     return res.filter((r) => r.status === "fulfilled" && r.value).length;
   } catch (e) {
     console.error("notifyLogins", e);
@@ -216,7 +219,7 @@ export async function test(db: SupabaseClient, login: string) {
   const { data: subs } = await db.from("push_subscriptions").select("endpoint,sub").eq("login", login);
   if (!subs?.length) return 0;
   const payload = JSON.stringify({ title: "K Hotel · уведомления включены", body: "Так будут приходить новые заявки гостей.", tag: "test", url: "./staff.html" });
-  const res = await Promise.allSettled(subs.map((s) => sendOne(db, s, payload, false)));
+  const res = await Promise.allSettled(subs.map((s) => sendOne(db, s, payload)));
   return res.filter((r) => r.status === "fulfilled" && r.value).length;
 }
 

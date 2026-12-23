@@ -44,8 +44,8 @@ main{flex:1;overflow-y:auto;padding:12px 14px 16px;display:flex;flex-direction:c
 .tick{display:inline-block;width:18px;height:12px;fill:none;stroke:#8696A0;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .tick.read{stroke:#007AFF}
 .msg .st,.msg .rate,.msg .tcancel,.msg .cbtns{clear:both}
-.st{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--mute);margin-top:8px;padding:2px 9px;border-radius:99px;background:var(--soft)}
-.st::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--mute);margin-top:8px;padding:3px 9px;border-radius:12px;line-height:1.3;background:var(--soft)}
+.st::before{content:'';flex:none;width:6px;height:6px;border-radius:50%;background:currentColor}
 .st.accepted{color:var(--acc);background:var(--acc-s)} .st.done{color:var(--ok);background:color-mix(in srgb,var(--ok) 13%,transparent)}
 .hello{color:#54656F;font-size:15px;text-align:center;padding:26px 12px 6px;line-height:1.5}
 .hello b{display:block;color:var(--ink);font-size:22px;font-weight:800;letter-spacing:-.02em;margin-bottom:6px;line-height:1.25}
@@ -181,6 +181,8 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
 .st.late{color:#a35200;background:#fff1dc;border-radius:12px;padding:4px 9px;line-height:1.3}
 .tcancel{display:block;margin-top:6px;border:0;background:none;padding:4px 0;font:inherit;font-size:13px;font-weight:600;color:var(--mute);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .tcancel.arm{color:#e5484d}
+/* текстовая кнопка остаётся мелкой, но попасть пальцем можно в полосу 44 px (вниз меньше: там край сообщения и быстрые ответы) */
+.tcancel{position:relative}.tcancel::after{content:'';position:absolute;inset:-13px 0 -6px}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;gap:8px;margin:4px 0 6px}
 .tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:78px;padding:8px 4px;border-radius:16px;border:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow);font:inherit;font-size:12px;font-weight:700;color:var(--ink);line-height:1.2;text-align:center;cursor:pointer}
 .tile .e{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;color:#fff;box-shadow:0 3px 8px rgba(20,30,60,.14)}.tile .e svg.ico{width:21px;height:21px;stroke-width:1.9}
@@ -204,8 +206,9 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
 .svci button{flex:none;border:0;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;font-weight:700;background:var(--acc-s);color:var(--acc);cursor:pointer}
 .svci button.on{background:var(--acc);color:#fff}
 .sheet .lbl{font-size:13px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
-.sheet input[type=time],.sheet textarea{width:100%;font:inherit;font-size:22px;font-weight:700;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);text-align:center}
+.sheet input[type=time],.sheet input[type=text],.sheet textarea{width:100%;font:inherit;font-size:22px;font-weight:700;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);text-align:center}
 .sheet textarea{font-size:16px;font-weight:500;text-align:left;min-height:80px;resize:vertical}
+.sheet input[type=text]{font-size:16px;font-weight:500;text-align:left;min-height:44px}
 .stars{display:flex;justify-content:center;gap:6px}
 .stars button{border:none;background:none;font-size:40px;line-height:1;cursor:pointer;color:#d5d9e6}
 .stars button.on{color:#f5b301}
@@ -259,8 +262,6 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
 <script src="pwa-refresh.js" defer></script>
 <script>
 const FN = 'https://drbgghnbymqosxeijxhh.supabase.co/functions/v1/concierge';
-// Ключ общего QR отеля (он и так напечатан на QR-коде): без него иконка с экрана «Домой» показывала бы ошибку
-const DEFAULT_HOTEL = '425333b0cd6b34f1c1';
 const L = {
   en:{inst:'Install',instT:'Add K Hotel concierge to your home screen — it opens like an app.',instIos:'To use it like an app: tap Share ⎙ below, then “Add to Home Screen”.',askRoom:'Please enter your room number.',badRoom:'Room number not recognized. Please check it or ask reception.',n:'EN',room:'Room',yourRoom:'your room',hi:'Hello! I am the K Hotel AI concierge.',hi2:'Write or say what you need in your language. Our staff will receive it right away.',ph:'Type your request…',think:'Concierge is typing…',sent:'Sent to staff',accepted:'Staff is on it',done:'Done ✓',staff:'Reception',err:'No connection. Please try again or call reception.',bad:'Please scan the QR code in your room.',scanT:'Welcome to K Hotel',badT:'Link not valid',sos:'Emergency? Call reception or 112.',speech:'en-US',
     chips:['Two more towels, please','Please clean my room','Bring drinking water','Call me a taxi','Wake-up call at 7:00','What is the Wi-Fi password?']},
@@ -308,59 +309,59 @@ const TILES = [['towels', 'towel', 'blue'], ['water', 'droplet', 'cyan'], ['clea
 const pl = (n, a, b, c) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
 const L4 = {
   en: { tl: { towels: 'Towels', water: 'Water', clean: 'Cleaning', dnd: 'Do not disturb', taxi: 'Taxi', wake: 'Wake-up call', breakfast: 'Breakfast', wifi: 'Wi-Fi', driver: 'For taxi driver', checkout: 'Check-out' },
-    howMany: 'How many?', where: 'Where to?', when: 'When?', now: 'Now', in30: 'In 30 min', atTime: 'At a time', airport: 'Manas airport', center: 'City center', other: 'Other', cleanHour: 'In an hour', cleanAway: 'While I am out', dnd12: 'Until 12:00', dnd18: 'Until 18:00', dndDay: 'All day', wakeT: 'Wake me up at', send: 'Send', close: 'Close',
+    howMany: 'How many?', where: 'Where to?', when: 'When?', now: 'Now', in30: 'In 30 min', atTime: 'Set a time', airport: 'Manas airport', center: 'City center', other: 'Other', cleanHour: 'In an hour', cleanAway: 'While I am out', dnd12: 'Until 12:00', dnd18: 'Until 18:00', dndDay: 'All day', dnd12t: 'Until 12:00 tomorrow', bkTime: t => `Hotel time (Bishkek). It is ${t} now.`, taxiPh: 'Address or place', taxiTo: d => `. Destination: ${d}`, wakeT: 'Wake me up at', send: 'Send', close: 'Close',
     wifiNone: 'The network name and password are on the card in your room. If you can’t find it, ask reception.', wifiNet: 'Network', wifiPass: 'Password', copy: 'Copy', copied: 'Copied ✓', askRec: 'Ask reception', driverSub: 'Show this screen to the taxi driver', call: 'Call the hotel',
     coT: 'Checking out?', coSub: 'Choose what you need — we will do the rest.', coBill: 'Prepare the bill', coBell: 'Help with luggage', coTaxi: 'Taxi to the airport', rateT: 'How was your stay?', ratePh: 'Comment (optional)', rateThanks: 'Thank you for your feedback!',
     doneQ: 'All good?', rated: 'Thank you!', thanks: 'Thank you!', more: 'Another request', acc: n => `${n} is on it`,
     req: { towels: n => `Please bring ${n} towel${n > 1 ? 's' : ''} to my room`, water: n => `Please bring ${n} bottle${n > 1 ? 's' : ''} of water`,
       clean: { now: 'Please clean my room now', hour: 'Please clean my room in an hour', away: 'Please clean my room while I am out' },
-      dnd: { '12': 'Please do not disturb me until 12:00', '18': 'Please do not disturb me until 18:00', day: 'Please do not disturb me today' },
+      dnd: { '12': 'Please do not disturb me until 12:00', '18': 'Please do not disturb me until 18:00', day: 'Please do not disturb me today', '12t': 'Please do not disturb me until 12:00 tomorrow' },
       taxi: (w, t) => `Please call me a taxi ${{ airport: 'to Manas airport', center: 'to the city center', other: '' }[w]} ${t.t ? 'at ' + t.t : t.k === '30' ? 'in 30 minutes' : 'now'}`.replace(/\s+/g, ' '),
       wake: (t, d) => `Please wake me up ${d ? 'tomorrow' : 'today'} at ${t}`, breakfast: 'What time is breakfast and where is it served?', wifi: 'What is the Wi-Fi network and password?',
       checkout: a => `I am checking out. Please: ${a.map(x => ({ bill: 'prepare my bill', bell: 'help with my luggage', taxi: 'call a taxi to the airport' })[x]).join(', ')}` } },
   zh: { tl: { towels: '毛巾', water: '饮用水', clean: '打扫房间', dnd: '请勿打扰', taxi: '出租车', wake: '叫醒服务', breakfast: '早餐', wifi: 'Wi-Fi', driver: '给司机看地址', checkout: '退房' },
-    howMany: '要几个？', where: '去哪里？', when: '什么时候？', now: '现在', in30: '30分钟后', atTime: '指定时间', airport: '玛纳斯机场', center: '市中心', other: '其他', cleanHour: '一小时后', cleanAway: '我外出时', dnd12: '到12:00', dnd18: '到18:00', dndDay: '全天', wakeT: '叫醒时间', send: '发送', close: '关闭',
+    howMany: '要几个？', where: '去哪里？', when: '什么时候？', now: '现在', in30: '30分钟后', atTime: '指定时间', airport: '玛纳斯机场', center: '市中心', other: '其他', cleanHour: '一小时后', cleanAway: '我外出时', dnd12: '到12:00', dnd18: '到18:00', dndDay: '全天', dnd12t: '到明天12:00', bkTime: t => `按酒店时间（比什凯克），现在是 ${t}。`, taxiPh: '地址或地点', taxiTo: d => `。目的地：${d}`, wakeT: '叫醒时间', send: '发送', close: '关闭',
     wifiNone: '网络名称和密码在房间的卡片上。如果找不到，请询问前台。', wifiNet: '网络', wifiPass: '密码', copy: '复制', copied: '已复制 ✓', askRec: '询问前台', driverSub: '请把这个屏幕给出租车司机看', call: '致电酒店',
     coT: '要退房吗？', coSub: '选择您需要的服务，其余交给我们。', coBill: '准备账单', coBell: '帮忙搬行李', coTaxi: '叫车去机场', rateT: '您对这次入住满意吗？', ratePh: '留言（可选）', rateThanks: '感谢您的评价！',
     doneQ: '一切都好吗？', rated: '谢谢！', thanks: '谢谢！', more: '其他需求', acc: n => `${n}正在处理`,
     req: { towels: n => `请给我的房间送${n}条毛巾`, water: n => `请送${n}瓶饮用水`,
       clean: { now: '请现在打扫我的房间', hour: '请一小时后打扫我的房间', away: '请在我外出时打扫房间' },
-      dnd: { '12': '12:00之前请不要打扰我', '18': '18:00之前请不要打扰我', day: '今天请不要打扰我' },
+      dnd: { '12': '12:00之前请不要打扰我', '18': '18:00之前请不要打扰我', day: '今天请不要打扰我', '12t': '明天12:00之前请不要打扰我' },
       taxi: (w, t) => `请帮我叫一辆出租车：${t.t ? t.t : t.k === '30' ? '30分钟后' : '现在'}${{ airport: '，去玛纳斯机场', center: '，去市中心', other: '' }[w]}`,
       wake: (t, d) => `请${d ? '明天' : '今天'}${t}叫醒我`, breakfast: '早餐几点？在哪里用餐？', wifi: 'Wi-Fi 的名称和密码是什么？',
       checkout: a => `我要退房。请：${a.map(x => ({ bill: '准备账单', bell: '帮忙搬行李', taxi: '叫一辆去机场的出租车' })[x]).join('，')}` } },
   tr: { tl: { towels: 'Havlu', water: 'Su', clean: 'Temizlik', dnd: 'Rahatsız etmeyin', taxi: 'Taksi', wake: 'Uyandırma', breakfast: 'Kahvaltı', wifi: 'Wi-Fi', driver: 'Taksiciye adres', checkout: 'Çıkış' },
-    howMany: 'Kaç tane?', where: 'Nereye?', when: 'Ne zaman?', now: 'Şimdi', in30: '30 dk sonra', atTime: 'Saatinde', airport: 'Manas Havalimanı', center: 'Şehir merkezi', other: 'Diğer', cleanHour: 'Bir saat sonra', cleanAway: 'Ben yokken', dnd12: '12:00’ye kadar', dnd18: '18:00’e kadar', dndDay: 'Bütün gün', wakeT: 'Uyandırma saati', send: 'Gönder', close: 'Kapat',
+    howMany: 'Kaç tane?', where: 'Nereye?', when: 'Ne zaman?', now: 'Şimdi', in30: '30 dk sonra', atTime: 'Saat seç', airport: 'Manas Havalimanı', center: 'Şehir merkezi', other: 'Diğer', cleanHour: 'Bir saat sonra', cleanAway: 'Ben yokken', dnd12: '12:00’ye kadar', dnd18: '18:00’e kadar', dndDay: 'Bütün gün', dnd12t: 'Yarın 12:00’ye kadar', bkTime: t => `Otel saatiyle (Bişkek). Şu an saat ${t}.`, taxiPh: 'Adres veya yer', taxiTo: d => `. Gidilecek yer: ${d}`, wakeT: 'Uyandırma saati', send: 'Gönder', close: 'Kapat',
     wifiNone: 'Ağ adı ve şifre odanızdaki kartta yazıyor. Bulamazsanız resepsiyona sorun.', wifiNet: 'Ağ', wifiPass: 'Şifre', copy: 'Kopyala', copied: 'Kopyalandı ✓', askRec: 'Resepsiyona sor', driverSub: 'Bu ekranı taksi şoförüne gösterin', call: 'Oteli ara',
     coT: 'Çıkış mı yapıyorsunuz?', coSub: 'İhtiyacınızı seçin, gerisini biz hallederiz.', coBill: 'Hesabı hazırlayın', coBell: 'Bagaja yardım', coTaxi: 'Havalimanına taksi', rateT: 'Konaklamanız nasıldı?', ratePh: 'Yorum (isteğe bağlı)', rateThanks: 'Geri bildiriminiz için teşekkürler!',
     doneQ: 'Her şey yolunda mı?', rated: 'Teşekkürler!', thanks: 'Teşekkürler!', more: 'Başka bir istek', acc: n => `${n} ilgileniyor`,
     req: { towels: n => `Lütfen odama ${n} havlu getirin`, water: n => `Lütfen ${n} şişe su getirin`,
       clean: { now: 'Lütfen odamı şimdi temizleyin', hour: 'Lütfen odamı bir saat sonra temizleyin', away: 'Lütfen ben dışarıdayken odamı temizleyin' },
-      dnd: { '12': 'Lütfen 12:00’ye kadar beni rahatsız etmeyin', '18': 'Lütfen 18:00’e kadar beni rahatsız etmeyin', day: 'Lütfen bugün beni rahatsız etmeyin' },
+      dnd: { '12': 'Lütfen 12:00’ye kadar beni rahatsız etmeyin', '18': 'Lütfen 18:00’e kadar beni rahatsız etmeyin', day: 'Lütfen bugün beni rahatsız etmeyin', '12t': 'Lütfen yarın 12:00’ye kadar beni rahatsız etmeyin' },
       taxi: (w, t) => `Lütfen bana taksi çağırın: ${{ airport: 'Manas Havalimanı’na', center: 'şehir merkezine', other: '' }[w]} ${t.t ? 'saat ' + t.t : t.k === '30' ? '30 dakika sonra' : 'şimdi'}`.replace(/\s+/g, ' '),
-      wake: (t, d) => `Lütfen beni ${d ? 'yarın' : 'bugün'} saat ${t}’de uyandırın`, breakfast: 'Kahvaltı saat kaçta ve nerede?', wifi: 'Wi-Fi ağ adı ve şifresi nedir?',
+      wake: (t, d) => `Lütfen beni ${d ? 'yarın' : 'bugün'} uyandırın. Uyandırma saati: ${t}`, breakfast: 'Kahvaltı saat kaçta ve nerede?', wifi: 'Wi-Fi ağ adı ve şifresi nedir?',
       checkout: a => `Çıkış yapıyorum. Lütfen: ${a.map(x => ({ bill: 'hesabımı hazırlayın', bell: 'bagajıma yardım edin', taxi: 'havalimanına taksi çağırın' })[x]).join(', ')}` } },
   ru: { tl: { towels: 'Полотенца', water: 'Вода', clean: 'Уборка', dnd: 'Не беспокоить', taxi: 'Такси', wake: 'Побудка', breakfast: 'Завтрак', wifi: 'Wi-Fi', driver: 'Адрес таксисту', checkout: 'Выезд' },
-    howMany: 'Сколько?', where: 'Куда?', when: 'Когда?', now: 'Сейчас', in30: 'Через 30 мин', atTime: 'Ко времени', airport: 'Аэропорт Манас', center: 'Центр города', other: 'Другое', cleanHour: 'Через час', cleanAway: 'Пока меня нет', dnd12: 'До 12:00', dnd18: 'До 18:00', dndDay: 'Весь день', wakeT: 'Разбудить в', send: 'Отправить', close: 'Закрыть',
+    howMany: 'Сколько?', where: 'Куда?', when: 'Когда?', now: 'Сейчас', in30: 'Через 30 мин', atTime: 'Ко времени', airport: 'Аэропорт Манас', center: 'Центр города', other: 'Другое', cleanHour: 'Через час', cleanAway: 'Пока меня нет', dnd12: 'До 12:00', dnd18: 'До 18:00', dndDay: 'Весь день', dnd12t: 'До 12:00 завтра', bkTime: t => `По времени отеля (Бишкек). Сейчас ${t}.`, taxiPh: 'Адрес или место', taxiTo: d => `. Куда: ${d}`, wakeT: 'Разбудить в', send: 'Отправить', close: 'Закрыть',
     wifiNone: 'Имя сети и пароль — на карточке в номере. Если не нашли, спросите на ресепшне.', wifiNet: 'Сеть', wifiPass: 'Пароль', copy: 'Копировать', copied: 'Скопировано ✓', askRec: 'Спросить ресепшн', driverSub: 'Покажите этот экран таксисту', call: 'Позвонить в отель',
     coT: 'Выезжаете?', coSub: 'Выберите, что нужно, — остальное сделаем мы.', coBill: 'Подготовить счёт', coBell: 'Помочь с багажом', coTaxi: 'Такси в аэропорт', rateT: 'Как вам у нас?', ratePh: 'Комментарий (по желанию)', rateThanks: 'Спасибо за отзыв!',
     doneQ: 'Всё в порядке?', rated: 'Спасибо!', thanks: 'Спасибо!', more: 'Ещё просьба', acc: n => `${n} уже занимается`,
     req: { towels: n => `Принесите, пожалуйста, ${n} ${pl(n, 'полотенце', 'полотенца', 'полотенец')}`, water: n => `Принесите, пожалуйста, ${n} ${pl(n, 'бутылку', 'бутылки', 'бутылок')} воды`,
       clean: { now: 'Уберите, пожалуйста, номер сейчас', hour: 'Уберите, пожалуйста, номер через час', away: 'Уберите, пожалуйста, номер, пока меня нет' },
-      dnd: { '12': 'Пожалуйста, не беспокойте меня до 12:00', '18': 'Пожалуйста, не беспокойте меня до 18:00', day: 'Пожалуйста, не беспокойте меня сегодня' },
+      dnd: { '12': 'Пожалуйста, не беспокойте меня до 12:00', '18': 'Пожалуйста, не беспокойте меня до 18:00', day: 'Пожалуйста, не беспокойте меня сегодня', '12t': 'Пожалуйста, не беспокойте меня до 12:00 завтра' },
       taxi: (w, t) => `Вызовите, пожалуйста, такси ${{ airport: 'в аэропорт Манас', center: 'в центр города', other: '' }[w]} ${t.t ? 'к ' + t.t : t.k === '30' ? 'через 30 минут' : 'сейчас'}`.replace(/\s+/g, ' '),
       wake: (t, d) => `Разбудите меня, пожалуйста, ${d ? 'завтра' : 'сегодня'} в ${t}`, breakfast: 'Во сколько завтрак и где он проходит?', wifi: 'Какое имя сети Wi-Fi и пароль?',
       checkout: a => `Я выезжаю. Пожалуйста: ${a.map(x => ({ bill: 'подготовьте счёт', bell: 'помогите с багажом', taxi: 'вызовите такси в аэропорт' })[x]).join(', ')}` } },
   ky: { tl: { towels: 'Сүлгү', water: 'Суу', clean: 'Жыйноо', dnd: 'Тынчымды албаңыз', taxi: 'Такси', wake: 'Ойготуу', breakfast: 'Эртең мененки тамак', wifi: 'Wi-Fi', driver: 'Таксистке дарек', checkout: 'Чыгуу' },
-    howMany: 'Канча?', where: 'Кайда?', when: 'Качан?', now: 'Азыр', in30: '30 мүн. кийин', atTime: 'Белгилүү убакта', airport: 'Манас аэропорту', center: 'Шаардын борбору', other: 'Башка', cleanHour: 'Бир сааттан кийин', cleanAway: 'Мен жокто', dnd12: '12:00гө чейин', dnd18: '18:00гө чейин', dndDay: 'Күнү бою', wakeT: 'Ойготуу убактысы', send: 'Жөнөтүү', close: 'Жабуу',
+    howMany: 'Канча?', where: 'Кайда?', when: 'Качан?', now: 'Азыр', in30: '30 мүн. кийин', atTime: 'Белгилүү убакта', airport: 'Манас аэропорту', center: 'Шаардын борбору', other: 'Башка', cleanHour: 'Бир сааттан кийин', cleanAway: 'Мен жокто', dnd12: '12:00гө чейин', dnd18: '18:00гө чейин', dndDay: 'Күнү бою', dnd12t: 'Эртең 12:00гө чейин', bkTime: t => `Мейманкананын убактысы боюнча (Бишкек). Азыр саат ${t}.`, taxiPh: 'Дарек же жер', taxiTo: d => `. Бара турган жер: ${d}`, wakeT: 'Ойготуу убактысы', send: 'Жөнөтүү', close: 'Жабуу',
     wifiNone: 'Тармактын аты жана сырсөзү бөлмөдөгү карточкада жазылган. Таппасаңыз, ресепшнден сураңыз.', wifiNet: 'Тармак', wifiPass: 'Сырсөз', copy: 'Көчүрүү', copied: 'Көчүрүлдү ✓', askRec: 'Ресепшнден суроо', driverSub: 'Бул экранды таксистке көрсөтүңүз', call: 'Мейманканага чалуу',
     coT: 'Чыгып жатасызбы?', coSub: 'Керектүүсүн тандаңыз — калганын биз жасайбыз.', coBill: 'Эсепти даярдоо', coBell: 'Жүккө жардам', coTaxi: 'Аэропортко такси', rateT: 'Сизге бизде жактыбы?', ratePh: 'Пикир (каалоо боюнча)', rateThanks: 'Пикириңиз үчүн рахмат!',
     doneQ: 'Баары жакшыбы?', rated: 'Рахмат!', thanks: 'Рахмат!', more: 'Дагы өтүнүч', acc: n => `${n} аткарып жатат`,
     req: { towels: n => `Бөлмөгө ${n} сүлгү алып келиңизчи`, water: n => `${n} бөтөлкө суу алып келиңизчи`,
       clean: { now: 'Бөлмөнү азыр жыйнап бериңизчи', hour: 'Бөлмөнү бир сааттан кийин жыйнап бериңизчи', away: 'Мен жокто бөлмөнү жыйнап бериңизчи' },
-      dnd: { '12': 'Саат 12:00гө чейин тынчымды албаңызчы', '18': 'Саат 18:00гө чейин тынчымды албаңызчы', day: 'Бүгүн тынчымды албаңызчы' },
-      taxi: (w, t) => `Такси чакырып бериңизчи: ${{ airport: 'Манас аэропортуна', center: 'шаардын борборуна', other: '' }[w]} ${t.t ? 'саат ' + t.t + 'ге' : t.k === '30' ? '30 мүнөттөн кийин' : 'азыр'}`.replace(/\s+/g, ' '),
-      wake: (t, d) => `Мени ${d ? 'эртең' : 'бүгүн'} саат ${t}де ойготуп коюңузчу`, breakfast: 'Эртең мененки тамак саат канчада жана кайда болот?', wifi: 'Wi-Fi тармагынын аты жана сырсөзү кандай?',
+      dnd: { '12': 'Саат 12:00гө чейин тынчымды албаңызчы', '18': 'Саат 18:00гө чейин тынчымды албаңызчы', day: 'Бүгүн тынчымды албаңызчы', '12t': 'Эртең саат 12:00гө чейин тынчымды албаңызчы' },
+      taxi: (w, t) => { const to = { airport: 'Манас аэропортуна', center: 'шаардын борборуна', other: '' }[w]; return `Такси чакырып бериңизчи: ${to}${t.t ? (to ? ', ' : ' ') + 'убактысы ' + t.t : t.k === '30' ? ' 30 мүнөттөн кийин' : ' азыр'}`.replace(/\s+/g, ' '); },
+      wake: (t, d) => `Мени ${d ? 'эртең' : 'бүгүн'} ойготуп коюңузчу. Ойготуу убактысы: ${t}`, breakfast: 'Эртең мененки тамак саат канчада жана кайда болот?', wifi: 'Wi-Fi тармагынын аты жана сырсөзү кандай?',
       checkout: a => `Мен чыгып жатам. Сураныч: ${a.map(x => ({ bill: 'эсепти даярдаңыз', bell: 'жүгүмө жардам бериңиз', taxi: 'аэропортко такси чакырыңыз' })[x]).join(', ')}` } },
 };
 for (const k in L4) Object.assign(L[k], L4[k]);
@@ -382,7 +383,7 @@ const L5 = {
   en:{micT:'Tap and speak',micS:'AI concierge understands your language',micRec:'Listening…',micRecS:'Tap again to send',micWait:'Recognizing…',micErr:'Could not catch that. Please say it again or type your request.',micDenied:'No access to the microphone. Allow it in your phone settings or type your request.',micNone:'I did not hear anything. Tap and speak again.',vListen:'Listening…',vThink:'Thinking…',vSpeak:'Speaking…',vHint:'Speak — I am listening. I will answer by voice.',vTapDone:'Tap the circle when you finish'},
   zh:{micT:'点击说话',micS:'AI 礼宾能听懂您的语言',micRec:'正在听…',micRecS:'再次点击即可发送',micWait:'正在识别…',micErr:'没听清楚，请再说一遍或直接输入。',micDenied:'无法使用麦克风。请在手机设置中允许访问，或直接输入。',micNone:'没有听到声音，请再点一下说话。',vListen:'正在听…',vThink:'正在思考…',vSpeak:'正在回答…',vHint:'请说话，我在听，会用语音回答您。',vTapDone:'说完后点一下圆圈'},
   tr:{micT:'Dokunun ve konuşun',micS:'Yapay zekâ konsiyerj dilinizi anlar',micRec:'Dinliyorum…',micRecS:'Göndermek için tekrar dokunun',micWait:'Tanınıyor…',micErr:'Anlaşılamadı. Lütfen tekrar söyleyin veya yazın.',micDenied:'Mikrofona erişim yok. Telefon ayarlarından izin verin veya yazın.',micNone:'Bir şey duyamadım. Dokunup tekrar konuşun.',vListen:'Dinliyorum…',vThink:'Düşünüyorum…',vSpeak:'Yanıtlıyorum…',vHint:'Konuşun, dinliyorum. Sesli yanıt vereceğim.',vTapDone:'Bitirince daireye dokunun'},
-  ru:{micT:'Нажмите и говорите',micS:'ИИ-консьерж понимает ваш язык',micRec:'Слушаю…',micRecS:'Нажмите ещё раз, чтобы отправить',micWait:'Распознаю…',micErr:'Не получилось разобрать. Скажите ещё раз или напишите текстом.',micDenied:'Нет доступа к микрофону. Разрешите его в настройках телефона или напишите текстом.',micNone:'Ничего не услышал. Нажмите и скажите ещё раз.',vListen:'Слушаю…',vThink:'Думаю…',vSpeak:'Отвечаю…',vHint:'Говорите — я слушаю и отвечу голосом.',vTapDone:'Закончили — нажмите на круг'},
+  ru:{micT:'Нажмите и говорите',micS:'ИИ-консьерж понимает ваш язык',micRec:'Слушаю…',micRecS:'Нажмите ещё раз, чтобы отправить',micWait:'Распознаю…',micErr:'Не получилось разобрать. Скажите ещё раз или напишите текстом.',micDenied:'Нет доступа к микрофону. Разрешите его в настройках телефона или напишите текстом.',micNone:'Ничего не слышно. Нажмите и скажите ещё раз.',vListen:'Слушаю…',vThink:'Думаю…',vSpeak:'Отвечаю…',vHint:'Говорите — я слушаю и отвечу голосом.',vTapDone:'Закончили — нажмите на круг'},
   ky:{micT:'Басып сүйлөңүз',micS:'ЖИ-консьерж сиздин тилиңизди түшүнөт',micRec:'Угуп жатам…',micRecS:'Жөнөтүү үчүн кайра басыңыз',micWait:'Таанып жатам…',micErr:'Түшүнө албадым. Кайра айтыңыз же жазыңыз.',micDenied:'Микрофонго уруксат жок. Телефондун жөндөөлөрүнөн уруксат бериңиз же жазыңыз.',micNone:'Эч нерсе уккан жокмун. Басып, кайра айтыңыз.',vListen:'Угуп жатам…',vThink:'Ойлонуп жатам…',vSpeak:'Жооп берип жатам…',vHint:'Сүйлөңүз — угуп жатам, үн менен жооп берем.',vTapDone:'Бүткөндө тегеректи басыңыз'},
 };
 for (const k in L5) Object.assign(L[k], L5[k]);
@@ -414,13 +415,18 @@ const LQ = {
   ky: { scanBtn: 'QR-кодду сканерлөө', scanHint: 'Камераны бөлмөдөгү QR-кодго багыттаңыз', camErr: 'Камера жеткиликсиз. Камерага уруксат бериңиз же QR-кодду телефондун камерасы менен сканерлеңиз.', notRoomQr: 'Бул бөлмөнүн QR-коду эмес' },
 };
 for (const k in LQ) Object.assign(L[k], LQ[k]);
-// Переписка с сотрудником и отмена просьбы
+// Переписка с сотрудником, отмена просьбы, «больше не нужно» по принятой заявке и ответ после 👎
 const LTH = {
-  en: { staffBy: 'hotel staff', yourReq: 'Your request', cancelReq: 'Cancel request', cancelSure: 'Tap again to cancel', reqCancelled: 'Request cancelled', cancelLate: 'Staff is already on it — please write here if you no longer need it.' },
-  zh: { staffBy: '酒店员工', yourReq: '您的请求', cancelReq: '取消请求', cancelSure: '再点一次即可取消', reqCancelled: '请求已取消', cancelLate: '工作人员已在处理——如不再需要，请在此留言。' },
-  tr: { staffBy: 'otel personeli', yourReq: 'Talebiniz', cancelReq: 'Talebi iptal et', cancelSure: 'İptal için tekrar dokunun', reqCancelled: 'Talep iptal edildi', cancelLate: 'Personel zaten ilgileniyor — artık gerekmiyorsa lütfen buraya yazın.' },
-  ru: { staffBy: 'сотрудник отеля', yourReq: 'Ваша просьба', cancelReq: 'Отменить просьбу', cancelSure: 'Нажмите ещё раз для отмены', reqCancelled: 'Просьба отменена', cancelLate: 'Сотрудник уже занимается — если больше не нужно, напишите здесь.' },
-  ky: { staffBy: 'мейманкана кызматкери', yourReq: 'Сиздин өтүнүчүңүз', cancelReq: 'Өтүнүчтү жокко чыгаруу', cancelSure: 'Жокко чыгаруу үчүн дагы бир басыңыз', reqCancelled: 'Өтүнүч жокко чыгарылды', cancelLate: 'Кызматкер аткарып жатат — кереги жок болсо, ушул жерге жазыңыз.' },
+  en: { staffBy: 'hotel staff', yourReq: 'Your request', cancelReq: 'Cancel request', cancelSure: 'Tap again to cancel', reqCancelled: 'Request cancelled', cancelLate: 'Staff is already on it — please write here if you no longer need it.',
+    noNeed: 'No longer needed', cancelTold: 'We have told the staff that you no longer need this.', rateBad: 'Sorry about that. Please write here what went wrong — the manager will see it right away.' },
+  zh: { staffBy: '酒店员工', yourReq: '您的请求', cancelReq: '取消请求', cancelSure: '再点一次即可取消', reqCancelled: '请求已取消', cancelLate: '工作人员已在处理——如不再需要，请在此留言。',
+    noNeed: '不需要了', cancelTold: '已告知工作人员：您不再需要此服务。', rateBad: '很抱歉。请在这里写下哪里不满意，值班经理会马上看到。' },
+  tr: { staffBy: 'otel personeli', yourReq: 'Talebiniz', cancelReq: 'Talebi iptal et', cancelSure: 'İptal için tekrar dokunun', reqCancelled: 'Talep iptal edildi', cancelLate: 'Personel zaten ilgileniyor — artık gerekmiyorsa lütfen buraya yazın.',
+    noNeed: 'Artık gerekmiyor', cancelTold: 'Artık gerekmediğini personele bildirdik.', rateBad: 'Üzgünüz. Neyin yanlış gittiğini buraya yazın, yönetici hemen görecek.' },
+  ru: { staffBy: 'сотрудник отеля', yourReq: 'Ваша просьба', cancelReq: 'Отменить просьбу', cancelSure: 'Нажмите ещё раз для отмены', reqCancelled: 'Просьба отменена', cancelLate: 'Сотрудник уже занимается — если больше не нужно, напишите здесь.',
+    noNeed: 'Больше не нужно', cancelTold: 'Сообщили сотруднику, что просьба больше не нужна.', rateBad: 'Жаль, что так вышло. Напишите здесь, что не так, — менеджер увидит сразу.' },
+  ky: { staffBy: 'мейманкана кызматкери', yourReq: 'Сиздин өтүнүчүңүз', cancelReq: 'Өтүнүчтү жокко чыгаруу', cancelSure: 'Жокко чыгаруу үчүн дагы бир басыңыз', reqCancelled: 'Өтүнүч жокко чыгарылды', cancelLate: 'Кызматкер аткарып жатат — кереги жок болсо, ушул жерге жазыңыз.',
+    noNeed: 'Эми кереги жок', cancelTold: 'Кереги жок экенин кызматкерге билдирдик.', rateBad: 'Кечирип коюңуз. Эмнеси туура эмес болгонун ушул жерге жазыңыз — менеджер дароо көрөт.' },
 };
 for (const k in LTH) Object.assign(L[k], LTH[k]);
 // Устаревшая просьба (не подтвердили вовремя) — это не «нет связи»
@@ -441,13 +447,13 @@ const LS3 = {
   ky: { sched: t => `${t} убакытына пландалды`, approved: 'Макулдашылды', notOk: 'Тилекке каршы, мүмкүн эмес', svc: { front: 'Ресепшн', duty: 'Менеджер', maid: 'Тазалык кызматы', senior: 'Тазалык кызматы', laundry: 'Кир жуу', eng: 'Инженер', kitchen: 'Ашкана', security: 'Күзөт', bell: 'Беллбой', driver: 'Айдоочу', tours: 'Экскурсиялар' } },
 };
 for (const k in LS3) Object.assign(L[k], LS3[k]);
-// Срочная заявка (без срока), заявку не приняли за 10 минут, голос дважды не разобрал просьбу, кнопка меню кафе под ответом о еде
+// Срочная заявка (без срока), заявку не приняли за 10 минут, голос дважды не разобрал просьбу, кнопка меню кафе под ответом о еде, строка после 👎
 const L8 = {
-  en: { sentUrgent: 'Sent to staff as urgent', late: 'Not accepted yet. We have reminded the staff', vUnclear: 'I could not catch your request. Please type it or tap the microphone again.', cafeOpen: 'Open café menu' },
-  zh: { sentUrgent: '已作为紧急请求转给工作人员', late: '尚未接单，我们已提醒工作人员', vUnclear: '没有听清您的需求。请用文字输入，或再点一次麦克风。', cafeOpen: '打开咖啡厅菜单' },
-  tr: { sentUrgent: 'Acil olarak personele iletildi', late: 'Henüz kabul edilmedi. Personele hatırlattık', vUnclear: 'Talebinizi anlayamadım. Lütfen yazın veya mikrofona tekrar dokunun.', cafeOpen: 'Kafe menüsünü aç' },
-  ru: { sentUrgent: 'Срочно передано сотрудникам', late: 'Ещё не приняли. Мы напомнили сотрудникам', vUnclear: 'Не расслышал просьбу. Напишите её текстом или нажмите микрофон ещё раз.', cafeOpen: 'Открыть меню кафе' },
-  ky: { sentUrgent: 'Кызматкерлерге шашылыш жөнөтүлдү', late: 'Азырынча кабыл алынган жок. Кызматкерлерге эскерттик', vUnclear: 'Өтүнүчүңүздү уга албадым. Текст менен жазыңыз же микрофонду кайра басыңыз.', cafeOpen: 'Кафенин менюсун ачуу' },
+  en: { sentUrgent: 'Sent to staff as urgent', late: 'Not accepted yet. We have reminded the staff', vUnclear: 'I could not catch your request. Please type it or tap the microphone again.', cafeOpen: 'Open café menu', ratedBad: 'Thank you. We have told the reception — they will get in touch with you.' },
+  zh: { sentUrgent: '已作为紧急请求转给工作人员', late: '尚未接单，我们已提醒工作人员', vUnclear: '没有听清您的需求。请用文字输入，或再点一次麦克风。', cafeOpen: '打开咖啡厅菜单', ratedBad: '谢谢。我们已通知前台，他们会与您联系。' },
+  tr: { sentUrgent: 'Acil olarak personele iletildi', late: 'Henüz kabul edilmedi. Personele hatırlattık', vUnclear: 'Talebinizi anlayamadım. Lütfen yazın veya mikrofona tekrar dokunun.', cafeOpen: 'Kafe menüsünü aç', ratedBad: 'Teşekkürler. Resepsiyona bildirdik, sizinle iletişime geçecekler.' },
+  ru: { sentUrgent: 'Срочно передано сотрудникам', late: 'Ещё не приняли. Мы напомнили сотрудникам', vUnclear: 'Не удалось расслышать просьбу. Напишите её текстом или нажмите микрофон ещё раз.', cafeOpen: 'Открыть меню кафе', ratedBad: 'Спасибо. Передали администратору, с вами свяжутся.' },
+  ky: { sentUrgent: 'Кызматкерлерге шашылыш жөнөтүлдү', late: 'Азырынча кабыл алынган жок. Кызматкерлерге эскерттик', vUnclear: 'Өтүнүчүңүздү уга албадым. Текст менен жазыңыз же микрофонду кайра басыңыз.', cafeOpen: 'Кафенин менюсун ачуу', ratedBad: 'Рахмат. Администраторго билдирдик, сиз менен байланышат.' },
 };
 for (const k in L8) Object.assign(L[k], L8[k]);
 Object.assign(L.en, { brandSub: 'concierge' }); Object.assign(L.zh, { brandSub: '礼宾' }); Object.assign(L.tr, { brandSub: 'konsiyerj' });
@@ -455,12 +461,12 @@ Object.assign(L.ru, { brandSub: 'консьерж' }); Object.assign(L.ky, { bra
 const $ = s => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 // Личный QR номера: ?r=номер&t=ключ — консьерж сразу знает номер. Без него просим отсканировать QR в номере.
-let room = qs.get('r'), token = qs.get('t'), hotel = qs.get('h');
+let room = qs.get('r'), token = qs.get('t');
 const store = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
-if (room && token) { store('kh-auth', { room, token }); }
-else if (hotel) { const a = load('kh-auth', {}); room = a.hotel === hotel ? a.room : null; token = null; store('kh-auth', { hotel, room }); }
-else { const a = load('kh-auth', null); if (a) { room = a.room; token = a.token; hotel = a.hotel; } if (!token && !hotel) hotel = DEFAULT_HOTEL; }
+// входа по общему ключу отеля больше нет: номер знаем только вместе с его личным ключом (из адреса или из памяти телефона)
+if (room && token) store('kh-auth', { room, token });
+else { const a = load('kh-auth', null); room = a && a.token ? a.room : null; token = a && a.token ? a.token : null; }
 // Иконка «На экран Домой»: в манифесте нет start_url, поэтому iPhone и Android запоминают адрес страницы,
 // с которой её добавили, вместе с ?r=номер&t=ключ. У иконки на iPhone своя пустая память, номер берётся из адреса.
 
@@ -489,6 +495,14 @@ const svcName = x => (x.names && x.names[ui]) || x.ru;
 const TICK = tk => tk === 'sent' ? '<svg class="tick" viewBox="0 0 18 12" aria-label="sent"><path d="M4 6.5l3.5 3.5L15 2"/></svg>'
   : `<svg class="tick${tk === 'read' ? ' read' : ''}" viewBox="0 0 18 12" aria-label="${tk === 'read' ? 'read' : 'delivered'}"><path d="M1 6.5l3.5 3.5L12 2"/><path d="M7.6 10 16 2"/></svg>`;
 const hm = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return (d.toDateString() === new Date().toDateString() ? '' : p(d.getDate()) + '.' + p(d.getMonth() + 1) + ' ') + p(d.getHours()) + ':' + p(d.getMinutes()); };
+// Время отеля — Бишкек, UTC+6 круглый год: сервер считает сроки по нему, а телефон гостя может жить по Стамбулу или Пекину.
+// bk() — «часы отеля»; читать только через getUTC*.
+const bk = (t = Date.now()) => new Date(t + 6 * 3600e3);
+const bkDM = d => String(d.getUTCDate()).padStart(2, '0') + '.' + String(d.getUTCMonth() + 1).padStart(2, '0');
+const bkHM = d => String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
+const bkDay = n => bkDM(bk(Date.now() + n * 86400e3)); // дата в отеле: 0 — сегодня, 1 — завтра
+// срок заявки «ко времени» по часам отеля; дата — если день в отеле не сегодняшний
+const bkDue = t => { const d = bk(+new Date(t)); return (bkDM(d) === bkDay(0) ? '' : bkDM(d) + ' ') + bkHM(d); };
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const T = k => (L[ui] || L.en)[k];
 const CYR = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', ң: 'ng', о: 'o', ө: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ү: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya' };
@@ -533,7 +547,7 @@ function ticketRows(d, m, ids) {
     // согласование (поздний выезд, продление…): гость видит не «Сделано», а «Одобрено» или «не получится»
     const dec = st === 'done' && (info.decision === 'yes' || info.decision === 'no') ? info.decision : '';
     // заявка «ко времени» (побудка, такси на 05:30): вместо «обычно до 10 минут» — её время
-    const due = info.due_at && !info.ask_decision ? hm(info.due_at) : '';
+    const due = info.due_at && !info.ask_decision ? bkDue(info.due_at) : '';
     const s = document.createElement('div');
     let cls = dec === 'no' ? 'cancelled' : st, label;
     if (st === 'cancelled') label = T('reqCancelled');
@@ -555,15 +569,17 @@ function ticketRows(d, m, ids) {
     s.className = 'st ' + cls;
     s.textContent = label;
     d.append(s);
-    // пока заявку никто не принял, гость может её отменить (два нажатия, чтобы не случайно)
-    if (st === 'new' && m) {
+    // пока заявку никто не принял, гость может её отменить (два нажатия, чтобы не случайно).
+    // Принятую отменяет только сотрудник: гость один раз сообщает ему «больше не нужно» (у согласований такой кнопки нет)
+    const stop = st === 'accepted' && m && !info.ask_decision && !(m.noNeed || []).includes(id);
+    if ((st === 'new' && m) || stop) {
       const x = document.createElement('button'); x.className = 'tcancel' + (cancelArm === id ? ' arm' : ''); x.dataset.cancelT = id;
-      x.textContent = cancelArm === id ? T('cancelSure') : T('cancelReq'); d.append(x);
+      x.textContent = cancelArm === id ? T('cancelSure') : T(stop ? 'noNeed' : 'cancelReq'); d.append(x);
     }
     // заявка выполнена: гость ставит 👍 / 👎 (один раз)
     if (st === 'done' && !dec && m) {
       const r = document.createElement('div'); r.className = 'rate';
-      r.innerHTML = info.guest_rating ? T('rated') : `${T('doneQ')} <button data-rate="1" data-t="${id}" aria-label="good">${ic('up')}</button><button data-rate="-1" data-t="${id}" aria-label="bad">${ic('down')}</button>`;
+      r.innerHTML = info.guest_rating ? T(info.guest_rating < 0 ? 'ratedBad' : 'rated') : `${T('doneQ')} <button data-rate="1" data-t="${id}" aria-label="good">${ic('up')}</button><button data-rate="-1" data-t="${id}" aria-label="bad">${ic('down')}</button>`;
       d.append(r);
     }
   });
@@ -662,7 +678,7 @@ function render() {
 async function call(body) {
   const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 45000);
   let r;
-  try { r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, token, hotel, ...body }), signal: ac.signal }); }
+  try { r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, token, ...body }), signal: ac.signal }); }
   finally { clearTimeout(tm); }
   if (r.status === 403) { if (!token) noRoom(); else blocked(); throw new Error('room'); }
   if (!r.ok) throw new Error('http ' + r.status);
@@ -689,7 +705,7 @@ async function scanQR() {
   const box = document.createElement('div');
   box.className = 'scan';
   box.innerHTML = `<video playsinline muted autoplay></video><div class="frame"></div><div class="hint">${T('scanHint')}</div><button class="close" aria-label="close">×</button>`;
-  document.body.appendChild(box);
+  document.body.appendChild(box); armBack();
   const video = box.querySelector('video'), hint = box.querySelector('.hint');
   let stream = null, live = true;
   const stop = () => { live = false; if (stream) stream.getTracks().forEach(t => t.stop()); box.remove(); };
@@ -903,8 +919,9 @@ async function poll() {
       S.lastMsg = m.id;
       S.msgs.push({ k: 'staff', text: m.text_guest || m.text_ru, name: m.by || '', at: Date.parse(m.created_at) || Date.now() });
       S.readUpto = m.id; // гость видит это сообщение: при следующем опросе у сотрудника галочки станут синими
-      // вслух — только новое сообщение; пачку накопившихся при открытии страницы не зачитываем
-      if (polled || fresh.length === 1) say(m.text_guest || m.text_ru, ui);
+      // вслух — только новое сообщение; пачку накопившихся при открытии страницы не зачитываем;
+      // перевод читаем на его языке (старый сервер lang не присылает — тогда язык страницы), русский текст без перевода — по-русски
+      if (polled || fresh.length === 1) say(m.text_guest || m.text_ru, m.text_guest ? (m.lang || ui) : 'ru');
       changed = true;
     }
     polled = true;
@@ -914,16 +931,21 @@ async function poll() {
   } catch (e) {}
 }
 
-// Отмена ещё не принятой просьбы: первое нажатие «взводит» кнопку, второе отменяет
+// Отмена ещё не принятой просьбы и «больше не нужно» по принятой: первое нажатие «взводит» кнопку, второе отправляет
 $('#chat').addEventListener('click', async e => {
   const b = e.target.closest('button[data-cancel-t]'); if (!b) return;
   const id = +b.dataset.cancelT;
   if (cancelArm !== id) { cancelArm = id; clearTimeout(cancelArmT); cancelArmT = setTimeout(() => { cancelArm = null; render(); }, 4000); render(); return; }
   clearTimeout(cancelArmT); cancelArm = null; b.disabled = true;
   try {
-    const r = await call({ action: 'guest_cancel', ticket: id });
+    const r = await call({ action: 'guest_cancel', ticket: id, lang: ui });
+    // «Больше не нужно» предлагаем один раз: отметку держим в сообщении (tinfo перезаписывает опрос статусов)
+    const once = () => { const m = S.msgs.find(x => tids(x).includes(id)); if (m) m.noNeed = [...(m.noNeed || []), id]; };
     if (r.ok) tickets[id] = 'cancelled';
-    else { await poll(); if (tickets[id] !== 'cancelled') S.msgs.push({ k: 'bot', text: T('cancelLate') }); }
+    // заявку уже приняли: сервер передал сотруднику «больше не нужно»
+    else if (r.told) { once(); S.msgs.push({ k: 'bot', text: T('cancelTold') }); }
+    // сервер до выкладки передавать не умеет: как раньше, просим написать в чат, и кнопку по принятой заявке больше не показываем
+    else { await poll(); if (tickets[id] !== 'cancelled') { S.msgs.push({ k: 'bot', text: T('cancelLate') }); if (tickets[id] === 'accepted') once(); } }
   } catch (err) {}
   save(); render();
 });
@@ -961,25 +983,34 @@ let pk = {};   // состояние открытого окна выбора
 const opt = (key, val, label) => `<button data-o="${key}" data-v="${val}" class="${pk[key] === val ? 'on' : ''}">${label}</button>`;
 function sheet(title, body, withSend) {
   $('#pick').innerHTML = `<div class="sheet"><h2>${title}</h2>${body}${withSend ? `<button class="bigbtn" data-x="send">${T('send')}</button>` : ''}<button class="bigbtn ghost" data-x="close">${T('close')}</button></div>`;
-  $('#pick').style.display = '';
+  $('#pick').style.display = ''; armBack();
 }
 function closeSheet() { $('#pick').style.display = 'none'; }
-function nowPlus(min) { const d = new Date(Date.now() + min * 60e3); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+function nowPlus(min) { return bkHM(bk(Date.now() + min * 60e3)); }
+// телефон живёт не по времени Бишкека: под полем времени говорим, по каким часам его выбирают
+const bkNote = () => new Date().getTimezoneOffset() !== -360 ? `<p class="sub" style="text-align:center">${T('bkTime')(nowPlus(0))}</p>` : '';
 function drawPick() {
   const k = pk.kind, R = T('req');
   if (k === 'towels' || k === 'water') sheet(T('tl')[k] + ' · ' + T('howMany'), `<div class="opts">${[1, 2, 3, 4].map(n => opt('n', n, n)).join('')}</div>`, false);
   else if (k === 'clean') sheet(T('tl').clean + ' · ' + T('when'), `<div class="opts">${opt('c', 'now', T('now'))}${opt('c', 'hour', T('cleanHour'))}${opt('c', 'away', T('cleanAway'))}</div>`, false);
   else if (k === 'laundry') sheet(`<span class="ico-t">${ic('washer')}${T('tl').laundry}</span>`, `<p class="sub">${T('lauQ')}</p><div class="opts">${opt('l', 'wash', T('lauWash'))}${opt('l', 'iron', T('lauIron'))}${opt('l', 'both', T('lauBoth'))}</div>`, false);
-  else if (k === 'dnd') sheet(T('tl').dnd, `<div class="opts">${opt('d', '12', T('dnd12'))}${opt('d', '18', T('dnd18'))}${opt('d', 'day', T('dndDay'))}</div>`, false);
+  else if (k === 'dnd') {
+    // прошедший срок не предлагаем (часы отеля): днём появляется «до 12:00 завтра», вечером остаётся только он
+    const h = bk().getUTCHours(), lb = { '12': 'dnd12', '18': 'dnd18', day: 'dndDay', '12t': 'dnd12t' };
+    sheet(T('tl').dnd, `<div class="opts">${(h < 12 ? ['12', '18', 'day'] : h < 18 ? ['18', 'day', '12t'] : ['12t']).map(v => opt('d', v, T(lb[v]))).join('')}</div>`, false);
+  }
+  // «Другое» — поле адреса: без него ресепшну уходило «вызовите такси» неизвестно куда
   else if (k === 'taxi') sheet(T('tl').taxi, `<div class="lbl">${T('where')}</div><div class="opts">${opt('w', 'airport', T('airport'))}${opt('w', 'center', T('center'))}${opt('w', 'other', T('other'))}</div>
+      ${pk.w === 'other' ? `<input type="text" id="pkWhere" maxlength="80" placeholder="${T('taxiPh')}" value="${esc(pk.to || '')}">` : ''}
       <div class="lbl">${T('when')}</div><div class="opts">${opt('t', 'now', T('now'))}${opt('t', '30', T('in30'))}${opt('t', 'time', T('atTime'))}</div>
-      ${pk.t === 'time' ? `<input type="time" id="pkTime" value="${pk.time || nowPlus(60)}">` : ''}`, true);
+      ${pk.t === 'time' ? `<input type="time" id="pkTime" value="${pk.time || nowPlus(60)}">${bkNote()}` : ''}`, true);
   else if (k === 'services') sheet(`<span class="ico-t">${ic('concierge')}${T('svcT')}</span>`, `<p class="sub">${T('svcSub')}</p><div class="svcl">${services.map(x => `<div class="svci"><span><b>${esc(svcName(x))}</b><small>${esc(x.price)}</small></span><button data-svc="${esc(x.id)}" class="${pk.sel === x.id ? 'on' : ''}">${pk.sel === x.id ? T('svcOk') : T('svcAdd')}</button></div>`).join('')}</div>`, false);
-  else if (k === 'wake') sheet(T('tl').wake, `<div class="lbl">${T('wakeT')}</div><input type="time" id="pkTime" value="${pk.time || '07:00'}">`, true);
+  else if (k === 'wake') sheet(T('tl').wake, `<div class="lbl">${T('wakeT')}</div><input type="time" id="pkTime" value="${pk.time || '07:00'}">${bkNote()}`, true);
   else if (k === 'checkout') sheet(T('coT'), `<p class="sub">${T('coSub')}</p><div class="opts">${['bill', 'bell', 'taxi'].map(x => `<button data-m="${x}" class="${(pk.m || []).includes(x) ? 'on' : ''}">${T({ bill: 'coBill', bell: 'coBell', taxi: 'coTaxi' }[x])}</button>`).join('')}</div>`, true);
   else if (k === 'rate') sheet(T('rateT'), `<div class="stars">${[1, 2, 3, 4, 5].map(n => `<button data-star="${n}" class="${(pk.stars || 0) >= n ? 'on' : ''}">★</button>`).join('')}</div><textarea id="pkText" placeholder="${T('ratePh')}">${pk.text || ''}</textarea>`, true);
   else if (k === 'wifi') {
-    const row = (lbl, v) => `<div class="row"><span><small>${lbl}</small>${v}</span><button data-copy="${v.replace(/"/g, '&quot;')}">${T('copy')}</button></div>`;
+    // имя сети и пароль — как есть, со знаками «<» и «&»: и на экране, и в буфере обмена
+    const row = (lbl, v) => `<div class="row"><span><small>${lbl}</small>${esc(v)}</span><button data-copy="${esc(v)}">${T('copy')}</button></div>`;
     sheet(`<span class="ico-t">${ic('wifi')}Wi-Fi</span>`, card.wifi_name ? `<div class="wifi">${row(T('wifiNet'), card.wifi_name)}${card.wifi_pass ? row(T('wifiPass'), card.wifi_pass) : ''}</div>`
       : `<p class="sub">${T('wifiNone')}</p><button class="bigbtn" data-x="askwifi">${T('askRec')}</button>`, false);
   }
@@ -999,7 +1030,7 @@ async function finishPick(o) {
   if (k === 'towels') text = R.towels(+o.v);
   else if (k === 'water') text = R.water(+o.v);
   else if (k === 'clean') text = R.clean[o.v];
-  else if (k === 'dnd') text = R.dnd[o.v];
+  else if (k === 'dnd') text = R.dnd[o.v] + ' (' + bkDay(o.v === '12t' ? 1 : 0) + ')'; // с датой: горничная видит, о каком дне речь
   else if (k === 'laundry') text = R.laundry[o.v];
   if (text) { closeSheet(); send(text, { tile: true }); }
 }
@@ -1007,6 +1038,7 @@ $('#pick').onclick = async e => {
   if (e.target.id === 'pick') { closeSheet(); return; }
   const b = e.target.closest('button'); if (!b) return;
   const R = T('req');
+  pk.to = ($('#pkWhere') || {}).value ?? pk.to; // набранный адрес такси переживает перерисовку окна
   if (b.dataset.copy != null) { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = T('copied'); } catch (err) {} return; }
   if (b.dataset.svc) {
     // первое нажатие — выбрать, второе — подтвердить заказ
@@ -1032,8 +1064,15 @@ $('#pick').onclick = async e => {
   if (x === 'askwifi') { closeSheet(); send(R.wifi, { tile: true }); return; }
   if (x === 'send') {
     const t = ($('#pkTime') || {}).value;
-    if (pk.kind === 'taxi') { if (!pk.w || !pk.t) return; closeSheet(); send(R.taxi(pk.w, pk.t === 'time' ? { t: t || nowPlus(60) } : { k: pk.t }), { tile: true }); }
-    else if (pk.kind === 'wake') { const tt = t || '07:00'; const [h, m] = tt.split(':').map(Number); const d = new Date(); const tomorrow = h * 60 + m <= d.getHours() * 60 + d.getMinutes(); closeSheet(); send(R.wake(tt, tomorrow), { tile: true }); }
+    if (pk.kind === 'taxi') {
+      if (!pk.w || !pk.t) return;
+      // «Другое» без адреса не отправляем: ставим курсор в поле
+      const to = pk.w === 'other' ? (pk.to || '').trim() : '';
+      if (pk.w === 'other' && !to) { const f = $('#pkWhere'); if (f) f.focus(); return; }
+      closeSheet(); send(R.taxi(pk.w, pk.t === 'time' ? { t: t || nowPlus(60) } : { k: pk.t }) + (to ? T('taxiTo')(to) : ''), { tile: true });
+    }
+    // «сегодня или завтра» — по часам отеля, и дата в тексте: сервер считает срок по Бишкеку
+    else if (pk.kind === 'wake') { const tt = t || '07:00'; const [h, m] = tt.split(':').map(Number); const d = bk(); const tomorrow = h * 60 + m <= d.getUTCHours() * 60 + d.getUTCMinutes(); closeSheet(); send(R.wake(tt, tomorrow) + ' (' + bkDay(tomorrow ? 1 : 0) + ')', { tile: true }); }
     else if (pk.kind === 'checkout') {
       if (!(pk.m || []).length) return;
       // сначала заявка на счёт, багаж и такси уходит сотрудникам и гость видит «Передано», и только потом — окно оценки
@@ -1058,9 +1097,9 @@ $('#pick').onclick = async e => {
 // Экран «Покажите таксисту»: адрес крупно по-русски и по-кыргызски, звонок в отель
 function openDriver() {
   const a = card.address_ru || 'Бишкек, ул. Аалы Токомбаева, 85, отель K Hotel', a2 = card.address_ky || '', ph = card.phone || '+996709966955';
-  $('#driver').innerHTML = `<div class="s">${T('driverSub')}</div><div class="a">${a}</div>${a2 ? `<div class="a2">${a2}</div>` : ''}
-    <a class="call ico-t" style="justify-content:center" href="tel:${ph.replace(/[^+\d]/g, '')}">${ic('phone')}${T('call')} · ${ph}</a><button class="bigbtn ghost" id="drvClose">${T('close')}</button>`;
-  $('#driver').style.display = 'flex';
+  $('#driver').innerHTML = `<div class="s">${T('driverSub')}</div><div class="a">${esc(a)}</div>${a2 ? `<div class="a2">${esc(a2)}</div>` : ''}
+    <a class="call ico-t" style="justify-content:center" href="tel:${ph.replace(/[^+\d]/g, '')}">${ic('phone')}${T('call')} · ${esc(ph)}</a><button class="bigbtn ghost" id="drvClose">${T('close')}</button>`;
+  $('#driver').style.display = 'flex'; armBack();
   $('#drvClose').onclick = () => { $('#driver').style.display = 'none'; };
 }
 // Плитки в чате, 👍/👎 к выполненной заявке, быстрые ответы
@@ -1074,7 +1113,8 @@ $('#chat').addEventListener('click', async e => {
   if (r) {
     const id = +r.dataset.t, v = +r.dataset.rate;
     tinfo[id] = { ...(tinfo[id] || {}), guest_rating: v }; render();
-    try { await call({ action: 'rate', ticket: id, value: v }); } catch (err) {}
+    // после 👎 зовём написать, что не так: следующее сообщение уйдёт жалобой дежурному без «Подтвердить»
+    try { await call({ action: 'rate', ticket: id, value: v }); if (v === -1) { S.msgs.push({ k: 'bot', text: T('rateBad') }); save(); render(); } } catch (err) {}
   }
 });
 $('#pick').addEventListener('click', e => { const t = e.target.closest('[data-tile]'); if (t && pk.kind === 'more') { closeSheet(); openTile(t.dataset.tile); } });
@@ -1176,7 +1216,7 @@ async function listenOnce(my) {
       if (loud) { heard = true; quietSince = 0; } else if (!quietSince) quietSince = now;
       // анализатор молчит (iPhone не дал звук) — не гадаем по тишине, гость сам нажимает на круг
       const vad = alive || now - t0 < 1500;
-      if (vad && heard && quietSince && now - quietSince > 1400) stop();
+      if (vad && heard && quietSince && now - quietSince > 2000) stop(); // 2 с: пауза «подумать» ещё не конец фразы
       else if (vad && alive && !heard && now - t0 > 10000) stop();
       else if (now - t0 > 30000) stop();
       if (!alive && now - t0 > 1500 && my.state === 'listen') $('#vHint').textContent = T('vTapDone');
@@ -1264,7 +1304,7 @@ function openVoice() {
   try { speechSynthesis.cancel(); player.src = silentWav(); player.play().catch(() => {}); } catch (e) {}
   vm = { on: true, ac, stopNow: false, state: 'listen', kill: null, cafe: false };
   $('#vMe').textContent = ''; $('#vBot').textContent = '';
-  vmDraw(); voiceLoop(vm);
+  armBack(); vmDraw(); voiceLoop(vm);
 }
 function closeVoice() {
   if (!vm) return;
@@ -1332,13 +1372,14 @@ const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
 let deferredInstall = null;
 function showInstall(kind) {
   if (standalone || load('kh-noinstall', false)) return;
-  $('#instT').textContent = kind === 'ios' ? T('instIos') : T('instT');
-  $('#instBtn').textContent = kind === 'ios' ? T('how') : T('inst');
+  // страница открыта внутри WeChat, Instagram и т. п.: «Поделиться внизу» и установки там нет — ведём в инструкцию «Откройте в браузере»
+  $('#instT').textContent = inApp ? T('inappT') : kind === 'ios' ? T('instIos') : T('instT');
+  $('#instBtn').textContent = inApp || kind === 'ios' ? T('how') : T('inst');
   $('#instBtn').style.display = '';
   $('#install').classList.add('on');
 }
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; showInstall('android'); if (guideOpen) renderGuide(); });
-$('#instBtn').onclick = async () => { if (!deferredInstall) { openGuide(); return; } deferredInstall.prompt(); await deferredInstall.userChoice.catch(() => {}); deferredInstall = null; $('#install').classList.remove('on'); };
+$('#instBtn').onclick = async () => { if (!deferredInstall || inApp) { openGuide(); return; } deferredInstall.prompt(); await deferredInstall.userChoice.catch(() => {}); deferredInstall = null; $('#install').classList.remove('on'); };
 $('#instX').onclick = () => { store('kh-noinstall', true); $('#install').classList.remove('on'); };
 window.addEventListener('appinstalled', () => $('#install').classList.remove('on'));
 if (isIos) setTimeout(() => { if (load('kh-lang', false) && !guideOpen) showInstall('ios'); }, 1500);
@@ -1369,11 +1410,11 @@ $('#chat').addEventListener('click', async e => {
   render();
 });
 
-// Какой телефон и браузер: iPhone/iPad, Android, встроенный браузер Instagram/Telegram/Facebook
+// Какой телефон и браузер: iPhone/iPad, Android, встроенный браузер Instagram/Telegram/Facebook, WeChat/Alipay/QQ/Weibo/KakaoTalk
 const UA = navigator.userAgent;
 const isIpad = /Macintosh/.test(UA) && navigator.maxTouchPoints > 1;
 const platform = /iphone|ipad|ipod/i.test(UA) || isIpad ? 'ios' : /android/i.test(UA) ? 'android' : 'desktop';
-const inApp = /Instagram|FBAN|FBAV|FB_IAB|Telegram|Line\/|TikTok|musical_ly|Snapchat|; wv\)/i.test(UA);
+const inApp = /Instagram|FBAN|FBAV|FB_IAB|Telegram|Line\/|TikTok|musical_ly|Snapchat|MicroMessenger|AlipayClient|WhatsApp|QQ\/|Weibo|KAKAOTALK|; wv\)/i.test(UA);
 let guideOpen = false, guideDev = platform === 'android' ? 'android' : 'ios';
 
 const ICON = {
@@ -1403,7 +1444,7 @@ function renderGuide() {
   $('#pointer').style.display = !inApp && guideDev === 'ios' && platform === 'ios' && !isIpad ? '' : 'none';
 }
 function openGuide() {
-  guideOpen = true; $('#guide').style.display = ''; renderGuide();
+  guideOpen = true; $('#guide').style.display = ''; renderGuide(); armBack();
 }
 function closeGuide() {
   guideOpen = false; store('kh-guide', true); $('#guide').style.display = 'none'; $('#pointer').style.display = 'none';
@@ -1420,6 +1461,32 @@ function maybeGuide() {
   if (standalone || platform === 'desktop' || load('kh-guide', false)) return;
   setTimeout(openGuide, 3500);
 }
+
+// ── Системная кнопка «Назад» (Android) и жест «назад» (iPhone) закрывают верхнее окно, а не уводят со страницы ──
+// Один служебный шаг истории на все окна; кнопки «Закрыть» историю не трогают (без history.back — нет гонок).
+// Цена простоты: после закрытия окна кнопкой на экране первое системное «Назад» ничего не делает.
+// Шаг истории заводим в момент открытия окна, по одному на слой: добавленный из popstate (без касания) браузер пропускает
+function armBack(extra = 0) {
+  try { const depth = OVERLAYS.filter(o => o[0]()).length + extra || 1; if (((history.state && history.state.khOv) || 0) < depth) history.pushState({ khOv: depth }, ''); } catch (e) {}
+}
+window.khArmBack = armBack; // кафе (cafe.js) открывается своим кодом и взводит тот же шаг
+const shown = el => !!el && el.style.display !== 'none'; // на экране «Отсканируйте QR» окон #pick и #driver нет
+// окна сверху вниз, как они лежат на экране: [открыто?, закрыть]
+const OVERLAYS = [
+  [() => document.querySelector('.scan'), () => { const b = document.querySelector('.scan .close'); if (b) b.click(); }],
+  [() => vm, closeVoice],
+  [() => window.cafeBack && window.cafeBack(true), () => window.cafeBack()], // из корзины — в меню, из меню — закрыть
+  [() => shown($('#driver')), () => { $('#driver').style.display = 'none'; }],
+  [() => shown($('#pick')), closeSheet],
+  [() => guideOpen, closeGuide],
+];
+const topOverlay = () => OVERLAYS.find(o => o[0]());
+window.addEventListener('popstate', () => {
+  if (langSet) langToUrl(); // у шага, на который вернулись, в адресе мог остаться прежний язык
+  const o = topOverlay(); if (!o) return;
+  o[1]();
+  if (topOverlay() && !(history.state && history.state.khOv)) armBack(); // запас на случай, когда шаги кончились, а окно ещё открыто
+});
 
 // Первый экран: выбор языка
 function chooseLang() {

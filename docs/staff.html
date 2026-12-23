@@ -626,7 +626,7 @@ table.log tbody tr.day td{padding:14px 4px 4px}
 .acc-float span{white-space:normal;line-height:1.3}
 .acc-act .btn{margin-left:auto;padding:6px 12px;font-size:13.5px}
 /* Вопрос с двумя своими кнопками: вид системного окна iPhone */
-dialog.ask{border:0;border-radius:14px;padding:0;width:min(300px,calc(100vw - 48px));background:rgba(249,249,249,.98);color:#000;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif}
+dialog.ask{margin:auto;border:0;border-radius:14px;padding:0;width:min(300px,calc(100vw - 48px));background:rgba(249,249,249,.98);color:#000;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif}
 dialog.ask.wide{width:min(420px,calc(100vw - 32px))}
 dialog.ask::backdrop{background:rgba(0,0,0,.3)}
 dialog.ask .at{padding:19px 16px 16px;text-align:center;display:flex;flex-direction:column;gap:4px}
@@ -637,8 +637,8 @@ dialog.ask textarea{width:100%;font-size:16px;line-height:1.35;border-radius:10p
 dialog.ask .ab{display:flex;border-top:.5px solid rgba(60,60,67,.3)}
 dialog.ask .ab button{flex:1;border:0;background:none;padding:11px 8px;font:inherit;font-size:17px;color:#007aff;cursor:pointer}
 dialog.ask .ab button+button{border-left:.5px solid rgba(60,60,67,.3);font-weight:600}
-dialog.ask .ab.col{flex-direction:column-reverse}
-dialog.ask .ab.col button+button{border-left:0;border-bottom:.5px solid rgba(60,60,67,.3)}
+dialog.ask .ab.stack{flex-direction:column-reverse}
+dialog.ask .ab.stack button+button{border-left:0;border-bottom:.5px solid rgba(60,60,67,.3)}
 </style>
 <script src="press.js"></script>
 </head>
@@ -1004,7 +1004,10 @@ function notify(t) {
   // только заявки, которые я могу принять (своя служба, «видит все» или срочная), и не мои же поручения
   if (!can('tickets') || !mine(t) || ownTask(t)) return;
   beep();
-  try { if (Notification.permission === 'granted') new Notification((t.urgent ? '🔴 СРОЧНО · ' : '') + roomLabel(t), { body: t.task_ru }); } catch (e) {}
+  // уведомления на этом устройстве включены — о заявке придёт уведомление сервера, второе от страницы было бы повтором
+  // баннер страницы не дублирует уведомление сервера только там, где сервер точно его шлёт этому сотруднику
+  const pushed = pushOn && (t.urgent || myRole(t) || (can('tickets_all') && !['maid', 'laundry'].includes(t.staff_role)));
+  try { if (!pushed && Notification.permission === 'granted') new Notification((t.urgent ? '🔴 СРОЧНО · ' : '') + roomLabel(t), { body: t.task_ru }); } catch (e) {}
   // открыт другой раздел или другая колонка: плашка сверху, по нажатию — эта заявка на доске
   if (t.status === 'new' && !newColShown()) toast(t.urgent ? 'Срочная заявка' : t.reason === 'staff' ? 'Новое поручение' : 'Новая заявка', tkLine(t), { urg: t.urgent, go: () => goTicket(t.id) });
 }
@@ -1205,6 +1208,7 @@ function render() {
       <div class="top">
         <span class="room">${esc(roomLabel(t))}</span>
         ${t.urgent ? '<span class="pill red">СРОЧНО</span>' : ''}
+        ${goneGuest(t) ? '<span class="pill wait bad" title="Заявку оставил прежний гость номера">гость выехал</span>' : ''}
         ${awaiting(t) ? '<span class="pill ans">Гость ответил</span>' : ''}
         ${duePill(t)}${t.ask_decision && isOpen(t) ? '<span class="pill ask">нужен ответ: да или нет</span>' : ''}
         ${waitPill(t)}${workPill(t)}${pushPill(t)}
@@ -1308,7 +1312,7 @@ async function markDone(id) {
 function ask(title, text, ok, no, body = '') {
   return new Promise(res => {
     const d = document.createElement('dialog'); d.className = 'ask' + (body ? ' wide' : '');
-    d.innerHTML = `<div class="at"><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}${body}</div><div class="ab${(ok + no).length > 22 ? ' col' : ''}"><button type="button" data-v="no">${esc(no)}</button><button type="button" data-v="ok">${esc(ok)}</button></div>`;
+    d.innerHTML = `<div class="at"><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}${body}</div><div class="ab${(ok + no).length > 22 ? ' stack' : ''}"><button type="button" data-v="no">${esc(no)}</button><button type="button" data-v="ok">${esc(ok)}</button></div>`;
     let out = null, fin = false;
     const end = () => { if (fin) return; fin = true; d.remove(); res(out); };
     d.onclick = e => { const b = e.target.closest('button[data-v]'); if (!b) return; out = b.dataset.v === 'ok' ? d : false; d.close(); end(); };
@@ -1392,6 +1396,8 @@ function setStays() {
   }
 }
 const inStay = (room, at) => !stayFrom[room] || new Date(at) > new Date(stayFrom[room]);
+// Открытая заявка прежнего гостя: он выехал, а ответ с её карточки получил бы тот, кто живёт в номере сейчас
+const goneGuest = t => isOpen(t) && !noRoom(t) && t.reason !== 'staff' && !inStay(t.room, t.created_at);
 // гость открывал консьерж в нынешнем проживании?
 const guestOnline = room => !!guestSeen[room] && inStay(room, guestSeen[room]);
 // у сводки без имён вместо имени гостя отметка has_guest: даты проживания показываем, имя — нет
@@ -1501,8 +1507,11 @@ function chatItems(c) {
   }
   for (const m of c.ms) {
     const tr = m.text_guest && m.text_guest !== m.text_ru;
+    // иностранному гостю ушёл русский текст (перевод не получился, отправили как есть): это видит каждый, кто откроет чат.
+    // Сообщение без русских букв («OK», время) в переводе не нуждается, его не помечаем
+    const raw = m.lang && m.lang !== 'ru' && m.text_guest === m.text_ru && /[а-яё]/i.test(m.text_ru);
     if (m.from_guest) { if (!inLog(m.text_guest, m.created_at, 120e3)) it.push({ at: +new Date(m.created_at), k: 'g', text: m.text_ru, sub: tr ? m.text_guest : '' }); }
-    else it.push({ at: +new Date(m.created_at), k: 's', text: m.text_ru, sub: tr ? 'Гость видит: ' + m.text_guest : '', by: m.staff_name === me.name ? '' : first(m.staff_name), tick: tickOf(m) });
+    else it.push({ at: +new Date(m.created_at), k: 's', text: m.text_ru, sub: tr ? 'Гость видит: ' + m.text_guest : raw ? 'Без перевода: гость видит русский текст' : '', by: m.staff_name === me.name ? '' : first(m.staff_name), tick: tickOf(m) });
   }
   for (const l of log) {
     if (/^\[Услуги\]/.test(l.guest_text || '')) continue;
@@ -1596,7 +1605,9 @@ function growText() {
   const ta = $('#chatText'), sc = $('#chatScroll'), stick = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80;
   ta.style.height = '38px'; ta.style.overflowY = ta.scrollHeight > 118 ? 'auto' : 'hidden'; ta.style.height = Math.min(118, ta.scrollHeight + 1) + 'px';
   if (stick) sc.scrollTop = sc.scrollHeight; // поле выросло — последние сообщения остаются на виду
-  $('#chatSend').disabled = !ta.value.trim() || chatHint();
+  // строку под полем перерисовываем и при пустом поле: после удачной отправки прежняя причина отказа («Перевод не получился…») не остаётся
+  const gap = chatHint();
+  $('#chatSend').disabled = !ta.value.trim() || gap;
 }
 // Строка под полем: пока в тексте осталось «[во сколько]» — что вписать (и «Отправить» не работает); иначе — почему не отправилось
 function chatHint() {
@@ -1631,14 +1642,20 @@ async function loadChatLog(room) {
   chatLog[room] = (data || []).sort((a, b) => a.id - b.id);
   if (chatRoom === room) renderChat();
 }
-async function chatSend() {
+// Перевод сообщения гостю не получился: повторить или отправить русский текст как есть. Окно закрыли — ничего не уходит
+// фокус на «Повторить»: второй Enter не должен отправить гостю русский текст, которого сотрудник не выбирал
+const askNoTr = () => { const r = ask('Перевод не получился', 'Гость получит сообщение по-русски, без перевода на свой язык.', 'Повторить', 'Отправить по-русски'); document.querySelector('dialog.ask:last-of-type [data-v=ok]')?.focus(); return r; };
+// raw === true — отправить без перевода (кнопка «Отправить» передаёт сюда событие нажатия, оно не в счёт)
+async function chatSend(raw) {
   const room = chatRoom, ta = $('#chatText'), text = ta.value.trim();
   if (!room || !text || chatSend.busy || GAP.test(text)) return;
   const c = CH[room], tk = replyTicket(c);
   chatSend.busy = true; $('#chatSend').disabled = true; chatErr = '';
+  let noTr = false;
   try {
     const body = { action: 'staff_reply', room, ticket: tk ? tk.id : null, text }, lang = sendLang(room, tk);
     if (lang) body.lang = lang; // язык неизвестен — не называем: сервер выберет его сам
+    if (raw === true) body.raw = true;
     const j = await fn(body);
     addMsg({ id: j.id, ticket_id: tk ? tk.id : null, room, staff_name: me.name, text_ru: text, text_guest: j.text_guest, lang: j.lang, from_guest: false, created_at: new Date().toISOString() });
     if (chatRoom === room) { ta.value = ''; chatShown = null; } delete chatDraft[room];
@@ -1650,8 +1667,11 @@ async function chatSend() {
     // отказ сервера (остались скобки, пустой текст) показываем его словами под полем; текст остаётся в поле
     const why = e.status === 400 ? e.message : 'Не отправилось: ' + (/fetch|network|load failed/i.test(e.message) ? 'нет связи. Повторите.' : e.message);
     if (chatRoom === room) chatErr = why; else alert(why);
+    noTr = e.code === 'no_translation' && chatRoom === room;
   }
   chatSend.busy = false; growText();
+  // сервер без перевода ничего не сохранил и текст остался в поле: решение за сотрудником
+  if (noTr) { const d = await askNoTr(); if (d !== null && chatRoom === room) chatSend(d === false); }
 }
 // Черновик ответа от ИИ: сотрудник правит текст и сам нажимает «Отправить»
 async function chatDraftAi() {
@@ -1712,7 +1732,7 @@ $('#workBar').onclick = e => {
   const b = e.target.closest('[data-due]'); if (b) goTicket(+b.dataset.due);
 };
 $('#mSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; mCol = b.dataset.c; render(); window.scrollTo({ top: 0 }); };
-$('#list').onclick = e => {
+$('#list').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return;
   const card = b.closest('.card'), id = +card.dataset.id, t = tickets.find(x => x.id === id);
   if (b.dataset.a === 'accept') setStatus(id, 'accepted');
@@ -1720,7 +1740,8 @@ $('#list').onclick = e => {
   if (b.dataset.a === 'yes') setStatus(id, 'done', false, 'yes');
   if (b.dataset.a === 'no') decline(t);
   if (b.dataset.a === 'reopen') setStatus(id, 'accepted');
-  if (b.dataset.a === 'reply' && !noRoom(t)) openChat(t.room, isOpen(t) ? id : null);
+  // с карточки прежнего гостя чат открываем только после вопроса: сообщение уйдёт нынешнему жильцу номера
+  if (b.dataset.a === 'reply' && !noRoom(t) && (!goneGuest(t) || await ask('Гость этой заявки уже выехал', 'Сообщение получит тот, кто живёт в номере сейчас. Если просьба уже не нужна, закройте заявку кнопкой «Сделано».', 'Всё равно написать', 'Не писать'))) openChat(t.room, isOpen(t) ? id : null);
   if (b.dataset.a === 'kb') { card.querySelector('.kbbox').classList.toggle('hide'); }
   if (b.dataset.a === 'kbsave') kbSave(t, card, b);
 };
@@ -1778,13 +1799,21 @@ async function decline(t) {
   if (why === null) return;
   // причину отправляем гостю, только если отказ записал именно этот сотрудник
   if (await setStatus(t.id, 'done', false, 'no') && why.trim()) {
-    try {
-      const body = { action: 'staff_reply', room: t.room, ticket: t.id, text: why.trim() }, lang = sendLang(t.room, t);
-      if (lang) body.lang = lang;
-      const j = await fn(body);
-      addMsg({ id: j.id, ticket_id: t.id, room: t.room, staff_name: me.name, text_ru: why.trim(), text_guest: j.text_guest, lang: j.lang, from_guest: false, created_at: new Date().toISOString() });
-      render();
-    } catch (e) { alert('Отказ записан, но сообщение гостю не отправилось: ' + e.message); }
+    // перевод не получился — тот же вопрос, что в чате: повторить или отправить по-русски
+    for (let raw = false; ;) {
+      try {
+        const body = { action: 'staff_reply', room: t.room, ticket: t.id, text: why.trim() }, lang = sendLang(t.room, t);
+        if (lang) body.lang = lang;
+        if (raw) body.raw = true;
+        const j = await fn(body);
+        addMsg({ id: j.id, ticket_id: t.id, room: t.room, staff_name: me.name, text_ru: why.trim(), text_guest: j.text_guest, lang: j.lang, from_guest: false, created_at: new Date().toISOString() });
+        return render();
+      } catch (e) {
+        const d = e.code === 'no_translation' ? await askNoTr() : null;
+        if (d === null) return alert('Отказ записан, но сообщение гостю не отправилось: ' + e.message);
+        raw = d === false;
+      }
+    }
   }
 }
 // Перетаскивание карточек между колонками (мышью на компьютере)
@@ -1900,10 +1929,11 @@ async function loadAnalytics(withAi) {
     const { stats: s, review } = await fn({ action: 'analytics', days: +segVal('#anDays'), src: segVal('#anSrc'), ai: withAi });
     const k = (l, v, sub, cls = '') => `<div class="kpi"><span class="l">${l}</span><span class="v ${cls}">${v}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
     const rated = s.rating_up + s.rating_down;
+    // поля, которых нет в ответе прежней версии сервера (staff_tasks, guard, no_key, tile_orders), читаем с запасом
     $('#anKpis').innerHTML =
-      k('Заявок', s.tickets, `${s.urgent} срочных · ${s.cancelled} отменено`) +
-      k('Принимают в среднем', fm(s.accept_avg), `медиана ${fm(s.accept_median)}`, s.accept_avg >= s.slow_min ? 'bad' : s.accept_avg != null ? 'good' : '') +
-      k(`Приняли быстрее ${s.slow_min} мин`, s.accept_fast_pct == null ? '—' : s.accept_fast_pct + '%', `выполняют в среднем за ${fm(s.done_avg)}`, s.accept_fast_pct != null && s.accept_fast_pct < 80 ? 'bad' : s.accept_fast_pct != null ? 'good' : '') +
+      k('Заявок гостей', s.tickets, `${s.urgent} срочных · ${s.cancelled} отменено${s.staff_tasks > 0 ? ` · поручений сотрудников: ${s.staff_tasks}` : ''}`) +
+      k('Принимают в среднем', fm(s.accept_avg), `медиана ${fm(s.accept_median)}${s.never_accepted > 0 ? ` · не принято: <b class="rt slow">${s.never_accepted}</b>` : ''}`, s.accept_avg >= s.slow_min ? 'bad' : s.accept_avg != null ? 'good' : '') +
+      k(`Приняли быстрее ${s.slow_min} мин`, s.accept_fast_pct == null ? '—' : s.accept_fast_pct + '%', `непринятые считаются медленными · выполняют в среднем за ${fm(s.done_avg)}`, s.accept_fast_pct != null && s.accept_fast_pct < 80 ? 'bad' : s.accept_fast_pct != null ? 'good' : '') +
       k('Оценки гостей', rated ? `${ic('up')} ${s.rating_up} · ${ic('down')} ${s.rating_down}` : '—', s.feedback_n ? `при выезде ${String(s.feedback_avg).replace('.', ',')}★ (${s.feedback_n})` : 'оценок при выезде нет', s.rating_down ? 'bad' : '');
     const tbl = (head, rows) => rows.length ? `<div class="tw"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>` : '<p class="orig">Пока нет данных</p>';
     const maxN = Math.max(1, ...s.by_hour.map(x => x.n));
@@ -1914,7 +1944,7 @@ async function loadAnalytics(withAi) {
       ['По сотрудникам', tbl(['Сотрудник', 'Принял', 'Принимает', 'Выполняет', ic('up'), ic('down')], s.by_staff.map(r => `<tr><td>${esc(r.name)}</td><td>${r.n}</td><td>${fm(r.accept_avg)}</td><td>${fm(r.done_avg)}</td><td>${r.up}</td><td>${r.down}</td></tr>`))],
       ['Заявки по часам', `<div class="bars">${hours.map(x => `<div class="${x.accept_avg >= s.slow_min ? 'slow' : ''}" style="height:${Math.round(x.n / maxN * 100)}%" title="${x.h}:00 — ${x.n} заявок, принимали за ${fm(x.accept_avg)}">${x.h % 3 === 0 ? `<span>${x.h}</span>` : ''}</div>`).join('')}</div><p class="orig" style="margin-top:22px">Красным — часы, когда заявки принимали дольше ${s.slow_min} минут.</p>`],
       ['Самые долгие ответы', tbl(['№', 'Номер', 'Служба', 'Что', 'Принял', 'Через'], s.slowest.map(t => `<tr><td>${t.id}</td><td>${esc(t.room)}</td><td>${esc(t.role)}</td><td>${esc(t.task.replace(/^Номер\s+\S+\s+·\s*/, ''))}</td><td>${esc(t.by || '')}</td><td><span class="rt ${t.min >= s.slow_min ? 'slow' : ''}">${fm(t.min)}</span></td></tr>`))],
-      ['Консьерж: как понимает гостей', `<ul class="an-list"><li>Сообщений: <b>${s.messages}</b></li><li>Переспросил гостя: <b>${s.clarify}</b></li><li>Передал администратору (не смог решить сам): <b>${s.human}</b></li><li>Отказал по правилам: <b>${s.declined}</b></li><li>Ошибки ИИ: <b class="${s.errors ? 'rt slow' : ''}">${s.errors}</b></li><li>Языки: ${Object.entries(s.langs).sort((a, b) => b[1] - a[1]).map(([l, n]) => `${LANGN[l] || l} ${n}`).join(', ') || '—'}</li></ul>`],
+      ['Консьерж: как понимает гостей', `<ul class="an-list"><li>Сообщений: <b>${s.messages}</b></li><li>Заказы кнопками «Услуги» и «Кафе»: <b>${s.tile_orders || 0}</b></li><li>Переспросил гостя: <b>${s.clarify}</b></li><li>Передал администратору (не смог решить сам): <b>${s.human}</b></li><li>Отказал по правилам: <b>${s.declined}</b></li><li>Сбои ИИ: <b class="${s.errors ? 'rt slow' : ''}">${s.errors}</b></li><li>Остановлен ответ с цифрой не из справки: <b>${s.guard || 0}</b></li>${s.no_key > 0 ? `<li>Без ключа ИИ, передано администратору без разбора: <b>${s.no_key}</b></li>` : ''}<li>Языки: ${Object.entries(s.langs).sort((a, b) => b[1] - a[1]).map(([l, n]) => `${LANGN[l] || l} ${n}`).join(', ') || '—'}</li></ul>`],
       ['Вопросы, на которые нет ответа в справке', s.unknown_questions.length ? '<ul class="an-list">' + s.unknown_questions.map(q => `<li>${esc(q)}</li>`).join('') + '</ul><p class="orig">Допишите ответы во вкладке «Справка отеля».</p>' : '<p class="orig">Таких вопросов не было</p>'],
       ['Отзывы гостей', (s.feedback_comments.length || s.disliked.length) ? '<ul class="an-list">' + s.disliked.map(d => `<li>${ic('down')} ${esc(d.task.replace(/^Номер\s+\S+\s+·\s*/, ''))}${d.by ? ' · ' + esc(d.by) : ''}</li>`).join('') + s.feedback_comments.map(c => `<li>${esc(c)}</li>`).join('') + '</ul>' : '<p class="orig">Отзывов пока нет</p>'],
     ];
@@ -2365,6 +2395,9 @@ function listen() {
       if (i >= 0) {
         const was = tickets[i]; tickets[i] = p.new;
         if (p.new.status === 'cancelled' && was.status !== 'cancelled' && mine(p.new)) toast('Гость отменил просьбу', 'Номер ' + p.new.room + ' · ' + String(p.new.task_ru || '').replace(/^Номер\s+\S+\s+·\s*/, ''));
+        // «палец вниз» от гостя: метку на закрытой карточке легко пропустить, а «Вернуть в работу» нажимает человек —
+        // поэтому звук и красная плашка тем, кто видит все заявки или вёл эту; нажатие открывает её на доске
+        if (p.new.guest_rating === -1 && was.guest_rating !== -1 && can('tickets') && (seeAll() || myTicket(p.new))) { beep(); toast('Гость недоволен', tkLine(p.new), { urg: true, go: () => goTicket(p.new.id) }); }
       }
     }
     render();
@@ -2378,7 +2411,9 @@ function listen() {
     const c = CH[m.room];
     if (m.from_guest && c && c.unreadIds.has(m.id)) {
       beep(); toast('Номер ' + m.room + ' ответил', m.text_ru || '');
-      try { if (Notification.permission === 'granted') new Notification('💬 Номер ' + m.room + ' ответил', { body: m.text_ru }); } catch (e) {}
+      // сервер шлёт «гость ответил» тому, кто ведёт заявку; остальным баннер показывает сама страница
+      const tk = m.ticket_id && tickets.find(x => x.id === m.ticket_id);
+      try { if (!(pushOn && tk && tk.accepted_by === me.name) && Notification.permission === 'granted') new Notification('💬 Номер ' + m.room + ' ответил', { body: m.text_ru }); } catch (e) {}
     }
   }).subscribe();
   sb.channel('gmsgs-read').on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'guest_messages' }, p => {
@@ -2495,7 +2530,7 @@ async function fn(body) {
   const { data: { session } } = await sb.auth.getSession();
   const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(session ? { Authorization: 'Bearer ' + session.access_token } : {}) }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(j.error || ('ошибка ' + r.status)); e.status = r.status; throw e; }
+  if (!r.ok) { const e = new Error(j.error || ('ошибка ' + r.status)); e.status = r.status; e.code = j.code; throw e; }
   return j;
 }
 $('#setupLink').onclick = e => { e.preventDefault(); $('#loginBox').classList.add('hide'); $('#setupBox').classList.remove('hide'); };

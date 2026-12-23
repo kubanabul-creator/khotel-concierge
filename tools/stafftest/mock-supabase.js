@@ -168,6 +168,11 @@ DB.tickets.unshift(
   // поручение сотрудника без номера
   { id: 113, room: '—', lang: 'ru', guest_text: 'Проверить запас воды на этажах', guest_text_ru: 'Проверить запас воды на этажах', staff_role: 'maid', task_ru: 'Проверить запас воды на этажах (поручил(а) Нурлан Тестов)', urgent: false, reason: 'staff', status: 'new', accepted_by: null, created_at: ago(8), demo: false },
 );
+// ── шаг 5 аудита (волна А) ──
+// заявка прежнего гостя 204 (создана до его выезда) всё ещё открыта: на карточке «гость выехал», «Написать гостю» сначала спрашивает
+DB.tickets.push({ id: 99, room: '204', lang: 'de', guest_text: 'Der Föhn im Bad funktioniert nicht', guest_text_ru: 'В ванной не работает фен', staff_role: 'eng', task_ru: 'Номер 204 · не работает фен', urgent: false, reason: null, status: 'new', accepted_by: null, created_at: ago(60 * 29), demo: false, push_sent: 1 });
+// сообщение, которое ушло иностранному гостю по-русски (перевод не получился): в чате 210 под ним «Без перевода: гость видит русский текст»
+DB.guest_messages.push({ id: 4.5, room: '210', ticket_id: null, staff_name: 'Нурлан Ночной', text_ru: 'Номер машины пришлю за 15 минут до выезда.', text_guest: 'Номер машины пришлю за 15 минут до выезда.', lang: 'en', from_guest: false, created_at: ago(90), delivered_at: ago(89), demo: false });
 // срочная заявка чужой службы уже есть: #103 (инженер, протечка). У горничной (?as=maid) она должна стоять красной сверху «Новых».
 // сводка без имён гостей: её получают те, у кого нет права на имена (горничная)
 const todayLite = () => DB.room_today.map(r => ({ room: r.room, date: day(0), status: r.status, check_in: r.check_in, check_out: r.check_out, pax: r.guest ? 2 : 0, has_guest: !!r.guest, arr: false, arr_pax: 0 }));
@@ -195,6 +200,26 @@ if (OLD) {
   DB.room_presence.forEach(r => { r.lang = undefined; }); DB.tickets.forEach(t => { t.from_role = undefined; });
 }
 
+// «Аналитика»: ответ действия analytics. Поля шага 5: never_accepted — только заявки, которые ждут дольше 10 минут;
+// tickets — без поручений сотрудников (их число в staff_tasks); errors — только сбои ИИ, остановленные ответы — guard,
+// без ключа ИИ — no_key; messages — без заказов кнопками «Услуги» и «Кафе» (их число в tile_orders)
+const STATS = {
+  days: 7, tickets: 42, cancelled: 3, urgent: 2, accept_avg: 6.4, accept_median: 3.5, accept_fast_pct: 74, done_avg: 31.2, never_accepted: 2, staff_tasks: 5,
+  waiting: [{ id: 102, room: '301', task: 'Номер 301 · не работает кондиционер', min: 12 }, { id: 99, room: '204', task: 'Номер 204 · не работает фен', min: 1740 }],
+  rating_up: 9, rating_down: 1,
+  by_role: [{ role: 'Горничная', n: 21, accept_avg: 5.1, done_avg: 24, slow: 3, down: 0 }, { role: 'Ресепшн', n: 14, accept_avg: 4.2, done_avg: 18.5, slow: 1, down: 1 }, { role: 'Инженер', n: 7, accept_avg: 14.8, done_avg: 73, slow: 4, down: 0 }],
+  by_staff: [{ name: 'Айгуль Тестова', n: 16, accept_avg: 3.9, done_avg: 17, up: 5, down: 1 }, { name: 'Ширин Тестова', n: 12, accept_avg: 6.3, done_avg: 26, up: 3, down: 0 }],
+  by_hour: [{ h: 8, n: 6, accept_avg: 4 }, { h: 9, n: 9, accept_avg: 5.5 }, { h: 14, n: 11, accept_avg: 3.2 }, { h: 21, n: 10, accept_avg: 7 }, { h: 23, n: 6, accept_avg: 19.4 }],
+  slowest: [{ id: 87, room: '301', role: 'Инженер', task: 'Номер 301 · течёт кран', by: 'Таалайбек Тестов', min: 64 }, { id: 91, room: '207', role: 'Горничная', task: 'Номер 207 · убрать номер', by: 'Ширин Тестова', min: 22 }],
+  disliked: [{ id: 90, task: 'Номер 305 · принести чайник', by: 'Айгуль Тестова' }],
+  messages: 118, tile_orders: 14, clarify: 9, human: 11, declined: 4, errors: 1, guard: 3, no_key: 0, langs: { en: 52, zh: 31, tr: 19, ru: 16 },
+  top_intents: [{ i: 'towels', n: 12 }], unknown_questions: ['Есть ли рядом ночная аптека?'], feedback_avg: 4.6, feedback_n: 5, feedback_comments: ['5★ Спасибо, всё быстро'], slow_min: 10,
+};
+// прежний сервер новых полей не отдаёт: панель должна показать аналитику и без них
+const stats = () => { const x = { ...STATS }; if (OLD) for (const k of ['staff_tasks', 'tile_orders', 'guard', 'no_key']) delete x[k]; return x; };
+// перевод сообщения гостю «не получается»: ?notr=1 в адресе или window.__noTr = true
+const noTr = () => !OLD && (window.__noTr ?? new URLSearchParams(location.search).get('notr') === '1');
+
 const chans = window.__CH = {};
 export function createClient() {
   return {
@@ -211,6 +236,8 @@ export function createClient() {
 }
 // имитация события realtime: window.__emit('guest_messages', 'INSERT', row)
 window.__emit = (table, eventType, row) => { if (eventType === 'INSERT') (DB[table] ||= []).push(row); (chans[table] || []).forEach(cb => cb({ eventType, new: row })); };
+// гость оценил закрытую заявку: window.__rate(106, -1) — «палец вниз» (панель должна дать звук и красную плашку «Гость недоволен»)
+window.__rate = (id, v = -1) => { const t = DB.tickets.find(x => x.id === id); if (!t) return; t.guest_rating = v; window.__emit('tickets', 'UPDATE', { ...t }); };
 const realFetch = window.fetch.bind(window);
 window.fetch = async (url, opt) => {
   if (String(url).includes('/functions/v1/')) {
@@ -218,6 +245,8 @@ window.fetch = async (url, opt) => {
     // как на сервере: сообщение с квадратными скобками («[во сколько]») гостю не уходит
     const gap = b.action === 'staff_reply' && /\[[^\]\n]{0,80}\]/.exec(b.text || '');
     if (gap) return new Response(JSON.stringify({ error: `Впишите ответ вместо ${gap[0]} и отправьте ещё раз` }), { status: 400, headers: { 'Content-Type': 'application/json' } });
+    // шаг 5: перевод не получился — сервер ничего не сохраняет и отвечает кодом no_translation; с raw: true гостю уходит русский текст
+    if (b.action === 'staff_reply' && noTr() && b.raw !== true) return new Response(JSON.stringify({ error: 'Перевод не получился. Отправьте ещё раз или позвоните гостю.', code: 'no_translation' }), { status: 400, headers: { 'Content-Type': 'application/json' } });
     // «Сотрудники»: отключили — его заявки «В работе» вернулись в «Новые» (released); перевели в другую службу — за ним остались заявки (inwork)
     if (b.action === 'user_update' && !OLD) {
       // служба сотрудника до правки (как в users_list ниже): inwork сервер считает, только когда службу действительно сменили
@@ -227,7 +256,7 @@ window.fetch = async (url, opt) => {
     }
     if (b.action === 'services_save') return new Response(JSON.stringify({ ok: true, services: (b.services || []).map((x, i) => ({ id: 's' + i, ...x })) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     // язык перевода: панель назвала — на него, не назвала — сервер решает сам (здесь английский)
-    const out = b.action === 'staff_reply' ? { ok: true, id: 900 + window.__LOG.length, text_guest: `[${(b.lang || 'en').toUpperCase()}] ` + b.text, lang: b.lang || 'en' } : b.action === 'users_list' ? { users: [{ login: 'aigul', name: 'Айгуль Тестова', role: 'all', owner: true, active: true, last_in: ago(60 * 5), push: { n: 2, ok: ago(42), err: false } }, { login: 'gulnara', name: 'Гульнара Тестова', role: 'maid', owner: false, active: true, last_in: null, push: null }, { login: 'nurlan', name: 'Нурлан Тестов', role: 'front', owner: false, active: true, last_in: ago(60 * 30), push: { n: 1, ok: null, err: true } }, { login: 'shirin', name: 'Ширин Тестова', role: 'maid', owner: false, active: true, last_in: ago(60 * 70), push: null }] } : b.action === 'push_test_to' ? { sent: 1 } : b.action === 'users_bulk' ? { ok: true, created: b.users.map(u => u.login), failed: [] } : b.action === 'rest_set' ? { ok: true, rest_until: b.hours ? new Date(Date.now() + b.hours * 3600e3).toISOString() : null } : b.action === 'staff_draft' ? { draft: 'Здравствуйте! Поздний выезд возможен до [время], стоимость [сумма].' } : {};
+    const out = b.action === 'staff_reply' ? { ok: true, id: 900 + window.__LOG.length, text_guest: noTr() ? b.text : `[${(b.lang || 'en').toUpperCase()}] ` + b.text, lang: b.lang || 'en' } : b.action === 'analytics' ? { stats: stats(), review: b.ai ? '## Разбор\n- Инженер принимает заявки дольше 10 минут.' : null } : b.action === 'users_list' ? { users: [{ login: 'aigul', name: 'Айгуль Тестова', role: 'all', owner: true, active: true, last_in: ago(60 * 5), push: { n: 2, ok: ago(42), err: false } }, { login: 'gulnara', name: 'Гульнара Тестова', role: 'maid', owner: false, active: true, last_in: null, push: null }, { login: 'nurlan', name: 'Нурлан Тестов', role: 'front', owner: false, active: true, last_in: ago(60 * 30), push: { n: 1, ok: null, err: true } }, { login: 'shirin', name: 'Ширин Тестова', role: 'maid', owner: false, active: true, last_in: ago(60 * 70), push: null }] } : b.action === 'push_test_to' ? { sent: 1 } : b.action === 'users_bulk' ? { ok: true, created: b.users.map(u => u.login), failed: [] } : b.action === 'rest_set' ? { ok: true, rest_until: b.hours ? new Date(Date.now() + b.hours * 3600e3).toISOString() : null } : b.action === 'staff_draft' ? { draft: 'Здравствуйте! Поздний выезд возможен до [время], стоимость [сумма].' } : {};
     return new Response(JSON.stringify(out), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }
   return realFetch(url, opt);

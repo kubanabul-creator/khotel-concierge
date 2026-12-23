@@ -18,18 +18,32 @@ const hourBishkek = (t: string) => (new Date(t).getUTCHours() + 6) % 24;
 // src: real — настоящие гости; test — плюс тестовый номер; demo — смоделированная демо-неделя
 export async function stats(db: SupabaseClient, days: number, src = "real") {
   const skip = src === "real" ? "TEST" : "__none__", demo = src === "demo";
-  const since = new Date(Date.now() - days * 86400e3).toISOString();
-  const [{ data: tk }, { data: log }, { data: fb }] = await Promise.all([
-    db.from("tickets").select("id,room,staff_role,task_ru,urgent,status,accepted_by,created_at,accepted_at,done_at,guest_rating").gte("created_at", since).neq("room", skip).eq("demo", demo).order("id"),
+  // «Сутки» — последние 24 часа; 7, 30 и 90 дней — календарные дни по Бишкеку, как в журнале и отчёте кафе
+  const day0 = Date.parse(new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10) + "T00:00:00+06:00");
+  const since = new Date(days === 1 ? Date.now() - 86400e3 : day0 - (days - 1) * 86400e3).toISOString();
+  const [{ data: tk }, { data: log }, { data: fb }, { data: wt }] = await Promise.all([
+    db.from("tickets").select("id,room,staff_role,task_ru,urgent,status,accepted_by,created_at,accepted_at,done_at,guest_rating,reason").gte("created_at", since).neq("room", skip).eq("demo", demo).order("id"),
     db.from("conversation_log").select("id,room,lang,guest_text,ai_json,verdict,error,created_at").gte("created_at", since).neq("room", skip).eq("demo", demo).order("id"),
     db.from("guest_feedback").select("room,stars,comment,created_at").gte("created_at", since).neq("room", skip).eq("demo", demo),
+    // ждут принятия сейчас — без границы периода, как на доске «Заявки»
+    db.from("tickets").select("id,room,task_ru,created_at").eq("status", "new").neq("room", skip).eq("demo", demo).order("created_at").limit(200),
   ]);
-  const tickets = (tk || []).filter((t) => t.status !== "cancelled");
   const now = new Date().toISOString();
+  // первая реакция на заявку — раннее из «принято» и «сделано»: «Сделано» без «Принять» и «Вернуть в работу» время не искажают
+  const react = (t: { accepted_at?: string | null; done_at?: string | null }) => {
+    const a = Date.parse(t.accepted_at || "") || 0, d = Date.parse(t.done_at || "") || 0;
+    const x = a && d ? Math.min(a, d) : a || d;
+    return x ? new Date(x).toISOString() : null;
+  };
+  // поручения сотрудников и служебная «лимит сообщений» — не заявки гостей (утренняя сводка их тоже не считает)
+  const guest = (tk || []).filter((t) => t.reason !== "staff" && t.reason !== "лимит сообщений");
+  const tickets = guest.filter((t) => t.status !== "cancelled").map((t) => ({ ...t, first: react(t) }));
 
-  const acc = tickets.filter((t) => t.accepted_at).map((t) => mins(t.created_at, t.accepted_at));
+  const acc = tickets.filter((t) => t.first).map((t) => mins(t.created_at, t.first!));
   const done = tickets.filter((t) => t.done_at).map((t) => mins(t.created_at, t.done_at));
-  const waiting = tickets.filter((t) => t.status === "new").map((t) => ({ id: t.id, room: t.room, task: t.task_ru, min: Math.round(mins(t.created_at, now)) }));
+  // не принятые дольше 10 минут считаются медленными вместе с принятыми поздно
+  const ignored = tickets.filter((t) => t.status === "new" && mins(t.created_at, now) >= SLOW_MIN);
+  const waiting = (wt || []).map((t) => ({ id: t.id, room: t.room, task: t.task_ru, min: Math.round(mins(t.created_at, now)) }));
   const up = tickets.filter((t) => t.guest_rating === 1).length, down = tickets.filter((t) => t.guest_rating === -1).length;
 
   // по службам
@@ -37,7 +51,7 @@ export async function stats(db: SupabaseClient, days: number, src = "real") {
   for (const t of tickets) {
     const r = byRole[t.staff_role] ||= { role: STAFF[t.staff_role] || t.staff_role, n: 0, acc: [], done: [], slow: 0, down: 0 };
     r.n++;
-    if (t.accepted_at) { const m = mins(t.created_at, t.accepted_at); r.acc.push(m); if (m >= SLOW_MIN) r.slow++; }
+    if (t.first) { const m = mins(t.created_at, t.first); r.acc.push(m); if (m >= SLOW_MIN) r.slow++; }
     else if (t.status === "new" && mins(t.created_at, now) >= SLOW_MIN) r.slow++;
     if (t.done_at) r.done.push(mins(t.created_at, t.done_at));
     if (t.guest_rating === -1) r.down++;
@@ -47,7 +61,7 @@ export async function stats(db: SupabaseClient, days: number, src = "real") {
   for (const t of tickets.filter((x) => x.accepted_by)) {
     const s = byStaff[t.accepted_by] ||= { name: t.accepted_by, n: 0, acc: [], done: [], up: 0, down: 0 };
     s.n++;
-    if (t.accepted_at) s.acc.push(mins(t.created_at, t.accepted_at));
+    if (t.first) s.acc.push(mins(t.created_at, t.first));
     if (t.done_at) s.done.push(mins(t.created_at, t.done_at));
     if (t.guest_rating === 1) s.up++;
     if (t.guest_rating === -1) s.down++;
@@ -56,18 +70,21 @@ export async function stats(db: SupabaseClient, days: number, src = "real") {
   const hours = Array.from({ length: 24 }, (_, h) => ({ h, n: 0, acc: [] as number[] }));
   for (const t of tickets) {
     const x = hours[hourBishkek(t.created_at)]; x.n++;
-    if (t.accepted_at) x.acc.push(mins(t.created_at, t.accepted_at));
+    if (t.first) x.acc.push(mins(t.created_at, t.first));
   }
 
   // что понимает консьерж
   const rows = log || [];
   const intents: Record<string, number> = {};
   const unknown: string[] = [];
-  let clarify = 0, human = 0, declined = 0, errors = 0;
+  // errors — сбои ИИ; guard — остановлен ответ с цифрой не из справки; noKey — ИИ без ключа; tileOrders — заказы кнопками
+  let clarify = 0, human = 0, declined = 0, errors = 0, guard = 0, noKey = 0, tileOrders = 0;
   const langs: Record<string, number> = {};
   for (const r of rows) {
+    // заказ кнопками «Услуги» и «Кафе» — не сообщение консьержу: в «Сообщений» и языки не входит
+    if (/^\[(Услуги|Кафе)\]/.test(String(r.guest_text || ""))) { tileOrders++; continue; }
     langs[r.lang || "?"] = (langs[r.lang || "?"] || 0) + 1;
-    if (r.error) errors++;
+    if (r.error === "no_api_key") noKey++; else if (String(r.error || "").startsWith("нет в справке")) guard++; else if (r.error) errors++;
     const v = String(r.verdict || "").replace(/^confirm\//, "");
     if (v.startsWith("clarify")) clarify++;
     if (v.startsWith("human")) human++;
@@ -83,21 +100,22 @@ export async function stats(db: SupabaseClient, days: number, src = "real") {
   return {
     days,
     tickets: tickets.length,
-    cancelled: (tk || []).length - tickets.length,
+    cancelled: guest.length - tickets.length,
+    staff_tasks: (tk || []).filter((t) => t.reason === "staff" && t.status !== "cancelled").length,
     urgent: tickets.filter((t) => t.urgent).length,
     accept_avg: avg(acc), accept_median: median(acc),
-    accept_fast_pct: acc.length ? Math.round(acc.filter((m) => m < SLOW_MIN).length / acc.length * 100) : null,
+    accept_fast_pct: acc.length + ignored.length ? Math.round(acc.filter((m) => m < SLOW_MIN).length / (acc.length + ignored.length) * 100) : null,
     done_avg: avg(done),
-    never_accepted: tickets.filter((t) => !t.accepted_at && !t.done_at).length,
+    never_accepted: ignored.length,
     waiting,
     rating_up: up, rating_down: down,
     by_role: Object.values(byRole).map((r) => ({ role: r.role, n: r.n, accept_avg: avg(r.acc), done_avg: avg(r.done), slow: r.slow, down: r.down })).sort((a, b) => b.n - a.n),
     by_staff: Object.values(byStaff).map((s) => ({ name: s.name, n: s.n, accept_avg: avg(s.acc), done_avg: avg(s.done), up: s.up, down: s.down })).sort((a, b) => b.n - a.n),
     by_hour: hours.filter((x) => x.n).map((x) => ({ h: x.h, n: x.n, accept_avg: avg(x.acc) })),
-    slowest: tickets.filter((t) => t.accepted_at).map((t) => ({ id: t.id, room: t.room, role: STAFF[t.staff_role] || t.staff_role, task: t.task_ru, by: t.accepted_by, min: Math.round(mins(t.created_at, t.accepted_at)) }))
+    slowest: tickets.filter((t) => t.first).map((t) => ({ id: t.id, room: t.room, role: STAFF[t.staff_role] || t.staff_role, task: t.task_ru, by: t.accepted_by, min: Math.round(mins(t.created_at, t.first!)) }))
       .sort((a, b) => b.min - a.min).slice(0, 8),
     disliked: tickets.filter((t) => t.guest_rating === -1).map((t) => ({ id: t.id, task: t.task_ru, by: t.accepted_by })).slice(0, 10),
-    messages: rows.length, clarify, human, declined, errors, langs,
+    messages: rows.length - tileOrders, clarify, human, declined, errors, guard, no_key: noKey, tile_orders: tileOrders, langs,
     top_intents: Object.entries(intents).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([i, n]) => ({ i, n })),
     unknown_questions: [...new Set(unknown)].slice(0, 15),
     feedback_avg: fbs.length ? avg(fbs.map((f) => f.stars)) : null,
