@@ -78,6 +78,13 @@ if (new URLSearchParams(location.search).get('as') === 'owner') Object.assign(DB
 // ?as=owner — войти владельцем: видны «Сотрудники» и «Доступы»
 if (new URLSearchParams(location.search).get('as') === 'owner') Object.assign(DB.staff[0], { owner: true, role: 'all' });
 window.__LOG = [];
+// меню кафе — из supabase/data/cafe_menu.json (build.sh кладёт копию рядом)
+const CAFE_MENU = await (await fetch('./cafe_menu.json')).text();
+// ?as=cafe — арендатор кафе: раздел «Кафе» и своё право менять меню
+if (new URLSearchParams(location.search).get('as') === 'cafe') {
+  Object.assign(DB.staff[0], { role: 'Кафе', owner: false });
+  DB.role_access.push({ role: 'user:' + DB.staff[0].login, items: ['tickets', 'cafe', 'cafe_edit'], name: null });
+}
 // настройки, прежние значения которых база складывает в settings_history (30 последних на ключ)
 const HIST_KEYS = ['hotel_info', 'rules', 'guest_card', 'kb_learned'];
 const KEY_OF = { settings: 'key', role_access: 'role' };
@@ -145,6 +152,7 @@ DB.settings.push(
   { key: 'kb_learned', value: JSON.stringify([{ q: 'Есть ли фен в номере?', a: 'Да, фен лежит в шкафу в ванной.', by: 'Айгуль Тестова', at: ago(3000) }]), updated_at: upd },
   // ответы, предложенные сотрудниками без права править справку
   { key: 'kb_pending', value: JSON.stringify([{ q: 'Можно ли с собакой?', a: 'С небольшими животными можно, доплата 500 сом в сутки.', by: 'Гульнара Тестова', at: ago(90) }, { q: 'Где ближайший банкомат?', a: 'В соседнем здании, вход с улицы, работает круглосуточно.', by: 'Ширин Тестова', at: ago(30) }]), updated_at: upd },
+  { key: 'cafe_menu', value: CAFE_MENU, updated_at: upd },
   { key: 'cafe_hours', value: JSON.stringify({ open: '08:00', close: '22:00' }), updated_at: upd },
   { key: 'services', value: JSON.stringify([{ id: 's1', ru: 'Трансфер в аэропорт', price: '1 500 сом', role: 'front', names: { en: 'Airport transfer', zh: '机场接送', tr: 'Havalimanı transferi', ky: 'Аэропортко трансфер' }, prices: { en: '1,500 KGS', zh: '1500 索姆', tr: '1500 som', ky: '1 500 сом' } }]), updated_at: upd },
 );
@@ -178,6 +186,14 @@ DB.guest_messages.push({ id: 4.5, room: '210', ticket_id: null, staff_name: 'Н�
 // сводка без имён гостей: её получают те, у кого нет права на имена (горничная)
 const todayLite = () => DB.room_today.map(r => ({ room: r.room, date: day(0), status: r.status, check_in: r.check_in, check_out: r.check_out, pax: r.guest ? 2 : 0, has_guest: !!r.guest, arr: false, arr_pax: 0 }));
 const RPC = {
+  // как функция базы: не даёт затереть чужую правку. window.__menuConflict = 1 — меню «только что изменил другой»
+  cafe_menu_save: a => {
+    const row = DB.settings.find(x => x.key === 'cafe_menu');
+    if (window.__menuConflict) { window.__menuConflict--; row.updated_at = new Date(Date.now() + 1).toISOString(); }
+    if (row.updated_at !== a.p_base) return { ok: false, conflict: true };
+    row.value = JSON.stringify(a.p_menu); row.updated_at = new Date().toISOString();
+    return { ok: true, updated_at: row.updated_at };
+  },
   rooms_qr: () => DB.rooms.map(r => ({ ...r, token: 'test' })),
   rooms_today_lite: () => todayLite(),
   // предложить ответ в справку: ложится в settings.kb_pending
@@ -255,6 +271,8 @@ window.fetch = async (url, opt) => {
       const u = b.release === true ? { ok: true, released: 3 } : b.active === false ? { ok: true, login: b.login, self: false, released: 2, inwork: 0 } : { ok: true, login: b.new_login || b.login, self: false, released: 0, inwork: b.role && b.role !== was ? 3 : 0 };
       return new Response(JSON.stringify(u), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
+    // перевод названий из редактора меню (функция кафе). ?notr=1 — перевод «не получается»
+    if (b.action === 'translate') return new Response(JSON.stringify({ items: noTr() ? [] : (b.texts || []).map(ru => ({ ru, en: 'EN ' + ru, zh: 'ZH ' + ru, tr: 'TR ' + ru, ky: 'KY ' + ru })) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     // шаг 5: перевод сервер берёт из прежней строки (по id), у новой услуги его «не получилось» — она в untranslated
     if (b.action === 'services_save') {
       const row = DB.settings.find(x => x.key === 'services'), prev = JSON.parse(row.value || '[]');

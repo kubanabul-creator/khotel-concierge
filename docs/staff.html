@@ -1640,7 +1640,7 @@ function renderChat() {
 // Страница сама не перезагружается (pwa-refresh.js), пока есть что потерять: недописанное сообщение гостю, несохранённые
 // правки в «Справке», «Доступах» и форме нового сотрудника, открытая карточка в «Номерах», лист «Новое поручение»
 window.khCanReload = () => !$('#chatText').value.trim() && !Object.keys(chatPending).length && !infoDirty().length && !userFormDirty() && !accDirtyN()
-  && !(hk && hk.busy && hk.busy()) && !(feed && feed.busy && feed.busy()) && $('#tkSheet').classList.contains('hide');
+  && !(hk && hk.busy && hk.busy()) && !(feed && feed.busy && feed.busy()) && !(cafe && cafe.busy && cafe.busy()) && $('#tkSheet').classList.contains('hide');
 // Сотрудник открыл чат номера: у гостя галочки под его сообщениями станут синими
 const readSent = {};
 function markRead(room) {
@@ -1948,7 +1948,7 @@ const PAGES = {
   hk: ['Номера', 'Статусы уборки, проверка старшей горничной, мини-бар, комментарии и фото по номерам. Нажмите на номер, чтобы открыть его.'],
   rooms: ['QR-коды', 'Таблички с QR-кодами: у каждого номера свой код. Гость сканирует, и консьерж сразу знает его номер, вводить ничего не нужно.'],
   analytics: ['Аналитика', 'Как быстро персонал отвечает гостям, где задержки и что консьерж не понимает. Кнопка «Разбор ИИ» найдёт слабые места и предложит улучшения.'],
-  cafe: ['Кафе', 'Меню кафе при отеле с ценами — его видят все сотрудники. Владельцу и тем, кому открыт раздел, здесь же видны заказы гостей: что заказали, на какую сумму и принял ли их сотрудник кафе.'],
+  cafe: ['Кафе', 'Меню кафе при отеле с ценами — его видят все сотрудники, а меняют те, кому это разрешено в «Доступах». Владельцу и тем, кому открыт раздел, здесь же видны заказы гостей: что заказали, на какую сумму и принял ли их сотрудник кафе.'],
   access: ['Доступы', 'Что видит каждая служба и каждый сотрудник. Изменения применяются у сотрудников сразу после сохранения.'],
   users: ['Сотрудники', 'Логины и пароли выдаёт владелец. Отключённый сотрудник больше не войдёт в панель.'],
 };
@@ -2584,7 +2584,7 @@ async function start() {
     // новое сообщение в ленте, пока она не на экране: звук и плашка, как было в группе (события из «Номеров» — без звука)
     onNew: x => { if (!can('feed') || x.kind === 'event') return; beep(x.kind === 'incident' ? 4 : 2);
       toast(x.kind === 'incident' ? 'Происшествие' : x.kind === 'announce' ? 'Объявление всем' : 'Лента смены', (x.room ? 'Номер ' + x.room + ' · ' : '') + (x.by_name ? x.by_name + ': ' : '') + (x.text || (x.audio ? 'голосовое сообщение' : x.photo ? 'фото' : ''))); } });
-  cafe = initCafe({ sb, esc, root: $('#tab-cafe'), canReport: () => can('cafe'), isOwner: () => !!me.owner });
+  cafe = initCafe({ sb, esc, root: $('#tab-cafe'), canReport: () => can('cafe'), isOwner: () => !!me.owner, canEdit: () => can('cafe_edit'), toast, ask, translate: cafeTranslate });
   // Что видит сотрудник, решает владелец во вкладке «Сотрудники» → «Доступы по службам»
   await loadCustomRoles();
   await loadAccess();
@@ -2682,6 +2682,13 @@ const likeExact = v => String(v || '').replace(/[\\%_]/g, '\\$&');
 const STAFF_DOMAIN = 'staff.khotel.internal';
 if (location.hash === '#admin') { $('#loginTitle').textContent = 'Вход в админ-панель'; document.title = 'K Hotel · Админ-панель'; }
 const toEmail = l => { l = l.trim().toLowerCase(); return l.includes('@') ? l : l + '@' + STAFF_DOMAIN; };
+// Переводы новых названий в меню кафе делает функция кафе; право проверяет она сама
+async function cafeTranslate(texts) {
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch(FN.replace(/concierge$/, 'cafe'), { method: 'POST', headers: { 'Content-Type': 'application/json', ...(session ? { Authorization: 'Bearer ' + session.access_token } : {}) }, body: JSON.stringify({ action: 'translate', texts }), signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error('translate');
+  return (await r.json()).items || [];
+}
 async function fn(body) {
   const { data: { session } } = await sb.auth.getSession();
   const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(session ? { Authorization: 'Bearer ' + session.access_token } : {}) }, body: JSON.stringify(body) });
@@ -2764,7 +2771,7 @@ function editRow(tr) {
 }
 // ---- Доступы (как в кассе): службы с разделами + сотрудники со службой или своей настройкой ----
 const ACC_TABS = [['tickets', 'Заявки'], ['feed', 'Лента смены'], ['hk', 'Номера'], ['log', 'Журнал диалогов'], ['analytics', 'Аналитика'], ['cafe', 'Кафе: заказы и отчёт'], ['info', 'Справка отеля'], ['rooms', 'QR-коды']];
-const ACC_ACTS = [['tickets_all', 'Видит заявки всех служб', 'Иначе только заявки своей службы'], ['info_edit', 'Редактирует справку отеля', 'Справка, правила, карточка гостя, ответы персонала. Без этого только чтение'], ['hk_inspect', 'Принимает уборку номеров', '«Принять уборку», «Вернуть на уборку»'], ['hk_front', 'Отмечает заселение и выезд', '«Гость заселился», «Гость выехал»'], ['hk_stay', 'Уточняет статус гостя', '«Гость выехал», «Гость продлил» — без заселения'], ['hk_manage', 'Снимает номер с продажи, назначает генеральную уборку', 'Иначе только уборка, мини-бар, заметки и поручения']];
+const ACC_ACTS = [['tickets_all', 'Видит заявки всех служб', 'Иначе только заявки своей службы'], ['info_edit', 'Редактирует справку отеля', 'Справка, правила, карточка гостя, ответы персонала. Без этого только чтение'], ['hk_inspect', 'Принимает уборку номеров', '«Принять уборку», «Вернуть на уборку»'], ['hk_front', 'Отмечает заселение и выезд', '«Гость заселился», «Гость выехал»'], ['hk_stay', 'Уточняет статус гостя', '«Гость выехал», «Гость продлил» — без заселения'], ['hk_manage', 'Снимает номер с продажи, назначает генеральную уборку', 'Иначе только уборка, мини-бар, заметки и поручения'], ['cafe_edit', 'Меняет меню и цены кафе', 'Блюда, цены, «нет в наличии» — вкладка «Кафе», «Меню». Гости видят изменения сразу']];
 const ACC_NAME = new Map([...ACC_TABS, ...ACC_ACTS.map(x => [x[0], x[1]])]);
 // подписи галочек в «Доступах», где короткого названия раздела мало: что именно открывает раздел
 const ACC_LABEL = { log: 'Журнал диалогов: переписка всех гостей с консьержем и отзывы', hk: 'Номера (имена гостей видят только те, кто отмечает заселение и выезд или принимает уборку)' };
@@ -2793,6 +2800,7 @@ function applyAccess() {
   else if ($('#roleSel').disabled) { role = ''; $('#roleSel').value = ''; }
   $('#roleSel').disabled = !all;
   if (typeof render === 'function') render();
+  if (cafe) cafe.redraw(); // право менять меню могло появиться или пропасть
   // право на справку могло измениться: поля, кнопки и счётчик предложенных ответов
   if (infoBase) { infoMode(); infoWarn(); floatDraw(); }
   loadPend();

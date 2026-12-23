@@ -18,4 +18,5 @@ s=s.replace("if ('serviceWorker' in navigator) navigator.serviceWorker.register(
 open('out/guest.html','w').write(s)
 PY
 cp guest-mock.js out/
+cp ../../supabase/data/cafe_menu.json out/
 echo built

@@ -3,8 +3,10 @@
 // Данные: таблица cafe_orders (сервер пишет её при заказе) + статус заявки из tickets.
 // Оформление в стиле iOS: сегменты, «пилюля» с датами и календарь-попап, как в приложении «Календарь».
 // Подраздел «Меню» (все сотрудники): всё меню кафе с ценами, вариантами, гарнирами и переводами названий.
+// Кнопка «Изменить» в «Меню» — у тех, кому владелец дал «Меняет меню и цены кафе» (редактор — cafe-edit.js).
 // «Часы приёма заказов» (settings.cafe_hours): владелец задаёт «с» и «до» или «Круглосуточно», остальные видят строку с часами.
-export function initCafe({ sb, esc, root, canReport = () => true, isOwner = () => false }) {
+import { initCafeEdit } from './cafe-edit.js';
+export function initCafe({ sb, esc, root, canReport = () => true, isOwner = () => false, canEdit = () => false, toast, ask, translate }) {
   const P = { // линейные иконки (Lucide)
     cal: '<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M3 10h18M8 2v4M16 2v4"/>',
     receipt: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/>',
@@ -182,6 +184,13 @@ export function initCafe({ sb, esc, root, canReport = () => true, isOwner = () =
   .cf-mi .pr small{display:block;text-align:right;font-size:12.5px;font-weight:500;color:#8e8e93;margin-top:2px}
   .cf-mfoot{display:flex;gap:10px;align-items:flex-start;color:#8e8e93;font-size:13.5px;line-height:1.45;padding:4px 6px 10px}
   .cf-mfoot .cf-i{width:16px;height:16px;margin-top:2px}
+  .cf-edit{margin-left:auto;border:0;background:transparent;color:var(--ios);font:inherit;font-size:17px;font-weight:600;min-height:40px;padding:0 6px;cursor:pointer}
+  .cf-mi.ed{cursor:pointer;margin:0 -8px;padding-left:8px;padding-right:8px;border-radius:10px}
+  .cf-mi.ed:hover,.cf-mi.ed:focus-visible{background:#f2f2f7;outline:0}
+  .cf-mi.ed .pr::after{content:"›";color:#c7c7cc;font-weight:600;font-size:22px;line-height:1;margin-left:10px}
+  .cf-mi.off .nm,.cf-mi.off .pr{color:#8e8e93}
+  .cf-badge{display:inline-block;margin-left:8px;background:#ffe5e3;color:#c01c12;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700;vertical-align:2px;white-space:nowrap}
+  .cf-add{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;border:0;border-top:.5px solid #eef0f4;background:transparent;color:var(--ios);font:inherit;font-size:16px;font-weight:600;text-align:left;cursor:pointer;padding:0}
   mark.cf-hl{background:#fff2a8;color:inherit;border-radius:3px;padding:0 1px}
   .cf-hours{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:12px 14px;margin-bottom:14px;font-size:15px}
   .cf-hours>b{display:flex;flex:1 1 100%;align-items:center;gap:8px;font-weight:700}
@@ -341,7 +350,8 @@ export function initCafe({ sb, esc, root, canReport = () => true, isOwner = () =
   setMode('week');
 
   // ---------- Меню ----------
-  let menu = null, fx = null, cur = 'KGS', mq = '';
+  let menu = null, fx = null, cur = 'KGS', mq = '', editing = false;
+  const editor = initCafeEdit({ sb, esc, toast, ask, translate, onSaved: m => { menu = m; drawMenu(); } });
   const fmtCur = (kgs, c) => {
     const r = fx && fx[c]; if (!r) return '';
     const v = kgs / r;
@@ -350,16 +360,15 @@ export function initCafe({ sb, esc, root, canReport = () => true, isOwner = () =
   const price = kgs => `${som(kgs)}${cur !== 'KGS' && fx ? `<small>${fmtCur(kgs, cur)}</small>` : ''}`;
   const hl = t => { const e = esc(t || ''); if (!mq) return e; const i = e.toLowerCase().indexOf(esc(mq).toLowerCase()); return i < 0 ? e : e.slice(0, i) + '<mark class="cf-hl">' + e.slice(i, i + esc(mq).length) + '</mark>' + e.slice(i + esc(mq).length); };
   const nm = (o, l) => (o && (o[l] || o.ru)) || '';
+  // меню перечитываем при каждом заходе: его могли изменить с другого телефона
   async function loadMenu() {
     const info = $('#cfMenuInfo');
-    if (!menu) {
-      info.textContent = 'Загружаю…';
-      const { data, error } = await sb.from('settings').select('key,value').in('key', ['cafe_menu', 'fx_rates']);
-      if (error) { info.textContent = error.message; return; }
-      const get = k => { try { return JSON.parse((data.find(r => r.key === k) || {}).value || 'null'); } catch (e) { return null; } };
-      menu = get('cafe_menu'); fx = get('fx_rates');
-      if (!fx || !fx.USD) fx = null;
-    }
+    if (menu) drawMenu(); else info.textContent = 'Загружаю…';
+    const { data, error } = await sb.from('settings').select('key,value').in('key', ['cafe_menu', 'fx_rates']);
+    if (error) { if (!menu) info.textContent = error.message; return; }
+    const get = k => { try { return JSON.parse((data.find(r => r.key === k) || {}).value || 'null'); } catch (e) { return null; } };
+    menu = get('cafe_menu'); fx = get('fx_rates');
+    if (!fx || !fx.USD) fx = null;
     info.textContent = fx && fx.date ? `Курс Нацбанка на ${fx.date}` : '';
     $('#cfCur').hidden = !fx; if (!fx) cur = 'KGS';
     drawMenu();
@@ -369,19 +378,22 @@ export function initCafe({ sb, esc, root, canReport = () => true, isOwner = () =
     if (!menu || !menu.sections) { body.innerHTML = `<div class="cf-card"><div class="cf-empty"><span class="cf-ic blue">${I('book')}</span>Меню кафе пока не заполнено</div></div>`; return; }
     const tr = $('#cfTr').checked, q = mq.toLowerCase();
     const match = it => !q || [it.n && it.n.ru, it.n && it.n.en, it.n && it.n.zh, it.n && it.n.tr, it.n && it.n.ky, it.d && it.d.ru].some(x => x && x.toLowerCase().includes(q));
+    const can = canEdit(); if (!can) editing = false;
     const total = menu.sections.reduce((s, x) => s + x.items.length, 0);
     let tiles = '', secs = '', shown = 0;
     const opened = id => !!q || openSet.has(id);
     for (const s of menu.sections) {
-      const items = s.items.filter(match); if (!items.length) continue;
-      shown += items.length;
+      // сначала то, что есть, потом «нет в наличии»
+      const items = s.items.filter(match), off = (s.off || []).filter(match);
+      if (!items.length && !off.length && !(editing && !q)) continue;
+      shown += items.length + off.length;
       const [ic, col] = SEC[s.id] || ['fork', 'blue'];
       const [c1, c2] = COL[col] || COL.blue, vars = `--c:${c1};--c2:${c2}`;
       const ps = items.flatMap(it => it.v && it.v.length ? it.v.map(v => v.p) : [it.p]);
       const lo = Math.min(...ps), hi = Math.max(...ps);
-      const cnt = `${items.length} ${items.length % 10 === 1 && items.length % 100 !== 11 ? 'позиция' : items.length % 10 >= 2 && items.length % 10 <= 4 && (items.length % 100 < 12 || items.length % 100 > 14) ? 'позиции' : 'позиций'}`;
+      const cnt = `${items.length} ${items.length % 10 === 1 && items.length % 100 !== 11 ? 'позиция' : items.length % 10 >= 2 && items.length % 10 <= 4 && (items.length % 100 < 12 || items.length % 100 > 14) ? 'позиции' : 'позиций'}${off.length ? ` · нет: ${off.length}` : ''}`;
       tiles += `<button class="cf-tile${opened(s.id) && !q ? ' on' : ''}" data-sec="${esc(s.id)}" style="${vars}"><span class="ti">${I(ic)}</span><span><b class="f">${esc(nm(s.n, 'ru'))}</b><b class="s">${esc(SHORT[s.id] || nm(s.n, 'ru'))}</b><small>${cnt}</small></span></button>`;
-      const rows = items.map(it => {
+      const rows = [...items.map(it => [it, false]), ...off.map(it => [it, true])].map(([it, gone]) => {
         const trl = tr ? [it.n.en, it.n.zh].filter(Boolean).map(esc).join(' · ') : '';
         const ds = it.d && (it.d.ru || it.d.en);
         let ops = '';
@@ -390,15 +402,16 @@ export function initCafe({ sb, esc, root, canReport = () => true, isOwner = () =
         const ips = it.v && it.v.length ? it.v.map(v => v.p) : [it.p];
         const a = Math.min(...ips), b = Math.max(...ips);
         const pr = a === b ? price(a) : `от ${som(a)}${cur !== 'KGS' && fx ? `<small>${fmtCur(a, cur)}</small>` : ''}`;
-        return `<div class="cf-mi"><div class="nm">${hl(nm(it.n, 'ru'))}</div><span class="ld"></span><div class="pr">${pr}</div>${trl ? `<div class="tr">${trl}</div>` : ''}${ds ? `<div class="ds">${esc(ds)}</div>` : ''}${ops ? `<div class="ops">${ops}</div>` : ''}</div>`;
-      }).join('');
+        const attr = editing ? ` role="button" tabindex="0" data-edit="${esc(it.id)}"` : '';
+        return `<div class="cf-mi${editing ? ' ed' : ''}${gone ? ' off' : ''}"${attr}><div class="nm">${hl(nm(it.n, 'ru'))}${gone ? '<span class="cf-badge">Нет в наличии</span>' : ''}</div><span class="ld"></span><div class="pr">${pr}</div>${trl ? `<div class="tr">${trl}</div>` : ''}${ds ? `<div class="ds">${esc(ds)}</div>` : ''}${ops ? `<div class="ops">${ops}</div>` : ''}</div>`;
+      }).join('') + (editing && !q ? `<button type="button" class="cf-add" data-add="${esc(s.id)}">＋ Добавить блюдо</button>` : '');
       secs += `<section class="cf-msec${opened(s.id) ? ' open' : ''}" id="cfsec-${esc(s.id)}" style="${vars}">
-        <button class="cf-sh" data-tog="${esc(s.id)}" aria-expanded="${opened(s.id)}"><span class="ti">${I(ic)}</span><span><b>${esc(nm(s.n, 'ru'))}</b><small>${tr && s.n.en ? esc(s.n.en) + ' · ' : ''}${cnt}</small></span><span class="rg">${lo === hi ? som(lo) : `${som(lo).replace(' сом', '')}–${som(hi)}`}</span><span class="ch">${I('right')}</span></button>
+        <button class="cf-sh" data-tog="${esc(s.id)}" aria-expanded="${opened(s.id)}"><span class="ti">${I(ic)}</span><span><b>${esc(nm(s.n, 'ru'))}</b><small>${tr && s.n.en ? esc(s.n.en) + ' · ' : ''}${cnt}</small></span><span class="rg">${!ps.length ? '' : lo === hi ? som(lo) : `${som(lo).replace(' сом', '')}–${som(hi)}`}</span><span class="ch">${I('right')}</span></button>
         <div class="cf-sb"><div><div class="in">${rows}</div></div></div></section>`;
     }
-    const head = `<div class="cf-mhead"><span class="cf-ic brown">${I('cup')}</span><div><h1>${esc(nm(menu.name, 'ru')) || 'Меню кафе'}</h1><p>Цены в сомах, как видят гости в консьерже. Заказы гостей приходят сотрудникам службы «Кафе».</p></div><div class="cnt"><b>${total}</b>позиций в ${menu.sections.length} разделах</div></div>`;
+    const head = `<div class="cf-mhead"><span class="cf-ic brown">${I('cup')}</span><div><h1>${esc(nm(menu.name, 'ru')) || 'Меню кафе'}</h1><p>${editing ? 'Нажмите на блюдо, чтобы изменить цену, название или наличие. Изменения гости видят сразу.' : 'Цены в сомах, как видят гости в консьерже. Заказы гостей приходят сотрудникам службы «Кафе».'}</p></div><div class="cnt"><b>${total}</b>позиций в ${menu.sections.length} разделах</div></div>`;
     const foot = menu.note ? `<div class="cf-mfoot">${I('info')}<span>${esc(nm(menu.note, 'ru'))}</span></div>` : '';
-    const acts = q ? '' : `<div class="cf-acts"><button data-all="1">Развернуть всё</button><button data-all="0">Свернуть всё</button></div>`;
+    const acts = q && !can ? '' : `<div class="cf-acts">${q ? '' : '<button data-all="1">Развернуть всё</button><button data-all="0">Свернуть всё</button>'}${can ? `<button type="button" class="cf-edit" data-editmode>${editing ? 'Готово' : 'Изменить'}</button>` : ''}</div>`;
     body.innerHTML = head + (shown ? `<div class="cf-tiles">${tiles}</div>${acts}<div class="cf-acc">${secs}</div>${foot}` : `<div class="cf-card"><div class="cf-empty"><span class="cf-ic blue">${I('search')}</span>Ничего не нашлось по «${esc(mq)}»</div></div>`);
   }
   // раскрытые разделы запоминаются на этом устройстве
@@ -412,10 +425,15 @@ export function initCafe({ sb, esc, root, canReport = () => true, isOwner = () =
   }
   $('#cfMenuBody').onclick = e => {
     const t = e.target.closest('.cf-tile'), h = e.target.closest('.cf-sh'), all = e.target.closest('[data-all]');
+    const row = e.target.closest('[data-edit]'), add = e.target.closest('[data-add]');
+    if (e.target.closest('[data-editmode]')) { editing = !editing; return drawMenu(); }
+    if (row) return editor.open(menu, null, row.dataset.edit);
+    if (add) return editor.open(menu, add.dataset.add);
     if (t) { const id = t.dataset.sec; setOpen(id, true); const el = root.querySelector('#cfsec-' + id); setTimeout(() => el && el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); return; }
     if (h) { if (mq) return; const id = h.dataset.tog; setOpen(id, !openSet.has(id)); return; }
     if (all) { const on = all.dataset.all === '1'; (menu.sections || []).forEach(s => setOpen(s.id, on)); }
   };
+  $('#cfMenuBody').onkeydown = e => { const row = e.target.closest('[data-edit]'); if (row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); editor.open(menu, null, row.dataset.edit); } };
   $('#cfCur').onclick = e => { const b = e.target.closest('button'); if (!b) return; cur = b.dataset.c; root.querySelectorAll('#cfCur button').forEach(x => x.classList.toggle('on', x === b)); drawMenu(); };
   $('#cfTr').onchange = drawMenu;
   let mt; $('#cfMenuQ').oninput = () => { clearTimeout(mt); mt = setTimeout(() => { mq = $('#cfMenuQ').value.trim(); drawMenu(); }, 150); };
@@ -487,5 +505,5 @@ export function initCafe({ sb, esc, root, canReport = () => true, isOwner = () =
     return view === 'menu' ? loadMenu() : loadRep();
   }
   $('#cfViews').onclick = e => { const b = e.target.closest('button'); if (!b) return; view = b.dataset.v; localStorage.setItem('kh-cafe-view', view); load(); };
-  return { load };
+  return { load, busy: () => editor.busy(), redraw: () => { if (menu && view === 'menu') drawMenu(); } };
 }

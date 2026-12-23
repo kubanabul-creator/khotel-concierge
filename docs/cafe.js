@@ -23,11 +23,11 @@
   const secv = s => { const [i, c, c2] = SEC[s.id] || ['utensils', '#1f6bff', '#4f8cff']; return { i, st: `--c:${c};--c2:${c2}` }; };
 
   const TX = {
-    en: { tile: 'Café', title: 'Café', cart: 'Cart', empty: 'Cart is empty', total: 'Total', order: 'Place order', note: 'Comment for the café (optional)', pay: 'You pay the café in Kyrgyz som (KGS) when you receive your order.', fx: d => `Other currencies are approximate, National Bank of Kyrgyzstan rate${d ? ' for ' + d : ''}.`, choose: 'Choose', done: (s) => `Order sent to the café: ${s}. Café staff will contact you.`, err: 'Could not send the order. Please try again or write in the chat.', busy: 'Too many orders from this room. Please call reception.', load: 'Loading menu…', noload: 'Menu is unavailable right now.', add: 'Add', items: n => n + (n === 1 ? ' item' : ' items'), cur: 'Currency', back: 'Menu', closed: (f, t) => 'The café is closed now.' + (f && t ? ` Orders are accepted from ${f} to ${t}.` : ''), opens: f => f ? `Opens at ${f}` : 'Closed' },
-    zh: { tile: '咖啡厅', title: '咖啡厅', cart: '购物车', empty: '购物车是空的', total: '合计', order: '下单', note: '给咖啡厅的备注（可选）', pay: '收到餐点时，以吉尔吉斯索姆（KGS）向咖啡厅付款。', fx: d => `其他货币为约数，按吉尔吉斯斯坦国家银行${d ? d + ' ' : ''}汇率换算。`, choose: '请选择', done: (s) => `订单已发送至咖啡厅：${s}。咖啡厅工作人员会与您联系。`, err: '订单发送失败，请重试或在聊天中留言。', busy: '此房间订单过多，请致电前台。', load: '正在加载菜单…', noload: '菜单暂时无法显示。', add: '添加', items: n => n + ' 件', cur: '货币', back: '菜单', closed: (f, t) => '咖啡厅现在已关门。' + (f && t ? `点单时间：${f}–${t}。` : ''), opens: f => f ? `${f} 开始营业` : '已关门' },
-    tr: { tile: 'Kafe', title: 'Kafe', cart: 'Sepet', empty: 'Sepet boş', total: 'Toplam', order: 'Sipariş ver', note: 'Kafeye not (isteğe bağlı)', pay: 'Ödeme, siparişi teslim alırken kafeye Kırgız somu (KGS) ile yapılır.', fx: d => `Diğer para birimleri yaklaşıktır, Kırgızistan Merkez Bankası kuru${d ? ' (' + d + ')' : ''}.`, choose: 'Seçin', done: (s) => `Sipariş kafeye iletildi: ${s}. Kafe personeli sizinle iletişime geçecek.`, err: 'Sipariş gönderilemedi. Tekrar deneyin veya sohbete yazın.', busy: 'Bu odadan çok fazla sipariş geldi. Lütfen resepsiyonu arayın.', load: 'Menü yükleniyor…', noload: 'Menü şu anda görüntülenemiyor.', add: 'Ekle', items: n => n + ' ürün', cur: 'Para birimi', back: 'Menü', closed: (f, t) => 'Kafe şu anda kapalı.' + (f && t ? ` Sipariş saatleri: ${f}–${t}.` : ''), opens: f => f ? `Açılış: ${f}` : 'Kapalı' },
-    ru: { tile: 'Кафе', title: 'Кафе', cart: 'Корзина', empty: 'Корзина пуста', total: 'Итого', order: 'Заказать', note: 'Комментарий для кафе (необязательно)', pay: 'Оплата — кафе в сомах при получении заказа.', fx: d => `Другие валюты — примерно, по курсу Нацбанка КР${d ? ' на ' + d : ''}.`, choose: 'Выберите', done: (s) => `Заказ передан в кафе: ${s}. Сотрудник кафе свяжется с вами.`, err: 'Не получилось отправить заказ. Попробуйте ещё раз или напишите в чат.', busy: 'Слишком много заказов из номера. Позвоните на ресепшн.', load: 'Загружаем меню…', noload: 'Меню сейчас недоступно.', add: 'Добавить', items: n => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'позиция' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'позиции' : 'позиций'), cur: 'Валюта', back: 'Меню', closed: (f, t) => 'Кафе сейчас закрыто.' + (f && t ? ` Заказы принимаются с ${f} до ${t}.` : ''), opens: f => f ? `Откроется в ${f}` : 'Закрыто' },
-    ky: { tile: 'Кафе', title: 'Кафе', cart: 'Себет', empty: 'Себет бош', total: 'Жалпы', order: 'Буйрутма берүү', note: 'Кафеге комментарий (милдеттүү эмес)', pay: 'Төлөм — буйрутманы алганда кафеге сом менен.', fx: d => `Башка валюталар болжолдуу, КР Улуттук банкынын курсу${d ? ' (' + d + ')' : ''}.`, choose: 'Тандаңыз', done: (s) => `Буйрутма кафеге жөнөтүлдү: ${s}. Кафенин кызматкери сиз менен байланышат.`, err: 'Буйрутма жөнөтүлгөн жок. Кайра аракет кылыңыз же чатка жазыңыз.', busy: 'Бөлмөдөн өтө көп буйрутма келди. Ресепшнге чалыңыз.', load: 'Меню жүктөлүүдө…', noload: 'Меню азыр жеткиликсиз.', add: 'Кошуу', items: n => n + ' даана', cur: 'Валюта', back: 'Меню', closed: (f, t) => 'Кафе азыр жабык.' + (f && t ? ` Буйрутма кабыл алуу убактысы: ${f}–${t}.` : ''), opens: f => f ? `Ачылат: ${f}` : 'Жабык' },
+    en: { tile: 'Café', title: 'Café', cart: 'Cart', empty: 'Cart is empty', total: 'Total', order: 'Place order', note: 'Comment for the café (optional)', pay: 'You pay the café in Kyrgyz som (KGS) when you receive your order.', fx: d => `Other currencies are approximate, National Bank of Kyrgyzstan rate${d ? ' for ' + d : ''}.`, choose: 'Choose', done: (s) => `Order sent to the café: ${s}. Café staff will contact you.`, err: 'Could not send the order. Please try again or write in the chat.', busy: 'Too many orders from this room. Please call reception.', load: 'Loading menu…', noload: 'Menu is unavailable right now.', changed: 'The menu has just been updated. Please check your order and the total.', add: 'Add', items: n => n + (n === 1 ? ' item' : ' items'), cur: 'Currency', back: 'Menu', closed: (f, t) => 'The café is closed now.' + (f && t ? ` Orders are accepted from ${f} to ${t}.` : ''), opens: f => f ? `Opens at ${f}` : 'Closed' },
+    zh: { tile: '咖啡厅', title: '咖啡厅', cart: '购物车', empty: '购物车是空的', total: '合计', order: '下单', note: '给咖啡厅的备注（可选）', pay: '收到餐点时，以吉尔吉斯索姆（KGS）向咖啡厅付款。', fx: d => `其他货币为约数，按吉尔吉斯斯坦国家银行${d ? d + ' ' : ''}汇率换算。`, choose: '请选择', done: (s) => `订单已发送至咖啡厅：${s}。咖啡厅工作人员会与您联系。`, err: '订单发送失败，请重试或在聊天中留言。', busy: '此房间订单过多，请致电前台。', load: '正在加载菜单…', noload: '菜单暂时无法显示。', changed: '菜单刚刚更新，请核对订单和金额。', add: '添加', items: n => n + ' 件', cur: '货币', back: '菜单', closed: (f, t) => '咖啡厅现在已关门。' + (f && t ? `点单时间：${f}–${t}。` : ''), opens: f => f ? `${f} 开始营业` : '已关门' },
+    tr: { tile: 'Kafe', title: 'Kafe', cart: 'Sepet', empty: 'Sepet boş', total: 'Toplam', order: 'Sipariş ver', note: 'Kafeye not (isteğe bağlı)', pay: 'Ödeme, siparişi teslim alırken kafeye Kırgız somu (KGS) ile yapılır.', fx: d => `Diğer para birimleri yaklaşıktır, Kırgızistan Merkez Bankası kuru${d ? ' (' + d + ')' : ''}.`, choose: 'Seçin', done: (s) => `Sipariş kafeye iletildi: ${s}. Kafe personeli sizinle iletişime geçecek.`, err: 'Sipariş gönderilemedi. Tekrar deneyin veya sohbete yazın.', busy: 'Bu odadan çok fazla sipariş geldi. Lütfen resepsiyonu arayın.', load: 'Menü yükleniyor…', noload: 'Menü şu anda görüntülenemiyor.', changed: 'Menü az önce güncellendi. Lütfen siparişi ve tutarı kontrol edin.', add: 'Ekle', items: n => n + ' ürün', cur: 'Para birimi', back: 'Menü', closed: (f, t) => 'Kafe şu anda kapalı.' + (f && t ? ` Sipariş saatleri: ${f}–${t}.` : ''), opens: f => f ? `Açılış: ${f}` : 'Kapalı' },
+    ru: { tile: 'Кафе', title: 'Кафе', cart: 'Корзина', empty: 'Корзина пуста', total: 'Итого', order: 'Заказать', note: 'Комментарий для кафе (необязательно)', pay: 'Оплата — кафе в сомах при получении заказа.', fx: d => `Другие валюты — примерно, по курсу Нацбанка КР${d ? ' на ' + d : ''}.`, choose: 'Выберите', done: (s) => `Заказ передан в кафе: ${s}. Сотрудник кафе свяжется с вами.`, err: 'Не получилось отправить заказ. Попробуйте ещё раз или напишите в чат.', busy: 'Слишком много заказов из номера. Позвоните на ресепшн.', load: 'Загружаем меню…', noload: 'Меню сейчас недоступно.', changed: 'Меню только что обновилось. Проверьте заказ и сумму.', add: 'Добавить', items: n => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'позиция' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'позиции' : 'позиций'), cur: 'Валюта', back: 'Меню', closed: (f, t) => 'Кафе сейчас закрыто.' + (f && t ? ` Заказы принимаются с ${f} до ${t}.` : ''), opens: f => f ? `Откроется в ${f}` : 'Закрыто' },
+    ky: { tile: 'Кафе', title: 'Кафе', cart: 'Себет', empty: 'Себет бош', total: 'Жалпы', order: 'Буйрутма берүү', note: 'Кафеге комментарий (милдеттүү эмес)', pay: 'Төлөм — буйрутманы алганда кафеге сом менен.', fx: d => `Башка валюталар болжолдуу, КР Улуттук банкынын курсу${d ? ' (' + d + ')' : ''}.`, choose: 'Тандаңыз', done: (s) => `Буйрутма кафеге жөнөтүлдү: ${s}. Кафенин кызматкери сиз менен байланышат.`, err: 'Буйрутма жөнөтүлгөн жок. Кайра аракет кылыңыз же чатка жазыңыз.', busy: 'Бөлмөдөн өтө көп буйрутма келди. Ресепшнге чалыңыз.', load: 'Меню жүктөлүүдө…', noload: 'Меню азыр жеткиликсиз.', changed: 'Меню жаңы эле жаңыртылды. Буйрутманы жана сумманы текшериңиз.', add: 'Кошуу', items: n => n + ' даана', cur: 'Валюта', back: 'Меню', closed: (f, t) => 'Кафе азыр жабык.' + (f && t ? ` Буйрутма кабыл алуу убактысы: ${f}–${t}.` : ''), opens: f => f ? `Ачылат: ${f}` : 'Жабык' },
   };
   const tx = k => (TX[ui] || TX.en)[k];
   const nm = n => (n && (n[ui] || n.en || n.ru)) || '';
@@ -36,7 +36,7 @@
 
   let menu = null, fx = null, cur = localStorage.getItem('kh-cafe-cur') || 'KGS', sec = null, view = 'menu', sending = false;
   let cart = {}; // ключ id|v|o → {id, v, o, q}
-  let fail = ''; // заказ не прошёл: 'busy' (лимит заказов с номера) или 'err' — плашка в корзине с кнопкой звонка
+  let fail = ''; // заказ не прошёл: 'busy' (лимит заказов с номера), 'err' или 'changed' (меню обновилось) — плашка в корзине
   // Часы приёма заказов (по времени Бишкека) приходят вместе с меню: {open:true} или {open:false, from, till}.
   // Старый сервер их не присылает — тогда считаем, что кафе открыто. Решает всегда сервер: вне часов заказ он не примет.
   let hours = null, hoursT = null;
@@ -128,8 +128,29 @@
   async function api(body) {
     const r = await fetch(CAFE, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, token, ...body }) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(j.error || 'http'), { code: j.error, hours: j.hours });
+    if (!r.ok) throw Object.assign(new Error(j.error || 'http'), { code: j.error, hours: j.hours, menu: j.menu });
     return j;
+  }
+
+  // Из корзины уходит то, чего в меню больше нет (блюдо сняли, убрали размер). Возвращает, убрали ли что-то
+  function prune() {
+    const all = items(); let gone = false;
+    for (const [k, c] of Object.entries(cart)) {
+      const it = all.get(c.id);
+      if (!it || (it.v && it.v.length ? !it.v.some(v => v.id === c.v) : !!c.v)) { delete cart[k]; gone = true; }
+    }
+    if (gone) keep();
+    return gone;
+  }
+  // Свежее меню. Возвращает, изменилось ли оно; если из-за этого изменилась корзина, гостю об этом скажем
+  function fresh(m) {
+    if (!m || !m.sections || !m.sections.length || JSON.stringify(m) === JSON.stringify(menu)) return false;
+    const was = totalKgs();
+    menu = m;
+    if (prune() || totalKgs() !== was) fail = 'changed';
+    if (!menu.sections.some(x => x.id === sec)) sec = menu.sections[0].id;
+    pickOpt = null;
+    return true;
   }
 
   window.openCafe = async function () {
@@ -141,6 +162,8 @@
       try { const r = await api({ action: 'menu' }); menu = r.menu; fx = r.fx; hours = r.hours || null; } catch (e) { menu = null; }
       if (!menu) { box.innerHTML = head() + `<div class="cb"><div class="msgc">${tx('noload')}</div></div>`; return; }
       sec = menu.sections[0].id;
+      // корзина пережила перезагрузку страницы, а блюда из неё могли снять
+      if (prune()) fail = 'changed';
       draw(); watchHours();
       return;
     }
@@ -156,13 +179,16 @@
     try {
       const r = await api({ action: 'menu' }), was = shut();
       hours = r.hours || null;
-      if (was !== shut() && box.classList.contains('on')) draw();
+      const news = r.menu === null ? (menu = null, true) : fresh(r.menu); // null — в кафе сейчас нет ни одного блюда
+      if ((news || was !== shut()) && box.classList.contains('on') && !sending) draw();
     } catch (e) {}
     watchHours();
   }
   // Пока гость смотрит закрытое кафе, раз в минуту проверяем, не открылось ли оно: кнопка заказа оживёт сама
   function watchHours() { clearTimeout(hoursT); if (shut() && box.isConnected && box.classList.contains('on')) hoursT = setTimeout(checkHours, 60e3); }
   const shutBar = () => shut() ? `<div class="shut">${ic('clock')}<span>${esc(tx('closed')(hours.from, hours.till))}</span></div>` : '';
+  // меню обновилось, и корзина или сумма изменились — плашка и в меню, и в корзине (опустевшую корзину не открыть)
+  const changedBar = () => `<div class="shut" style="margin-top:12px">${ic('clock')}<span>${esc(tx('changed'))}</span></div>`;
   const keep = () => sessionStorage.setItem('kh-cart', JSON.stringify(cart));
 
   function head() {
@@ -190,11 +216,12 @@
   let pickOpt = null;
 
   function draw() {
+    if (!menu) { box.innerHTML = head() + `<div class="cb"><div class="msgc">${tx('noload')}</div></div>`; return; }
     if (view === 'cart') return drawCart();
     const s = menu.sections.find(x => x.id === sec) || menu.sections[0];
     const n = count(), t = totalKgs();
     const sv = secv(s), oldCh = box.querySelector('.chips'), sl = oldCh ? oldCh.scrollLeft : 0;
-    box.innerHTML = head() + `<div class="cb"><div class="sh" style="${sv.st}"><span class="ti">${ic(sv.i)}</span><b>${esc(nm(s.n))}</b></div><div class="grp">${s.items.map(itemRow).join('')}</div>
+    box.innerHTML = head() + `<div class="cb">${fail === 'changed' ? changedBar() : ''}<div class="sh" style="${sv.st}"><span class="ti">${ic(sv.i)}</span><b>${esc(nm(s.n))}</b></div><div class="grp">${s.items.map(itemRow).join('')}</div>
       ${menu.note ? `<p class="note">${esc(nm(menu.note))}</p>` : ''}</div>
       <div class="foot"><button class="cartbtn" data-c="cart" ${n ? '' : 'disabled'}>${ic('bag')}<b>${n ? tx('cart') : tx('empty')}</b>${n ? `<span class="n">${n}</span><span class="s">${money(t)}</span>` : ''}</button></div>`;
     const ch = box.querySelector('.chips'); if (ch) { ch.scrollLeft = sl; const on = ch.querySelector('.on'); if (on) { const r = on.getBoundingClientRect(), cr = ch.getBoundingClientRect(); if (r.left < cr.left || r.right > cr.right) ch.scrollLeft += r.left - cr.left - 12; } }
@@ -212,9 +239,9 @@
     const kgs = money(t, 'KGS');
     box.innerHTML = head() + `<div class="cb">${lines.length ? `<div class="grp">${rows}</div>
       <textarea id="cafeNote" rows="2" maxlength="200" placeholder="${esc(tx('note'))}">${esc(sessionStorage.getItem('kh-cart-note') || '')}</textarea>
-      ${fail ? `<div class="shut" style="background:#ffe5e3;color:#8a1c16;margin-top:12px">${ic('phone')}<span>${esc(tx(fail))}</span></div>${typeof callBtn === 'function' ? callBtn(false) : ''}` : ''}
+      ${fail === 'changed' ? changedBar() : fail ? `<div class="shut" style="background:#ffe5e3;color:#8a1c16;margin-top:12px">${ic('phone')}<span>${esc(tx(fail))}</span></div>${typeof callBtn === 'function' ? callBtn(false) : ''}` : ''}
       <div class="tot"><div class="big"><span>${tx('total')}</span><span>${money(t)}</span></div>${cur !== 'KGS' && rate(cur) ? `<small>= ${kgs}</small>` : ''}</div>
-      <p class="note">${tx('pay')}${cur !== 'KGS' ? ' ' + tx('fx')(fx && fx.date) : ''}</p>` : `<div class="msgc">${tx('empty')}</div>`}</div>
+      <p class="note">${tx('pay')}${cur !== 'KGS' ? ' ' + tx('fx')(fx && fx.date) : ''}</p>` : `<div class="msgc">${fail === 'changed' ? esc(tx('changed')) : tx('empty')}</div>`}</div>
       <div class="foot"><button class="cartbtn" data-c="order" ${lines.length && !sending && !shut() ? '' : 'disabled'}>${ic(shut() ? 'clock' : 'send')}<b>${esc(shut() ? tx('opens')(hours.from) : tx('order'))}</b><span class="s">${money(t)}</span></button></div>`;
   }
 
@@ -240,7 +267,7 @@
       sending = true; fail = ''; drawCart();
       const note = (sessionStorage.getItem('kh-cart-note') || '').trim();
       try {
-        const r = await api({ action: 'order', lang: ui, currency: cur, note, items: Object.values(cart).map(c => ({ id: c.id, v: c.v, o: c.o, q: c.q })) });
+        const r = await api({ action: 'order', lang: ui, currency: cur, note, total: totalKgs(), items: Object.values(cart).map(c => ({ id: c.id, v: c.v, o: c.o, q: c.q })) });
         const summary = r.lines.map(l => `${l.name} ×${l.qty}`).join(', ') + ` — ${money(r.total_kgs)}${cur !== 'KGS' && rate(cur) ? ` (${money(r.total_kgs, 'KGS')})` : ''}`;
         cart = {}; keep(); sessionStorage.removeItem('kh-cart-note');
         if (typeof S !== 'undefined' && S && S.msgs) {
@@ -252,7 +279,9 @@
       } catch (er) {
         // кафе закрылось, пока гость выбирал: корзина остаётся, вверху появляется плашка с часами, кнопка заказа ждёт открытия
         if (er.code === 'closed') hours = { ...(er.hours || {}), open: false };
-        else fail = er.code === 'busy' ? 'busy' : 'err'; // корзина остаётся, причина и номер ресепшна — над итогом
+        else fail = er.code === 'busy' ? 'busy' : er.code === 'changed' ? 'changed' : 'err'; // корзина остаётся, причина — над итогом
+        if (er.code === 'changed') { fresh(er.menu); prune(); }
+        if (er.code === 'menu') menu = null; // все блюда сняты
         // гость закрыл кафе, пока заказ отправлялся: о неудаче говорим в чате, иначе он решит, что заказ ушёл
         if (!box.classList.contains('on') && typeof S !== 'undefined' && S && S.msgs) {
           S.msgs.push({ k: 'bot', text: er.code === 'closed' ? tx('closed')(hours.from, hours.till) : tx(fail), call: 'rec' });

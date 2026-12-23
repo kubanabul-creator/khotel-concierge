@@ -4,6 +4,7 @@
 // для отчёта владельца. Цены считает сервер по меню, а не телефон гостя.
 // Курсы валют — официальные, Нацбанк КР (nbkr.kg), обновляются раз в 6 часов и хранятся в settings.fx_rates.
 // push.ts и rules.ts — ссылки на файлы функции concierge (при выкладке отправляются вместе с этой функцией).
+import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { notifyTicket } from "./push.ts";
 
@@ -12,6 +13,14 @@ const ROLE = "Кафе";
 const CUR = ["KGS", "USD", "RUB", "CNY"];
 const PER_HOUR = 10;
 const MAX_QTY = 20;
+const MAX_LINES = 100;
+// Перевод новых названий из редактора меню — той же моделью, что и услуги в консьерже
+const MODEL = Deno.env.get("CONCIERGE_MODEL") || "claude-haiku-5-5";
+const FAST = (m: string) => m.startsWith("claude-haiku")
+  ? { thinking: { type: "disabled" } }
+  : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" };
+const KEY = Deno.env.get("ANTHROPIC_API_KEY");
+const ai = KEY ? new Anthropic({ apiKey: KEY }) : null;
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -23,7 +32,8 @@ const json = (body: unknown, status = 200) =>
 
 type Names = Record<string, string>;
 type Item = { id: string; n: Names; p: number; v?: { id: string; n: Names; p: number }[]; o?: { n: Names; c: { id: string; n: Names }[] } };
-type Menu = { name: Names; note?: Names; sections: { id: string; n: Names; items: Item[] }[] };
+// off — блюда, которых сейчас нет в наличии: гостю не отдаются и не заказываются (редактор меню в панели)
+type Menu = { name: Names; note?: Names; sections: { id: string; n: Names; items: Item[]; off?: Item[]; order?: string[] }[] };
 
 const ROOM_RE = /^[0-9A-Za-zА-Яа-я-]{1,8}$/;
 async function roomOk(b: Record<string, unknown>) {
@@ -32,9 +42,14 @@ async function roomOk(b: Record<string, unknown>) {
   return !!data;
 }
 
+// Меню, каким его видит гость: без снятых блюд и без опустевших разделов
 async function menu(): Promise<Menu | null> {
   const { data } = await db.from("settings").select("value").eq("key", "cafe_menu").maybeSingle();
-  try { const m = JSON.parse(data?.value || "{}"); return m.sections ? m : null; } catch { return null; }
+  try {
+    const m = JSON.parse(data?.value || "{}") as Menu;
+    const sections = (m.sections || []).map(({ off: _off, order: _order, ...x }) => x).filter((x) => x.items?.length);
+    return sections.length ? { ...m, sections } : null;
+  } catch { return null; }
 }
 
 // Часы работы кафе — settings.cafe_hours: {"open":"08:00","close":"22:00"} по времени Бишкека. Нет настройки — принимаем всегда.
@@ -85,14 +100,16 @@ async function order(b: Record<string, unknown>) {
   for (const s of m.sections) for (const it of s.items) all.set(it.id, it);
 
   const lines: { id: string; ru: string; guest: string; variant_ru?: string; option_ru?: string; qty: number; price: number; sum: number }[] = [];
-  for (const x of (Array.isArray(b.items) ? b.items : []).slice(0, 40) as Record<string, unknown>[]) {
-    const it = all.get(String(x?.id || "")); if (!it) continue;
+  let stale = false; // блюдо, размер или добавка из корзины в меню больше нет
+  for (const x of (Array.isArray(b.items) ? b.items : []).slice(0, MAX_LINES) as Record<string, unknown>[]) {
+    const it = all.get(String(x?.id || "")); if (!it) { stale = true; continue; }
     const qty = Math.max(1, Math.min(MAX_QTY, Math.round(Number(x.q) || 1)));
     let price = it.p, vRu: string | undefined, vG = "", oRu: string | undefined, oG = "";
     if (it.v?.length) {
-      const v = it.v.find((y) => y.id === x.v) || it.v[0];
+      const v = it.v.find((y) => y.id === x.v);
+      if (!v) { stale = true; continue; }
       price = v.p; vRu = v.n.ru; vG = nm(v.n, lang);
-    }
+    } else if (x.v) { stale = true; continue; }
     if (it.o?.c?.length) {
       const o = it.o.c.find((y) => y.id === x.o) || it.o.c[0];
       oRu = o.n.ru; oG = nm(o.n, lang);
@@ -101,13 +118,17 @@ async function order(b: Record<string, unknown>) {
     const extraG = [vG, oG].filter(Boolean).join(", ");
     lines.push({ id: it.id, ru: it.n.ru + (extraRu ? ` (${extraRu})` : ""), guest: nm(it.n, lang) + (extraG ? ` (${extraG})` : ""), variant_ru: vRu, option_ru: oRu, qty, price, sum: price * qty });
   }
+  // Гость заказывает то, что видел: блюдо убрали или цена другая — заказ не берём, отдаём свежее меню.
+  // Старая страница сумму не присылает.
+  const sum = lines.reduce((s, l) => s + l.sum, 0);
+  if (stale || (lines.length && typeof b.total === "number" && b.total !== sum)) return json({ error: "changed", menu: m }, 409);
   if (!lines.length) return json({ error: "empty" }, 400);
 
   const since = new Date(Date.now() - 3600e3).toISOString();
   const { count } = await db.from("cafe_orders").select("id", { count: "exact", head: true }).eq("room", room).gte("created_at", since);
   if ((count || 0) >= PER_HOUR) return json({ error: "busy" }, 429);
 
-  const total = lines.reduce((s, l) => s + l.sum, 0);
+  const total = sum;
   const fx = await rates();
   const currency = CUR.includes(String(b.currency)) ? String(b.currency) : "KGS";
   const rate = currency === "KGS" ? 1 : (fx as Record<string, number | undefined>)[currency];
@@ -135,12 +156,70 @@ async function order(b: Record<string, unknown>) {
   return json({ ok: true, ticket: t.id, total_kgs: total, currency, total_cur: totalCur, lines: lines.map((l) => ({ name: l.guest, qty: l.qty, sum: l.sum })) });
 }
 
+// Право «Меняет меню и цены кафе» — то же правило, что в базе: владелец или отметка в «Доступах» (своя важнее службы)
+async function canEdit(req: Request): Promise<string> {
+  const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!jwt) return "";
+  const { data: who } = await db.auth.getUser(jwt);
+  const email = who?.user?.email?.toLowerCase();
+  if (!email) return "";
+  const { data: st } = await db.from("staff").select("login,owner,role").ilike("email", email.replace(/[\\%_]/g, "\\$&")).eq("active", true).maybeSingle();
+  if (!st) return "";
+  if (st.owner) return st.login;
+  const { data } = await db.from("role_access").select("role,items").in("role", [`user:${st.login}`, st.role || ""]);
+  const row = (data || []).find((r) => r.role.startsWith("user:")) || (data || [])[0];
+  return Array.isArray(row?.items) && row.items.includes("cafe_edit") ? st.login : "";
+}
+// перевод платный: не больше стольких вызовов в час с одного входа (счётчик живёт, пока жив экземпляр функции)
+const TRANSLATE_PER_HOUR = 60;
+const translated = new Map<string, number[]>();
+
+// Переводы новых названий и описаний на языки гостей. Не получилось — пустой список: панель сохранит по-русски и скажет об этом.
+const digits = (s: string) => s.replace(/\D/g, "");
+const LANGS = ["en", "zh", "tr", "ky"] as const;
+async function translate(req: Request, b: Record<string, unknown>) {
+  const login = await canEdit(req);
+  if (!login) return json({ error: "Нет права менять меню" }, 403);
+  const recent = (translated.get(login) || []).filter((t) => t > Date.now() - 3600e3);
+  if (recent.length >= TRANSLATE_PER_HOUR) return json({ error: "busy" }, 429);
+  translated.set(login, [...recent, Date.now()]);
+  const texts = (Array.isArray(b.texts) ? b.texts : []).map((x) => String(x || "").trim()).filter(Boolean);
+  if (!texts.length || texts.length > 8 || texts.some((t) => t.length > 300)) return json({ error: "texts" }, 400);
+  console.log("menu translate", login, texts.length);
+  if (!ai) return json({ items: [] });
+  const keys = ["ru", ...LANGS];
+  try {
+    // deno-lint-ignore no-explicit-any
+    const msg: any = await (ai.beta.messages.create as any)({
+      model: MODEL, max_tokens: 4000, ...FAST(MODEL), output_config: {
+        effort: "low",
+        format: { type: "json_schema", schema: { type: "object", additionalProperties: false, required: ["items"], properties: { items: { type: "array", items: { type: "object", additionalProperties: false, required: keys, properties: Object.fromEntries(keys.map((k) => [k, { type: "string" }])) } } } } },
+      },
+      system: "Translate café menu texts (dish names, portion sizes, short descriptions) from Russian for a guest menu: en (English), zh (Simplified Chinese), tr (Turkish), ky (Kyrgyz, Cyrillic). Short and natural, as on a restaurant menu. Keep ru exactly as given, in the same order. Keep every digit exactly as given.",
+      messages: [{ role: "user", content: JSON.stringify(texts.map((ru) => ({ ru }))) }],
+    }, { timeout: 12000, maxRetries: 1 });
+    if (msg.stop_reason === "refusal") return json({ items: [] });
+    const out = JSON.parse(msg.content.filter((x: { type: string }) => x.type === "text").map((x: { text: string }) => x.text).join(""));
+    const items = texts.map((ru) => {
+      const hit = (out.items || []).find((x: Record<string, string>) => x.ru === ru);
+      if (!hit) return null;
+      // перевод берём, только если цифры в нём те же, что по-русски
+      return { ru, ...Object.fromEntries(LANGS.map((l) => [l, String(hit[l] || "").trim()]).filter(([, v]) => v && digits(v) === digits(ru))) };
+    }).filter(Boolean);
+    return json({ items });
+  } catch (e) {
+    console.error("menu translate", e);
+    return json({ items: [] });
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "method" }, 405);
   let b: Record<string, unknown>;
   try { b = await req.json(); } catch { return json({ error: "bad json" }, 400); }
   try {
+    if (b.action === "translate") return await translate(req, b);
     if (!(await roomOk(b))) return json({ error: "room" }, 403);
     if (b.action === "menu") {
       const [m, fx, hh] = await Promise.all([menu(), rates(), hours()]);
