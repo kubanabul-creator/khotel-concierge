@@ -491,6 +491,11 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, onWait }) {
     const rm = rooms.find(r => r.number === room) || { number: room, type: 'std' }, s = state[room], td = today[room] || {};
     const [l, c] = label(s);
     const acts = [];
+    // в занятом номере главное действие ресепшна — «Гость выехал»: оно первое и синее, а кнопки уборки (их нажимает горничная) белые и ниже.
+    // Исключение — номер ждёт приёмки, а сотрудник принимает уборку: тогда главной остаётся «Принять уборку»
+    const outFirst = canFront() && canStay() && s.occupied && !(s.hk === 'cleaned' && canInspect());
+    const out = [['checkout', ic('door') + ' Гость выехал'], ['checkout_lug', ic('luggage') + ' Выехал, вещи в номере']];
+    if (outFirst) acts.push(...out);
     if (s.hk === 'dirty' || s.hk === 'inspected' && s.occupied) acts.push(['clean_start', ic('broom') + ' Начать уборку']);
     if (s.hk === 'cleaning') acts.push(['clean_done', ic('sparkles') + ' Убрано']);
     // при назначенной генеральной старшая отмечает, сделана ли она: обычная приёмка отметку не снимает
@@ -500,7 +505,7 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, onWait }) {
     const lastStay = stays[0];
     const leaving = td.status === 'Выезд' && !(!s.occupied && lastStay && lastStay.kind === 'checkout');
     if (canFront() && !s.occupied) acts.push(['checkin', ic('user') + ' Гость заселился']);
-    if (canStay() && (s.occupied || leaving && s.hk === 'inspected')) acts.push(['checkout', ic('door') + ' Гость выехал'], ['checkout_lug', ic('luggage') + ' Выехал, вещи в номере']);
+    if (!outFirst && canStay() && (s.occupied || leaving && s.hk === 'inspected')) acts.push(...out);
     if (s.flag === 'luggage') acts.push(['flag_off', ic('checkc') + ' Вещи забрали: можно убирать']);
     else if (flagOf(s)) acts.push(['flag_off', ic('undo') + ' Снять отметку «' + FLAG[s.flag][0].toLowerCase() + '»']);
     if (canStay() && s.occupied && s.flag !== 'late_out') acts.push(['late_out', ic('clock') + ' Поздний выезд…']);
@@ -514,7 +519,7 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, onWait }) {
     const cm = cleanMark(s), u = undo && undo.room === room && Date.now() < undo.till ? undo : null;
     const showType = new Set(rooms.map(r => r.type || 'std')).size > 1;
     const about = [showType ? TYPES[rm.type] || '' : '', s.by_name ? `обновил(а) ${esc(s.by_name)}, ${t(s.updated_at)}` : ''].filter(Boolean).join(' · ');
-    const solid = ['ok', 'ok_deep', 'clean_done', 'clean_start'].filter(a => !(a === 'ok' && s.deep));
+    const solid = outFirst ? ['checkout'] : ['ok', 'ok_deep', 'clean_done', 'clean_start'].filter(a => !(a === 'ok' && s.deep));
     return `
       <div class="hk-hd"><div><h2>Номер ${esc(room)}</h2><span class="hk-st ${c}">${l}</span>${s.deep ? ' <span class="hk-st orange">генеральная</span>' : ''}</div><button class="hk-x" data-a="close" aria-label="Закрыть">${ic('x')}</button></div>
       ${about ? `<p class="orig">${about}</p>` : ''}
