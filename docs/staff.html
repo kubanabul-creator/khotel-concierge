@@ -395,20 +395,9 @@ body[data-tab=chat] h1{margin:0;font-size:22px}
 .qcard .g.t{background:linear-gradient(150deg,#5b8cff,#3360f2)}.qcard .g.c{background:linear-gradient(150deg,#3ddc97,#17a463)}.qcard .g.q{background:linear-gradient(150deg,#ffb347,#f08a1c)}
 .qcard .foot{margin-top:auto;padding:6px 22px 7px;display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:#6a7290;font-weight:700;border-top:1px solid #e5e8f1}
 .qcard .rm{font-size:12px;color:#151b34;font-weight:800;text-align:right}.qcard .rm big{font-size:18px;margin-left:4px}
-/* квадратная табличка на дверь уборной: всё слева, один шрифт и размер (выбор владельца 23.12.2026) */
-.qcard.sq{width:644px;height:644px;display:block;position:relative;zoom:.45;font-family:-apple-system,system-ui,"PingFang SC",sans-serif;font-weight:700;line-height:1.24}
-.qcard.sq .s-band{position:absolute;left:0;top:0;width:644px;height:106.7px;background:linear-gradient(160deg,#3360f2,#7b5cf5);color:#fff}
-.qcard.sq .s-title{position:absolute;left:38.7px;top:0;height:106.7px;display:flex;flex-direction:column;justify-content:center;font-size:18.67px;line-height:1.32;white-space:nowrap}
-.qcard.sq .s-pill{position:absolute;right:38.7px;top:41px;height:24.7px;padding:0 11.3px;border-radius:13.3px;background:rgba(255,255,255,.2);font-size:14.67px;display:flex;align-items:center;white-space:nowrap}
-.qcard.sq .s-qr{position:absolute;left:38.7px;top:140px;width:334.7px;height:334.7px;display:block}
-.qcard.sq .s-ic{position:absolute;left:409px;width:48.33px;height:48.33px;border-radius:11.33px;background:#e8edff;display:flex;align-items:center;justify-content:center}
-.qcard.sq .s-ic svg{width:29.33px;height:29.33px;fill:none;stroke:#3360f2;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.qcard.sq .s-txt{position:absolute;left:469px;width:150px;height:73.33px;display:flex;flex-direction:column;justify-content:center}
-.qcard.sq .s-txt b{font-size:15.33px;font-weight:700}.qcard.sq .s-txt span{font-size:13.33px;color:#525a7a}
-.qcard.sq .s-rule{position:absolute;left:38.7px;top:503.3px;width:566.7px;height:1px;background:#e5e8f1}
-.qcard.sq .s-say{position:absolute;left:38.7px;top:518px;font-size:18.67px;line-height:1.32;white-space:nowrap}
-.qcard.sq .s-room{position:absolute;left:492px;top:532.33px;width:113.33px;height:70px;border-radius:16.67px;background:linear-gradient(135deg,#3360f2,#7b5cf5);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.67px;font-size:14.67px;line-height:1.1;letter-spacing:.06em}
-.qcard.sq .s-room big{font-size:37.33px;line-height:1;font-weight:700;letter-spacing:0}
+/* квадратная табличка на дверь уборной: вся картинка — SVG из door.js */
+.qcard.sq{width:644px;height:644px;display:block;zoom:.45}
+.qcard.sq>svg{display:block;width:100%;height:100%}
 .qlab{font-size:13px;font-weight:700;color:var(--muted);text-align:center;padding:12px 10px 0}
 .qact{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:12px 10px}
 .qact .btn{padding:7px 10px;font-size:13px}
@@ -917,6 +906,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { initHK, taskFormHtml, taskFormBind, taskFormRead, taskFormReset, sendTask, TASK_ROLES } from './hk.js';
 import { initFeed } from './feed.js';
 import { initCafe } from './cafe-admin.js';
+import { doorSign, doorPng } from './door.js';
 let hk = null, cafe = null, feed = null;
 import QRCode from 'https://esm.sh/qrcode@1.5.4';
 
@@ -2090,7 +2080,7 @@ for (const sel of ['#anDays', '#anSrc']) $(sel).onclick = e => {
 $('#anAi').onclick = () => loadAnalytics(true);
 
 let qrCards = {};
-// Печать одной карточки: открываем отдельное окно только с ней (у кровати — A6 105×148 мм, на дверь уборной — квадрат 105×105 мм)
+// Печать одной карточки: открываем отдельное окно только с ней (у кровати — A6 105×148 мм, на дверь уборной — квадрат 150×150 мм)
 function printCard(key) {
   const c = qrCards[key]; if (!c) return;
   const sq = key.startsWith('door');
@@ -2098,14 +2088,14 @@ function printCard(key) {
   const w = window.open('', '_blank', 'width=520,height=760');
   if (!w) { alert('Разрешите всплывающие окна для печати'); return; }
   w.document.write(`<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>${c.name} — QR</title><style>
-    @page{size:105mm ${sq ? 105 : 148}mm;margin:0}
+    @page{size:${sq ? '150mm 150mm' : '105mm 148mm'};margin:0}
     html,body{margin:0;font-family:Helvetica,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     body{display:flex;align-items:center;justify-content:center;min-height:100vh;background:#fff}
     ${css}
     @font-face{font-family:'Plus Jakarta Sans';font-weight:400 800;src:url(${new URL('fonts/jakarta-latin.woff2', location.href)}) format('woff2')}
     @font-face{font-family:'Plus Jakarta Sans';font-weight:400 800;src:url(${new URL('fonts/jakarta-latin-ext.woff2', location.href)}) format('woff2');unicode-range:U+0100-024F}
     .qcard{zoom:1;margin:0;width:105mm;height:148mm;border-radius:0;box-shadow:none}
-    .qcard.sq{zoom:.6162;width:644px;height:644px}
+    .qcard.sq{zoom:1;width:150mm;height:150mm}
   </style></head><body>${c.html}</body></html>`);
   w.document.close();
   let printed = false;
@@ -2119,6 +2109,7 @@ function saveBlob(blob, name) {
   setTimeout(() => URL.revokeObjectURL(u), 5000);
 }
 async function cardBlob(key) {
+  if (qrCards[key].svg) return doorPng(qrCards[key].svg);
   const { toBlob } = await import('https://esm.sh/html-to-image@1.11.11');
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;left:-10000px;top:0';
@@ -2128,7 +2119,7 @@ async function cardBlob(key) {
   document.body.append(box);
   try {
     await document.fonts.ready;
-    const opt = { pixelRatio: el.classList.contains('sq') ? 2268 / 644 : 3.1, backgroundColor: '#ffffff' };
+    const opt = { pixelRatio: 3.1, backgroundColor: '#ffffff' };
     await toBlob(el, opt); // первый проход прогревает шрифты и картинки (иначе Safari рисует пусто)
     return await toBlob(el, opt);
   } finally { box.remove(); }
@@ -2165,12 +2156,6 @@ async function loadRooms() {
   const MIC = L('<path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/>');
   const ICONS = `<div class="qic"><div><span class="g t">${L('<path d="M2 4h20"/><path d="M6 4v14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4"/><path d="M6 14h12"/><path d="M6 16.5h12"/>')}</span>Towels<small>Полотенца · 毛巾 · Havlu</small></div><div><span class="g c">${L('<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>')}</span>Cleaning<small>Уборка · 打扫 · Temizlik</small></div><div><span class="g q">${L('<path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/>')}</span>Questions<small>Вопросы · 咨询 · Sorular</small></div></div>`;
   const SAY = `<div class="say"><span class="mic">${MIC}</span>Say it in your language<small>Скажите на своём языке · 用您的语言说<br>Kendi dilinizde söyleyin</small></div>`;
-  const DOOR = [
-    ['<path d="M2 4h20"/><path d="M6 4v14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4"/><path d="M6 14h12"/><path d="M6 16.5h12"/>', 'Towels', '毛巾 · Havlu', 'Полотенца · Сүлгү'],
-    ['<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>', 'Toiletries', '洗漱用品 · Banyo malzemeleri', 'Принадлежности'],
-    ['<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>', 'Cleaning', '打扫房间 · Temizlik', 'Уборка · Жыйноо'],
-    ['<rect width="18" height="20" x="3" y="2" rx="2"/><path d="M3 6h3"/><path d="M17 6h.01"/><circle cx="12" cy="13" r="5"/><path d="M12 18a2.5 2.5 0 0 0 0-5 2.5 2.5 0 0 1 0-5"/>', 'Laundry', '洗衣 · Çamaşır', 'Прачечная · Кир жуу']];
-  const doorCard = (qr, roomHtml) => `<div class="qcard sq"><div class="s-band"><div class="s-title"><div>洗漱用品用完了？我们给您送来</div><div>Out of toiletries? We’ll bring them.</div></div><div class="s-pill">24/7 · no app</div></div><img class="s-qr" src="${qr}" alt="QR">${DOOR.map(([d, name, a, b], i) => `<div class="s-ic" style="top:${(157.67 + i * 83.67).toFixed(2)}px"><svg viewBox="0 0 24 24">${d}</svg></div><div class="s-txt" style="top:${(145 + i * 83.67).toFixed(2)}px"><b>${name}</b><span>${a}</span><span>${b}</span></div>`).join('')}<div class="s-rule"></div><div class="s-say"><div>用您的语言说 · Say it in your language</div><div>Kendi dilinizde söyleyin</div><div>Скажите на своём языке</div><div>Өз тилиңизде айтыңыз</div></div><div class="s-room">${roomHtml}</div></div>`;
   const HEAD = {
     bed: `<div class="qh">Stay in bed.<br>We’ll bring it.</div><div class="tr">Не вставайте — мы принесём<br>不用起床，我们送到 · Yataktan kalkmayın, biz getirelim</div>` };
   const card = (key, roomHtml) => `<div class="qcard"><div class="band"><div class="top"><span>K Hotel</span><i>24/7 · no app</i></div>${HEAD.bed}</div><div class="qbox"><img src="${qrCards[key].img}" alt="QR"></div>${SAY}${ICONS}<div class="foot"><div>K Hotel · AI concierge</div><div class="rm">${roomHtml}</div></div></div>`;
@@ -2181,12 +2166,13 @@ async function loadRooms() {
     const test = r.number === 'TEST';
     const link = `${base}?r=${encodeURIComponent(r.number)}&t=${r.token}`;
     const img = await QRCode.toDataURL(link, qrOpts);
-    const big = await QRCode.toDataURL(link, { ...qrOpts, width: 1200 }); // для квадрата: QR там крупный
+    const code = QRCode.create(link); // для квадрата: клетки QR, рисуются вектором
     for (const [kind, label] of [['bed', 'у кровати'], ['door', 'дверь уборной']]) {
       const key = kind + r.number;
       qrCards[key] = { img, name: 'Номер ' + r.number + ' · ' + label, file: 'khotel-' + r.number + '-' + (kind === 'bed' ? 'krovat' : 'dver') + '.png', qrFile: 'khotel-qr-' + r.number + '.png', test };
       const room = 'ROOM<big>' + esc(r.number) + '</big>';
-      qrCards[key].html = kind === 'door' ? doorCard(big, room) : card(key, room);
+      if (kind === 'door') { qrCards[key].svg = doorSign(code, r.number); qrCards[key].html = `<div class="qcard sq">${qrCards[key].svg}</div>`; }
+      else qrCards[key].html = card(key, room);
       out.push(block(key, test ? 'Тестовый номер · только для проверки, в номер не вешать' : 'Номер ' + esc(r.number) + ' · ' + label, 'khotel-qr-' + r.number + '.png', link, test));
     }
   }
