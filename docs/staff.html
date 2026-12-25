@@ -438,6 +438,14 @@ tr.editing td{vertical-align:middle}
 tr.editing input,tr.editing select{width:100%;min-width:110px}
 tr.editing input[type=checkbox]{width:18px;min-width:0;padding:0}
 .ubtns{display:flex;gap:6px;flex-wrap:nowrap;justify-content:flex-end}
+.umore{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.umore svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.umenu{position:fixed;z-index:60;min-width:230px;padding:0;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(21,27,52,.22);text-align:left}
+.umenu[hidden]{display:none}
+:root .umenu button{display:block;width:100%;min-height:46px;margin:0;padding:11px 16px;border:0;border-radius:0;background:none;box-shadow:none;transform:none;font:inherit;font-size:16px;font-weight:600;color:inherit;text-align:left;cursor:pointer}
+:root .umenu button+button{border-top:1px solid var(--line)}
+:root .umenu button:hover,:root .umenu button:is(:active,.is-p){background:var(--blue-s);background-image:none;box-shadow:none;transform:none;filter:none}
+:root .umenu button.bad{color:#d93036}
 label.chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);white-space:nowrap}
 label.chk input{width:18px;height:18px;accent-color:var(--blue)}
 .hint{background:var(--blue-s);border-radius:14px;padding:12px 16px;font-size:14px;line-height:1.45}
@@ -574,7 +582,7 @@ dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
 .upass .pv{display:block;white-space:nowrap;font-size:15px;user-select:all;-webkit-user-select:all}
 #uBody .upass .btn{margin-top:4px;padding:5px 10px}
 /* таблица с колонкой «Пароль» должна помещаться без прокрутки вбок: поля уже, длинные строки переносятся */
-@media(min-width:641px){#tab-users th,#uBody td{padding-left:8px;padding-right:8px}#tab-users .uconn{min-width:150px}#tab-users .uconn span,#tab-users .uconn small{white-space:normal}#uBody td:last-child{white-space:normal}#uBody .ubtns{flex-wrap:wrap;min-width:150px}}
+@media(min-width:641px){#tab-users th,#uBody td{padding-left:8px;padding-right:8px}#tab-users .uconn{min-width:150px}#tab-users .uconn span,#tab-users .uconn small{white-space:normal}#uBody td:last-child{white-space:normal}}
 .upass .none{color:var(--muted)}
 .upass .tmp{display:block;font-size:12px;font-weight:600;color:var(--orange)}
 @media(max-width:640px){.upass .tmp{display:inline;margin:0 10px 0 8px}}
@@ -3230,7 +3238,7 @@ async function loadUsers() {
     let last = null;
     $('#uBody').innerHTML = users.map(u => { const g = grp(u), head = g !== last ? `<tr class="ugrp"><td colspan="7">${esc(g)}<small>${users.filter(x => grp(x) === g).length}</small></td></tr>` : ''; last = g; return head + `<tr data-l="${esc(u.login)}"><td><b>${esc(u.name)}</b>${u.owner ? ' <span class="pill new">владелец</span>' : ''}</td><td>${esc(u.login)}</td><td class="upass"></td><td>${esc(u.role === 'all' ? 'Все службы' : ROLES[u.role] || u.role)}${ACCESS[UKEY(u.login)] ? ' <span class="pill">своя настройка</span>' : ''}</td><td><span class="pill dot ${u.active ? 'done' : ''}">${u.active ? 'работает' : 'отключён'}</span></td>
       <td class="uconn">${uConn(u)}</td>
-      <td><div class="ubtns"><button class="btn ghost" data-a="copy" title="Ссылка, логин и пароль одним текстом">Скопировать вход</button> ${u.login === me.login || !u.active ? '' : `<button class="btn ghost" data-a="pass" title="${u.owner ? 'Задать новый пароль' : 'Выдать одноразовый пароль'} и сразу скопировать вход вместе с ним">${u.owner ? 'Новый пароль' : 'Сбросить пароль'}</button> `}<button class="btn ghost" data-a="edit">Изменить</button> <button class="btn ghost" data-a="${u.active ? 'off' : 'on'}">${u.active ? 'Отключить' : 'Включить'}</button></div></td></tr>`; }).join('');
+      <td><div class="ubtns"><button type="button" class="btn ghost umore" data-a="more" aria-haspopup="menu" aria-expanded="false">Действия<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="umenu" role="menu" hidden><button type="button" role="menuitem" data-a="copy" title="Ссылка, логин и пароль одним текстом">Скопировать вход</button>${u.login === me.login || !u.active ? '' : `<button type="button" role="menuitem" data-a="pass" title="${u.owner ? 'Задать новый пароль' : 'Выдать одноразовый пароль'} и сразу скопировать вход вместе с ним">${u.owner ? 'Новый пароль' : 'Сбросить пароль'}</button>`}<button type="button" role="menuitem" data-a="edit">Изменить</button><button type="button" role="menuitem" data-a="${u.active ? 'off' : 'on'}" class="${u.active ? 'bad' : ''}">${u.active ? 'Отключить' : 'Включить'}</button></div></div></td></tr>`; }).join('');
     usersCache = users;
     drawPass();
   } catch (e) { $('#uErr').textContent = e.message; }
@@ -3251,15 +3259,37 @@ $('#uAdd').onclick = async () => {
     loadUsers();
   } catch (e) { $('#uErr').textContent = e.message; }
 };
+// меню «Действия» в строке сотрудника: одно открытое, закрывается щелчком мимо, прокруткой и Esc
+let uMenu = null;
+function closeMenu() {
+  if (!uMenu) return;
+  uMenu.m.hidden = true; uMenu.b.setAttribute('aria-expanded', 'false'); uMenu = null;
+}
+function openMenu(b) {
+  const same = uMenu && uMenu.b === b; closeMenu(); if (same) return;
+  const m = b.nextElementSibling; m.hidden = false;
+  // положение считаем от кнопки: у края экрана меню сдвигается внутрь, внизу открывается вверх
+  const r = b.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+  m.style.top = (r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+  b.setAttribute('aria-expanded', 'true'); uMenu = { b, m };
+}
+document.addEventListener('click', e => { if (uMenu && !(e.target.closest && e.target.closest('.ubtns'))) closeMenu(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+addEventListener('scroll', closeMenu, true);
+addEventListener('resize', closeMenu);
 $('#uBody').onclick = async e => {
   const b = e.target.closest('button'); if (!b || !b.closest('#uBody')) return;
   const login = b.closest('tr').dataset.l;
   try {
+    if (b.dataset.a === 'more') { openMenu(b); return; }
+    // «Скопировать вход» оставляет меню открытым, чтобы было видно «Скопировано»
+    if (b.closest('.umenu') && b.dataset.a !== 'copy') closeMenu();
     if (b.dataset.a === 'peek') { if (!passShown.delete(login)) passShown.add(login); drawPass(); return; }
     if (b.dataset.a === 'edit') { $('#uErr').textContent = ''; editRow(b.closest('tr')); return; }
     if (b.dataset.a === 'pass') { passDialog(usersCache.find(x => x.login === login)); return; }
     if (b.dataset.a === 'ptest') { b.disabled = true; const r = await fn({ action: 'push_test_to', login }).finally(() => { b.disabled = false; }); b.textContent = r.sent ? `Дошло: ${r.sent} ✓` : 'Не дошло'; setTimeout(() => { b.textContent = 'Пробное'; }, 4000); return; }
-    if (b.dataset.a === 'copy') { const u = usersCache.find(x => x.login === login); const ok = await copyText(credsText(u?.name, login, (passMap && !u?.owner && passMap[login]) || '', passTemp.has(login))); b.textContent = ok ? 'Скопировано ✓' : 'Не скопировалось'; setTimeout(() => { b.textContent = 'Скопировать вход'; }, 2000); return; }
+    if (b.dataset.a === 'copy') { const u = usersCache.find(x => x.login === login); const ok = await copyText(credsText(u?.name, login, (passMap && !u?.owner && passMap[login]) || '', passTemp.has(login))); b.textContent = ok ? 'Скопировано ✓' : 'Не скопировалось'; setTimeout(() => { b.textContent = 'Скопировать вход'; if (uMenu && uMenu.m.contains(b)) closeMenu(); }, 1200); return; }
     if (b.dataset.a === 'save') {
       const tr = b.closest('tr'), v = f => tr.querySelector(`[data-f=${f}]`);
       const body = { action: 'user_update', login, name: v('name').value, new_login: v('login').value, role: v('role').value, owner: v('owner').checked };
