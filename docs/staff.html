@@ -580,6 +580,16 @@ dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
 /* «Сотрудники»: колонка «Пароль» (видит только владелец) */
 .utools{display:flex;gap:12px;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin:0 0 10px}
 .utools p{margin:0;flex:1 1 260px}
+/* «Список для группы»: имя, логин, одноразовый пароль (creds-list.js) */
+dialog.clist{margin:auto;width:min(620px,calc(100vw - 24px));max-height:calc(100dvh - 48px);overflow:auto}
+.clist .clbox{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.clist table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}
+.clist th,.clist td{display:table-cell;padding:9px 10px;text-align:left;vertical-align:middle;overflow-wrap:anywhere;border:0;border-top:1px solid var(--line)}
+.clist thead{display:table-header-group}.clist tr{display:table-row}.clist thead th{border-top:0;white-space:normal;font-size:12px;color:var(--mute);font-weight:600}
+.clist .clg td{background:#f2f2f7;font-size:12px;font-weight:600;color:var(--mute);padding:6px 10px}
+.clist .clp{font-weight:700;font-variant-numeric:tabular-nums}.clist .clp .none{font-weight:400;color:var(--red)}
+.clist .perr:empty{display:none}.clist .ubtns .btn{min-height:44px}
+@media(max-width:640px){.clist .ubtns{display:flex;flex-direction:column;align-items:stretch;gap:8px}.clist .ubtns .btn,.clist [data-c=issue]{width:100%;margin:0}}
 .upass .pv{display:block;white-space:nowrap;font-size:15px;user-select:all;-webkit-user-select:all}
 #uBody .upass .btn{margin-top:4px;padding:5px 10px}
 /* таблица с колонкой «Пароль» должна помещаться без прокрутки вбок: поля уже, длинные строки переносятся */
@@ -881,7 +891,7 @@ dialog.ask .ab.stack button+button{border-left:0;border-bottom:.5px solid rgba(6
       <span class="err" id="impErr"></span>
     </div>
     <div class="hint hide" id="uMsg" role="status"></div>
-    <div class="utools hide" id="passTools"><p class="orig" id="passNote"></p><button class="btn ghost" id="passAll" type="button">Показать все пароли</button></div>
+    <div class="utools hide" id="passTools"><p class="orig" id="passNote"></p><button class="btn ghost" id="passAll" type="button">Показать все пароли</button><button class="btn" id="credsList" type="button">Список для группы</button></div>
     <div class="scroll"><table><thead><tr><th>Имя</th><th>Логин</th><th>Пароль</th><th>Служба</th><th>Статус</th><th>Вход и уведомления</th><th></th></tr></thead><tbody id="uBody"></tbody></table></div>
   </div>
 
@@ -959,6 +969,7 @@ import { initNav } from './nav.js';
 import { initHK, taskFormHtml, taskFormBind, taskFormRead, taskFormReset, sendTask, TASK_ROLES } from './hk.js';
 import { initFeed } from './feed.js';
 import { initAssign } from './assign.js';
+import { openCredsList } from './creds-list.js';
 import { initCafe } from './cafe-admin.js';
 import { doorSign, doorPng } from './door.js';
 let hk = null, cafe = null, feed = null, assign = null;
@@ -3247,6 +3258,21 @@ $('#passAll').onclick = () => {
   passShown.clear(); if (!all) known.forEach(u => passShown.add(u.login));
   drawPass();
 };
+// «Список для группы»: сначала перечитываем — кто уже задал свой пароль, в список не попадёт
+$('#credsList').onclick = () => openCredsList({
+  link: staffLink(), copy: copyText,
+  load: async () => {
+    await loadUsers();
+    return passMap && usersCache.filter(u => !u.owner && u.active && passTemp.has(u.login))
+      .map(u => ({ name: u.name, login: u.login, group: u.role ? roleName(u.role) : 'Без службы', pass: passMap[u.login] || '' }));
+  },
+  issue: async u => {
+    const pass = tempPass();
+    await fn({ action: 'user_update', login: u.login, password: pass });
+    if (await keepPass(u.login, pass)) { if (passMap) passMap[u.login] = pass; drawPass(); }
+    return pass;
+  },
+});
 async function loadUsers() {
   try {
     let [{ users }, kept] = await Promise.all([fn({ action: 'users_list' }), fn({ action: 'list' }, FN_PASS).catch(e => { console.error('staffpass', e.message); return null; })]);
