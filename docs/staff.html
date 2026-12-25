@@ -370,6 +370,8 @@ body[data-tab=chat] h1{margin:0;font-size:22px}
 .login .btn{padding:12px 16px;font-size:15px}
 .login a{justify-self:center;font-size:14px;font-weight:600;color:var(--blue);text-decoration:none}
 .login a:hover{text-decoration:underline}
+.login .orig{margin:0}
+.login .cnote{font-size:13px;color:var(--mute)}
 
 /* QR, справка, таблицы */
 .rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
@@ -553,6 +555,8 @@ dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
 /* таблица с колонкой «Пароль» должна помещаться без прокрутки вбок: поля уже, длинные строки переносятся */
 @media(min-width:641px){#tab-users th,#uBody td{padding-left:8px;padding-right:8px}#tab-users .uconn{min-width:150px}#tab-users .uconn span,#tab-users .uconn small{white-space:normal}#uBody td:last-child{white-space:normal}#uBody .ubtns{flex-wrap:wrap;min-width:150px}}
 .upass .none{color:var(--muted)}
+.upass .tmp{display:block;font-size:12px;font-weight:600;color:var(--orange)}
+@media(max-width:640px){.upass .tmp{display:inline;margin:0 10px 0 8px}}
 @media(max-width:640px){#uBody td.upass{flex:1 1 100%;white-space:normal}#uBody td.upass::before{content:'Пароль: ';color:var(--muted)}#uBody td.upass .pv{display:inline-block;min-width:9ch;margin-right:10px;white-space:normal;word-break:break-all}#uBody td.upass .btn{margin-top:0}}
 /* «Сотрудники»: вход и уведомления */
 .uconn span,.uconn small{display:block;font-size:13px;line-height:1.4;white-space:nowrap}
@@ -672,6 +676,19 @@ dialog.ask .ab.stack button+button{border-left:0;border-bottom:.5px solid rgba(6
   <button class="btn" id="loginBtn">Войти</button>
   <div class="err" id="loginErr"></div>
   <a href="#" id="setupLink">Первый вход владельца</a>
+</div>
+
+<div id="changeBox" class="login hide">
+  <div class="brand"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16"/><path d="M2 21h20M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-4h4v4"/></svg></span><div><b>K Hotel</b><small>Консьерж · персонал</small></div></div>
+  <h1>Придумайте свой пароль</h1>
+  <p class="orig" id="cWho"></p>
+  <input id="cUser" type="text" autocomplete="username" class="hide" tabindex="-1" aria-hidden="true">
+  <input id="cPass" type="password" placeholder="Новый пароль (от 8 символов)" autocomplete="new-password" maxlength="64">
+  <input id="cPass2" type="password" placeholder="Повторите пароль" autocomplete="new-password" maxlength="64">
+  <button class="btn" id="changeBtn">Сохранить и войти</button>
+  <div class="err" id="changeErr"></div>
+  <p class="orig cnote">Одноразовый пароль после этого перестанет действовать. Администратор может посмотреть ваш пароль, поэтому не берите тот, что у вас от банка, почты или телефона.</p>
+  <a href="#" id="changeOut">Выйти</a>
 </div>
 
 <div id="setupBox" class="login hide">
@@ -811,11 +828,11 @@ dialog.ask .ab.stack button+button{border-left:0;border-bottom:.5px solid rgba(6
   <div class="wrap hide" id="tab-users">
     <div class="panel">
       <h2>Новый сотрудник</h2>
-      <p class="orig">Логины и пароли сотрудникам выдаёте вы. Логин — латиницей, пароль — от 8 символов. Служба решает, какие заявки сотрудник видит сразу («Все службы» — видит всё). Заданный пароль потом виден в колонке «Пароль».</p>
+      <p class="orig">Логины выдаёте вы, латиницей. Пароль можно не заполнять: панель придумает одноразовый, при первом входе сотрудник задаст свой, и вы увидите его в колонке «Пароль». Служба решает, какие заявки сотрудник видит сразу («Все службы» — видит всё).</p>
       <div class="adduser">
         <input id="uName" placeholder="Имя">
         <input id="uLogin" placeholder="Логин" autocapitalize="off">
-        <input id="uPass" type="text" placeholder="Пароль" autocomplete="off">
+        <input id="uPass" type="text" placeholder="Одноразовый" autocomplete="off">
         <select id="uRole"></select>
         <label class="chk"><input type="checkbox" id="uOwner"> владелец</label>
         <button class="btn" id="uAdd">Добавить</button>
@@ -824,10 +841,10 @@ dialog.ask .ab.stack button+button{border-left:0;border-bottom:.5px solid rgba(6
     </div>
     <div class="panel hide" id="impBox">
       <h2>Подготовленный список сотрудников</h2>
-      <p class="orig">Список составлен по вашему перечню: имя, логин и служба. Поправьте, что нужно, снимите галочку у тех, кому вход не нужен, впишите пароли и нажмите «Создать отмеченных». Пароли вводите только вы: каждому свой в колонке «Пароль» или один общий внизу — для строк, где пусто. Не короче 8 символов.</p>
+      <p class="orig">Список составлен по вашему перечню: имя, логин и служба. Поправьте, что нужно, снимите галочку у тех, кому вход не нужен, и нажмите «Создать отмеченных». Пароли можно не вписывать: каждому достанется свой одноразовый, при первом входе сотрудник задаст собственный.</p>
       <div class="improw imphead" aria-hidden="true"><span></span><span>Имя</span><span>Логин</span><span>Пароль</span><span>Служба</span></div>
       <div id="impRows"></div>
-      <div class="adduser"><input id="impPass" type="text" placeholder="Общий пароль — для строк, где пусто" autocomplete="off"><button class="btn" id="impGo">Создать отмеченных</button></div>
+      <div class="adduser"><input id="impPass" type="text" placeholder="Общий одноразовый — не обязательно" autocomplete="off"><button class="btn" id="impGo">Создать отмеченных</button></div>
       <span class="err" id="impErr"></span>
     </div>
     <div class="hint hide" id="uMsg" role="status"></div>
@@ -2596,8 +2613,10 @@ async function start() {
     return;
   }
   meUid = session.user.id || '';
-  const { data } = await sb.from('staff').select('login,name,role,owner,active,rest_until').ilike('email', likeExact(session.user.email)).maybeSingle();
+  const { data } = await sb.from('staff').select('*').ilike('email', likeExact(session.user.email)).maybeSingle();
   if (!data || !data.active) { $('#loginErr').textContent = 'Нет доступа. Обратитесь к владельцу.'; await sb.auth.signOut(); $('#authWrap').classList.remove('hide'); $('#loginBox').classList.remove('hide'); return; }
+  // пароль выдан администратором: пока сотрудник не задал свой, дальше этого экрана панель не идёт
+  if (data.must_change_pass && !data.owner) return showChange(data, session.user.email);
   me = data;
   try { chatSeen = JSON.parse(localStorage.getItem(seenKey()) || '{}') || {}; } catch (e) { chatSeen = {}; }
   hk = initHK({ sb, me, esc, root: $('#tab-hk'), can, chat: openChat, canChat: () => can('tickets') && seeAll(), onWait: n => { const b = $('#hkTabN'); b.textContent = n; b.classList.toggle('hide', !n); } });
@@ -2666,10 +2685,11 @@ function meDraw() {
 async function meRefresh() {
   const { session, lost } = await authState();
   if (!session) { if (lost) sessionLost(); return; }
-  const { data, error } = await sb.from('staff').select('login,name,role,owner,active,rest_until').ilike('email', likeExact(session.user.email)).maybeSingle();
+  const { data, error } = await sb.from('staff').select('*').ilike('email', likeExact(session.user.email)).maybeSingle();
   if (error) return; // нет связи: применим при следующем событии или после перезагрузки
   if (!data) return kicked('Вход больше не действует', 'Войдите заново. Если не получается, обратитесь к владельцу.');
   if (!data.active) return kicked('Доступ отключён владельцем', 'Обратитесь к владельцу. Когда доступ вернут, войдите заново.');
+  if (data.must_change_pass && !data.owner) return kicked('Пароль сброшен', 'Войдите с одноразовым паролем: его даст администратор.');
   Object.assign(me, data);
   meDraw(); await loadAccess(); applyAccess(); restDraw();
   await loadTickets();
@@ -2729,12 +2749,44 @@ $('#setupBtn').onclick = async () => {
   } catch (e) { $('#setupErr').textContent = e.message; }
 };
 
+// ---- Смена одноразового пароля ----
+let changeEmail = '';
+function showChange(st, email) {
+  changeEmail = email;
+  $('#loginBox').classList.add('hide'); $('#setupBox').classList.add('hide'); $('#app').classList.add('hide');
+  $('#authWrap').classList.remove('hide'); $('#changeBox').classList.remove('hide');
+  $('#cUser').value = st.login; $('#cWho').textContent = st.name + ', вы вошли по одноразовому паролю. Задайте свой: с ним будете входить дальше.';
+}
+$('#changeBtn').onclick = async () => {
+  const p = $('#cPass').value.trim(), say = t => { $('#changeErr').textContent = t; };
+  say('');
+  if (p.length < 8) return say('Пароль — не короче 8 символов');
+  if (p !== $('#cPass2').value.trim()) return say('Пароли не совпадают');
+  if (p === $('#pass').value.trim()) return say('Придумайте другой пароль, не тот, что вам выдали');
+  $('#changeBtn').disabled = true;
+  try { await fn({ action: 'change', password: p }, FN_PASS); }
+  catch (e) {
+    // пароль уже задан с другого устройства: начинаем со входа
+    if (e.code === 'done') return kicked('Пароль уже задан', 'Войдите с ним.');
+    $('#changeBtn').disabled = false; return say(e.status ? e.message : 'Нет связи. Попробуйте ещё раз.');
+  }
+  // сервер, сменив пароль, закрывает прежние входы: входим заново уже с новым
+  const { error } = await sb.auth.signInWithPassword({ email: changeEmail, password: p });
+  if (error) return kicked('Пароль сохранён', 'Войдите с новым паролем.');
+  $('#cPass').value = $('#cPass2').value = $('#pass').value = '';
+  $('#changeBox').classList.add('hide'); $('#changeBtn').disabled = false; start();
+};
+['#cPass', '#cPass2'].forEach(q => $(q).addEventListener('keydown', e => { if (e.key === 'Enter') $('#changeBtn').click(); }));
+$('#changeOut').onclick = async e => { e.preventDefault(); await sb.auth.signOut(); location.reload(); };
+
 fillRoleSels();
 let usersCache = [];
 // Данные для входа одним текстом: владелец копирует и отправляет сотруднику
 const staffLink = () => new URL('staff.html', location.href).href;
-const credsText = (name, login, pass) => ['K Hotel — панель заявок для персонала' + (name ? ' (' + name + ')' : ''), 'Ссылка: ' + staffLink(),
-  'Логин: ' + login, 'Пароль: ' + (pass || 'тот, что вам выдали (если забыли — попросите владельца сменить)'),
+// temp — пароль одноразовый: при входе сотрудник задаст свой
+const credsText = (name, login, pass, temp) => ['K Hotel — панель заявок для персонала' + (name ? ' (' + name + ')' : ''), 'Ссылка: ' + staffLink(),
+  'Логин: ' + login, (pass && temp ? 'Одноразовый пароль: ' : 'Пароль: ') + (pass || 'тот, что вы задали (если забыли — попросите администратора сбросить)'),
+  ...(pass && temp ? ['При первом входе придумайте свой пароль — этот перестанет действовать.'] : []),
   'На телефоне: откройте ссылку, войдите и добавьте страницу на экран «Домой» — она будет работать как приложение.'].join('\n');
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch (e) {
@@ -2742,9 +2794,11 @@ async function copyText(text) {
     let ok = false; try { ok = document.execCommand('copy'); } catch (er) {} t.remove(); return ok;
   }
 }
+// Одноразовый пароль: 8 случайных цифр, легко набрать с телефона
+const tempPass = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 100000000).padStart(8, '0');
 // kept: true — пароль сохранён для владельца, false — сохранить не вышло, null — пароль владельца, копии нет
 function showCreds(title, text, kept = null) {
-  const note = kept === true ? 'Пароль сохранён: его всегда можно посмотреть в колонке «Пароль». Видите только вы.'
+  const note = kept === true ? 'Это одноразовый пароль: при входе сотрудник задаст свой, и вы увидите его в колонке «Пароль».'
     : kept === false ? 'Пароль не сохранился для просмотра: запишите его сейчас или позже задайте новый.'
       : 'Пароль владельца не сохраняется: после закрытия окна его будет не увидеть, только сменить.';
   const d = document.createElement('dialog'); d.className = 'creds';
@@ -2757,15 +2811,17 @@ function showCreds(title, text, kept = null) {
   document.body.append(d); d.showModal();
   const ta = d.querySelector('textarea'); ta.style.height = ta.scrollHeight + 2 + 'px';
 }
-// «Новый пароль»: владелец вводит пароль сам, он сохраняется и сразу копируется вместе со ссылкой и логином
+// «Сбросить пароль»: сотруднику выдаётся одноразовый (уже подставлен, можно вписать свой), он копируется вместе
+// со ссылкой и логином. Владельцу пароль задают вручную: одноразовых у владельцев нет.
 function passDialog(u) {
   if (!u) return;
   const d = document.createElement('dialog'); d.className = 'creds';
-  d.innerHTML = `<h3>Новый пароль · ${esc(u.name)}</h3><p style="margin:0 0 10px">Логин: <b>${esc(u.login)}</b></p>
-    <input type="text" autocomplete="off" autocapitalize="off" placeholder="Новый пароль (от 8 символов)" style="width:100%;box-sizing:border-box">
+  const temp = !u.owner;
+  d.innerHTML = `<h3>${temp ? 'Сбросить пароль' : 'Новый пароль'} · ${esc(u.name)}</h3><p style="margin:0 0 10px">Логин: <b>${esc(u.login)}</b></p>
+    <input type="text" autocomplete="off" autocapitalize="off" value="${temp ? tempPass() : ''}" placeholder="${temp ? 'Одноразовый' : 'Новый'} пароль (от 8 символов)" style="width:100%;box-sizing:border-box">
     <p class="perr" style="color:var(--red);margin:8px 0 0"></p>
-    <p>После сохранения ссылка, логин и пароль сразу скопируются — останется вставить и отправить сотруднику. Старый пароль перестанет работать.</p>
-    <div class="ubtns"><button class="btn" data-c="save">Сохранить и скопировать</button> <button class="btn ghost" data-c="close">Отмена</button></div>`;
+    <p>${temp ? 'Это одноразовый пароль: при входе сотрудник сразу задаст свой. ' : ''}После сохранения ссылка, логин и пароль скопируются — останется вставить и отправить. Старый пароль перестанет работать.</p>
+    <div class="ubtns"><button class="btn" data-c="save">${temp ? 'Сбросить и скопировать' : 'Сохранить и скопировать'}</button> <button class="btn ghost" data-c="close">Отмена</button></div>`;
   const inp = d.querySelector('input'), err = d.querySelector('.perr');
   d.onclick = async e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -2776,14 +2832,14 @@ function passDialog(u) {
     try {
       await fn({ action: 'user_update', login: u.login, password: pass });
       const kept = u.owner ? null : await keepPass(u.login, pass);
-      const text = credsText(u.name, u.login, pass), ok = await copyText(text);
+      const text = credsText(u.name, u.login, pass, temp), ok = await copyText(text), done = temp ? 'Пароль сброшен' : 'Пароль сменён';
       d.close(); d.remove();
-      showCreds(ok ? 'Пароль сменён и скопирован ✓' : 'Пароль сменён', text, kept);
+      showCreds(ok ? done + ' и скопирован ✓' : done, text, kept);
       loadUsers();
     } catch (x) { err.textContent = x.message; b.disabled = false; }
   };
   inp.onkeydown = e => { if (e.key === 'Enter') d.querySelector('[data-c=save]').click(); };
-  document.body.append(d); d.showModal(); inp.focus();
+  document.body.append(d); d.showModal(); if (!temp) inp.focus();
 }
 const roleOpts = sel => '<option value="all">Все службы</option>' + staffRoles().map(([k, v]) => `<option value="${esc(k)}"${k === sel ? ' selected' : ''}>${esc(v)}</option>`).join('') + newRoleOpt();
 function editRow(tr) {
@@ -2791,7 +2847,7 @@ function editRow(tr) {
   tr.classList.add('editing');
   tr.innerHTML = `<td><input data-f="name" value="${esc(u.name)}" placeholder="Имя"><label class="chk" style="margin-top:6px"><input type="checkbox" data-f="owner"${u.owner ? ' checked' : ''}> владелец</label></td>
     <td><input data-f="login" value="${esc(u.login)}" autocapitalize="off" placeholder="Логин"></td>
-    <td><input data-f="pass" type="text" autocomplete="off" autocapitalize="off" placeholder="Новый пароль" title="Оставьте пустым, чтобы не менять пароль"></td>
+    <td><input data-f="pass" type="text" autocomplete="off" autocapitalize="off" placeholder="${u.owner ? 'Новый пароль' : 'Новый одноразовый'}" title="Оставьте пустым, чтобы не менять пароль"></td>
     <td><select data-f="role">${roleOpts(u.role)}</select></td>
     <td colspan="3"><div class="ubtns"><button class="btn" data-a="save">Сохранить</button> <button class="btn ghost" data-a="cancel">Отмена</button></div></td>`;
   tr.querySelector('[data-f=name]').focus();
@@ -3002,7 +3058,7 @@ async function loadImport() {
   try { impList = JSON.parse((data && data.value) || '[]'); } catch (e) { impList = []; }
   if (!Array.isArray(impList)) impList = [];
   $('#impBox').classList.toggle('hide', !impList.length);
-  $('#impRows').innerHTML = impList.map((x, i) => `<div class="improw" data-i="${i}"><label class="chk"><input type="checkbox" data-f="on"${x.on === false ? '' : ' checked'}></label><input data-f="name" value="${esc(x.name || '')}" placeholder="Имя"><input data-f="login" value="${esc(x.login || '')}" placeholder="Логин" autocapitalize="off"><input data-f="pass" type="text" placeholder="Пароль" autocomplete="off" autocapitalize="off"><select data-f="role">${roleOpts(x.role)}</select>${x.note ? `<small>${esc(x.note)}</small>` : ''}</div>`).join('');
+  $('#impRows').innerHTML = impList.map((x, i) => `<div class="improw" data-i="${i}"><label class="chk"><input type="checkbox" data-f="on"${x.on === false ? '' : ' checked'}></label><input data-f="name" value="${esc(x.name || '')}" placeholder="Имя"><input data-f="login" value="${esc(x.login || '')}" placeholder="Логин" autocapitalize="off"><input data-f="pass" type="text" placeholder="Одноразовый" autocomplete="off" autocapitalize="off"><select data-f="role">${roleOpts(x.role)}</select>${x.note ? `<small>${esc(x.note)}</small>` : ''}</div>`).join('');
 }
 $('#impGo').onclick = async () => {
   $('#impErr').textContent = '';
@@ -3010,22 +3066,22 @@ $('#impGo').onclick = async () => {
   const rows = [...document.querySelectorAll('#impRows .improw')].map(r => ({ on: r.querySelector('[data-f=on]').checked, name: r.querySelector('[data-f=name]').value.trim(), login: r.querySelector('[data-f=login]').value.trim().toLowerCase(), role: r.querySelector('[data-f=role]').value, pass: r.querySelector('[data-f=pass]').value.trim() }));
   const users = rows.filter(x => x.on && x.name && x.login);
   if (!users.length) { $('#impErr').textContent = 'Отметьте хотя бы одного сотрудника'; return; }
-  const short = users.filter(x => (x.pass || common).length < 8);
-  if (short.length) { $('#impErr').textContent = 'Пароль не короче 8 символов. Не хватает: ' + short.map(x => x.name).join(', '); return; }
+  const short = users.filter(x => (x.pass || common) && (x.pass || common).length < 8);
+  if (short.length) { $('#impErr').textContent = 'Пароль не короче 8 символов (или оставьте пусто). Исправьте: ' + short.map(x => x.name).join(', '); return; }
   if (!confirm(`Создать: ${users.length} ${plural(users.length, 'сотрудник', 'сотрудника', 'сотрудников')}?`)) return;
   const b = $('#impGo'), label = b.textContent; b.disabled = true;
   // по одному: у каждого свой пароль, и после сбоя на середине видно, кто уже создан
   const created = [], failed = [];
   for (const [i, u] of users.entries()) {
     b.textContent = `Создаём ${i + 1} из ${users.length}…`;
-    const password = u.pass || common;
+    const password = u.pass || common || tempPass();
     try {
       const r = await fn({ action: 'users_bulk', users: [{ name: u.name, login: u.login, role: u.role }], password });
       if (r.created.length) created.push({ ...u, password, kept: await keepPass(u.login, password) });
       failed.push(...r.failed);
     } catch (e) { failed.push({ login: u.login, error: e.message }); }
   }
-  if (created.length) showCreds(`Создано сотрудников: ${created.length}`, created.map(u => credsText(u.name, u.login, u.password)).join('\n\n'), created.every(u => u.kept));
+  if (created.length) showCreds(`Создано сотрудников: ${created.length}`, created.map(u => credsText(u.name, u.login, u.password, true)).join('\n\n'), created.every(u => u.kept));
   if (!failed.length) $('#impPass').value = '';
   await loadImport(); loadUsers();
   // список перечитан из базы: вписанные пароли тех, кто остался, возвращаем на место
@@ -3048,7 +3104,7 @@ async function roleMoved(login, r) {
 }
 // Пароли сотрудников видит только владелец (функция staffpass). null — список паролей не загрузился.
 // Пароли держим в памяти и показываем точками, пока владелец сам не откроет.
-let passMap = null;
+let passMap = null, passTemp = new Set();
 const passShown = new Set();
 async function keepPass(login, password) {
   try { await fn({ action: 'set', login, password }, FN_PASS); return true; } catch (e) { console.error('staffpass', e.message); return false; }
@@ -3056,9 +3112,10 @@ async function keepPass(login, password) {
 function passCell(u) {
   if (u.owner) return '<span class="none">не хранится</span>';
   if (!passMap) return '<span class="none">не загрузился</span>';
-  if (!passMap[u.login]) return '<span class="none">не сохранён</span>';
+  const tmp = passTemp.has(u.login) ? '<small class="tmp">одноразовый</small>' : '';
+  if (!passMap[u.login]) return '<span class="none">не сохранён</span>' + tmp;
   const open = passShown.has(u.login);
-  return `<span class="pv">${open ? esc(passMap[u.login]) : '••••••••'}</span><button class="btn ghost" data-a="peek">${open ? 'Скрыть' : 'Показать'}</button>`;
+  return `<span class="pv">${open ? esc(passMap[u.login]) : '••••••••'}</span>${tmp}<button class="btn ghost" data-a="peek">${open ? 'Скрыть' : 'Показать'}</button>`;
 }
 function drawPass() {
   document.querySelectorAll('#uBody tr[data-l]:not(.editing)').forEach(tr => {
@@ -3068,7 +3125,8 @@ function drawPass() {
   const known = usersCache.filter(u => !u.owner && passMap && passMap[u.login]);
   const unknown = usersCache.some(u => !u.owner && u.active && passMap && !passMap[u.login]);
   const note = !passMap ? 'Пароли не загрузились. Откройте вкладку ещё раз.'
-    : unknown ? 'Пароли, заданные раньше, увидеть нельзя. Нажмите «Новый пароль»: он сохранится и будет виден здесь.' : '';
+    : unknown ? 'Пароли, заданные раньше, увидеть нельзя. «Сбросить пароль» выдаст новый, и он будет виден здесь.'
+      : usersCache.some(u => !u.owner && u.active && passTemp.has(u.login)) ? '«Одноразовый» — сотрудник ещё не задал свой пароль.' : '';
   $('#passNote').textContent = note;
   $('#passAll').classList.toggle('hide', !known.length);
   $('#passAll').textContent = known.length && known.every(u => passShown.has(u.login)) ? 'Скрыть все пароли' : 'Показать все пароли';
@@ -3084,6 +3142,7 @@ async function loadUsers() {
   try {
     let [{ users }, kept] = await Promise.all([fn({ action: 'users_list' }), fn({ action: 'list' }, FN_PASS).catch(e => { console.error('staffpass', e.message); return null; })]);
     passMap = kept && kept.passwords ? kept.passwords : null;
+    passTemp = new Set((kept && kept.temp) || []);
     const order = ['all', ...Object.keys(ROLES)];
     const rank = u => { const i = order.indexOf(u.role); return i < 0 ? 999 : i; };
     users = [...users].sort((a, b) => (b.owner - a.owner) || rank(a) - rank(b) || String(a.name).localeCompare(String(b.name), 'ru'));
@@ -3091,7 +3150,7 @@ async function loadUsers() {
     let last = null;
     $('#uBody').innerHTML = users.map(u => { const g = grp(u), head = g !== last ? `<tr class="ugrp"><td colspan="7">${esc(g)}<small>${users.filter(x => grp(x) === g).length}</small></td></tr>` : ''; last = g; return head + `<tr data-l="${esc(u.login)}"><td><b>${esc(u.name)}</b>${u.owner ? ' <span class="pill new">владелец</span>' : ''}</td><td>${esc(u.login)}</td><td class="upass"></td><td>${esc(u.role === 'all' ? 'Все службы' : ROLES[u.role] || u.role)}${ACCESS[UKEY(u.login)] ? ' <span class="pill">своя настройка</span>' : ''}</td><td><span class="pill dot ${u.active ? 'done' : ''}">${u.active ? 'работает' : 'отключён'}</span></td>
       <td class="uconn">${uConn(u)}</td>
-      <td><div class="ubtns"><button class="btn ghost" data-a="copy" title="Ссылка, логин и пароль одним текстом">Скопировать вход</button> ${u.login === me.login || !u.active ? '' : '<button class="btn ghost" data-a="pass" title="Задать новый пароль и сразу скопировать вход вместе с ним">Новый пароль</button> '}<button class="btn ghost" data-a="edit">Изменить</button> <button class="btn ghost" data-a="${u.active ? 'off' : 'on'}">${u.active ? 'Отключить' : 'Включить'}</button></div></td></tr>`; }).join('');
+      <td><div class="ubtns"><button class="btn ghost" data-a="copy" title="Ссылка, логин и пароль одним текстом">Скопировать вход</button> ${u.login === me.login || !u.active ? '' : `<button class="btn ghost" data-a="pass" title="${u.owner ? 'Задать новый пароль' : 'Выдать одноразовый пароль'} и сразу скопировать вход вместе с ним">${u.owner ? 'Новый пароль' : 'Сбросить пароль'}</button> `}<button class="btn ghost" data-a="edit">Изменить</button> <button class="btn ghost" data-a="${u.active ? 'off' : 'on'}">${u.active ? 'Отключить' : 'Включить'}</button></div></td></tr>`; }).join('');
     usersCache = users;
     drawPass();
   } catch (e) { $('#uErr').textContent = e.message; }
@@ -3103,11 +3162,12 @@ $('#uAdd').onclick = async () => {
   try {
     const nu = { name: $('#uName').value.trim(), login: $('#uLogin').value.trim().toLowerCase(), pass: $('#uPass').value.trim() };
     const owner = $('#uOwner').checked;
+    if (!nu.pass && !owner) nu.pass = tempPass();
     if (owner && !(await askOwner(nu.name || nu.login))) return;
     await fn({ action: 'user_create', name: nu.name, login: nu.login, password: nu.pass, role: $('#uRole').value, owner });
     const kept = owner ? null : await keepPass(nu.login, nu.pass);
     $('#uName').value = $('#uLogin').value = $('#uPass').value = ''; $('#uOwner').checked = false; floatDraw();
-    showCreds('Сотрудник «' + nu.name + '» добавлен', credsText(nu.name, nu.login, nu.pass), kept);
+    showCreds('Сотрудник «' + nu.name + '» добавлен', credsText(nu.name, nu.login, nu.pass, !owner), kept);
     loadUsers();
   } catch (e) { $('#uErr').textContent = e.message; }
 };
@@ -3119,7 +3179,7 @@ $('#uBody').onclick = async e => {
     if (b.dataset.a === 'edit') { $('#uErr').textContent = ''; editRow(b.closest('tr')); return; }
     if (b.dataset.a === 'pass') { passDialog(usersCache.find(x => x.login === login)); return; }
     if (b.dataset.a === 'ptest') { b.disabled = true; const r = await fn({ action: 'push_test_to', login }).finally(() => { b.disabled = false; }); b.textContent = r.sent ? `Дошло: ${r.sent} ✓` : 'Не дошло'; setTimeout(() => { b.textContent = 'Пробное'; }, 4000); return; }
-    if (b.dataset.a === 'copy') { const u = usersCache.find(x => x.login === login); const ok = await copyText(credsText(u?.name, login, (passMap && !u?.owner && passMap[login]) || '')); b.textContent = ok ? 'Скопировано ✓' : 'Не скопировалось'; setTimeout(() => { b.textContent = 'Скопировать вход'; }, 2000); return; }
+    if (b.dataset.a === 'copy') { const u = usersCache.find(x => x.login === login); const ok = await copyText(credsText(u?.name, login, (passMap && !u?.owner && passMap[login]) || '', passTemp.has(login))); b.textContent = ok ? 'Скопировано ✓' : 'Не скопировалось'; setTimeout(() => { b.textContent = 'Скопировать вход'; }, 2000); return; }
     if (b.dataset.a === 'save') {
       const tr = b.closest('tr'), v = f => tr.querySelector(`[data-f=${f}]`);
       const body = { action: 'user_update', login, name: v('name').value, new_login: v('login').value, role: v('role').value, owner: v('owner').checked };
@@ -3131,7 +3191,7 @@ $('#uBody').onclick = async e => {
       const r = await fn(body).finally(() => { b.disabled = false; });
       if (r.self && r.login !== login) { alert('Ваш логин изменён на «' + r.login + '». Войдите заново с новым логином.'); await sb.auth.signOut(); location.reload(); return; }
       if (r.self && body.password) { alert('Ваш пароль изменён. Войдите заново с новым паролем.'); await sb.auth.signOut(); location.reload(); return; }
-      if (body.password) showCreds('Пароль сменён', credsText(body.name, r.login || login, body.password), body.owner ? null : await keepPass(r.login || login, body.password));
+      if (body.password) showCreds('Пароль сменён', credsText(body.name, r.login || login, body.password, !body.owner), body.owner ? null : await keepPass(r.login || login, body.password));
       await roleMoved(r.login || login, r);
     }
     if (b.dataset.a === 'off') {

@@ -77,6 +77,8 @@ if (['senior', 'maid'].includes(new URLSearchParams(location.search).get('as')))
 if (new URLSearchParams(location.search).get('as') === 'owner') Object.assign(DB.staff[0], { owner: true });
 // ?as=owner — войти владельцем: видны «Сотрудники» и «Доступы»
 if (new URLSearchParams(location.search).get('as') === 'owner') Object.assign(DB.staff[0], { owner: true, role: 'all' });
+// ?temp=1 — вход по одноразовому паролю
+if (new URLSearchParams(location.search).get('temp')) DB.staff[0].must_change_pass = true;
 window.__LOG = [];
 // меню кафе — из supabase/data/cafe_menu.json (build.sh кладёт копию рядом)
 const CAFE_MENU = await (await fetch('./cafe_menu.json')).text();
@@ -264,8 +266,11 @@ window.fetch = async (url, opt) => {
       const reply = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json' } });
       if (new URLSearchParams(location.search).get('nopass')) return reply({ error: 'server' }, 500);
       const kept = window.__PASS ||= { gulnara: 'Test-maid-2026', nurlan: 'Test <front> & "01"' };
-      if (b.action === 'set') { kept[b.login] = b.password; return reply({ ok: true }); }
-      return reply({ passwords: { ...kept } });
+      const temp = window.__TEMP ||= new Set(['gulnara', 'shirin']);
+      if (b.action === 'set') { kept[b.login] = b.password; temp.add(b.login); return reply({ ok: true }); }
+      // смена одноразового пароля; «12345678» — будто это и есть выданный
+      if (b.action === 'change') { if (b.password === '12345678') return reply({ error: 'Придумайте другой пароль, не тот, что вам выдали' }, 400); DB.staff[0].must_change_pass = false; return reply({ ok: true }); }
+      return reply({ passwords: { ...kept }, temp: [...temp] });
     }
     if (b.action === 'users_bulk') {
       const row = DB.settings.find(x => x.key === 'staff_import'), made = (b.users || []).map(u => u.login);
