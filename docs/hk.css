@@ -40,7 +40,9 @@
 .hk-x{border:0;background:#e5e5ea;color:#636366;width:30px;height:30px;border-radius:50%;font-size:15px;cursor:pointer;flex:none;position:relative}
 .hk-x::after{content:"";position:absolute;inset:-7px}/* на вид 30 px, нажимается 44 */
 .hk-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.hk-acts .btn{white-space:normal;padding:12px 10px}
+/* действия списком: значки и подписи ровной колонкой слева, по высоте — по центру */
+.hk-acts .btn{white-space:normal;justify-content:flex-start;align-items:center;text-align:left;gap:12px;min-height:46px;padding:10px 16px}
+.hk-acts .btn svg{flex:none;width:20px;height:20px}
 .hk-grp{background:#fff;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
 .hk-grp h4{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#8e8e93;margin:0}
 .hk-grp input,.hk-grp textarea{width:100%;font:inherit;font-size:15px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fff;resize:vertical}

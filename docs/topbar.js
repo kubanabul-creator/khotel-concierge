@@ -28,8 +28,10 @@
     last = hex; bar.style.background = hex; meta.content = hex;
   }
   // затемнение под окнами появляется плавно (press.js, 0,3 с): идём за ним до конца
-  const plan = () => { timers.forEach(clearTimeout); timers = [0, 100, 200, 350, 600].map(ms => setTimeout(draw, ms)); };
+  const plan = () => { timers.forEach(clearTimeout); timers = [0, 100, 200, 350, 600, 1200].map(ms => setTimeout(draw, ms)); };
   new MutationObserver(plan).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'open'], childList: true });
   addEventListener('resize', plan);
+  // телефон занят и затемнение запоздало: последний цвет снимаем, когда оно точно закончилось
+  document.addEventListener('animationend', e => { if (e.animationName === 'p3fade') draw(); }, true);
   draw();
 })();
