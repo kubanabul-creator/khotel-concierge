@@ -482,14 +482,20 @@ label.chk input{width:18px;height:18px;accent-color:var(--blue)}
 /* меню разделов выезжает справа, из-под своей кнопки */
 .side.open{z-index:70}
 .side.open .side-bg{display:block;position:fixed;inset:0;background:rgba(10,14,30,.42)}
-.side-menu{display:none;position:fixed;top:0;right:0;bottom:0;width:min(330px,86vw);flex-direction:column;gap:10px;background:var(--panel);box-shadow:-16px 0 40px rgba(21,27,52,.22);border-radius:22px 0 0 22px;padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 16px);overflow:auto;overscroll-behavior:contain}
+.side-menu{display:none;position:fixed;top:calc(env(safe-area-inset-top) + 32px);right:0;bottom:calc(env(safe-area-inset-bottom) + 32px);width:min(330px,86vw);flex-direction:column;gap:8px;background:var(--panel);box-shadow:-16px 0 40px rgba(21,27,52,.22);border-radius:26px 0 0 26px;padding:0 14px 14px;overflow:auto;overscroll-behavior:contain;scrollbar-width:none}
+.side-menu::-webkit-scrollbar{display:none}
 .side.open .side-menu{display:flex}
-.menu-h{display:flex;align-items:center;justify-content:space-between;padding-left:12px}
+/* заголовок не уезжает, когда список длиннее экрана */
+.menu-h{display:flex;align-items:center;justify-content:space-between;flex:none;position:sticky;top:0;z-index:2;margin:0 -14px;padding:12px 14px 6px 26px;background:var(--panel)}
 .menu-h b{font-size:20px}
 .menu-h button{width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:var(--soft);color:var(--ink);cursor:pointer}
 body.menu-on{overflow:hidden}
-.tabs button{padding:12px;font-size:16px}
-.me{margin-top:4px}
+.tabs{gap:0}
+.tabs button{padding:0 12px;min-height:44px;font-size:16px}
+.tabsec{padding:8px 12px 2px}
+.me{margin-top:0;padding-top:12px;grid-template-columns:1fr 1fr}
+.me .who,#pushBtn,#restBtn{grid-column:1/-1}
+#soundBtn,#logout{order:1}
 .main{padding-top:22px;gap:20px}
 .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 /* кнопки карточки пальцем: не меньше 44 px и с заметным промежутком */
@@ -934,6 +940,7 @@ dialog.ask .ab.stack button+button{border-left:0;border-bottom:.5px solid rgba(6
 
 <script src="icons.js"></script>
 <script src="ring.js"></script>
+<script src="topbar.js" defer></script>
 <script src="pwa-refresh.js" defer></script>
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -2022,7 +2029,7 @@ const PAGES = {
   access: ['Доступы', 'Что видит каждая служба и каждый сотрудник. Изменения применяются у сотрудников сразу после сохранения.'],
   users: ['Сотрудники', 'Логины и пароли выдаёт владелец. Отключённый сотрудник больше не войдёт в панель.'],
 };
-const menuSet = o => { $('#side').classList.toggle('open', o); $('#menuBtn').setAttribute('aria-expanded', o); document.body.classList.toggle('menu-on', o); };
+const menuSet = o => { $('#side').classList.toggle('open', o); $('#menuBtn').setAttribute('aria-expanded', o); document.body.classList.toggle('menu-on', o); if (o) $('.side-menu').scrollTop = 0; };
 $('#menuBtn').onclick = () => menuSet(true);
 $('#menuX').onclick = $('#sideBg').onclick = () => menuSet(false);
 addEventListener('keydown', e => { if (e.key === 'Escape' && $('#side').classList.contains('open')) menuSet(false); });
