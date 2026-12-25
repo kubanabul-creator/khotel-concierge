@@ -1099,12 +1099,12 @@ const ownTask = t => !!me && t.reason === 'staff' && String(t.task_ru || '').end
 // Колонка «Новые» сейчас перед глазами: открыт раздел «Заявки», чат на телефоне его не закрывает, на телефоне выбрана эта колонка
 const newColShown = () => document.body.dataset.tab === 'tickets' && !(chatRoom && isPhone()) && (!matchMedia('(max-width:640px)').matches || mCol === 'new');
 function notify(t) {
-  // только заявки, которые я могу принять (своя служба, «видит все» или срочная), и не мои же поручения
-  if (!can('tickets') || !mine(t) || ownTask(t)) return;
+  // своя служба, «видит все» или срочная (о ней знают все, но принимает её своя служба), и не мои же поручения
+  if (!can('tickets') || !(mine(t) || t.urgent) || ownTask(t)) return;
   // звонит экран «входящий звонок»; если эта заявка мне не звонит (чужая служба, «Смена закончена») — короткий сигнал
   ringFrom.set(t.id, Date.now()); KHRing.sync();
-  // чужую заявку ресепшн только наблюдает: плашка без звука
-  if (!KHRing.on() && canAct(t)) beep();
+  // чужую заявку ресепшн только наблюдает: плашка без звука (о срочной — короткий сигнал)
+  if (!KHRing.on() && (canAct(t) || (t.urgent && seeAll()))) beep();
   // уведомления на этом устройстве включены — о заявке придёт уведомление сервера, второе от страницы было бы повтором
   // баннер страницы не дублирует уведомление сервера только там, где сервер точно его шлёт этому сотруднику
   const pushed = pushOn && (t.urgent || myRole(t) || (can('tickets_all') && !['maid', 'laundry'].includes(t.staff_role)));
@@ -1173,7 +1173,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 addEventListener('online', () => { if (me) loadTickets(); });
 addEventListener('offline', netLost);
 
-// «Входящий звонок» (ring.js). Срочная звонит всем до 30 минут, обычная — минуту: своей службе (и владельцу, если она не хаускипинга).
+// «Входящий звонок» (ring.js) — только своей службе и владельцу: срочная до 30 минут, обычная минуту (хаускипинга владельцу не звонит).
 // Ресепшну чужие заявки не звонят: он наблюдает. Переотправленная звонит своей службе ещё минуту.
 // ringFrom — когда заявка пришла на это устройство: часы компьютера могут отставать, по ним минуту не отмеряем
 const ringFrom = new Map();
@@ -1183,26 +1183,29 @@ function ringList() {
   return tickets.filter(t => {
     if (t.status !== 'new' || ownTask(t)) return false;
     const age = now - new Date(t.created_at), here = ringFrom.has(t.id) ? now - ringFrom.get(t.id) : age;
-    if (t.urgent) return here < 30 * 60e3;
+    if (t.urgent) return canAct(t) && here < 30 * 60e3;
     if (resting() || !canAct(t)) return false;
     return here < 60e3 && (myRole(t) || !['maid', 'laundry'].includes(t.staff_role));
   });
 }
 
 // Заявка «моя»: её я вижу на доске и о ней мне нужен звук
-const mine = t => !!me && (me.owner || me.role === 'all' || can('tickets_all') || t.urgent || t.staff_role === me.role || (ALSO_ROLES[me.role] || []).includes(t.staff_role));
+const mine = t => !!me && (me.owner || me.role === 'all' || can('tickets_all') || t.staff_role === me.role || (ALSO_ROLES[me.role] || []).includes(t.staff_role));
 const isOpen = t => t.status === 'new' || t.status === 'accepted';
-// Принимает и закрывает заявку только служба, которой она адресована (и владелец); срочную — любой, кто её увидел.
+// Принимает и закрывает заявку, в том числе срочную, только служба, которой она адресована (и владелец).
 // Начатое доводит тот, кто принял. То же правило в базе: триггер tickets_act_guard
-const canAct = t => !!me && (me.owner || me.role === 'all' || myRole(t) || t.urgent || (t.status !== 'new' && t.accepted_by === me.name));
+const canAct = t => !!me && (me.owner || me.role === 'all' || myRole(t) || (t.status !== 'new' && t.accepted_by === me.name));
 // Ресепшн чужие заявки наблюдает: через 5 минут без ответа может переотправить их той же службе (функция базы ticket_resend)
 const RESEND_MIN = 5;
 const watcher = t => can('tickets_all') && !myRole(t);
 const sentAt = t => Math.max(+new Date(t.created_at), t.resent_at ? +new Date(t.resent_at) : 0);
 const resendIn = t => Math.max(0, Math.ceil(RESEND_MIN - (Date.now() - sentAt(t)) / 60000));
 function watchLine(t) {
-  if (t.status !== 'new' || !watcher(t)) return '';
-  const n = t.resent_sent, svc = esc(ROLES[t.staff_role] || t.staff_role), left = resendIn(t);
+  if (t.status !== 'new' || myRole(t)) return '';
+  const n = t.resent_sent, svc = esc(ROLES[t.staff_role] || t.staff_role);
+  // срочную видят все службы, но принимает её своя
+  if (!watcher(t)) return `<div class="watch">Принимает «${svc}».</div>`;
+  const left = resendIn(t);
   const was = !t.resent_at ? '' : `Переотправлено в ${dt(t.resent_at)}${t.resent_by ? ' · ' + esc(first(t.resent_by)) : ''}${n == null ? '' : n ? ` · дошло до ${n} тел.` : ''}.`;
   return `<div class="watch${n === 0 ? ' bad' : ''}">${was}${n === 0 ? ' Ни один телефон службы сообщение не получил: позвоните сотруднику.' : ''} Отвечает «${svc}»${left ? `. Переотправить можно через ${left} мин` : ' — ответа нет'}.</div>`;
 }
@@ -1218,7 +1221,7 @@ const noRoom = t => !t.room || t.room === '—';
 const roomLabel = t => noRoom(t) ? 'Без номера' : 'Номер ' + t.room;
 const tkLine = t => (noRoom(t) ? '' : 'Номер ' + t.room + ' · ') + taskText(t);
 // Что стоит на доске. Фильтр службы (у сотрудника без «видит все» он закреплён) срочные заявки не прячет:
-// срочную принимает любой, кто её увидел. Закрытая срочная остаётся у того, кто её делал
+// её видят все, а принимает своя служба. Закрытая срочная остаётся у того, кто её делал
 const onBoard = t => t.status !== 'cancelled' && (!role || t.staff_role === role || (role === me?.role && (ALSO_ROLES[role] || []).includes(t.staff_role))
   || (t.urgent && (isOpen(t) || (!!me && t.accepted_by === me.name))));
 // Кому база отдаёт сводку ресепшна с именами гостей (то же условие, что в «Номерах» и в политике чтения room_today)
@@ -1259,7 +1262,7 @@ function pushPill(t) {
 }
 // Непринятые заявки моей службы: повторяем звук и держим полосу на всех вкладках, пока их не примут.
 // Чужие у наблюдающего ресепшна — только когда служба молчит 5 минут
-const waitingMine = () => can('tickets') ? tickets.filter(t => t.status === 'new' && (seeAll() || myRole(t) || t.urgent) && Date.now() - (canAct(t) ? new Date(t.created_at) : sentAt(t)) > (canAct(t) ? 1 : RESEND_MIN) * 60e3) : [];
+const waitingMine = () => can('tickets') ? tickets.filter(t => t.status === 'new' && (seeAll() || myRole(t)) && Date.now() - (canAct(t) || t.urgent ? new Date(t.created_at) : sentAt(t)) > (canAct(t) || t.urgent ? 1 : RESEND_MIN) * 60e3) : [];
 let nagN = 0;
 function nag() {
   const w = waitingMine(), bar = $('#nagBar');
@@ -1383,7 +1386,7 @@ function render() {
         ${t.status === 'new' && canAct(t) ? `<button class="btn" data-a="accept">Принять</button>` : ''}
         ${!isOpen(t) || !canAct(t) ? '' : t.ask_decision ? `<button class="btn okb" data-a="yes">Одобрить</button><button class="btn ghost nob" data-a="no">Отказать</button>` : `<button class="btn okb" data-a="done">Сделано</button>`}
         ${t.status === 'done' && canAct(t) ? `<button class="btn ghost" data-a="reopen">Вернуть в работу</button>` : ''}
-        ${noRoom(t) ? '' : `<button class="btn ghost" data-a="reply">${ic('chat')} ${awaiting(t) ? 'Ответить гостю' : 'Написать гостю'}</button>`}
+        ${noRoom(t) || !(canAct(t) || seeAll()) ? '' : `<button class="btn ghost" data-a="reply">${ic('chat')} ${awaiting(t) ? 'Ответить гостю' : 'Написать гостю'}</button>`}
         ${t.status === 'accepted' && t.accepted_by === me.name ? '<button class="btn ghost" data-a="unaccept">Вернуть в новые</button>' : ''}
       </div>
       ${kbOffer(t)}
@@ -1535,12 +1538,11 @@ const watching = () => document.visibilityState === 'visible' && document.hasFoc
 // Все чаты видят владелец и те, кому открыты заявки всех служб (ресепшн); остальные — номера со своими заявками
 const seeAll = () => !!me && (me.owner || me.role === 'all' || can('tickets_all'));
 const myRole = t => t.staff_role === me.role || (ALSO_ROLES[me.role] || []).includes(t.staff_role);
-// заявка «моя» для переписки: моей службы или чужая, которую я взял в работу (срочную принимает любой)
-// Чат номера сотрудник видит по заявкам своей службы, по срочной открытой заявке любой службы (она стоит у него на доске
-// с кнопкой «Написать гостю») и по заявке, которую он сам принял или закрыл.
-const myTicket = t => myRole(t) || (t.urgent && isOpen(t)) || (!!t.accepted_by && t.accepted_by === me.name);
+// заявка «моя» для переписки: моей службы или чужая, которую я взял в работу
+// Чат номера сотрудник видит по заявкам своей службы и по заявке, которую он сам принял или закрыл.
+const myTicket = t => myRole(t) || (!!t.accepted_by && t.accepted_by === me.name);
 // Звук и «непрочитанное» по ответу гостя — уже: срочную заявку чужой службы, которую принял коллега, ведёт он
-const myLoud = t => myRole(t) || (t.urgent && t.status === 'new') || (!!t.accepted_by && t.accepted_by === me.name);
+const myLoud = t => myRole(t) || (!!t.accepted_by && t.accepted_by === me.name);
 const first = n => String(n || '').trim().split(/\s+/)[0] || '';
 const shortName = n => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 ? w[0] + ' ' + w[1][0] + '.' : w[0]; };
 const taskText = t => String(t.task_ru || '').replace(/^Номер\s+\S+\s+·\s*/, '');
@@ -1861,7 +1863,7 @@ async function chatSend(raw, again) {
     addMsg({ id: j.id, ticket_id: tk ? tk.id : null, room, staff_name: me.name, text_ru: text, text_guest: j.text_guest, lang: j.lang, from_guest: false, created_at: new Date().toISOString() });
     if (chatRoom === room) chatShown = null;
     // Ответил с карточки новой заявки своей службы — значит, взял её в работу. Заявку чужой службы (ресепшн или владелец
-    // ответил по заявке горничных) ответ не забирает: она остаётся «Новой» у своей службы; «Взять себе» в чате есть только у владельца и у срочной
+    // ответил по заявке горничных) ответ не забирает: она остаётся «Новой» у своей службы; «Взять себе» в чате есть только у владельца
     if (tk && chatTicket === tk.id && tk.status === 'new' && myRole(tk)) { render(); await setStatus(tk.id, 'accepted', true); }
     else { if (tk && chatTicket === tk.id && tk.status === 'new' && chatRoom === room) chatLeft[room] = tk.id; render(); }
   } catch (e) {
