@@ -917,6 +917,7 @@ dialog.ask .ab.stack button+button{border-left:0;border-bottom:.5px solid rgba(6
 </div>
 
 <script src="icons.js"></script>
+<script src="ring.js"></script>
 <script src="pwa-refresh.js" defer></script>
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -1052,7 +1053,9 @@ const newColShown = () => document.body.dataset.tab === 'tickets' && !(chatRoom 
 function notify(t) {
   // только заявки, которые я могу принять (своя служба, «видит все» или срочная), и не мои же поручения
   if (!can('tickets') || !mine(t) || ownTask(t)) return;
-  beep();
+  // звонит экран «входящий звонок»; если эта заявка мне не звонит (чужая служба, «Смена закончена») — короткий сигнал
+  ringFrom.set(t.id, Date.now()); KHRing.sync();
+  if (!KHRing.on()) beep();
   // уведомления на этом устройстве включены — о заявке придёт уведомление сервера, второе от страницы было бы повтором
   // баннер страницы не дублирует уведомление сервера только там, где сервер точно его шлёт этому сотруднику
   const pushed = pushOn && (t.urgent || myRole(t) || (can('tickets_all') && !['maid', 'laundry'].includes(t.staff_role)));
@@ -1105,7 +1108,9 @@ async function loadTickets() {
   setStays();
   if (chatRoom && chatAi.has(chatRoom)) loadChatLog(chatRoom);
   render();
+  fresh.forEach(t => ringFrom.set(t.id, Date.now()));
   const loud = fresh.find(t => t.urgent) || fresh[0]; if (loud) notify(loud);
+  KHRing.sync();
 }
 // Нет связи: доска остаётся прежней, а полоса говорит, за какое время на ней заявки (потерянный вход — другая, красная)
 function netLost() { netDown = true; netDraw(); }
@@ -1118,6 +1123,23 @@ $('#netBar').onclick = () => loadTickets();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && me && Date.now() - lastOk > 20000) loadTickets(); });
 addEventListener('online', () => { if (me) loadTickets(); });
 addEventListener('offline', netLost);
+
+// «Входящий звонок» (ring.js). Срочная звонит всем до 30 минут, обычная — минуту: своей службе и тем, кто видит все заявки.
+// Заявка хаускипинга ресепшну звонит, только если её не приняли за 10 минут (как и уведомления: сначала хаускипинг).
+// ringFrom — когда заявка пришла на это устройство: часы компьютера могут отставать, по ним минуту не отмеряем
+const ringFrom = new Map();
+function ringList() {
+  if (!me || authLost || !can('tickets')) return [];
+  const now = Date.now();
+  return tickets.filter(t => {
+    if (t.status !== 'new' || ownTask(t)) return false;
+    const age = now - new Date(t.created_at), here = ringFrom.has(t.id) ? now - ringFrom.get(t.id) : age;
+    if (t.urgent) return here < 30 * 60e3;
+    if (resting() || !(myRole(t) || seeAll())) return false;
+    if (myRole(t) || !['maid', 'laundry'].includes(t.staff_role)) return here < 60e3;
+    return age >= 10 * 60e3 && age < 11 * 60e3;
+  });
+}
 
 // Заявка «моя»: её я вижу на доске и о ней мне нужен звук
 const mine = t => !!me && (me.owner || me.role === 'all' || can('tickets_all') || t.urgent || t.staff_role === me.role || (ALSO_ROLES[me.role] || []).includes(t.staff_role));
@@ -1180,6 +1202,7 @@ function nag() {
 }
 function nagTick() {
   nag();
+  if (KHRing.on()) return; // уже звонит
   // звук — пока заявка «свежая»: обычная до 2 часов, срочная до 30 минут (столько же напоминает сервер);
   // дальше остаётся только полоса, иначе забытая заявка пищала бы без конца
   const w = waitingMine().filter(t => Date.now() - new Date(t.created_at) < (t.urgent ? 30 : 120) * 60e3); if (!w.length) return;
@@ -1672,7 +1695,7 @@ function renderChat() {
 }
 // Страница сама не перезагружается (pwa-refresh.js), пока есть что потерять: недописанное сообщение гостю, несохранённые
 // правки в «Справке», «Доступах» и форме нового сотрудника, открытая карточка в «Номерах», лист «Новое поручение»
-window.khCanReload = () => !$('#chatText').value.trim() && !Object.keys(chatPending).length && !infoDirty().length && !userFormDirty() && !accDirtyN()
+window.khCanReload = () => !KHRing.on() && !$('#chatText').value.trim() && !Object.keys(chatPending).length && !infoDirty().length && !userFormDirty() && !accDirtyN()
   && !(hk && hk.busy && hk.busy()) && !(feed && feed.busy && feed.busy()) && !(cafe && cafe.busy && cafe.busy()) && $('#tkSheet').classList.contains('hide');
 // Сотрудник открыл чат номера: у гостя галочки под его сообщениями станут синими
 const readSent = {};
@@ -1970,7 +1993,7 @@ $('#filters').onclick = e => { const s = e.target.dataset && e.target.dataset.s;
 $('#roleSel').onchange = e => { role = e.target.value; render(); };
 const soundDraw = () => { $('#soundBtn').innerHTML = sound ? ic('bell') + ' Звук вкл.' : ic('belloff') + ' Звук выкл.'; };
 soundDraw();
-$('#soundBtn').onclick = () => { sound = !sound; try { localStorage.setItem('kh-sound', sound ? '1' : '0'); } catch (e) {} soundDraw(); if (sound) beep(); };
+$('#soundBtn').onclick = () => { sound = !sound; try { localStorage.setItem('kh-sound', sound ? '1' : '0'); } catch (e) {} soundDraw(); KHRing.sync(); if (sound) KHRing.sample(); };
 
 const PAGES = {
   tickets: ['Заявки гостей', 'Новые просьбы появляются здесь сами. Звук слышен, пока панель открыта на экране; чтобы не пропустить заявку с закрытым телефоном, включите уведомления. Срочные — сверху и красным.'],
@@ -2568,7 +2591,7 @@ function listen() {
         if (p.new.guest_rating === -1 && was.guest_rating !== -1 && can('tickets') && (seeAll() || myTicket(p.new))) { beep(); toast('Гость недоволен', tkLine(p.new), { urg: true, go: () => goTicket(p.new.id) }); }
       }
     }
-    render();
+    render(); KHRing.sync(); // приняли на другом устройстве — звонок замолкает сразу
   }).subscribe(s => { if (s === 'SUBSCRIBED') { if (subOnce) loadTickets(); subOnce = true; } }); // канал восстановился: дочитываем пропущенное
   // переписка по заявкам: ответ гостя или коллеги появляется сразу
   sb.channel('gmsgs').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'guest_messages' }, p => {
@@ -2600,6 +2623,11 @@ function listen() {
   setInterval(loadTickets, 60000);   // подстраховка, если realtime отвалился
   setInterval(() => { loadPend(); loadKbTickets(); }, 5 * 60000); // предложенные ответы (счётчик на «Справке отеля») и уже добавленные
   setInterval(render, 30000);        // обновить «мин назад»
+  KHRing.init({
+    list: ringList, accept, open: goTicket, room: roomLabel, text: taskText, sound: () => sound, active: () => !!me && can('tickets'),
+    service: t => ROLES[t.staff_role] || t.staff_role, soft: () => ['maid', 'senior', 'laundry'].includes(me?.role),
+    ctx: () => { try { return beepCtx = beepCtx || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } },
+  });
   setInterval(nagTick, 30000);       // непринятая заявка: повтор звука, пока её не примут
 }
 
