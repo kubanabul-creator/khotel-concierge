@@ -36,7 +36,7 @@ button{font:inherit;color:inherit}
 .brand b{display:block;font-size:18px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
 .brand small{display:block;font-size:13px;color:var(--muted)}
 .side-menu{display:contents}
-.menu-btn{display:none}
+.menu-btn,.nav-back,.nav-t,.menu-h,.side-bg{display:none}
 .tabs{display:flex;flex-direction:column;gap:4px}
 .tabsec{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:14px 12px 4px}
 .tabsec:first-child{padding-top:0}
@@ -465,13 +465,29 @@ label.chk input{width:18px;height:18px;accent-color:var(--blue)}
 @media(max-width:999px){
 .kx{grid-template-columns:minmax(0,1fr)}
 .side{position:sticky;top:0;z-index:40;min-height:0;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;border-right:0;border-bottom:1px solid var(--line);box-shadow:0 4px 16px rgba(21,27,52,.08)}
-.side .brand{flex:1 1 auto;padding:0}
+.side .brand{padding:0}
 .side .logo{width:34px;height:34px;border-radius:10px}
 .side .brand b{font-size:16px}.side .brand small{font-size:12px}
-.menu-btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:8px 12px;font-size:14.5px;font-weight:700;cursor:pointer}
-.side.open .menu-btn svg.i{transform:rotate(180deg)}
-.side-menu{display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:10px;background:var(--panel);border-bottom:1px solid var(--line);box-shadow:0 16px 30px rgba(21,27,52,.18);padding:8px 14px 14px;max-height:calc(100vh - 64px);overflow:auto}
+.menu-btn{display:inline-grid;place-items:center;position:relative;flex:none;width:44px;height:40px;border:1px solid var(--line);background:var(--soft);border-radius:12px;color:var(--ink);cursor:pointer}
+.menu-btn svg,.nav-back svg,.menu-h svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.menu-btn .tbadge{position:absolute;top:-7px;right:-7px;box-shadow:0 0 0 2px var(--panel)}
+.menu-btn .menu-dot{position:absolute;bottom:-3px;right:-3px;box-shadow:0 0 0 2px var(--panel)}
+/* слева в шапке: стрелка «назад», а пока возвращаться некуда — значок отеля на том же месте */
+.nav-back{display:inline-grid;place-items:center;flex:none;width:40px;height:40px;margin:0 -4px 0 -6px;border:0;background:none;color:var(--blue);cursor:pointer;touch-action:manipulation}
+.nav-back svg{width:28px;height:28px}
+.nav-back:disabled,.nav-back:not(:disabled)+.brand{display:none}
+.side .brand{flex:none}.side .brand>div{display:none}
+.nav-t{display:block;flex:1 1 0;min-width:0;font-size:19px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pageTitle{display:none}
+/* меню разделов выезжает справа, из-под своей кнопки */
+.side.open{z-index:70}
+.side.open .side-bg{display:block;position:fixed;inset:0;background:rgba(10,14,30,.42)}
+.side-menu{display:none;position:fixed;top:0;right:0;bottom:0;width:min(330px,86vw);flex-direction:column;gap:10px;background:var(--panel);box-shadow:-16px 0 40px rgba(21,27,52,.22);border-radius:22px 0 0 22px;padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 16px);overflow:auto;overscroll-behavior:contain}
 .side.open .side-menu{display:flex}
+.menu-h{display:flex;align-items:center;justify-content:space-between;padding-left:12px}
+.menu-h b{font-size:20px}
+.menu-h button{width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:var(--soft);color:var(--ink);cursor:pointer}
+body.menu-on{overflow:hidden}
 .tabs button{padding:12px;font-size:16px}
 .me{margin-top:4px}
 .main{padding-top:22px;gap:20px}
@@ -518,7 +534,6 @@ dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
 .nag.urg{background:#FF3B30;box-shadow:0 6px 18px rgba(255,59,48,.3)}
 .nag svg{width:20px;height:20px;flex:none}
 .nag span{flex:1;min-width:0}.nag i{font-style:normal;font-weight:700;white-space:nowrap;background:rgba(255,255,255,.22);border-radius:99px;padding:4px 12px}
-.menu-btn .tbadge{margin-left:0}
 .pushcta{display:flex!important}.pushcta.hide{display:none!important}
 .hint.rest{background:#FFF1D6;color:#5E3A00;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 .hint.rest b{margin:0}.hint.rest .btn{margin-left:auto;padding:7px 14px}
@@ -576,9 +591,6 @@ dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
 .nag{position:static}
 /* шапка в одну строку даже с длинным названием раздела («Журнал диалогов») и счётчиком */
 .side{flex-wrap:nowrap}
-.side .brand{flex:1 1 0;min-width:0}.side .brand>div{min-width:0}.side .brand b,.side .brand small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.menu-btn{flex:0 1 auto;min-width:0}
-#menuCur{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #app input:not([type=checkbox]):not([type=radio]):not([type=range]),#app select,#app textarea,.login input{font-size:16px!important}
 }
 @media(max-width:640px){
@@ -707,10 +719,14 @@ dialog.ask .ab.stack button+button{border-left:0;border-bottom:.5px solid rgba(6
 
 <div id="app" class="kx hide">
 <aside class="side" id="side">
+  <button type="button" class="nav-back" id="navBack" aria-label="Назад" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
   <div class="brand"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16"/><path d="M2 21h20M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-4h4v4"/></svg></span><div><b>K Hotel</b><small>Консьерж · персонал</small></div></div>
+  <b class="nav-t" id="menuCur">Заявки</b>
   <button type="button" class="chat-top hide" id="chatTop" aria-label="Сообщения"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg><span class="cbadge hide" id="chatTopN"></span></button>
-  <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false"><span id="menuCur">Заявки</span><span class="tbadge hide" id="menuN" title="Новые заявки"></span><span class="menu-dot hide" id="menuF" title="Новое в «Ленте смены»"></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+  <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false" aria-label="Меню: выбор раздела"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg><span class="tbadge hide" id="menuN" title="Новые заявки"></span><span class="menu-dot hide" id="menuF" title="Новое в «Ленте смены»"></span></button>
+  <div class="side-bg" id="sideBg"></div>
   <div class="side-menu">
+  <div class="menu-h"><b>Разделы</b><button type="button" id="menuX" aria-label="Закрыть меню"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
   <nav class="tabs" id="tabs">
     <div class="tabsec">Работа</div>
     <button data-t="tickets" class="on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>Заявки<span class="tbadge hide" id="newCnt"></span></button>
@@ -921,6 +937,7 @@ dialog.ask .ab.stack button+button{border-left:0;border-bottom:.5px solid rgba(6
 <script src="pwa-refresh.js" defer></script>
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { initNav } from './nav.js';
 import { initHK, taskFormHtml, taskFormBind, taskFormRead, taskFormReset, sendTask, TASK_ROLES } from './hk.js';
 import { initFeed } from './feed.js';
 import { initCafe } from './cafe-admin.js';
@@ -1448,7 +1465,7 @@ async function setStatus(id, status, quiet = false, decision = null) {
 
 // ---- Сообщения: один чат на номер. Внутри — слова гостя, ответы сотрудников и заявки как отметки ----
 let allMsgs = [], stayFrom = {}, stayEv = [], guestSeen = {}, guestLang = {}, roomToday = {}, CH = {};
-let chatReady = false, chatOpen = false, chatRoom = null, chatTicket = null, chatQuery = '', chatHist = false, chatSeen = {}, chatShown = null, chatHtml = '', chatListCache = '';
+let chatReady = false, chatOpen = false, chatRoom = null, chatTicket = null, chatQuery = '', chatSeen = {}, chatShown = null, chatHtml = '', chatListCache = '';
 const chatDraft = {}, chatAi = new Set(), chatLog = {};
 // chatOld: прошлая переписка номера (открывают по кнопке), chatPending: сообщение, которое прямо сейчас уходит гостю
 const chatOld = {}, chatOldOn = new Set(), chatPending = {};
@@ -1735,20 +1752,17 @@ function openChat(room, ticketId = null) {
   if (chatRoom && chatRoom !== room) { chatDraft[chatRoom] = $('#chatText').value; delete chatLeft[chatRoom]; }
   chatRoom = room; chatTicket = ticketId; chatOpen = true; chatShown = null; chatErr = '';
   $('#chatText').value = chatDraft[room] || ''; growText();
-  if (isPhone() && !chatHist) { history.pushState({ khChat: 1 }, ''); chatHist = true; }
-  render();
+  render(); if (nav) nav.sync();
   if (!isPhone()) $('#chatText').focus();
 }
-// Назад к списку чатов (на телефоне — и системным жестом «назад»)
-function closeRoom(viaBack = false) {
+// Закрыть чат номера. На телефоне это шаг «назад» в истории (nav.js)
+function closeRoom() {
   if (!chatRoom) return;
   chatDraft[chatRoom] = $('#chatText').value; delete chatLeft[chatRoom]; chatErr = '';
   chatRoom = null; chatTicket = null; if (isPhone()) chatOpen = false;
   $('#chatText').blur();
-  if (chatHist && !viaBack) { chatHist = false; history.back(); }
-  render();
+  render(); if (nav) nav.sync();
 }
-window.addEventListener('popstate', () => { if (chatHist) { chatHist = false; closeRoom(true); } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && chatRoom) render(); });
 window.addEventListener('focus', () => { if (chatRoom) render(); });
 async function loadChatLog(room) {
@@ -2008,7 +2022,36 @@ const PAGES = {
   access: ['Доступы', 'Что видит каждая служба и каждый сотрудник. Изменения применяются у сотрудников сразу после сохранения.'],
   users: ['Сотрудники', 'Логины и пароли выдаёт владелец. Отключённый сотрудник больше не войдёт в панель.'],
 };
-$('#menuBtn').onclick = () => { const o = $('#side').classList.toggle('open'); $('#menuBtn').setAttribute('aria-expanded', o); };
+const menuSet = o => { $('#side').classList.toggle('open', o); $('#menuBtn').setAttribute('aria-expanded', o); document.body.classList.toggle('menu-on', o); };
+$('#menuBtn').onclick = () => menuSet(true);
+$('#menuX').onclick = $('#sideBg').onclick = () => menuSet(false);
+addEventListener('keydown', e => { if (e.key === 'Escape' && $('#side').classList.contains('open')) menuSet(false); });
+$('#navBack').onclick = () => nav && nav.back();
+// История переходов: раздел + чат номера (на телефоне) + карточка номера
+let nav = null;
+const tabBtn = t => $(`#tabs button[data-t="${t}"]`);
+const navView = () => ({ tab: document.body.dataset.tab, room: isPhone() && chatRoom || null, hk: (hk && document.body.dataset.tab === 'hk' && hk.sheet()) || null });
+async function navApply(v) {
+  if (!v.hk && hk && hk.sheet() && !(await hk.close())) return false;
+  if (v.tab !== document.body.dataset.tab) {
+    const b = tabBtn(v.tab); if (b && !b.classList.contains('hide')) { b.click(); if (document.body.dataset.tab !== v.tab) return false; }
+  }
+  if (isPhone() && chatRoom && chatRoom !== v.room) closeRoom();
+  if (isPhone() && v.room && chatRoom !== v.room && can('tickets') && (seeAll() || CH[v.room])) openChat(v.room);
+  if (v.hk && v.hk !== '*' && document.body.dataset.tab === 'hk' && hk.sheet() !== v.hk) {
+    hk.open(v.hk); // карточка появляется не сразу (ждёт список номеров): дожидаемся, иначе шаг запишется дважды
+    for (let k = 0; k < 40 && hk.sheet() !== v.hk; k++) await new Promise(r => setTimeout(r, 50));
+  }
+}
+function navStart() {
+  if (nav) return;
+  nav = initNav({ view: navView, apply: navApply, phone: isPhone, onDraw: back => { $('#navBack').disabled = !back; },
+    menu: { open: () => $('#side').classList.contains('open'), close: () => menuSet(false) },
+    blocked: () => !!document.querySelector('dialog[open],.hk-ask:not(.hide),.ring:not(.mini)') });
+  new MutationObserver(() => nav.sync()).observe($('#hkSheet'), { attributes: true, attributeFilter: ['class'] });
+  // обновили страницу — остаёмся в том же разделе; ссылка из уведомления важнее
+  nav.start(v => { const b = tabBtn(v.tab); if (!location.hash && b && !b.classList.contains('hide') && v.tab !== document.body.dataset.tab) b.click(); });
+}
 $('#tabs').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   // уходим со вкладки с несохранённым — спрашиваем (изменения остаются в полях до перезагрузки страницы)
@@ -2018,7 +2061,7 @@ $('#tabs').onclick = e => {
   document.body.dataset.tab = b.dataset.t;
   floatDraw();
   const pg = PAGES[b.dataset.t]; $('#pageTitle').textContent = pg[0]; $('#pageLede').textContent = pg[1]; $('#menuCur').textContent = pg[0];
-  $('#side').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', false);
+  menuSet(false);
   for (const t of ['tickets', 'chat', 'feed', 'hk', 'rooms', 'info', 'log', 'users', 'access', 'analytics', 'cafe']) $('#tab-' + t).classList.toggle('hide', t !== b.dataset.t);
   nag();
   if (b.dataset.t === 'chat') renderChat();
@@ -2031,6 +2074,7 @@ $('#tabs').onclick = e => {
   if (b.dataset.t === 'access') openAccess();
   if (b.dataset.t === 'analytics') { loadAnalytics(false); loadDigest(); }
   if (b.dataset.t === 'cafe' && cafe) cafe.load();
+  if (nav) nav.sync();
 };
 
 // Несохранённое по вкладкам: «Доступы» (галочки), «Справка отеля» (все поля и услуги), «Сотрудники» (форма нового сотрудника).
@@ -2666,6 +2710,7 @@ async function start() {
   // на компьютере возвращаем окно сообщений, если оно было открыто до обновления страницы
   try { const st = JSON.parse(sessionStorage.getItem('kh-chat') || 'null'); chatReady = true; if (st && st.o && !isPhone() && can('tickets')) { if (st.r) openChat(st.r, st.t || null); else { chatOpen = true; render(); } } } catch (e) {}
   chatReady = true;
+  navStart();
   // Ссылка staff.html#admin: владелец сразу попадает во вкладку «Сотрудники»
   if (location.hash === '#admin' && me.owner) $('#usersTab').click();
   if (can('feed') && location.hash !== '#feed') feed.peek();

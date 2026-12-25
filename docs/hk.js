@@ -661,9 +661,10 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, onWait }) {
   }
   // крестик, касание фона и свайп вниз: набранное молча не выбрасываем
   async function tryClose() {
-    if (!unsaved()) return closeSheet();
+    if (!unsaved()) { closeSheet(); return true; }
     const at = tok;
-    if (await ask({ title: 'Закрыть карточку?', text: 'Набранное не сохранено и пропадёт.', ok: 'Закрыть', cancel: 'Вернуться', danger: true }) && at === tok) closeSheet();
+    if (await ask({ title: 'Закрыть карточку?', text: 'Набранное не сохранено и пропадёт.', ok: 'Закрыть', cancel: 'Вернуться', danger: true }) && at === tok) { closeSheet(); return true; }
+    return false;
   }
   // свайп за шапку, как у листов iPhone: лист едет за пальцем, дальше 90 px — закрываем, иначе возвращаем на место
   const sheetCard = q('#hkSheet .hk-card');
@@ -1019,6 +1020,8 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, onWait }) {
   // busy: открыта карточка номера, сводка смены или редактор мини-бара, выбирают несколько номеров — панель в это время
   // не перезагружает страницу сама. open: открыть карточку номера снаружи (по уведомлению или из ленты)
   return {
+    // для «назад» (nav.js): что открыто поверх раздела — номер, '*' (сводка смены, мини-бар) или ничего; close — с вопросом о несохранённом
+    sheet: () => q('#hkSheet').classList.contains('hide') ? null : openRoom || '*', close: tryClose,
     load, busy: () => !!pick || !q('#hkSheet').classList.contains('hide'),
     open: async room => {
       await load();

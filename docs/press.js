@@ -60,10 +60,10 @@ ${W.split(',').map(x => `:root ${x}:hover:not(.is-p)`).join(',')}{box-shadow:ins
 :root body:has(>.sheetbg:not([style*="none"]))>header{border-radius:18px 18px 0 0}
 /* переходы между вкладками и окнами панели */
 @keyframes p3tab{from{opacity:0;transform:translateY(10px)}}
-@keyframes p3drop{from{opacity:0;transform:translateY(-10px) scale(.98)}}
 @keyframes p3right{from{transform:translateX(28%);opacity:.4}}
 :root .wrap:not(.hide){animation:p3tab .34s cubic-bezier(.2,.9,.3,1)}
-:root .side.open .side-menu{animation:p3drop .28s cubic-bezier(.2,1.1,.3,1);transform-origin:50% 0}
+@keyframes p3menu{from{transform:translateX(100%)}}
+@media(max-width:999px){:root .side.open .side-menu{animation:p3menu .28s cubic-bezier(.2,.9,.3,1)}}
 :root .chat-win.open{animation:p3pop .34s cubic-bezier(.2,1.15,.3,1);transform-origin:100% 100%}
 :root .chat-win.inroom .chat-room-pane{animation:p3right .32s cubic-bezier(.2,.9,.3,1)}
 :root .hk-sheet{animation:p3fade .3s ease}
