@@ -70,7 +70,7 @@ if (new URLSearchParams(location.search).get('as') === 'maid') {
 // ?as=senior — войти старшей горничной: заявки хаускипинга и прачечной, приёмка уборки, «выехал / продлил»
 if (new URLSearchParams(location.search).get('as') === 'senior') {
   Object.assign(DB.staff[0], { login: 'gulnara', email: 'gulnara@staff.khotel.internal', name: 'Гульнара Тестова', role: 'senior' });
-  DB.role_access.push({ role: 'senior', items: ['tickets', 'feed', 'hk', 'log', 'info', 'hk_inspect', 'hk_stay', 'hk_manage'], name: null });
+  DB.role_access.push({ role: 'senior', items: ['tickets', 'feed', 'hk', 'log', 'info', 'hk_inspect', 'hk_stay', 'hk_manage', 'assign'], name: null });
 }
 if (['senior', 'maid'].includes(new URLSearchParams(location.search).get('as'))) DB.tickets.push({ id: 107, room: '208', lang: 'en', guest_text: 'Please pick up my clothes from the room for laundry', guest_text_ru: 'Заберите, пожалуйста, вещи в стирку', staff_role: 'laundry', task_ru: 'Номер 208 · забрать вещи в стирку', urgent: false, reason: null, status: 'new', accepted_by: null, created_at: ago(2), demo: false });
 // ?as=owner — войти владельцем: видит всё, включая QR-коды номеров
@@ -80,6 +80,14 @@ if (new URLSearchParams(location.search).get('as') === 'owner') Object.assign(DB
 // ?temp=1 — вход по одноразовому паролю
 if (new URLSearchParams(location.search).get('temp')) DB.staff[0].must_change_pass = true;
 window.__LOG = [];
+// раздел «Поручения»: готовые списки и несколько отправленных
+DB.settings.push({ key: 'task_presets', value: '{}', updated_at: '2026-12-25T00:00:00Z' });
+for (const [i, t] of [
+  { room: '204', text: 'Сменить бельё и полотенца', staff_role: 'maid', status: 'done', m: 95, accepted_by: 'Гульнара', done_by: 'Гульнара' },
+  { room: '—', text: 'Убрать холл и коридоры', staff_role: 'maid', status: 'accepted', m: 40, accepted_by: 'Ширин' },
+  { room: '208', text: 'Подготовить номер к заезду', staff_role: 'maid', status: 'new', m: 6 },
+].entries()) DB.tickets.push({ id: 90 + i, room: t.room, lang: 'ru', guest_text: t.text, guest_text_ru: t.text, staff_role: t.staff_role, task_ru: t.text + ' (поручил(а) ' + DB.staff[0].name + ')', urgent: false, reason: 'staff', status: t.status, demo: false,
+  accepted_by: t.accepted_by || null, done_by: t.done_by || null, created_at: new Date(Date.now() - t.m * 6e4).toISOString(), accepted_at: t.accepted_by ? new Date(Date.now() - (t.m - 3) * 6e4).toISOString() : null, done_at: t.done_by ? new Date(Date.now() - (t.m - 30) * 6e4).toISOString() : null });
 // меню кафе — из supabase/data/cafe_menu.json (build.sh кладёт копию рядом)
 const CAFE_MENU = await (await fetch('./cafe_menu.json')).text();
 // ?as=cafe — арендатор кафе: раздел «Кафе» и своё право менять меню
@@ -188,6 +196,8 @@ DB.guest_messages.push({ id: 4.5, room: '210', ticket_id: null, staff_name: 'Н�
 // сводка без имён гостей: её получают те, у кого нет права на имена (горничная)
 const todayLite = () => DB.room_today.map(r => ({ room: r.room, date: day(0), status: r.status, check_in: r.check_in, check_out: r.check_out, pax: r.guest ? 2 : 0, has_guest: !!r.guest, arr: false, arr_pax: 0 }));
 const RPC = {
+  // раздел «Поручения»: службы с людьми и числом телефонов
+  task_services: () => [['maid', 7, 2], ['senior', 1, 1], ['front', 5, 2], ['duty', 1, 0], ['bell', 3, 2], ['eng', 1, 0], ['security', 1, 0], ['kitchen', 2, 0]].map(([role, people, phones]) => ({ role, people, phones })),
   // как функция базы: не даёт затереть чужую правку. window.__menuConflict = 1 — меню «только что изменил другой»
   cafe_menu_save: a => {
     const row = DB.settings.find(x => x.key === 'cafe_menu');
@@ -259,6 +269,8 @@ window.__emit = (table, eventType, row) => { if (eventType === 'INSERT') (DB[tab
 window.__rate = (id, v = -1) => { const t = DB.tickets.find(x => x.id === id); if (!t) return; t.guest_rating = v; window.__emit('tickets', 'UPDATE', { ...t }); };
 const realFetch = window.fetch.bind(window);
 window.fetch = async (url, opt) => {
+  // речь сотрудника (раздел «Поручения»): window.__say — что «услышали»
+  if (String(url).includes('/functions/v1/stt')) { window.__LOG.push({ fn: 'stt', size: opt.body.get('file').size }); return new Response(JSON.stringify(window.__say === null ? { error: 'stt_upstream' } : { text: window.__say || 'Уберите 204 номер к 23:30' }), { status: window.__say === null ? 502 : 200 }); }
   if (String(url).includes('/functions/v1/')) {
     const b = JSON.parse(opt?.body || '{}'); window.__LOG.push({ fn: b.action, body: b });
     // пароли для владельца (функция staffpass): выдуманные значения в памяти. ?nopass=1 — функция не отвечает

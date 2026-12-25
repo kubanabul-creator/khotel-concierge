@@ -16,6 +16,7 @@
 <title>K Hotel · Панель персонала</title>
 <link rel="stylesheet" href="hk.css">
 <link rel="stylesheet" href="feed.css">
+<link rel="stylesheet" href="assign.css">
 <style>
 /* Стиль портала K Hotel: Plus Jakarta Sans, лавандово-серый фон, белые карточки, королевский синий акцент */
 @font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:400 800;font-display:swap;src:url(fonts/jakarta-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
@@ -744,6 +745,7 @@ dialog.ask .ab.stack button+button{border-left:0;border-bottom:.5px solid rgba(6
   <nav class="tabs" id="tabs">
     <div class="tabsec">Работа</div>
     <button data-t="tickets" class="on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>Заявки<span class="tbadge hide" id="newCnt"></span></button>
+    <button data-t="assign" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>Поручения</button>
     <button data-t="chat"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>Сообщения<span class="tbadge hide" id="chatTabN"></span></button>
     <button data-t="feed"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/></svg>Лента смены<span class="tbadge hide" id="feedTabN"></span></button>
     <button data-t="hk"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6"/><path d="M3 21h18"/></svg>Номера<span class="tbadge hide" id="hkTabN"></span></button>
@@ -793,6 +795,7 @@ dialog.ask .ab.stack button+button{border-left:0;border-bottom:.5px solid rgba(6
 
   <div class="wrap hide" id="tab-hk"></div>
   <div class="wrap hide" id="tab-feed"></div>
+  <div class="wrap hide" id="tab-assign"></div>
   <div class="wrap hide" id="tab-rooms">
     <div class="f noprint"><button class="btn" onclick="print()"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>Печать всех QR-кодов</button><button class="btn ghost" id="qrZip"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>Скачать все (ZIP)</button></div>
     <div class="rooms" id="rooms"></div>
@@ -955,9 +958,10 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { initNav } from './nav.js';
 import { initHK, taskFormHtml, taskFormBind, taskFormRead, taskFormReset, sendTask, TASK_ROLES } from './hk.js';
 import { initFeed } from './feed.js';
+import { initAssign } from './assign.js';
 import { initCafe } from './cafe-admin.js';
 import { doorSign, doorPng } from './door.js';
-let hk = null, cafe = null, feed = null;
+let hk = null, cafe = null, feed = null, assign = null;
 import QRCode from 'https://esm.sh/qrcode@1.5.4';
 
 const URL_ = 'https://drbgghnbymqosxeijxhh.supabase.co';
@@ -1471,7 +1475,7 @@ async function setStatus(id, status, quiet = false, decision = null) {
   if (!data || !data.length) {
     await loadTickets();
     const now = tickets.find(t => t.id === id);
-    if (!quiet) alert(!now || now.status === 'cancelled' ? 'Гость отменил эту просьбу.' : decision && now.status === 'done' ? 'По этой просьбе уже ответил(а) ' + (now.accepted_by || 'другой сотрудник') + '.' : 'Заявку уже принял(а) ' + (now.accepted_by || 'другой сотрудник') + '.');
+    if (!quiet) alert(!now || now.status === 'cancelled' ? (cur && cur.reason === 'staff' ? 'Это поручение отменили.' : 'Гость отменил эту просьбу.') : decision && now.status === 'done' ? 'По этой просьбе уже ответил(а) ' + (now.accepted_by || 'другой сотрудник') + '.' : 'Заявку уже принял(а) ' + (now.accepted_by || 'другой сотрудник') + '.');
     return false;
   }
   Object.assign(cur || {}, data[0]); render();
@@ -1728,7 +1732,7 @@ function renderChat() {
 // Страница сама не перезагружается (pwa-refresh.js), пока есть что потерять: недописанное сообщение гостю, несохранённые
 // правки в «Справке», «Доступах» и форме нового сотрудника, открытая карточка в «Номерах», лист «Новое поручение»
 window.khCanReload = () => !KHRing.on() && !$('#chatText').value.trim() && !Object.keys(chatPending).length && !infoDirty().length && !userFormDirty() && !accDirtyN()
-  && !(hk && hk.busy && hk.busy()) && !(feed && feed.busy && feed.busy()) && !(cafe && cafe.busy && cafe.busy()) && $('#tkSheet').classList.contains('hide');
+  && !(hk && hk.busy && hk.busy()) && !(feed && feed.busy && feed.busy()) && !(assign && assign.busy()) && !(cafe && cafe.busy && cafe.busy()) && $('#tkSheet').classList.contains('hide');
 // Сотрудник открыл чат номера: у гостя галочки под его сообщениями станут синими
 const readSent = {};
 function markRead(room) {
@@ -1960,7 +1964,8 @@ async function openTask() {
   sel.value = v;
 }
 const closeTask = () => $('#tkSheet').classList.add('hide');
-$('#taskBtn').onclick = openTask;
+// у руководства для этого свой раздел «Поручения»
+$('#taskBtn').onclick = () => can('assign') && seeAll() ? tabBtn('assign').click() : openTask();
 $('#tkSheet').onclick = async e => {
   if (e.target.id === 'tkSheet' || e.target.closest('[data-x]')) return closeTask();
   const b = e.target.closest('#tkSend'); if (!b || b.disabled) return;
@@ -2027,6 +2032,7 @@ $('#soundBtn').onclick = () => { sound = !sound; try { localStorage.setItem('kh-
 const PAGES = {
   tickets: ['Заявки гостей', 'Новые просьбы появляются здесь сами. Звук слышен, пока панель открыта на экране; чтобы не пропустить заявку с закрытым телефоном, включите уведомления. Срочные — сверху и красным.'],
   chat: ['Сообщения', 'Переписка с гостями по номерам. Пишите по-русски — гость получит сообщение на своём языке.'],
+  assign: ['Поручения', 'Выберите службу и готовое поручение, напишите своё или скажите голосом. Ниже видно, кто принял и кто сделал.'],
   log: ['Журнал диалогов', 'Сообщения гостей: что понял консьерж, что ответил и через сколько минут ответил сотрудник. Выберите дату, чтобы посмотреть прошлые дни.'],
   info: ['Справка отеля', 'Консьерж отвечает гостям только по этой справке. Изменения действуют сразу после сохранения.'],
   feed: ['Лента смены', 'Общая лента хаускипинга и ресепшна вместо группы. Заезды, выезды и уборка попадают сюда сами из «Номеров»; пишите, прикладывайте фото и голосовые, под объявлениями и происшествиями отмечайте «Прочитал(а)».'],
@@ -2077,11 +2083,13 @@ $('#tabs').onclick = e => {
   floatDraw();
   const pg = PAGES[b.dataset.t]; $('#pageTitle').textContent = pg[0]; $('#pageLede').textContent = pg[1]; $('#menuCur').textContent = pg[0];
   menuSet(false);
-  for (const t of ['tickets', 'chat', 'feed', 'hk', 'rooms', 'info', 'log', 'users', 'access', 'analytics', 'cafe']) $('#tab-' + t).classList.toggle('hide', t !== b.dataset.t);
+  if (assign && b.dataset.t !== 'assign') assign.leave();
+  for (const t of ['tickets', 'assign', 'chat', 'feed', 'hk', 'rooms', 'info', 'log', 'users', 'access', 'analytics', 'cafe']) $('#tab-' + t).classList.toggle('hide', t !== b.dataset.t);
   nag();
   if (b.dataset.t === 'chat') renderChat();
   if (b.dataset.t === 'hk' && hk) hk.load();
   if (b.dataset.t === 'feed' && feed) feed.load();
+  if (b.dataset.t === 'assign' && assign) assign.load();
   if (b.dataset.t === 'rooms' && can('rooms')) loadRooms();
   if (b.dataset.t === 'info') loadInfo();
   if (b.dataset.t === 'log') loadLog();
@@ -2644,12 +2652,13 @@ function listen() {
       const i = tickets.findIndex(t => t.id === p.new.id);
       if (i >= 0) {
         const was = tickets[i]; tickets[i] = p.new;
-        if (p.new.status === 'cancelled' && was.status !== 'cancelled' && mine(p.new)) toast('Гость отменил просьбу', 'Номер ' + p.new.room + ' · ' + String(p.new.task_ru || '').replace(/^Номер\s+\S+\s+·\s*/, ''));
+        if (p.new.status === 'cancelled' && was.status !== 'cancelled' && mine(p.new)) toast(p.new.reason === 'staff' ? 'Поручение отменено' : 'Гость отменил просьбу', 'Номер ' + p.new.room + ' · ' + String(p.new.task_ru || '').replace(/^Номер\s+\S+\s+·\s*/, ''));
         // «палец вниз» от гостя: метку на закрытой карточке легко пропустить, а «Вернуть в работу» нажимает человек —
         // поэтому звук и красная плашка тем, кто видит все заявки или вёл эту; нажатие открывает её на доске
         if (p.new.guest_rating === -1 && was.guest_rating !== -1 && can('tickets') && (seeAll() || myTicket(p.new))) { beep(); toast('Гость недоволен', tkLine(p.new), { urg: true, go: () => goTicket(p.new.id) }); }
       }
     }
+    if (assign) assign.changed(p.new);
     render(); KHRing.sync(); // приняли на другом устройстве — звонок замолкает сразу
   }).subscribe(s => { if (s === 'SUBSCRIBED') { if (subOnce) loadTickets(); subOnce = true; } }); // канал восстановился: дочитываем пропущенное
   // переписка по заявкам: ответ гостя или коллеги появляется сразу
@@ -2712,6 +2721,7 @@ async function start() {
     onNew: x => { if (!can('feed') || x.kind === 'event') return; beep(x.kind === 'incident' ? 4 : 2);
       toast(x.kind === 'incident' ? 'Происшествие' : x.kind === 'announce' ? 'Объявление всем' : 'Лента смены', (x.room ? 'Номер ' + x.room + ' · ' : '') + (x.by_name ? x.by_name + ': ' : '') + (x.text || (x.audio ? 'голосовое сообщение' : x.photo ? 'фото' : ''))); } });
   cafe = initCafe({ sb, esc, root: $('#tab-cafe'), canReport: () => can('cafe'), isOwner: () => !!me.owner, canEdit: () => can('cafe_edit'), toast, ask, translate: cafeTranslate });
+  assign = initAssign({ sb, me, esc, root: $('#tab-assign'), roleName: k => ROLES[k] || k, seeAll, also: () => ALSO_ROLES[me.role] || [], toast, ask, stt: staffStt, onSent: () => loadTickets() });
   // Что видит сотрудник, решает владелец во вкладке «Сотрудники» → «Доступы по службам»
   await loadCustomRoles();
   await loadAccess();
@@ -2817,6 +2827,17 @@ async function cafeTranslate(texts) {
   const r = await fetch(FN.replace(/concierge$/, 'cafe'), { method: 'POST', headers: { 'Content-Type': 'application/json', ...(session ? { Authorization: 'Bearer ' + session.access_token } : {}) }, body: JSON.stringify({ action: 'translate', texts }), signal: AbortSignal.timeout(20000) });
   if (!r.ok) throw new Error('translate');
   return (await r.json()).items || [];
+}
+// Речь сотрудника → текст (функция stt, та же, что у гостя; пускает по входу сотрудника)
+async function staffStt(blob) {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) throw new Error('Вход устарел. Войдите заново.');
+  const fd = new FormData(); fd.append('file', blob, 'speech.' + (/webm/.test(blob.type) ? 'webm' : 'm4a'));
+  let r; try { r = await fetch(URL_ + '/functions/v1/stt', { method: 'POST', headers: { Authorization: 'Bearer ' + session.access_token, apikey: KEY }, body: fd }); }
+  catch (e) { throw new Error('Нет связи. Проверьте интернет и скажите ещё раз.'); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error({ rate: 'Слишком много записей за час. Напишите текстом.', too_long: 'Запись слишком длинная. Скажите короче.', staff: 'Вход устарел. Войдите заново.' }[d.error] || 'Распознать речь сейчас не получилось. Скажите ещё раз или напишите.');
+  return d.text || '';
 }
 async function fn(body, url = FN) {
   const { data: { session } } = await sb.auth.getSession();
@@ -2941,7 +2962,7 @@ function editRow(tr) {
   tr.querySelector('[data-f=name]').focus();
 }
 // ---- Доступы (как в кассе): службы с разделами + сотрудники со службой или своей настройкой ----
-const ACC_TABS = [['tickets', 'Заявки'], ['feed', 'Лента смены'], ['hk', 'Номера'], ['log', 'Журнал диалогов'], ['analytics', 'Аналитика'], ['cafe', 'Кафе: заказы и отчёт'], ['info', 'Справка отеля'], ['rooms', 'QR-коды']];
+const ACC_TABS = [['tickets', 'Заявки'], ['assign', 'Поручения службам'], ['feed', 'Лента смены'], ['hk', 'Номера'], ['log', 'Журнал диалогов'], ['analytics', 'Аналитика'], ['cafe', 'Кафе: заказы и отчёт'], ['info', 'Справка отеля'], ['rooms', 'QR-коды']];
 const ACC_ACTS = [['tickets_all', 'Видит заявки всех служб', 'Иначе только заявки своей службы'], ['info_edit', 'Редактирует справку отеля', 'Справка, правила, карточка гостя, ответы персонала. Без этого только чтение'], ['hk_inspect', 'Принимает уборку номеров', '«Принять уборку», «Вернуть на уборку»'], ['hk_front', 'Отмечает заселение и выезд', '«Гость заселился», «Гость выехал»'], ['hk_stay', 'Уточняет статус гостя', '«Гость выехал», «Гость продлил» — без заселения'], ['hk_manage', 'Снимает номер с продажи, назначает генеральную уборку', 'Иначе только уборка, мини-бар, заметки и поручения'], ['cafe_edit', 'Меняет меню и цены кафе', 'Блюда, цены, «нет в наличии» — вкладка «Кафе», «Меню». Гости видят изменения сразу']];
 const ACC_NAME = new Map([...ACC_TABS, ...ACC_ACTS.map(x => [x[0], x[1]])]);
 // подписи галочек в «Доступах», где короткого названия раздела мало: что именно открывает раздел

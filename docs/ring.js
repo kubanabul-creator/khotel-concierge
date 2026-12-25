@@ -70,6 +70,7 @@
     try { navigator.vibrate && navigator.vibrate(0); } catch (e) {}
   }
   function play(kind, sec) {
+    if (window.khRec) return false; // идёт запись голоса (assign.js)
     if (src && srcKind === kind) return true;
     hush();
     const ac = opt.ctx(); if (!ac) return false;

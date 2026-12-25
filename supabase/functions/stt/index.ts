@@ -1,4 +1,4 @@
-// Распознавание речи гостя: запись с микрофона телефона → текст через ElevenLabs Scribe.
+// Распознавание речи гостя и сотрудника (раздел «Поручения», по входу в панель): запись с микрофона телефона → текст через ElevenLabs Scribe.
 // Нужна потому, что встроенная диктовка браузера не работает в приложении «на экране Домой» на iPhone
 // и не знает кыргызского. Ключ тот же — ELEVENLABS_API_KEY в Supabase → Edge Functions → Secrets
 // (у ключа должен быть доступ Speech to Text). Язык определяется сам: гость может говорить на любом.
@@ -33,12 +33,21 @@ Deno.serve(async req => {
   let fd: FormData;
   try { fd = await req.formData(); } catch { return json({ error: "bad_form" }, 400); }
   const room = fd.get("room"), token = fd.get("token"), file = fd.get("file");
-  if (typeof room !== "string" || !ROOM_RE.test(room) || typeof token !== "string" || !token) return json({ error: "room" }, 403);
+  // без номера — сотрудник панели: пускаем по его входу
+  const jwt = room === null ? (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "") : "";
+  if (jwt) {
+    const { data: u } = await db.auth.getUser(jwt);
+    const { data: st } = u?.user ? await db.from("staff").select("login").eq("user_id", u.user.id).eq("active", true).maybeSingle() : { data: null };
+    if (!st) return json({ error: "staff" }, 403);
+    if (limited("staff:" + st.login)) return json({ error: "rate" }, 429);
+  } else if (typeof room !== "string" || !ROOM_RE.test(room) || typeof token !== "string" || !token) return json({ error: "room" }, 403);
   if (!(file instanceof File) || !file.size) return json({ error: "empty" }, 400);
   if (file.size > MAX_BYTES) return json({ error: "too_long" }, 413);
-  const { data: ok } = await db.from("rooms").select("number").eq("number", room).eq("token", token).eq("active", true).maybeSingle();
-  if (!ok) return json({ error: "room" }, 403);
-  if (limited(room)) return json({ error: "rate" }, 429);
+  if (!jwt) {
+    const { data: ok } = await db.from("rooms").select("number").eq("number", room as string).eq("token", token as string).eq("active", true).maybeSingle();
+    if (!ok) return json({ error: "room" }, 403);
+    if (limited(room as string)) return json({ error: "rate" }, 429);
+  }
 
   const t0 = Date.now();
   const out = new FormData();
