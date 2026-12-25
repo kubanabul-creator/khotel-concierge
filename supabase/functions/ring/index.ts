@@ -1,15 +1,51 @@
 // «Звонок» на телефон: повторные уведомления о непринятой заявке, пока её не примут.
 // Обычная — ещё два раза в первую минуту, срочная — каждые 20 секунд до 30 минут. Дальше напоминает escalate в concierge.
 // Вызывают база (триггер tickets_ring при новой заявке: { id }) и ежеминутная задача khotel-ring (срочные: без id).
+// Повторы обычной заявки идут только её службе. Ещё два вызова: { id, resend } — ресепшн нажал «Переотправить» (ticket_resend),
+// и ежеминутная проверка late(): служба молчит 5 минут — один раз сообщаем тем, кто видит все заявки (tickets.late_at).
 // Время последнего звонка — tickets.ring_at: по нему два вызова подряд не шлют одно и то же.
 // Кому слать, решает notifyTicket. push.ts и rules.ts — ссылки на файлы concierge (выкладываются вместе с этой функцией).
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { loginsByName, notifyTicket } from "./push.ts";
+import { loginsByName, loginsCan, notifyLogins, notifyTicket, roomTitle } from "./push.ts";
+import { ALSO, withNames } from "./rules.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const STEP = 20_000, URGENT_MIN = 30;
+
+const mins = (n: number) => new Date(Date.now() - n * 60e3).toISOString();
+// все, кто не из службы заявки: им повторы не шлём
+async function others(role: string) {
+  const { data } = await db.from("staff").select("login,role").eq("active", true);
+  return (data || []).filter((s) => s.role !== role && !(ALSO[s.role] || []).includes(role)).map((s) => s.login as string);
+}
+
+// «Переотправить»: сразу и ещё два раза, только своей службе. В заявку пишем, до скольких телефонов дошло
+async function resend(id: number) {
+  for (const pause of [0, STEP, STEP]) {
+    await wait(pause);
+    const { data: t } = await db.from("tickets").select("id,room,staff_role,task_ru,urgent").eq("id", id).eq("status", "new").maybeSingle();
+    if (!t) return;
+    const sent = await notifyTicket(db, t, "Ресепшн напоминает", [], { except: await others(t.staff_role) });
+    if (!pause) await db.from("tickets").update({ resent_sent: Math.min(sent, 999) }).eq("id", id);
+  }
+}
+
+// служба не отвечает 5 минут: сообщаем наблюдающим (своей службе и так напоминают)
+async function late() {
+  const { data: list } = await db.from("tickets").update({ late_at: new Date().toISOString() }).eq("status", "new").eq("demo", false).eq("urgent", false)
+    .is("late_at", null).neq("staff_role", "front").lte("created_at", mins(5)).gte("created_at", mins(10)).select("id,room,staff_role,task_ru");
+  if (!list?.length) return;
+  const names = withNames((await db.from("role_access").select("role,name")).data), all = await loginsCan(db, "tickets_all");
+  for (const t of list) {
+    const out = new Set(await others(t.staff_role));
+    await notifyLogins(db, all.filter((l) => out.has(l)), {
+      title: `Не отвечают 5 минут · ${roomTitle(t.room)} · ${names[t.staff_role] || t.staff_role}`,
+      body: `${String(t.task_ru || "").replace(/^Номер\s+\S+\s+·\s*/, "")}. Откройте и нажмите «Переотправить»`.slice(0, 180), tag: `esc-${t.id}`, url: `./staff.html#t=${t.id}`,
+    });
+  }
+}
 
 // один звонок по всем подходящим заявкам; заявку «занимаем» отметкой ring_at, поэтому параллельный вызов её пропустит
 async function pass(id: number | null) {
@@ -25,7 +61,7 @@ async function pass(id: number | null) {
     if (!t) continue;
     // автору поручения о его же поручении не звоним (имя — в хвосте текста, как в concierge)
     const by = t.reason === "staff" ? /\(поручил\(а\) ([^()]+)\)\s*$|· записал\(а\) ([^·]+?)\s*$/.exec(String(t.task_ru || "")) : null;
-    const except = await loginsByName(db, (by?.[1] || by?.[2] || "").trim());
+    const except = [...await loginsByName(db, (by?.[1] || by?.[2] || "").trim()), ...(t.urgent ? [] : await others(t.staff_role))];
     await notifyTicket(db, t, t.urgent ? "🔴 СРОЧНО, примите" : "Ждёт ответа", [], { except });
   }
 }
@@ -45,7 +81,8 @@ Deno.serve(async (req) => {
   const { data: sec } = await db.from("settings").select("value").eq("key", "hook_secret").maybeSingle();
   if (!sec || body.secret !== sec.value) return json({ error: "forbidden" }, 403);
   const id = Number(body.id) || null;
+  const run = id && body.resend === true ? resend(id) : id ? series(id) : Promise.all([series(null), late().catch((e) => console.error("late", e))]);
   // deno-lint-ignore no-explicit-any
-  (globalThis as any).EdgeRuntime.waitUntil(series(id));
+  (globalThis as any).EdgeRuntime.waitUntil(run);
   return json({ ok: true });
 });

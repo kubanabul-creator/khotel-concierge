@@ -210,6 +210,7 @@ table.log tr.day td{background:transparent!important;padding:18px 12px 6px;font-
 .guest{font-size:13.5px;color:var(--muted);line-height:1.45;background:var(--soft);border-radius:12px;padding:10px 12px}
 .guest b{color:var(--ink);font-weight:600}
 .reason{font-size:12.5px;color:var(--muted)}
+.watch{font-size:12.5px;color:var(--muted);background:#f2f2f7;border-radius:10px;padding:8px 10px}.watch.bad{color:#B3261E;background:#FDECEA;font-weight:600}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
 /* Переписка: пометка «Гость ответил», быстрые ответы, ожидание, всплывающая плашка */
 .card.answer{box-shadow:inset 4px 0 0 var(--orange),var(--shadow)}
@@ -1102,7 +1103,8 @@ function notify(t) {
   if (!can('tickets') || !mine(t) || ownTask(t)) return;
   // звонит экран «входящий звонок»; если эта заявка мне не звонит (чужая служба, «Смена закончена») — короткий сигнал
   ringFrom.set(t.id, Date.now()); KHRing.sync();
-  if (!KHRing.on()) beep();
+  // чужую заявку ресепшн только наблюдает: плашка без звука
+  if (!KHRing.on() && canAct(t)) beep();
   // уведомления на этом устройстве включены — о заявке придёт уведомление сервера, второе от страницы было бы повтором
   // баннер страницы не дублирует уведомление сервера только там, где сервер точно его шлёт этому сотруднику
   const pushed = pushOn && (t.urgent || myRole(t) || (can('tickets_all') && !['maid', 'laundry'].includes(t.staff_role)));
@@ -1171,8 +1173,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 addEventListener('online', () => { if (me) loadTickets(); });
 addEventListener('offline', netLost);
 
-// «Входящий звонок» (ring.js). Срочная звонит всем до 30 минут, обычная — минуту: своей службе и тем, кто видит все заявки.
-// Заявка хаускипинга ресепшну звонит, только если её не приняли за 10 минут (как и уведомления: сначала хаускипинг).
+// «Входящий звонок» (ring.js). Срочная звонит всем до 30 минут, обычная — минуту: своей службе (и владельцу, если она не хаускипинга).
+// Ресепшну чужие заявки не звонят: он наблюдает. Переотправленная звонит своей службе ещё минуту.
 // ringFrom — когда заявка пришла на это устройство: часы компьютера могут отставать, по ним минуту не отмеряем
 const ringFrom = new Map();
 function ringList() {
@@ -1182,15 +1184,35 @@ function ringList() {
     if (t.status !== 'new' || ownTask(t)) return false;
     const age = now - new Date(t.created_at), here = ringFrom.has(t.id) ? now - ringFrom.get(t.id) : age;
     if (t.urgent) return here < 30 * 60e3;
-    if (resting() || !(myRole(t) || seeAll())) return false;
-    if (myRole(t) || !['maid', 'laundry'].includes(t.staff_role)) return here < 60e3;
-    return age >= 10 * 60e3 && age < 11 * 60e3;
+    if (resting() || !canAct(t)) return false;
+    return here < 60e3 && (myRole(t) || !['maid', 'laundry'].includes(t.staff_role));
   });
 }
 
 // Заявка «моя»: её я вижу на доске и о ней мне нужен звук
 const mine = t => !!me && (me.owner || me.role === 'all' || can('tickets_all') || t.urgent || t.staff_role === me.role || (ALSO_ROLES[me.role] || []).includes(t.staff_role));
 const isOpen = t => t.status === 'new' || t.status === 'accepted';
+// Принимает и закрывает заявку только служба, которой она адресована (и владелец); срочную — любой, кто её увидел.
+// Начатое доводит тот, кто принял. То же правило в базе: триггер tickets_act_guard
+const canAct = t => !!me && (me.owner || me.role === 'all' || myRole(t) || t.urgent || (t.status !== 'new' && t.accepted_by === me.name));
+// Ресепшн чужие заявки наблюдает: через 5 минут без ответа может переотправить их той же службе (функция базы ticket_resend)
+const RESEND_MIN = 5;
+const watcher = t => can('tickets_all') && !myRole(t);
+const sentAt = t => Math.max(+new Date(t.created_at), t.resent_at ? +new Date(t.resent_at) : 0);
+const resendIn = t => Math.max(0, Math.ceil(RESEND_MIN - (Date.now() - sentAt(t)) / 60000));
+function watchLine(t) {
+  if (t.status !== 'new' || !watcher(t)) return '';
+  const n = t.resent_sent, svc = esc(ROLES[t.staff_role] || t.staff_role), left = resendIn(t);
+  const was = !t.resent_at ? '' : `Переотправлено в ${dt(t.resent_at)}${t.resent_by ? ' · ' + esc(first(t.resent_by)) : ''}${n == null ? '' : n ? ` · дошло до ${n} тел.` : ''}.`;
+  return `<div class="watch${n === 0 ? ' bad' : ''}">${was}${n === 0 ? ' Ни один телефон службы сообщение не получил: позвоните сотруднику.' : ''} Отвечает «${svc}»${left ? `. Переотправить можно через ${left} мин` : ' — ответа нет'}.</div>`;
+}
+async function resend(id) {
+  const t = tickets.find(x => x.id === id); if (!t) return;
+  const { data, error } = await sb.rpc('ticket_resend', { p_id: id });
+  if (error) { await loadTickets(); toast('Не переотправлено', error.message); return; }
+  Object.assign(t, data || {}); render();
+  toast('Переотправлено · ' + roomLabel(t), 'Сообщение снова ушло службе «' + (ROLES[t.staff_role] || t.staff_role) + '».');
+}
 // Поручение без номера записано с номером «—»: чата у него нет, в подписи «Без номера»
 const noRoom = t => !t.room || t.room === '—';
 const roomLabel = t => noRoom(t) ? 'Без номера' : 'Номер ' + t.room;
@@ -1235,8 +1257,9 @@ function pushPill(t) {
   if (t.status !== 'new' || t.push_sent == null) return '';
   return t.push_sent ? `<span class="pill" title="Уведомление о заявке получили столько телефонов сотрудников">дошло до ${t.push_sent} тел.</span>` : '<span class="pill wait bad" title="Ни один телефон не получил уведомление: у сотрудников службы они не включены">уведомление никому не дошло</span>';
 }
-// Непринятые заявки моей службы: повторяем звук и держим полосу на всех вкладках, пока их не примут
-const waitingMine = () => can('tickets') ? tickets.filter(t => t.status === 'new' && (seeAll() || myRole(t) || t.urgent) && Date.now() - new Date(t.created_at) > 60e3) : [];
+// Непринятые заявки моей службы: повторяем звук и держим полосу на всех вкладках, пока их не примут.
+// Чужие у наблюдающего ресепшна — только когда служба молчит 5 минут
+const waitingMine = () => can('tickets') ? tickets.filter(t => t.status === 'new' && (seeAll() || myRole(t) || t.urgent) && Date.now() - (canAct(t) ? new Date(t.created_at) : sentAt(t)) > (canAct(t) ? 1 : RESEND_MIN) * 60e3) : [];
 let nagN = 0;
 function nag() {
   const w = waitingMine(), bar = $('#nagBar');
@@ -1353,12 +1376,13 @@ function render() {
         : `<div class="guest"><b>Гость:</b> «${esc(t.guest_text)}»${t.guest_text_ru && t.lang !== 'ru' ? '<br><b>Перевод:</b> «' + esc(t.guest_text_ru) + '»' : ''}</div>
       ${t.reason ? `<div class="reason">Почему передано: ${esc(t.reason)}</div>` : ''}`}
       ${t.from_role && t.from_role !== 'duty' && t.from_role !== t.staff_role ? `<div class="fromrole">${esc(ROLES[t.from_role] || t.from_role)} → ресепшн: в службе нет сотрудников</div>` : ''}
-      ${lastLine(t)}
+      ${lastLine(t)}${watchLine(t)}
       <div><span class="pill dot ${t.status}">${t.status === 'new' ? 'Новая' : t.status === 'accepted' ? 'В работе · ' + esc(t.accepted_by) : t.status === 'done' ? (t.decision === 'yes' ? 'Одобрено · ' : t.decision === 'no' ? 'Отказано · ' : 'Сделано · ') + esc(t.done_by || t.accepted_by) : t.status}</span>${t.guest_rating === 1 ? '<span class="rate-b up" title="Оценка гостя">' + ic('up') + ' гость доволен</span>' : t.guest_rating === -1 ? '<span class="rate-b down" title="Оценка гостя">' + ic('down') + ' гость недоволен</span>' : ''}</div>
       <div class="btns">
-        ${t.status === 'new' ? `<button class="btn" data-a="accept">Принять</button>` : ''}
-        ${!isOpen(t) ? '' : t.ask_decision ? `<button class="btn okb" data-a="yes">Одобрить</button><button class="btn ghost nob" data-a="no">Отказать</button>` : `<button class="btn okb" data-a="done">Сделано</button>`}
-        ${t.status === 'done' ? `<button class="btn ghost" data-a="reopen">Вернуть в работу</button>` : ''}
+        ${t.status === 'new' && watcher(t) && !resendIn(t) ? `<button class="btn${canAct(t) ? ' ghost' : ''}" data-a="resend">Переотправить сообщение</button>` : ''}
+        ${t.status === 'new' && canAct(t) ? `<button class="btn" data-a="accept">Принять</button>` : ''}
+        ${!isOpen(t) || !canAct(t) ? '' : t.ask_decision ? `<button class="btn okb" data-a="yes">Одобрить</button><button class="btn ghost nob" data-a="no">Отказать</button>` : `<button class="btn okb" data-a="done">Сделано</button>`}
+        ${t.status === 'done' && canAct(t) ? `<button class="btn ghost" data-a="reopen">Вернуть в работу</button>` : ''}
         ${noRoom(t) ? '' : `<button class="btn ghost" data-a="reply">${ic('chat')} ${awaiting(t) ? 'Ответить гостю' : 'Написать гостю'}</button>`}
         ${t.status === 'accepted' && t.accepted_by === me.name ? '<button class="btn ghost" data-a="unaccept">Вернуть в новые</button>' : ''}
       </div>
@@ -1708,7 +1732,7 @@ function drawRoom() {
   }
   // ответил по новой заявке чужой службы: она остаётся у своей службы, но её можно взять себе
   const left = chatLeft[room] && tickets.find(t => t.id === chatLeft[room]);
-  if (left && left.status === 'new') h += `<div class="ev keep">Заявка осталась у службы «${esc(ROLES[left.staff_role] || left.staff_role)}» <button type="button" data-take="${left.id}">Взять себе</button></div>`;
+  if (left && left.status === 'new') h += `<div class="ev keep">Заявка осталась у службы «${esc(ROLES[left.staff_role] || left.staff_role)}»${canAct(left) ? ` <button type="button" data-take="${left.id}">Взять себе</button>` : ''}</div>`;
   // сотрудник написал, а телефон гостя сообщение не получил и гость в этом проживании консьерж не открывал
   const lastS = [...c.ms].reverse().find(m => !m.from_guest);
   if (lastS && !lastS.seen_at && !lastS.delivered_at && !guestOnline(room)) h += `<div class="ev warn">Гость ещё не открывал консьерж в этом проживании и сообщение не получил. Надёжнее позвонить в номер.</div>`;
@@ -1837,7 +1861,7 @@ async function chatSend(raw, again) {
     addMsg({ id: j.id, ticket_id: tk ? tk.id : null, room, staff_name: me.name, text_ru: text, text_guest: j.text_guest, lang: j.lang, from_guest: false, created_at: new Date().toISOString() });
     if (chatRoom === room) chatShown = null;
     // Ответил с карточки новой заявки своей службы — значит, взял её в работу. Заявку чужой службы (ресепшн или владелец
-    // ответил по заявке горничных) ответ не забирает: она остаётся «Новой» у своей службы, а в чате появляется «Взять себе»
+    // ответил по заявке горничных) ответ не забирает: она остаётся «Новой» у своей службы; «Взять себе» в чате есть только у владельца и у срочной
     if (tk && chatTicket === tk.id && tk.status === 'new' && myRole(tk)) { render(); await setStatus(tk.id, 'accepted', true); }
     else { if (tk && chatTicket === tk.id && tk.status === 'new' && chatRoom === room) chatLeft[room] = tk.id; render(); }
   } catch (e) {
@@ -1938,6 +1962,7 @@ $('#list').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return;
   const card = b.closest('.card'), id = +card.dataset.id, t = tickets.find(x => x.id === id);
   if (b.dataset.a === 'accept') accept(id);
+  if (b.dataset.a === 'resend') { b.disabled = true; await resend(id); b.disabled = false; }
   if (b.dataset.a === 'unaccept') unaccept(id);
   if (b.dataset.a === 'done') markDone(id);
   if (b.dataset.a === 'yes') setStatus(id, 'done', false, 'yes');
@@ -2030,6 +2055,7 @@ board.addEventListener('drop', e => {
   const col = e.target.closest('.col'); if (!col) return; e.preventDefault(); col.classList.remove('over');
   const id = +e.dataTransfer.getData('text/plain'), t = tickets.find(x => x.id === id);
   if (!t || t.status === col.dataset.s) return;
+  if (!canAct(t)) { toast('Это заявка другой службы', 'Её принимает и закрывает «' + (ROLES[t.staff_role] || t.staff_role) + '».'); return; }
   // согласование нельзя «сделать» перетаскиванием: нужен ответ «да» или «нет»
   if (t.ask_decision && col.dataset.s === 'done') { toast('Нужен ответ гостю', 'Нажмите на карточке «Одобрить» или «Отказать».'); return; }
   if (col.dataset.s === 'done') markDone(id); else setStatus(id, col.dataset.s);
@@ -2663,6 +2689,8 @@ function listen() {
       const i = tickets.findIndex(t => t.id === p.new.id);
       if (i >= 0) {
         const was = tickets[i]; tickets[i] = p.new;
+        // ресепшн переотправил: у своей службы заявка звонит снова, даже если раньше нажали «Позже»
+        if ((p.new.resent_n || 0) > (was.resent_n || 0) && p.new.status === 'new' && myRole(p.new)) { ringFrom.set(p.new.id, Date.now()); KHRing.sync(); if (!KHRing.on()) beep(3); toast('Ресепшн напоминает', tkLine(p.new), { urg: true, go: () => goTicket(p.new.id) }); }
         if (p.new.status === 'cancelled' && was.status !== 'cancelled' && mine(p.new)) toast(p.new.reason === 'staff' ? 'Поручение отменено' : 'Гость отменил просьбу', 'Номер ' + p.new.room + ' · ' + String(p.new.task_ru || '').replace(/^Номер\s+\S+\s+·\s*/, ''));
         // «палец вниз» от гостя: метку на закрытой карточке легко пропустить, а «Вернуть в работу» нажимает человек —
         // поэтому звук и красная плашка тем, кто видит все заявки или вёл эту; нажатие открывает её на доске
@@ -2974,7 +3002,7 @@ function editRow(tr) {
 }
 // ---- Доступы (как в кассе): службы с разделами + сотрудники со службой или своей настройкой ----
 const ACC_TABS = [['tickets', 'Заявки'], ['assign', 'Поручения службам'], ['feed', 'Лента смены'], ['hk', 'Номера'], ['log', 'Журнал диалогов'], ['analytics', 'Аналитика'], ['cafe', 'Кафе: заказы и отчёт'], ['info', 'Справка отеля'], ['rooms', 'QR-коды']];
-const ACC_ACTS = [['tickets_all', 'Видит заявки всех служб', 'Иначе только заявки своей службы'], ['info_edit', 'Редактирует справку отеля', 'Справка, правила, карточка гостя, ответы персонала. Без этого только чтение'], ['hk_inspect', 'Принимает уборку номеров', '«Принять уборку», «Вернуть на уборку»'], ['hk_front', 'Отмечает заселение и выезд', '«Гость заселился», «Гость выехал»'], ['hk_stay', 'Уточняет статус гостя', '«Гость выехал», «Гость продлил» — без заселения'], ['hk_manage', 'Снимает номер с продажи, назначает генеральную уборку', 'Иначе только уборка, мини-бар, заметки и поручения'], ['cafe_edit', 'Меняет меню и цены кафе', 'Блюда, цены, «нет в наличии» — вкладка «Кафе», «Меню». Гости видят изменения сразу']];
+const ACC_ACTS = [['tickets_all', 'Видит заявки всех служб', 'Чужие только наблюдает: принять не может, через 5 минут без ответа может переотправить'], ['info_edit', 'Редактирует справку отеля', 'Справка, правила, карточка гостя, ответы персонала. Без этого только чтение'], ['hk_inspect', 'Принимает уборку номеров', '«Принять уборку», «Вернуть на уборку»'], ['hk_front', 'Отмечает заселение и выезд', '«Гость заселился», «Гость выехал»'], ['hk_stay', 'Уточняет статус гостя', '«Гость выехал», «Гость продлил» — без заселения'], ['hk_manage', 'Снимает номер с продажи, назначает генеральную уборку', 'Иначе только уборка, мини-бар, заметки и поручения'], ['cafe_edit', 'Меняет меню и цены кафе', 'Блюда, цены, «нет в наличии» — вкладка «Кафе», «Меню». Гости видят изменения сразу']];
 const ACC_NAME = new Map([...ACC_TABS, ...ACC_ACTS.map(x => [x[0], x[1]])]);
 // подписи галочек в «Доступах», где короткого названия раздела мало: что именно открывает раздел
 const ACC_LABEL = { log: 'Журнал диалогов: переписка всех гостей с консьержем и отзывы', hk: 'Номера (имена гостей видят только те, кто отмечает заселение и выезд или принимает уборку)' };

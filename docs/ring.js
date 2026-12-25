@@ -8,7 +8,7 @@
   @keyframes ringin{from{transform:scale(1.04)}}
   .ring .rk{font-size:17px;opacity:.85}
   .ring .rr{font-size:46px;font-weight:700;line-height:1.1;letter-spacing:-.5px;margin:8px 0 14px}
-  .ring .rt{font-size:21px;line-height:1.35;max-width:22em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+  .ring .rt{font-size:21px;line-height:1.35;max-width:min(22em,100%);flex-shrink:0;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
   .ring .rm{font-size:15px;opacity:.75;margin-top:10px}
   .ring .rs{margin-top:14px;font-size:15px;font-weight:600;padding:9px 14px;border-radius:12px;background:rgba(255,255,255,.18)}
   .ring .rs:empty{display:none}
@@ -86,6 +86,7 @@
   // ── Экран ──
   let opt = null, el = null, shown = '', busy = false;
   const later = new Map(); // заявка → до какого времени молчит на этом устройстве
+  const keyOf = t => t.id + ':' + (t.resent_n || 0); // переотправленная звонит заново
   const typing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
   const drop = () => { if (el) el.remove(); el = null; shown = ''; };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -94,7 +95,7 @@
 
   function draw(t, more, silent) {
     const mini = matchMedia('(min-width:641px)').matches || typing() || !!document.querySelector('dialog[open]');
-    const key = [t.id, more, mini, silent].join();
+    const key = [keyOf(t), more, mini, silent].join();
     // открытое окно с вопросом закрывает собой всю страницу: показываем звонок внутри него
     const host = [...document.querySelectorAll('dialog[open]')].pop() || document.body;
     if (el && shown === key && el.parentNode === host) return;
@@ -103,7 +104,7 @@
     el.className = 'ring' + (mini ? ' mini' : '') + (t.urgent ? ' urg' : '');
     if (!fresh) el.style.animation = 'none';
     el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-label', 'Новая заявка');
-    el.innerHTML = `<div class="rk">${t.urgent ? 'Срочная заявка' : 'Новая заявка'} · ${esc(opt.service(t))}</div><div class="rr">${esc(opt.room(t))}</div>
+    el.innerHTML = `<div class="rk">${t.urgent ? 'Срочная заявка' : t.resent_n ? 'Ресепшн напоминает' : 'Новая заявка'} · ${esc(opt.service(t))}</div><div class="rr">${esc(opt.room(t))}</div>
       <div class="rt">${esc(opt.text(t))}</div>${more ? `<div class="rm">И ещё непринятых: ${more}</div>` : ''}
       <div class="rs">${silent ? 'Коснитесь экрана, чтобы включить звук' : ''}</div>
       <div class="rb"><button type="button" data-r="no"><i>${icon('x')}</i>Позже</button><button type="button" class="yes" data-r="yes"><i>${icon('ok')}</i>Принять</button></div>
@@ -113,7 +114,7 @@
       e.stopPropagation();
       const b = e.target.closest('[data-r]'); if (!b || busy) return;
       // срочная через две минуты позвонит снова, обычная на этом устройстве больше не звонит
-      later.set(t.id, Date.now() + (t.urgent ? 2 * 60e3 : 864e5));
+      later.set(keyOf(t), Date.now() + (t.urgent ? 2 * 60e3 : 864e5));
       hush(); drop();
       if (b.dataset.r === 'open') opt.open(t.id);
       if (b.dataset.r === 'yes') { busy = true; try { await opt.accept(t.id); } finally { busy = false; } }
@@ -126,7 +127,7 @@
   function sync() {
     if (!opt) return;
     const now = Date.now();
-    const list = busy ? [] : opt.list().filter(t => !(later.get(t.id) > now)).sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || a.id - b.id);
+    const list = busy ? [] : opt.list().filter(t => !(later.get(keyOf(t)) > now)).sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || a.id - b.id);
     const t = list[0];
     if (!t) { hush(); drop(); }
     else {
