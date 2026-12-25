@@ -6,6 +6,8 @@
   const root = document.documentElement, head = document.querySelector('header'), foot = document.querySelector('footer'), chat = document.querySelector('#chat');
   if (!head || !foot || !chat) return;
   root.classList.add('glass');
+  // без этого iPhone не показывает нажатие у ссылок-кнопок («Позвонить»)
+  document.addEventListener('touchstart', () => {}, { passive: true });
   const theme = document.querySelector('meta[name="theme-color"]');
   if (theme) theme.content = '#dbe4fb';
   const fit = () => {
