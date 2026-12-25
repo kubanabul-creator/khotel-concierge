@@ -423,15 +423,15 @@ for (const k in LQ) Object.assign(L[k], LQ[k]);
 // Переписка с сотрудником, отмена просьбы, «больше не нужно» по принятой заявке и ответ после 👎
 const LTH = {
   en: { staffBy: 'hotel staff', yourReq: 'Your request', cancelReq: 'Cancel request', cancelSure: 'Tap again to cancel', reqCancelled: 'Request cancelled', cancelLate: 'Staff is already on it — please write here if you no longer need it.',
-    noNeed: 'No longer needed', cancelTold: 'We have told the staff that you no longer need this.', rateBad: 'Sorry about that. Please write here what went wrong — the manager will see it right away.' },
+    noNeed: 'No longer needed', cancelTold: 'We have told the staff that you no longer need this.', rateBad: 'Sorry about that. Please write here what went wrong — reception will see it right away.' },
   zh: { staffBy: '酒店员工', yourReq: '您的请求', cancelReq: '取消请求', cancelSure: '再点一次即可取消', reqCancelled: '请求已取消', cancelLate: '工作人员已在处理——如不再需要，请在此留言。',
-    noNeed: '不需要了', cancelTold: '已告知工作人员：您不再需要此服务。', rateBad: '很抱歉。请在这里写下哪里不满意，值班经理会马上看到。' },
+    noNeed: '不需要了', cancelTold: '已告知工作人员：您不再需要此服务。', rateBad: '很抱歉。请在这里写下哪里不满意，前台会马上看到。' },
   tr: { staffBy: 'otel personeli', yourReq: 'Talebiniz', cancelReq: 'Talebi iptal et', cancelSure: 'İptal için tekrar dokunun', reqCancelled: 'Talep iptal edildi', cancelLate: 'Personel zaten ilgileniyor — artık gerekmiyorsa lütfen buraya yazın.',
     noNeed: 'Artık gerekmiyor', cancelTold: 'Artık gerekmediğini personele bildirdik.', rateBad: 'Üzgünüz. Neyin yanlış gittiğini buraya yazın, yönetici hemen görecek.' },
   ru: { staffBy: 'сотрудник отеля', yourReq: 'Ваша просьба', cancelReq: 'Отменить просьбу', cancelSure: 'Нажмите ещё раз для отмены', reqCancelled: 'Просьба отменена', cancelLate: 'Сотрудник уже занимается — если больше не нужно, напишите здесь.',
-    noNeed: 'Больше не нужно', cancelTold: 'Сообщили сотруднику, что просьба больше не нужна.', rateBad: 'Жаль, что так вышло. Напишите здесь, что не так, — менеджер увидит сразу.' },
+    noNeed: 'Больше не нужно', cancelTold: 'Сообщили сотруднику, что просьба больше не нужна.', rateBad: 'Жаль, что так вышло. Напишите здесь, что не так, — на ресепшне увидят сразу.' },
   ky: { staffBy: 'мейманкана кызматкери', yourReq: 'Сиздин өтүнүчүңүз', cancelReq: 'Өтүнүчтү жокко чыгаруу', cancelSure: 'Жокко чыгаруу үчүн дагы бир басыңыз', reqCancelled: 'Өтүнүч жокко чыгарылды', cancelLate: 'Кызматкер аткарып жатат — кереги жок болсо, ушул жерге жазыңыз.',
-    noNeed: 'Эми кереги жок', cancelTold: 'Кереги жок экенин кызматкерге билдирдик.', rateBad: 'Кечирип коюңуз. Эмнеси туура эмес болгонун ушул жерге жазыңыз — менеджер дароо көрөт.' },
+    noNeed: 'Эми кереги жок', cancelTold: 'Кереги жок экенин кызматкерге билдирдик.', rateBad: 'Кечирип коюңуз. Эмнеси туура эмес болгонун ушул жерге жазыңыз — ресепшн дароо көрөт.' },
 };
 for (const k in LTH) Object.assign(L[k], LTH[k]);
 // Устаревшая просьба (не подтвердили вовремя) — это не «нет связи»
@@ -445,11 +445,11 @@ const LOLD = {
 for (const k in LOLD) L[k].draftOld = LOLD[k];
 // Заявки «ко времени», согласования и названия служб (когда из одной просьбы получилось несколько заявок)
 const LS3 = {
-  en: { sched: t => `Scheduled for ${t}`, approved: 'Approved', notOk: 'Unfortunately, not possible this time', svc: { front: 'Reception', duty: 'Manager', maid: 'Housekeeping', senior: 'Housekeeping', laundry: 'Laundry', eng: 'Maintenance', kitchen: 'Kitchen', security: 'Security', bell: 'Bellboy', driver: 'Driver', tours: 'Tours' } },
-  zh: { sched: t => `已安排在 ${t}`, approved: '已批准', notOk: '很抱歉，这次无法安排', svc: { front: '前台', duty: '值班经理', maid: '客房服务', senior: '客房服务', laundry: '洗衣服务', eng: '维修', kitchen: '厨房', security: '保安', bell: '行李员', driver: '司机', tours: '旅游服务' } },
-  tr: { sched: t => `${t} için planlandı`, approved: 'Onaylandı', notOk: 'Maalesef bu kez mümkün değil', svc: { front: 'Resepsiyon', duty: 'Müdür', maid: 'Kat hizmetleri', senior: 'Kat hizmetleri', laundry: 'Çamaşırhane', eng: 'Teknik servis', kitchen: 'Mutfak', security: 'Güvenlik', bell: 'Bellboy', driver: 'Şoför', tours: 'Turlar' } },
-  ru: { sched: t => `Запланировано на ${t}`, approved: 'Одобрено', notOk: 'К сожалению, не получится', svc: { front: 'Ресепшн', duty: 'Менеджер', maid: 'Горничная', senior: 'Горничная', laundry: 'Прачечная', eng: 'Инженер', kitchen: 'Кухня', security: 'Охрана', bell: 'Беллбой', driver: 'Водитель', tours: 'Экскурсии' } },
-  ky: { sched: t => `${t} убакытына пландалды`, approved: 'Макулдашылды', notOk: 'Тилекке каршы, мүмкүн эмес', svc: { front: 'Ресепшн', duty: 'Менеджер', maid: 'Тазалык кызматы', senior: 'Тазалык кызматы', laundry: 'Кир жуу', eng: 'Инженер', kitchen: 'Ашкана', security: 'Күзөт', bell: 'Беллбой', driver: 'Айдоочу', tours: 'Экскурсиялар' } },
+  en: { sched: t => `Scheduled for ${t}`, approved: 'Approved', notOk: 'Unfortunately, not possible this time', svc: { front: 'Reception', maid: 'Housekeeping', senior: 'Housekeeping', laundry: 'Laundry', eng: 'Maintenance', kitchen: 'Kitchen', security: 'Security', bell: 'Bellboy', driver: 'Driver', tours: 'Tours' } },
+  zh: { sched: t => `已安排在 ${t}`, approved: '已批准', notOk: '很抱歉，这次无法安排', svc: { front: '前台', maid: '客房服务', senior: '客房服务', laundry: '洗衣服务', eng: '维修', kitchen: '厨房', security: '保安', bell: '行李员', driver: '司机', tours: '旅游服务' } },
+  tr: { sched: t => `${t} için planlandı`, approved: 'Onaylandı', notOk: 'Maalesef bu kez mümkün değil', svc: { front: 'Resepsiyon', maid: 'Kat hizmetleri', senior: 'Kat hizmetleri', laundry: 'Çamaşırhane', eng: 'Teknik servis', kitchen: 'Mutfak', security: 'Güvenlik', bell: 'Bellboy', driver: 'Şoför', tours: 'Turlar' } },
+  ru: { sched: t => `Запланировано на ${t}`, approved: 'Одобрено', notOk: 'К сожалению, не получится', svc: { front: 'Ресепшн', maid: 'Горничная', senior: 'Горничная', laundry: 'Прачечная', eng: 'Инженер', kitchen: 'Кухня', security: 'Охрана', bell: 'Беллбой', driver: 'Водитель', tours: 'Экскурсии' } },
+  ky: { sched: t => `${t} убакытына пландалды`, approved: 'Макулдашылды', notOk: 'Тилекке каршы, мүмкүн эмес', svc: { front: 'Ресепшн', maid: 'Тазалык кызматы', senior: 'Тазалык кызматы', laundry: 'Кир жуу', eng: 'Инженер', kitchen: 'Ашкана', security: 'Күзөт', bell: 'Беллбой', driver: 'Айдоочу', tours: 'Экскурсиялар' } },
 };
 for (const k in LS3) Object.assign(L[k], LS3[k]);
 // Срочная заявка (без срока), заявку не приняли за 10 минут, голос дважды не разобрал просьбу, кнопка меню кафе под ответом о еде, строка после 👎
@@ -457,8 +457,8 @@ const L8 = {
   en: { sentUrgent: 'Sent to staff as urgent', late: 'Not accepted yet. We have reminded the staff', vUnclear: 'I could not catch your request. Please type it or tap the microphone again.', cafeOpen: 'Open café menu', ratedBad: 'Thank you. We have told the reception — they will get in touch with you.' },
   zh: { sentUrgent: '已作为紧急请求转给工作人员', late: '尚未接单，我们已提醒工作人员', vUnclear: '没有听清您的需求。请用文字输入，或再点一次麦克风。', cafeOpen: '打开咖啡厅菜单', ratedBad: '谢谢。我们已通知前台，他们会与您联系。' },
   tr: { sentUrgent: 'Acil olarak personele iletildi', late: 'Henüz kabul edilmedi. Personele hatırlattık', vUnclear: 'Talebinizi anlayamadım. Lütfen yazın veya mikrofona tekrar dokunun.', cafeOpen: 'Kafe menüsünü aç', ratedBad: 'Teşekkürler. Resepsiyona bildirdik, sizinle iletişime geçecekler.' },
-  ru: { sentUrgent: 'Срочно передано сотрудникам', late: 'Ещё не приняли. Мы напомнили сотрудникам', vUnclear: 'Не удалось расслышать просьбу. Напишите её текстом или нажмите микрофон ещё раз.', cafeOpen: 'Открыть меню кафе', ratedBad: 'Спасибо. Передали администратору, с вами свяжутся.' },
-  ky: { sentUrgent: 'Кызматкерлерге шашылыш жөнөтүлдү', late: 'Азырынча кабыл алынган жок. Кызматкерлерге эскерттик', vUnclear: 'Өтүнүчүңүздү уга албадым. Текст менен жазыңыз же микрофонду кайра басыңыз.', cafeOpen: 'Кафенин менюсун ачуу', ratedBad: 'Рахмат. Администраторго билдирдик, сиз менен байланышат.' },
+  ru: { sentUrgent: 'Срочно передано сотрудникам', late: 'Ещё не приняли. Мы напомнили сотрудникам', vUnclear: 'Не удалось расслышать просьбу. Напишите её текстом или нажмите микрофон ещё раз.', cafeOpen: 'Открыть меню кафе', ratedBad: 'Спасибо. Передали на ресепшн, с вами свяжутся.' },
+  ky: { sentUrgent: 'Кызматкерлерге шашылыш жөнөтүлдү', late: 'Азырынча кабыл алынган жок. Кызматкерлерге эскерттик', vUnclear: 'Өтүнүчүңүздү уга албадым. Текст менен жазыңыз же микрофонду кайра басыңыз.', cafeOpen: 'Кафенин менюсун ачуу', ratedBad: 'Рахмат. Ресепшнге билдирдик, сиз менен байланышат.' },
 };
 for (const k in L8) Object.assign(L[k], L8[k]);
 Object.assign(L.en, { brandSub: 'concierge' }); Object.assign(L.zh, { brandSub: '礼宾' }); Object.assign(L.tr, { brandSub: 'konsiyerj' });
@@ -1120,7 +1120,7 @@ $('#chat').addEventListener('click', async e => {
   if (r) {
     const id = +r.dataset.t, v = +r.dataset.rate;
     tinfo[id] = { ...(tinfo[id] || {}), guest_rating: v }; render();
-    // после 👎 зовём написать, что не так: следующее сообщение уйдёт жалобой дежурному без «Подтвердить»
+    // после 👎 зовём написать, что не так: следующее сообщение уйдёт жалобой ресепшну без «Подтвердить»
     try { await call({ action: 'rate', ticket: id, value: v }); if (v === -1) { S.msgs.push({ k: 'bot', text: T('rateBad') }); save(); render(); } } catch (err) {}
   }
 });

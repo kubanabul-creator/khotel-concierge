@@ -714,7 +714,7 @@ dialog.ask .ab.stack button+button{border-left:0;border-bottom:.5px solid rgba(6
   <input id="cPass2" type="password" placeholder="Повторите пароль" autocomplete="new-password" maxlength="64">
   <button class="btn" id="changeBtn">Сохранить и войти</button>
   <div class="err" id="changeErr"></div>
-  <p class="orig cnote">Одноразовый пароль после этого перестанет действовать. Администратор может посмотреть ваш пароль, поэтому не берите тот, что у вас от банка, почты или телефона.</p>
+  <p class="orig cnote">Одноразовый пароль после этого перестанет действовать. Владелец может посмотреть ваш пароль, поэтому не берите тот, что у вас от банка, почты или телефона.</p>
   <a href="#" id="changeOut">Выйти</a>
 </div>
 
@@ -806,7 +806,7 @@ dialog.ask .ab.stack button+button{border-left:0;border-bottom:.5px solid rgba(6
     <div class="warns hide" id="infoWarn"></div>
     <div class="panel">
       <h2>Справка отеля</h2>
-      <p class="orig">Это всё, что консьерж знает об отеле. Пишите простым текстом: время завтрака, услуги и цены, правила. Чего здесь нет, консьерж не придумывает, а передаёт администратору.</p>
+      <p class="orig">Это всё, что консьерж знает об отеле. Пишите простым текстом: время завтрака, услуги и цены, правила. Чего здесь нет, консьерж не придумывает, а передаёт на ресепшн.</p>
       <textarea class="big" id="hotelInfo" readonly></textarea>
       <button type="button" class="hist-btn hide" data-hist="hotel_info">История изменений</button>
       <ul class="kblist hist hide" id="hist-hotel_info"></ul>
@@ -969,7 +969,7 @@ const KEY = 'sb_publishable_fedb9JJFupugI8qMRpQN1A__s9aHyCf';
 const FN = URL_ + '/functions/v1/concierge';
 const FN_PASS = URL_ + '/functions/v1/staffpass';
 const sb = createClient(URL_, KEY);
-const ROLES = { front: 'Администратор', duty: 'Дежурный менеджер', senior: 'Старшая горничная', maid: 'Горничная', laundry: 'Прачечная', kitchen: 'Кухня', bell: 'Беллбой', eng: 'Инженер', security: 'Охрана', driver: 'Водитель', tours: 'Менеджер услуг' };
+const ROLES = { front: 'Ресепшн', senior: 'Старшая горничная', maid: 'Горничная', laundry: 'Прачечная', kitchen: 'Кухня', bell: 'Беллбой', eng: 'Инженер', security: 'Охрана', driver: 'Водитель', tours: 'Менеджер услуг' };
 const ROLE_DEF = { ...ROLES }; // встроенные названия: к ним возвращаемся, когда переименование в «Доступах» сняли
 // Старшая горничная видит и заявки горничных
 // Хаускипинг — одна служба: горничные и старшая горничная. Прачечная входит в него: это вид заявки, а не отдельная служба сотрудников.
@@ -1025,7 +1025,7 @@ const FRONT_LIKE = /ресепш|рецепш|ресепс|администра�
 async function addRole(raw) {
   const name = String(raw || '').trim().replace(/\s+/g, ' ').slice(0, 40);
   if (!name) return {};
-  if (FRONT_LIKE.test(name)) return { key: 'front', hint: 'Для ресепшна есть стандартная служба «Администратор»' };
+  if (FRONT_LIKE.test(name)) return { key: 'front', hint: 'Для ресепшна есть стандартная служба «Ресепшн»' };
   const same = ['all', ...Object.keys(ROLES)].find(k => [roleName(k), ROLES[k] || ''].some(n => n.toLowerCase() === name.toLowerCase()));
   if (same) return { key: same };
   const list = [...customRoles, name];
@@ -1341,7 +1341,7 @@ function render() {
       ${t.reason === 'staff' ? '<div class="reason">Поручение сотрудника: гость об этом не писал</div>'
         : `<div class="guest"><b>Гость:</b> «${esc(t.guest_text)}»${t.guest_text_ru && t.lang !== 'ru' ? '<br><b>Перевод:</b> «' + esc(t.guest_text_ru) + '»' : ''}</div>
       ${t.reason ? `<div class="reason">Почему передано: ${esc(t.reason)}</div>` : ''}`}
-      ${t.from_role && t.from_role !== t.staff_role ? `<div class="fromrole">${esc(ROLES[t.from_role] || t.from_role)} → ресепшн: в службе нет сотрудников</div>` : ''}
+      ${t.from_role && t.from_role !== 'duty' && t.from_role !== t.staff_role ? `<div class="fromrole">${esc(ROLES[t.from_role] || t.from_role)} → ресепшн: в службе нет сотрудников</div>` : ''}
       ${lastLine(t)}
       <div><span class="pill dot ${t.status}">${t.status === 'new' ? 'Новая' : t.status === 'accepted' ? 'В работе · ' + esc(t.accepted_by) : t.status === 'done' ? (t.decision === 'yes' ? 'Одобрено · ' : t.decision === 'no' ? 'Отказано · ' : 'Сделано · ') + esc(t.done_by || t.accepted_by) : t.status}</span>${t.guest_rating === 1 ? '<span class="rate-b up" title="Оценка гостя">' + ic('up') + ' гость доволен</span>' : t.guest_rating === -1 ? '<span class="rate-b down" title="Оценка гостя">' + ic('down') + ' гость недоволен</span>' : ''}</div>
       <div class="btns">
@@ -1404,7 +1404,7 @@ async function kbPut(t, q, a) {
 // пока в них печатали, доска не обновлялась. no — подпись кнопки отказа
 async function kbDialog(t, no = 'Отмена') {
   const { q, a } = kbQA(t), edit = can('info_edit');
-  const d = await ask('Добавить этот ответ в справку?', edit ? 'Дальше консьерж будет отвечать на такой вопрос сам.' : 'Ответ попадёт в справку, когда его подтвердит администратор или владелец.',
+  const d = await ask('Добавить этот ответ в справку?', edit ? 'Дальше консьерж будет отвечать на такой вопрос сам.' : 'Ответ попадёт в справку, когда его подтвердит ресепшн или владелец.',
     edit ? 'Добавить' : 'Предложить', no,
     `<label>Вопрос гостя</label><textarea data-kb="q" rows="2">${esc(q)}</textarea><label>Ответ для справки</label><textarea data-kb="a" rows="3">${esc(a)}</textarea>`);
   if (!d) return;
@@ -1497,7 +1497,7 @@ const seenKey = () => 'kh-chat-seen-' + (me ? me.login : '');
 const isPhone = () => matchMedia('(max-width:999px)').matches;
 // сотрудник сейчас смотрит в панель: вкладка на экране и окно в фокусе
 const watching = () => document.visibilityState === 'visible' && document.hasFocus();
-// Все чаты видят владелец и те, кому открыты заявки всех служб (ресепшн, дежурные); остальные — номера со своими заявками
+// Все чаты видят владелец и те, кому открыты заявки всех служб (ресепшн); остальные — номера со своими заявками
 const seeAll = () => !!me && (me.owner || me.role === 'all' || can('tickets_all'));
 const myRole = t => t.staff_role === me.role || (ALSO_ROLES[me.role] || []).includes(t.staff_role);
 // заявка «моя» для переписки: моей службы или чужая, которую я взял в работу (срочную принимает любой)
@@ -2168,7 +2168,7 @@ async function loadAnalytics(withAi) {
       ['По сотрудникам', tbl(['Сотрудник', 'Принял', 'Принимает', 'Выполняет', ic('up'), ic('down')], s.by_staff.map(r => `<tr><td>${esc(r.name)}</td><td>${r.n}</td><td>${fm(r.accept_avg)}</td><td>${fm(r.done_avg)}</td><td>${r.up}</td><td>${r.down}</td></tr>`))],
       ['Заявки по часам', `<div class="bars">${hours.map(x => `<div class="${x.accept_avg >= s.slow_min ? 'slow' : ''}" style="height:${Math.round(x.n / maxN * 100)}%" title="${x.h}:00 — ${x.n} заявок, принимали за ${fm(x.accept_avg)}">${x.h % 3 === 0 ? `<span>${x.h}</span>` : ''}</div>`).join('')}</div><p class="orig" style="margin-top:22px">Красным — часы, когда заявки принимали дольше ${s.slow_min} минут.</p>`],
       ['Самые долгие ответы', tbl(['№', 'Номер', 'Служба', 'Что', 'Принял', 'Через'], s.slowest.map(t => `<tr><td>${t.id}</td><td>${esc(t.room)}</td><td>${esc(t.role)}</td><td>${esc(t.task.replace(/^Номер\s+\S+\s+·\s*/, ''))}</td><td>${esc(t.by || '')}</td><td><span class="rt ${t.min >= s.slow_min ? 'slow' : ''}">${fm(t.min)}</span></td></tr>`))],
-      ['Консьерж: как понимает гостей', `<ul class="an-list"><li>Сообщений: <b>${s.messages}</b></li><li>Заказы кнопками «Услуги» и «Кафе»: <b>${s.tile_orders || 0}</b></li><li>Переспросил гостя: <b>${s.clarify}</b></li><li>Передал администратору (не смог решить сам): <b>${s.human}</b></li><li>Отказал по правилам: <b>${s.declined}</b></li><li>Сбои ИИ: <b class="${s.errors ? 'rt slow' : ''}">${s.errors}</b></li><li>Остановлен ответ с цифрой не из справки: <b>${s.guard || 0}</b></li>${s.no_key > 0 ? `<li>Без ключа ИИ, передано администратору без разбора: <b>${s.no_key}</b></li>` : ''}<li>Языки: ${Object.entries(s.langs).sort((a, b) => b[1] - a[1]).map(([l, n]) => `${LANGS[l] || l} ${n}`).join(', ') || '—'}</li></ul>`],
+      ['Консьерж: как понимает гостей', `<ul class="an-list"><li>Сообщений: <b>${s.messages}</b></li><li>Заказы кнопками «Услуги» и «Кафе»: <b>${s.tile_orders || 0}</b></li><li>Переспросил гостя: <b>${s.clarify}</b></li><li>Передал на ресепшн (не смог решить сам): <b>${s.human}</b></li><li>Отказал по правилам: <b>${s.declined}</b></li><li>Сбои ИИ: <b class="${s.errors ? 'rt slow' : ''}">${s.errors}</b></li><li>Остановлен ответ с цифрой не из справки: <b>${s.guard || 0}</b></li>${s.no_key > 0 ? `<li>Без ключа ИИ, передано на ресепшн без разбора: <b>${s.no_key}</b></li>` : ''}<li>Языки: ${Object.entries(s.langs).sort((a, b) => b[1] - a[1]).map(([l, n]) => `${LANGS[l] || l} ${n}`).join(', ') || '—'}</li></ul>`],
       ['Вопросы, на которые нет ответа в справке', s.unknown_questions.length ? '<ul class="an-list">' + s.unknown_questions.map(q => `<li>${esc(q)}</li>`).join('') + '</ul><p class="orig">Допишите ответы во вкладке «Справка отеля».</p>' : '<p class="orig">Таких вопросов не было</p>'],
       ['Отзывы гостей', (s.feedback_comments.length || s.disliked.length) ? '<ul class="an-list">' + s.disliked.map(d => `<li>${ic('down')} ${esc(d.task.replace(/^Номер\s+\S+\s+·\s*/, ''))}${d.by ? ' · ' + esc(d.by) : ''}</li>`).join('') + s.feedback_comments.map(c => `<li>${esc(c)}</li>`).join('') + '</ul>' : '<p class="orig">Отзывов пока нет</p>'],
     ];
@@ -2481,7 +2481,7 @@ async function saveText() {
   const msg = $('#saveMsg'), keys = infoDirty().map(x => x[0]).filter(k => k === 'hotel_info' || k === 'rules');
   if (!can('info_edit')) return false;
   if (!keys.length) { msg.textContent = 'Изменений нет.'; return true; }
-  if (keys.includes('hotel_info') && !$('#hotelInfo').value.trim() && !confirm('Справка пустая. Без неё консьерж не сможет отвечать гостям сам и будет всё передавать администратору.\n\nСохранить пустую справку?')) return false;
+  if (keys.includes('hotel_info') && !$('#hotelInfo').value.trim() && !confirm('Справка пустая. Без неё консьерж не сможет отвечать гостям сам и будет всё передавать на ресепшн.\n\nСохранить пустую справку?')) return false;
   if (!(await sameAsLoaded(keys))) return false;
   for (const k of keys) {
     const fld = k === 'hotel_info' ? $('#hotelInfo') : $('#hotelRules'), r = await setSetting(k, fld.value);
@@ -2711,7 +2711,7 @@ async function start() {
   meUid = session.user.id || '';
   const { data } = await sb.from('staff').select('*').ilike('email', likeExact(session.user.email)).maybeSingle();
   if (!data || !data.active) { $('#loginErr').textContent = 'Нет доступа. Обратитесь к владельцу.'; await sb.auth.signOut(); $('#authWrap').classList.remove('hide'); $('#loginBox').classList.remove('hide'); return; }
-  // пароль выдан администратором: пока сотрудник не задал свой, дальше этого экрана панель не идёт
+  // пароль выдан владельцем: пока сотрудник не задал свой, дальше этого экрана панель не идёт
   if (data.must_change_pass && !data.owner) return showChange(data, session.user.email);
   me = data;
   try { chatSeen = JSON.parse(localStorage.getItem(seenKey()) || '{}') || {}; } catch (e) { chatSeen = {}; }
@@ -2787,7 +2787,7 @@ async function meRefresh() {
   if (error) return; // нет связи: применим при следующем событии или после перезагрузки
   if (!data) return kicked('Вход больше не действует', 'Войдите заново. Если не получается, обратитесь к владельцу.');
   if (!data.active) return kicked('Доступ отключён владельцем', 'Обратитесь к владельцу. Когда доступ вернут, войдите заново.');
-  if (data.must_change_pass && !data.owner) return kicked('Пароль сброшен', 'Войдите с одноразовым паролем: его даст администратор.');
+  if (data.must_change_pass && !data.owner) return kicked('Пароль сброшен', 'Войдите с одноразовым паролем: его даст владелец.');
   Object.assign(me, data);
   meDraw(); await loadAccess(); applyAccess(); restDraw();
   await loadTickets();
@@ -2894,7 +2894,7 @@ let usersCache = [];
 const staffLink = () => new URL('staff.html', location.href).href;
 // temp — пароль одноразовый: при входе сотрудник задаст свой
 const credsText = (name, login, pass, temp) => ['K Hotel — панель заявок для персонала' + (name ? ' (' + name + ')' : ''), 'Ссылка: ' + staffLink(),
-  'Логин: ' + login, (pass && temp ? 'Одноразовый пароль: ' : 'Пароль: ') + (pass || 'тот, что вы задали (если забыли — попросите администратора сбросить)'),
+  'Логин: ' + login, (pass && temp ? 'Одноразовый пароль: ' : 'Пароль: ') + (pass || 'тот, что вы задали (если забыли — попросите владельца сбросить)'),
   ...(pass && temp ? ['При первом входе придумайте свой пароль — этот перестанет действовать.'] : []),
   'На телефоне: откройте ссылку, войдите и добавьте страницу на экран «Домой» — она будет работать как приложение.'].join('\n');
 async function copyText(text) {

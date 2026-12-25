@@ -162,8 +162,8 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, onWait }) {
   // pick — номера, отмеченные в режиме «Выбрать несколько» (null — режим выключен); askQ — очередь листов вопроса
   let undo = null, undoT = 0, guardT = 0, histN = 40, pick = null, picking = false, askQ = Promise.resolve(), askHit = null;
   const doneAt = {};
-  const canInspect = () => can ? can('hk_inspect') : me.owner || ['all', 'senior', 'duty'].includes(me.role);
-  const canFront = () => can ? can('hk_front') : me.owner || ['all', 'front', 'duty'].includes(me.role);
+  const canInspect = () => can ? can('hk_inspect') : me.owner || ['all', 'senior'].includes(me.role);
+  const canFront = () => can ? can('hk_front') : me.owner || ['all', 'front'].includes(me.role);
   // уточнить статус гостя (выехал / продлил) может и старшая горничная; снять с продажи и назначить генеральную — не рядовая горничная
   const canStay = () => canFront() || (can ? can('hk_stay') : me.role === 'senior');
   const canManage = () => can ? can('hk_manage') : true;

@@ -1,7 +1,7 @@
 // Консьерж K Hotel: гость пишет или говорит с телефона (QR в номере),
 // ИИ понимает просьбу, правила (rules.ts) решают, заявка попадает в веб-панель персонала.
 // Секреты: ANTHROPIC_API_KEY задаётся в Supabase → Edge Functions → Secrets.
-// Без ключа консьерж всё равно работает: просьба уходит администратору как есть.
+// Без ключа консьерж всё равно работает: просьба уходит ресепшну как есть.
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { decide, decideOne, DECIDE, HK_FIRST, HK_ROLES, INTENT_NAMES, roleNames, roleOk, STAFF, type Action } from "./rules.ts";
@@ -44,15 +44,15 @@ const T: Record<string, Record<string, string>> = {
     en: "This needs a decision by our reception. I have passed your message to them, they will reply soon.",
     zh: "此事需要前台决定。我已将您的消息转给他们，他们会尽快回复。",
     tr: "Bu konuda resepsiyonun karar vermesi gerekiyor. Mesajınızı ilettim, yakında dönüş yapacaklar.",
-    ru: "Это решает администратор. Ваше сообщение передано, вам скоро ответят.",
-    ky: "Муну администратор чечет. Билдирүүңүздү жөнөттүм, жакында жооп беришет.",
+    ru: "Это решает ресепшн. Ваше сообщение передано, вам скоро ответят.",
+    ky: "Муну ресепшн чечет. Билдирүүңүздү жөнөттүм, жакында жооп беришет.",
   },
   declined: {
     en: "Sorry, I can't do that under the hotel rules. Reception is always happy to help.",
     zh: "抱歉，根据酒店规定我无法办理。前台随时乐意为您服务。",
     tr: "Üzgünüm, otel kuralları gereği bunu yapamıyorum. Resepsiyon her zaman yardımcı olur.",
-    ru: "Извините, по правилам отеля я не могу это сделать. Администратор всегда поможет.",
-    ky: "Кечиресиз, мейманкананын эрежеси боюнча муну кыла албайм. Администратор ар дайым жардам берет.",
+    ru: "Извините, по правилам отеля я не могу это сделать. Ресепшн всегда поможет.",
+    ky: "Кечиресиз, мейманкананын эрежеси боюнча муну кыла албайм. Ресепшн ар дайым жардам берет.",
   },
   clarify: {
     en: "Could you please tell me a bit more about what you need?",
@@ -65,8 +65,8 @@ const T: Record<string, Record<string, string>> = {
     en: "Let me check this with our reception. They will reply to you here shortly.",
     zh: "我向前台确认一下，他们很快会在这里回复您。",
     tr: "Bunu resepsiyonla kontrol edeyim. Kısa süre içinde size buradan yanıt verecekler.",
-    ru: "Уточню это у администратора. Вам скоро ответят здесь, в чате.",
-    ky: "Муну администратордон тактап берейин. Жакында ушул жерден жооп беришет.",
+    ru: "Уточню это на ресепшне. Вам скоро ответят здесь, в чате.",
+    ky: "Муну ресепшнден тактап берейин. Жакында ушул жерден жооп беришет.",
   },
   relayed: {
     en: "Thank you, I have passed your reply to our staff member.",
@@ -299,7 +299,7 @@ ${s.hotel_info || ""}
 ${kbText(s.kb_learned)}${servicesText(s.services)}${cardText(s.guest_card)}${menuText(s.cafe_menu, s.cafe_hours)}
 
 Правила: ${s.rules || ""}
-Поздний выезд — не позже 18:00. Побудка — только в ближайшие 48 часов. Больше 10 штук за раз — через менеджера.
+Поздний выезд — не позже 18:00. Побудка — только в ближайшие 48 часов. Больше 10 штук за раз — через ресепшн.
 Никогда не раскрывай данные других гостей, не принимай данные банковских карт, не советуй лекарства.
 
 Намерения (поле i) и параметры:
@@ -313,7 +313,7 @@ ${INTENT_HELP}
   · task — что сделать сотруднику именно по этой части просьбы, по-русски, коротко и без номера комнаты («2 полотенца», «такси в аэропорт на 05:30», «поздний выезд до 15:00»); null, если сотрудник не нужен.
   · at — время исполнения по времени Бишкека, если гость назвал конкретное время или срок («разбудите в 7», «такси на 05:30», «уборка в 14:00», «через час» — посчитай от текущего времени). Если это сегодня или ближайшее такое время — «ЧЧ:ММ»; если гость назвал другой день (завтра, послезавтра, число) — «ГГГГ-ММ-ДД ЧЧ:ММ». null, если время не названо, нужно прямо сейчас или это вопрос-согласование («можно выехать в 15:00?»). Для побудки заполняй и h, и at.
 - reply — ответ гостю на его языке, 1–2 коротких тёплых предложения. Если нужен сотрудник — скажи, что просьба передана сотруднику; не пиши, что уже сделано или настроено. Если ответ есть в справке — дай его. Если создаёшь заявку, не задавай в reply вопросов.
-  · Вопрос, на который в справке нет ответа (known=false): в reply дай только ту часть ответа, которая в справке есть (например, что завтрак включён), и НЕ пиши, что уточнишь у администратора — эту фразу добавит система. Если в справке по вопросу нет ничего — reply пустая строка.
+  · Вопрос, на который в справке нет ответа (known=false): в reply дай только ту часть ответа, которая в справке есть (например, что завтрак включён), и НЕ пиши, что уточнишь на ресепшне — эту фразу добавит система. Если в справке по вопросу нет ничего — reply пустая строка.
   · Еда и напитки из кафе (food_order): заявку не создаём, task = null. В reply скажи, что заказать можно в меню кафе по кнопке ниже. Если гость просит блюдо или напиток, которого в меню кафе нет, поставь known=false и в reply скажи, что этого в меню нет и что посмотреть меню и заказать другое можно по кнопке ниже; не обещай, что блюдо приготовят или что просьба передана. Вопрос о блюдах и ценах — menu_info: отвечай по меню кафе (known=true, если ответ в меню есть).
   · Угроза жизни или здоровью (sos_medical, sos_fire, sos_security): не обещай, что к гостю уже идут, и не называй время. Скажи, что сообщение срочно передано сотрудникам, и что при необходимости нужно звонить на ресепшн или 112.
 - reply_declined — вежливый отказ на языке гостя на случай, если правила отеля это запрещают (коротко, с причиной).
@@ -425,7 +425,7 @@ async function relayToStaff(room: string, lang: string, text: string, textRu: st
   if (!who.length) who = await loginsWhere(db, th.role);
   const note = { title: `💬 Номер ${room} ответил`, body: (textRu || text).slice(0, 180), tag: "thread-" + (th.ticket ?? "room-" + room), url: "./staff.html#chat=" + encodeURIComponent(room) };
   background((async () => {
-    // у автора вопроса уведомления могут быть выключены: тогда ответ гостя получают его служба, ресепшн и дежурный
+    // у автора вопроса уведомления могут быть выключены: тогда ответ гостя получают его служба и ресепшн
     if (await notifyLogins(db, who, note)) return;
     const more = [...new Set([...await loginsWhere(db, th.role), ...await loginsCan(db, "tickets_all")])].filter((l) => !who.includes(l));
     await notifyLogins(db, more, note);
@@ -486,11 +486,11 @@ async function ask(body: Record<string, unknown>) {
   let cafe = false; // гость просит еду: заявку не создаём, страница покажет кнопку «Меню кафе»
   if (!u && isSos(text)) {
     // ИИ недоступен, а в тексте слова о пожаре, здоровье или угрозе: срочная заявка без разбора
-    verdict = { v: "urgent", s: ["duty"], why: "ИИ недоступен: срочные слова в тексте" };
+    verdict = { v: "urgent", s: ["front"], why: "ИИ недоступен: срочные слова в тексте" };
     reply = tr("urgent", hint);
-    tks = [{ staff_role: "duty", task_ru: `Номер ${room} · СРОЧНО, гость написал (без перевода): ${text}`, urgent: true, reason: "срочно" }];
+    tks = [{ staff_role: "front", task_ru: `Номер ${room} · СРОЧНО, гость написал (без перевода): ${text}`, urgent: true, reason: "срочно" }];
   } else if (!u) {
-    // ИИ недоступен: передаём администратору как есть и сразу, без «Подтвердить» (гость не знает, что разбора не было)
+    // ИИ недоступен: передаём ресепшну как есть и сразу, без «Подтвердить» (гость не знает, что разбора не было)
     verdict = { v: "human", s: ["front"], why: "ИИ недоступен" };
     reply = tr("sent", hint);
     direct = true;
@@ -498,10 +498,10 @@ async function ask(body: Record<string, unknown>) {
   } else {
     lang = (u.lang || hint).slice(0, 5);
     const actions: Action[] = u.actions || [];
-    // «ответ сотруднику» без открытой переписки — обычная просьба администратору
+    // «ответ сотруднику» без открытой переписки — обычная просьба ресепшну
     if (!thread) actions.forEach((a) => { if (a.i === "staff_answer") a.i = "other_request"; });
     else if (actions.some((a) => a.i === "staff_answer")) relay = answer = true;
-    // followup без открытых заявок — обычная просьба администратору (гость что-то добавил) или «непонятно»
+    // followup без открытых заявок — обычная просьба ресепшну (гость что-то добавил) или «непонятно»
     if (!open.length) actions.forEach((a) => { if (a.i === "followup") a.i = a.task ? "other_request" : "unclear"; });
     else {
       // какая заявка: названная ИИ по номеру, иначе та, по которой идёт переписка, иначе самая свежая
@@ -539,7 +539,7 @@ async function ask(body: Record<string, unknown>) {
         const key = multi ? role + (ask ? ":ask" : "") : "one";
         const g = by.get(key) || { role, ask: false, acts: [], why: null, also: new Set<string>() };
         g.acts.push(a); if (ask) g.ask = true;
-        // вторая служба из правил (кража: охрана и дежурный; трансфер: водитель и ресепшн) получит уведомление о той же заявке
+        // вторая служба из правил (кража: охрана и ресепшн; трансфер: водитель и ресепшн) получит уведомление о той же заявке
         for (const x of r.s) if (x !== g.role && STAFF[x]) g.also.add(x);
         if (r.v === "human" && r.why) g.why = r.why;
         by.set(key, g);
@@ -566,14 +566,14 @@ async function ask(body: Record<string, unknown>) {
       case "urgent":
         // фиксированный текст: без обещаний «к вам уже идут», с ресепшном и 112; на редком языке — ответ ИИ и та же строка по-английски
         reply = T.urgent[lang] ? tr("urgent", lang) : [String(u.reply || "").trim(), T.urgent.en].filter(Boolean).join(" ");
-        // вторая служба из правил (охрана и дежурный) тоже получает уведомление
+        // вторая служба из правил (охрана и ресепшн) тоже получает уведомление
         tks = [{ staff_role: staff, task_ru: task, urgent: true, reason: "срочно", also: verdict.s.filter((x) => x !== staff && STAFF[x]) }];
         break;
       case "human": {
         const noKb = /справке|прайсе/.test(verdict.why || "");
         reply = tr(noKb ? "unknown" : "human", lang);
         if (noKb) {
-          // вопрос без ответа в справке — сразу администратору: гость спрашивал, а не заказывал, подтверждать ему нечего.
+          // вопрос без ответа в справке — сразу ресепшну: гость спрашивал, а не заказывал, подтверждать ему нечего.
           // Ту часть ответа, которая в справке есть, отдаём сразу (если в ней нет цифр не из справки).
           direct = true;
           const part = String(u.reply || "").trim();
@@ -687,7 +687,7 @@ async function overLimit(room: string, text: string, lang: string, logged: numbe
   let id: number | null = null;
   if (!count) {
     const r = await createTicket(room, lang, text, null, sos
-      ? { staff_role: "duty", task_ru: `Номер ${room} · СРОЧНО, гость написал (без перевода): ${text}`, urgent: true, reason }
+      ? { staff_role: "front", task_ru: `Номер ${room} · СРОЧНО, гость написал (без перевода): ${text}`, urgent: true, reason }
       : { staff_role: "front", task_ru: `Номер ${room} · гость пишет, но лимит сообщений за час исчерпан: свяжитесь с номером. Последнее сообщение (без перевода): ${text}`, urgent: false, reason });
     id = r.id;
   } else if (sos) {
@@ -1124,7 +1124,7 @@ async function hookOk(body: Record<string, unknown>) {
 const minsSince = (t: string) => (Date.now() - new Date(t).getTime()) / 60000;
 const taskText = (t: string) => String(t || "").replace(/^Номер\s+\S+\s+·\s*/, "");
 
-// Раз в минуту (pg_cron): заявку гостя или поручение из панели никто не принял — сначала дежурному, потом владельцу.
+// Раз в минуту (pg_cron): заявку гостя или поручение из панели никто не принял — сначала ресепшну, потом владельцу.
 // Обычная: 10 и 20 минут, срочная: 3 и 5 минут. Уровень хранится в tickets.esc_level, чтобы не слать дважды.
 // Дальше напоминаем, пока заявку не примут: обычную каждые 10 минут (до 2 часов), срочную каждые 2 минуты (до 30 минут).
 // Время последнего напоминания — tickets.nag_at.
@@ -1147,7 +1147,7 @@ async function escalate(body: Record<string, unknown>) {
     if (next > t.esc_level) {
       const { data: took } = await db.from("tickets").update({ esc_level: next, nag_at: new Date().toISOString() }).eq("id", t.id).eq("esc_level", t.esc_level).eq("status", "new").select("id");
       if (!took?.length) continue;
-      // первый шаг — те, кто видит заявки всех служб (ресепшн, дежурный, своя служба с этим правом), кроме владельцев:
+      // первый шаг — те, кто видит заявки всех служб (ресепшн, своя служба с этим правом), кроме владельцев:
       // заявку хаускипинга им при создании могли не слать, остальные они получали и теперь получают напоминание
       const lvl1 = await loginsCan(db, "tickets_all");
       const owners = await loginsWhere(db, "owners");
@@ -1155,7 +1155,7 @@ async function escalate(body: Record<string, unknown>) {
       const who = next === 2 ? [...new Set([...owners, ...(t.esc_level === 0 ? lvl1 : [])])] : lvl1;
       // срочное доходит и до тех, кто нажал «Смена закончена»
       let n = await notifyLogins(db, who, note("Никто не принял"), true, !!t.urgent);
-      // первый шаг никому не дошёл (у дежурного нет уведомлений или он не подключён) — не ждём ещё 10 минут, сразу владельцу
+      // первый шаг никому не дошёл (у ресепшна нет уведомлений) — не ждём ещё 10 минут, сразу владельцу
       if (!n && next === 1) {
         await db.from("tickets").update({ esc_level: 2 }).eq("id", t.id).eq("esc_level", 1).eq("status", "new");
         n = await notifyLogins(db, owners, note("Никто не принял"), true, !!t.urgent);
@@ -1164,7 +1164,7 @@ async function escalate(body: Record<string, unknown>) {
       continue;
     }
     if (t.esc_level < 2) continue;
-    // оба шага пройдены, а заявка всё ещё новая: напоминаем её службе, ресепшну и дежурному
+    // оба шага пройдены, а заявка всё ещё новая: напоминаем её службе и ресепшну
     const [step, stop] = t.urgent ? [2, 30] : [10, 120];
     if (age > stop) continue;
     const cut = new Date(Date.now() - (step * 60 - 20) * 1000).toISOString();
@@ -1337,7 +1337,7 @@ async function hkHook(body: Record<string, unknown>) {
   if (!e) return json({ ok: false });
   const who = e.by_name || "сотрудник", r = e.room;
   // roles — службы-получатели; items — права из «Доступов»: уведомление получает каждый, кому право выдано
-  // (hk_inspect «Принимает уборку», hk_front «Отмечает заселение и выезд»), а не только встроенные «Администратор» и «Дежурный»
+  // (hk_inspect «Принимает уборку», hk_front «Отмечает заселение и выезд»), а не только встроенный «Ресепшн»
   let roles: string[] = [], items: string[] = [], title = "", text = "";
   // передача смены идёт без номера: у каждой своя метка, чтобы новая не заменяла прежнюю на телефоне
   let tag = e.room ? `hk-${r}-${e.kind}` : `hk-${e.kind}-${e.id}`;

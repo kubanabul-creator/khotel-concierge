@@ -16,7 +16,7 @@ const DB = window.__DB = {
     { id: 1, room: '204', ticket_id: 101, staff_name: 'Айгуль Тестова', text_ru: 'Большие или маленькие полотенца вам нужны?', text_guest: 'Do you need large or small towels?', lang: 'en', from_guest: false, created_at: ago(11), seen_at: ago(10), demo: false },
     { id: 2, room: '204', ticket_id: 101, staff_name: null, text_ru: 'Большие, пожалуйста', text_guest: 'Large ones please', lang: 'en', from_guest: true, created_at: ago(9), demo: false },
     { id: 3, room: '305', ticket_id: 105, staff_name: 'Айгуль Тестова', text_ru: 'Да, круглосуточная аптека в 300 метрах, на углу.', text_guest: 'Yes, there is a 24-hour pharmacy 300 m away, on the corner.', lang: 'en', from_guest: false, created_at: ago(47), demo: false },
-    // чат без заявки: администратор написал гостю первым, гость ответил
+    // чат без заявки: ресепшн написал гостю первым, гость ответил
     { id: 4, room: '210', ticket_id: null, staff_name: 'Нурлан Ночной', text_ru: 'Добрый вечер! Ваше такси в аэропорт заказано на 05:30.', text_guest: 'Good evening! Your airport taxi is booked for 05:30.', lang: 'en', from_guest: false, created_at: ago(95), seen_at: ago(20), demo: false },
     { id: 5, room: '210', ticket_id: null, staff_name: null, text_ru: 'Спасибо! Можно разбудить меня в 04:45?', text_guest: 'Thank you! Could you wake me up at 04:45?', lang: 'en', from_guest: true, created_at: ago(3), demo: false },
     // переписка прошлого гостя номера 204 (до его выезда) — в чате её быть не должно
@@ -157,7 +157,7 @@ DB.tickets.unshift(
 const upd = ago(600);
 DB.settings.push(
   { key: 'hotel_info', value: 'K Hotel, Бишкек. Заезд с 14:00, выезд до 12:00.\nЗавтрак включён в стоимость, зал на первом этаже.\nТрансфер в аэропорт заказывается на ресепшне.', updated_at: upd },
-  { key: 'rules', value: 'Не обещай поздний выезд без согласования с администратором.', updated_at: upd },
+  { key: 'rules', value: 'Не обещай поздний выезд без согласования с ресепшном.', updated_at: upd },
   { key: 'guest_card', value: JSON.stringify({ wifi_name: 'KHotel-Guest', wifi_pass: '', phone: '', address_ru: 'Бишкек, тестовый адрес, 1', address_ky: '', review_2gis: '', review_google: '', extra_key: 'сохраняется как есть' }), updated_at: upd },
   { key: 'kb_learned', value: JSON.stringify([{ q: 'Есть ли фен в номере?', a: 'Да, фен лежит в шкафу в ванной.', by: 'Айгуль Тестова', at: ago(3000) }]), updated_at: upd },
   // ответы, предложенные сотрудниками без права править справку
@@ -197,7 +197,7 @@ DB.guest_messages.push({ id: 4.5, room: '210', ticket_id: null, staff_name: 'Н�
 const todayLite = () => DB.room_today.map(r => ({ room: r.room, date: day(0), status: r.status, check_in: r.check_in, check_out: r.check_out, pax: r.guest ? 2 : 0, has_guest: !!r.guest, arr: false, arr_pax: 0 }));
 const RPC = {
   // раздел «Поручения»: службы с людьми и числом телефонов
-  task_services: () => [['maid', 7, 2], ['senior', 1, 1], ['front', 5, 2], ['duty', 1, 0], ['bell', 3, 2], ['eng', 1, 0], ['security', 1, 0], ['kitchen', 2, 0]].map(([role, people, phones]) => ({ role, people, phones })),
+  task_services: () => [['maid', 7, 2], ['senior', 1, 1], ['front', 5, 2], ['bell', 3, 2], ['eng', 1, 0], ['security', 1, 0], ['kitchen', 2, 0]].map(([role, people, phones]) => ({ role, people, phones })),
   // как функция базы: не даёт затереть чужую правку. window.__menuConflict = 1 — меню «только что изменил другой»
   cafe_menu_save: a => {
     const row = DB.settings.find(x => x.key === 'cafe_menu');
