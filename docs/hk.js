@@ -176,8 +176,10 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, onWait, askBox }
   const askedOf = room => bills.find(b => b.room === room && b.status === 'asked');
   // счета нынешнего гостя: долг выехавшего, когда в номере уже новый гость, ему не показываем (он остаётся в «Мини-бар и штрафы»)
   const dueOf = room => bills.filter(b => b.room === room && b.status === 'sent' && !(b.guest_left && state[room] && state[room].occupied)).sort((a, b) => a.id - b.id);
-  // последняя законченная проверка за 6 часов, если после неё никто не заселился
-  const checkOf = room => { const c = stays.find(e => e.kind === 'checkin'); return bills.filter(b => b.room === room && ['ok', 'paid', 'waived'].includes(b.status) && Date.now() - new Date(b.sent_at) < 6 * 3600e3 && !(c && new Date(c.created_at) > new Date(b.sent_at))).sort((a, b) => b.id - a.id)[0]; };
+  // Проверка перед выездом: её попросил ресепшн (asked_at), прошло не больше 6 часов и после неё никто не заселился (то же правило —
+  // room_checked в базе). Записанное при обычной уборке проверкой не считается: гость ещё живёт. После выезда годится любая.
+  const checksOf = room => { const c = stays.find(e => e.kind === 'checkin'); return bills.filter(b => b.room === room && ['ok', 'sent', 'paid', 'waived'].includes(b.status) && (b.asked_at || b.guest_left || !state[room].occupied) && Date.now() - new Date(b.sent_at) < 6 * 3600e3 && !(c && new Date(c.created_at) > new Date(b.sent_at))).sort((a, b) => b.id - a.id); };
+  const checkOf = room => checksOf(room).find(b => b.status !== 'sent');
   const putBill = b => { const i = bills.findIndex(x => x.id === b.id); if (i < 0) bills.unshift(b); else bills[i] = b; };
   // кому база отдаёт сводку с именами гостей (то же условие, что в политике чтения room_today)
   const fullToday = () => canFront() || canInspect() || canStay() || !!(can && can('tickets_all'));
@@ -368,7 +370,7 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, onWait, askBox }
         + (diff ? `<span class="td late">${ic('alert')} ${diff}</span>` : '')
         + (flagOf(s) ? `<span class="td ${FLAG[s.flag][1]}">${ic(s.flag === 'luggage' ? 'luggage' : s.flag === 'dnd' ? 'moon' : 'clock')} ${esc(flagText(s))}</span>` : '')
         + (due.length ? `<span class="td due">к оплате ${som(due.reduce((a, b) => a + b.total, 0))}</span>` : '')
-        + (askedOf(rm.number) ? `<span class="td mb">${ic('candy')} гость уходит: проверить</span>` : s.mb_check ? `<span class="td mb">${ic('candy')} проверить номер</span>` : '')
+        + (askedOf(rm.number) ? `<span class="td mb">${ic('candy')} гость уходит: проверить</span>` : s.mb_check && !s.occupied ? `<span class="td mb">${ic('candy')} проверить номер</span>` : '')
         + (cm ? `<span class="td ${cm[0]}">${cm[1]}</span>` : '')
         + (s.deep ? '<span class="td deep">генеральная уборка</span>' : '')
         + (s.wish ? `<span class="td wish"><span>${ic('star')} ${esc(s.wish)}</span></span>` : '');
@@ -512,7 +514,7 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, onWait, askBox }
     const outFirst = canFront() && canStay() && s.occupied && !(s.hk === 'cleaned' && canInspect());
     const out = [['checkout', ic('door') + ' Гость выехал'], ['checkout_lug', ic('luggage') + ' Выехал, вещи в номере']];
     // порядок выезда (26.12.2026): сначала горничная проверяет номер, гость платит, и только потом «Гость выехал»
-    const toAsk = canFront() && s.occupied && !askedOf(room) && !dueOf(room).length && !checkOf(room);
+    const toAsk = canFront() && s.occupied && !askedOf(room) && !checksOf(room).length;
     if (toAsk) acts.push(['check_ask', ic('candy') + ' Гость уходит: проверить номер']);
     if (outFirst) acts.push(...out);
     if (s.hk === 'dirty' || s.hk === 'inspected' && s.occupied) acts.push(['clean_start', ic('broom') + ' Начать уборку']);
@@ -553,24 +555,29 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, onWait, askBox }
   // Проверка номера и счёт: что сейчас ждём и сколько гость должен
   function billTop(room) {
     const s = state[room], a = askedOf(room), due = dueOf(room), last = checkOf(room), front = canFront();
-    let h = '';
+    // гость живёт, а перед выездом номер ещё не проверили: записанное — не вся сумма
+    const part = !!s.occupied && !checksOf(room).length;
+    // утренний счёт и счёт при выезде закрывают вместе: показываем всю сумму
+    const closed = last && last.closed_at ? bills.filter(b => b.room === room && b.status === last.status && b.closed_at && Math.abs(new Date(b.closed_at) - new Date(last.closed_at)) < 60e3).reduce((x, b) => x + b.total, 0) : 0;
+    let h = '', ask = '';
     if (due.length) {
       const total = due.reduce((x, b) => x + b.total, 0), all = due.flatMap(b => b.items), free = noPrice(all), b = due[due.length - 1];
       const notes = due.map(x => x.note).filter(Boolean), pics = due.flatMap(x => x.photos || []);
-      h += `<div class="hk-bill due"><div class="bl-tot"><small>${canBill() ? (s.occupied ? 'Гость должен оплатить' : 'Гость выехал, не оплачено') : 'Отправлено ресепшну'}</small><b>${som(total)}</b></div>
+      h += `<div class="hk-bill due"><div class="bl-tot"><small>${part ? 'Записано за время проживания' : canBill() ? (s.occupied ? 'Гость должен оплатить' : 'Гость выехал, не оплачено') : 'Отправлено ресепшну'}</small><b>${som(total)}</b></div>
         ${linesHtml(all, esc)}${free.length ? `<p class="bl-m bad">Без цены: ${esc(listText(free))}. В сумму не вошло.</p>` : ''}
         ${notes.map(n => `<p class="bl-note">${esc(n)}</p>`).join('')}${pics.length ? `<div class="bl-pics">${pics.map(p => `<img data-photo="${esc(p)}" alt="Фото из номера">`).join('')}</div>` : ''}
         <p class="bl-m">Проверил(а) ${esc(b.sent_by || '')} · ${clock(b.sent_at)}</p>
-        ${canBill() ? '<div class="bl-act"><button class="btn" data-a="bill_paid">Оплачено</button><button class="btn ghost" data-a="bill_waived">Списать…</button></div>' : ''}
+        ${part && canBill() ? `<p class="bl-part">${a ? 'Это ещё не вся сумма: горничная проверяет номер.' : 'Это может быть не вся сумма: перед выездом номер ещё не проверяли.'}</p>` : ''}
+        ${canBill() && !a ? `<div class="bl-act"><button class="btn${part ? ' ghost' : ''}" data-a="bill_paid">Оплачено</button><button class="btn ghost" data-a="bill_waived">Списать…</button></div>` : ''}
         ${canBill() || b.sent_login === login ? '<button class="bl-lnk" data-a="bill_fix">Исправить отметки</button>' : ''}</div>`;
     }
     if (a) {
       const m = Math.max(0, Math.round((Date.now() - new Date(a.asked_at)) / 60000));
-      h += front ? `<div class="hk-bill ask"><h3>Горничная проверяет номер</h3><p class="bl-m">Попросил(а) ${esc(a.asked_by || '')} · ${m < 1 ? 'только что' : m + ' мин назад'}. Сумма появится здесь сама. Если долго не отвечают, переотправьте заявку в «Заявках».</p><button class="bl-lnk" data-a="check_cancel">Отменить проверку</button></div>`
+      ask = front ? `<div class="hk-bill ask"><h3>Горничная проверяет номер</h3><p class="bl-m">Попросил(а) ${esc(a.asked_by || '')} · ${m < 1 ? 'только что' : m + ' мин назад'}. Сумма появится здесь сама. Если долго не отвечают, переотправьте заявку в «Заявках».</p><button class="bl-lnk" data-a="check_cancel">Отменить проверку</button></div>`
         : `<div class="hk-bill ask"><h3>Гость уходит: проверьте номер</h3><p class="bl-m">Отметьте, что взяли из мини-бара и что испорчено, и нажмите «Отправить ресепшну». Гость ждёт на ресепшне.</p></div>`;
-    } else if (s.mb_check && !due.length) h += `<div class="hk-bill ask"><h3>Гость выехал: проверьте номер</h3><p class="bl-m">${front ? 'Горничная ещё не прислала результат.' : 'Отметьте, что взяли из мини-бара и что испорчено, и отправьте ресепшну.'}</p></div>`;
-    else if (last && !due.length) h += `<div class="hk-bill fine"><h3>${last.status === 'ok' ? 'Номер проверен: всё в порядке' : last.status === 'paid' ? `Оплачено ${som(last.total)}${last.how ? ' · ' + esc(last.how) : ''}` : `Списано ${som(last.total)}`}</h3><p class="bl-m">Проверил(а) ${esc(last.sent_by || '')} в ${clock(last.sent_at)}${s.occupied && front ? '. Можно отмечать «Гость выехал».' : ''}</p></div>`;
-    return h;
+    } else if (s.mb_check && !s.occupied && !due.length) h += `<div class="hk-bill ask"><h3>Гость выехал: проверьте номер</h3><p class="bl-m">${front ? 'Горничная ещё не прислала результат.' : 'Отметьте, что взяли из мини-бара и что испорчено, и отправьте ресепшну.'}</p></div>`;
+    else if (last && !due.length) h += `<div class="hk-bill fine"><h3>${last.status === 'ok' ? 'Номер проверен: всё в порядке' : last.status === 'paid' ? `Оплачено ${som(closed)}${last.how ? ' · ' + esc(last.how) : ''}` : `Списано ${som(closed)}`}</h3><p class="bl-m">Проверил(а) ${esc(last.sent_by || '')} в ${clock(last.sent_at)}${s.occupied && front ? '. Можно отмечать «Гость выехал».' : ''}</p></div>`;
+    return ask + h;
   }
 
   // Постоянная часть карточки: формы. Рисуется один раз при открытии номера и больше не трогается, поэтому набранный текст,
@@ -680,7 +687,7 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, onWait, askBox }
     // если верх карточки стал выше или ниже, формы под ним не должны уехать из-под пальца: возвращаем их на прежнее место
     const mark = q('#hkWishGrp'), y0 = mark.getBoundingClientRect().top, sc = card.scrollTop;
     // просят проверить номер: горничной список отметок показываем сразу под шапкой
-    card.classList.toggle('checking', !canFront() && !!(askedOf(room) || s.mb_check));
+    card.classList.toggle('checking', !canFront() && !!(askedOf(room) || (s.mb_check && !s.occupied)));
     const [head, acts] = topHtml(room);
     put(q('#hkTop'), head); if (put(q('#hkBill'), billTop(room))) photos(q('#hkBill'));
     if (put(q('#hkActs'), acts) && !fresh) guard();
@@ -830,7 +837,7 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, onWait, askBox }
     if (a === 'checkout') {
       const due = dueOf(room).reduce((x, b) => x + b.total, 0);
       if (!(await ask({ title: `Выезд из ${room}?`, danger: due > 0, ok: due ? 'Выехал без оплаты' : 'Гость выехал',
-        text: due ? `Не оплачено ${som(due)}. Счёт останется в «Мини-бар и штрафы».`
+        text: due ? `${checksOf(room).length ? '' : askedOf(room) ? 'Горничная ещё не ответила. ' : 'Номер перед выездом не проверяли. '}Не оплачено ${som(due)}. Счёт останется в «Мини-бар и штрафы».`
           : (askedOf(room) ? 'Горничная ещё не ответила, всё ли в порядке в номере. ' : checkOf(room) ? 'Номер проверен, долгов нет. ' : 'Номер ещё не проверяли: горничные получат просьбу проверить его, но гость уже уйдёт. ') + 'Номер станет «Грязный», пожелание гостя очистится.' }))) return;
       return stay({ ...gone, flag: null, flag_note: null, flag_at: null }, { kind: 'checkout' });
     }

@@ -2778,7 +2778,10 @@ async function start() {
   bills = initBills({ sb, me, esc, root: $('#tab-bills'), ask, toast, can, onRoom: goRoom, onDirty: () => {},
     onCount: n => { const b = $('#billTabN'); b.textContent = n; b.classList.toggle('hide', !n); },
     // горничная прислала результат: ресепшну, у которого гость стоит у стойки, — звук и плашка с суммой
-    onNew: b => { beep(b.items.length ? 3 : 2); toast(b.items.length ? `Номер ${b.room}: к оплате ${som(b.total)}` : `Номер ${b.room} проверен`, b.items.length ? listText(b.items) : 'Всё в порядке', { go: () => goRoom(b.room) }); } });
+    // записанное при обычной уборке — без звука: гость ещё живёт и заплатит при выезде
+    onNew: (b, all, midStay) => { const sum = som(all.reduce((s, x) => s + x.total, 0));
+      if (midStay) return toast(`Номер ${b.room}: записано ${som(b.total)}`, listText(b.items) + '. Гость ещё живёт', { go: () => goRoom(b.room) });
+      beep(all.length ? 3 : 2); toast(all.length ? `Номер ${b.room}: к оплате ${sum}` : `Номер ${b.room} проверен`, all.length ? listText(all.flatMap(x => x.items)) : 'Всё в порядке', { go: () => goRoom(b.room) }); } });
   // Что видит сотрудник, решает владелец во вкладке «Сотрудники» → «Доступы по службам»
   await loadCustomRoles();
   await loadAccess();

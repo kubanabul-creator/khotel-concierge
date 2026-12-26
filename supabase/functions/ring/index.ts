@@ -53,14 +53,20 @@ const som = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " �
 async function bill(id: number) {
   for (const pause of [0, STEP]) {
     await wait(pause);
-    const { data: b } = await db.from("room_bills").select("id,room,status,items,total,note,sent_by,sent_login").eq("id", id).maybeSingle();
+    const { data: b } = await db.from("room_bills").select("id,room,status,note,sent_by,sent_login,asked_at,guest_left").eq("id", id).maybeSingle();
     if (!b || !(b.status === "sent" || (b.status === "ok" && !pause))) return;
-    const items = (b.items || []) as { name: string; n: number; price: number }[], free = items.filter((i) => !i.price).length;
+    // записано при обычной уборке, гость ещё живёт: одно спокойное уведомление, а «всё в порядке» не сообщаем вовсе
+    const mid = !b.asked_at && !b.guest_left;
+    if (mid && (pause || b.status === "ok")) return;
+    // сумма — по всем неоплаченным счетам этого гостя, а не только по последнему
+    const { data: all } = await db.from("room_bills").select("items,total").eq("room", b.room).eq("status", "sent").eq("guest_left", b.guest_left).order("id");
+    const items = (all || []).flatMap((x) => x.items || []) as { name: string; n: number; price: number }[], free = items.filter((i) => !i.price).length;
+    const total = (all || []).reduce((s, x) => s + (x.total || 0), 0);
     await notifyLogins(db, (await loginsCan(db, "bills")).filter((l) => l !== b.sent_login), {
-      title: b.status === "ok" ? `✅ Номер ${b.room}: всё в порядке` : `К оплате ${som(b.total)} · Номер ${b.room}`,
-      body: `${items.length ? items.map((i) => i.name + (i.n > 1 ? ` ×${i.n}` : "")).join(", ") + (free ? ` (без цены: ${free})` : "") : "Долгов нет"}${b.note ? `. ${b.note}` : ""} · ${b.sent_by || ""}`.slice(0, 180),
+      title: mid ? `Записано ${som(total)} · Номер ${b.room}` : total || free ? `К оплате ${som(total)} · Номер ${b.room}` : `✅ Номер ${b.room}: всё в порядке`,
+      body: `${items.length ? items.map((i) => i.name + (i.n > 1 ? ` ×${i.n}` : "")).join(", ") + (free ? ` (без цены: ${free})` : "") : "Долгов нет"}${mid ? ". Гость ещё живёт, возьмите при выезде" : ""}${b.note ? `. ${b.note}` : ""} · ${b.sent_by || ""}`.slice(0, 180),
       tag: `bill-${b.room}`, url: `./staff.html#room=${encodeURIComponent(b.room)}`,
-    }, b.status === "sent");
+    }, !mid && items.length > 0);
   }
 }
 async function left(id: number) {

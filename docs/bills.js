@@ -71,13 +71,19 @@ export function initBills({ sb, me, esc, root, ask, toast, can, onRoom, onCount,
       <div class="bl-card bl-sum">${r('Оплачено', S(b => b.status === 'paid'), 'ok')}${r('Списано', S(b => b.status === 'waived'))}${r('Ждёт оплаты', due, due ? 'due' : '')}</div>`;
   }
   const pics = b => (b.photos || []).length ? `<div class="bl-pics">${b.photos.map(p => `<img data-pic="${esc(p)}" alt="Фото из номера">`).join('')}</div>` : '';
-  function billCard(b) {
+  // счета одного гостя складываем: утренняя запись и проверка перед выездом — одна сумма. Долг выехавшего с новым гостем не смешиваем
+  const groups = () => { const m = new Map(); bills.filter(b => b.status === 'sent').sort((a, b) => a.id - b.id).forEach(b => { const k = b.room + '|' + !!b.guest_left; m.set(k, [...(m.get(k) || []), b]); }); return [...m.values()].reverse(); };
+  const groupOf = b => bills.filter(x => x.status === 'sent' && x.room === b.room && !!x.guest_left === !!b.guest_left).sort((x, y) => x.id - y.id);
+  function billCard(L) {
+    const b = L[L.length - 1], total = L.reduce((s, x) => s + x.total, 0), asked = bills.some(x => x.room === b.room && x.status === 'asked') && !b.guest_left;
+    const part = !b.guest_left && (asked || !L.some(x => x.asked_at)), notes = L.map(x => x.note).filter(Boolean);
     return `<div class="bl-card bl-b" data-id="${b.id}">
-      <div class="bl-h"><div><h3>Номер ${esc(b.room)}</h3>${b.guest_left ? '<span class="bl-pill bad">гость уже выехал</span>' : ''}</div><div class="bl-tot"><small>К оплате</small><b>${som(b.total)}</b></div></div>
-      ${linesHtml(b.items, esc)}${b.note ? `<p class="bl-note">${esc(b.note)}</p>` : ''}${pics(b)}
+      <div class="bl-h"><div><h3>Номер ${esc(b.room)}</h3>${b.guest_left ? '<span class="bl-pill bad">гость уже выехал</span>' : part ? '<span class="bl-pill">гость ещё живёт</span>' : ''}</div><div class="bl-tot"><small>${part ? 'Записано' : 'К оплате'}</small><b>${som(total)}</b></div></div>
+      ${linesHtml(L.flatMap(x => x.items), esc)}${notes.map(n => `<p class="bl-note">${esc(n)}</p>`).join('')}${pics({ photos: L.flatMap(x => x.photos || []) })}
+      ${part ? `<p class="bl-part">${asked ? 'Это ещё не вся сумма: горничная проверяет номер.' : 'Это может быть не вся сумма: перед выездом номер ещё не проверяли.'}</p>` : ''}
       <p class="bl-m">Проверил(а) ${esc(b.sent_by || '')} · ${ago(b.sent_at)}</p>
-      <div class="bl-act"><button type="button" class="btn" data-do="paid">Оплачено</button><button type="button" class="btn ghost" data-do="waived">Списать…</button></div>
-      <button type="button" class="bl-lnk" data-do="cancelled">Ошибка в записи: отменить</button></div>`;
+      ${asked ? '' : `<div class="bl-act"><button type="button" class="btn${part ? ' ghost' : ''}" data-do="paid">Оплачено</button><button type="button" class="btn ghost" data-do="waived">Списать…</button></div>`}
+      ${L.length > 1 || part ? `<button type="button" class="bl-lnk" data-room="${esc(b.room)}">Открыть номер</button>` : '<button type="button" class="bl-lnk" data-do="cancelled">Ошибка в записи: отменить</button>'}</div>`;
   }
   const ST = { ok: ['Всё в порядке', 'ok'], paid: ['Оплачено', 'ok'], waived: ['Списано', 'grey'], cancelled: ['Отменено', 'grey'] };
   function histHtml() {
@@ -93,7 +99,7 @@ export function initBills({ sb, me, esc, root, ask, toast, can, onRoom, onCount,
     return h + '</div>';
   }
   function billsHtml() {
-    const asked = bills.filter(b => b.status === 'asked'), due = bills.filter(b => b.status === 'sent');
+    const asked = bills.filter(b => b.status === 'asked'), due = groups();
     const free = rows.filter(r => r.active && !+r.price).length;
     return (fail ? `<p class="bl-warn">${esc(fail)}</p>` : '')
       + (free ? `<div class="bl-warn"><span>Без суммы: ${free} из ${rows.filter(r => r.active).length} позиций. Горничная сможет их отметить, но денег в счёт они не добавят.</span>${owner() ? '<button type="button" class="btn" data-seg="prices">Указать суммы</button>' : ''}</div>` : '')
@@ -135,7 +141,7 @@ export function initBills({ sb, me, esc, root, ask, toast, can, onRoom, onCount,
     const { data } = await run(sb.storage.from('room-photos').createSignedUrls(need.map(i => i.dataset.pic), 3600));
     (data || []).forEach((x, i) => { if (x && x.signedUrl && need[i]) { signed[need[i].dataset.pic] = { url: x.signedUrl, till: Date.now() + 50 * 60e3 }; show(need[i], x.signedUrl); } });
   }
-  const count = () => onCount(on() ? bills.filter(b => b.status === 'sent').length : 0);
+  const count = () => onCount(on() ? groups().length : 0);
   const setRows = list => { base = list.map(x => ({ id: x.id, kind: x.kind || 'bar', name: x.name, price: x.price, active: x.active !== false, sort: x.sort })); rows = base.map(x => ({ ...x, k: ++key })); };
   const put = b => { const i = bills.findIndex(x => x.id === b.id); if (i < 0) bills.unshift(b); else bills[i] = b; };
 
@@ -153,7 +159,9 @@ export function initBills({ sb, me, esc, root, ask, toast, can, onRoom, onCount,
       const n = p.new; if (!n || !n.id || !on()) return;
       const was = bills.find(x => x.id === n.id), fresh = ['sent', 'ok'].includes(n.status) && (!was || was.status === 'asked');
       put(n); count(); if (seg === 'bills' && !busyNow) draw();
-      if (fresh && n.sent_login !== me.login) onNew(n);
+      // «всё в порядке» при обычной уборке — не новость; сумму говорим всю, вместе с записанным раньше
+      const midStay = !n.asked_at && !n.guest_left;
+      if (fresh && n.sent_login !== me.login && !(midStay && n.status === 'ok')) onNew(n, groupOf(n), midStay);
     }).subscribe();
   }
 
@@ -192,11 +200,12 @@ export function initBills({ sb, me, esc, root, ask, toast, can, onRoom, onCount,
       const bill = bills.find(x => x.id === +b.closest('[data-id]').dataset.id); if (!bill) return;
       busyNow = true;
       try {
-        const r = await closeBills(b.dataset.do, [bill], { sb, ask, esc });
+        const L = b.dataset.do === 'cancelled' ? [bill] : groupOf(bill), sum = L.reduce((s, x) => s + x.total, 0);
+        const r = await closeBills(b.dataset.do, L, { sb, ask, esc });
         if (!r) return;
         (r.done || r).forEach(put);
         if (r.error) { toast('Не получилось', r.error); await load(); }
-        else toast('Номер ' + bill.room, b.dataset.do === 'paid' ? 'Оплачено ' + som(bill.total) : b.dataset.do === 'waived' ? 'Списано ' + som(bill.total) : 'Запись отменена');
+        else toast('Номер ' + bill.room, b.dataset.do === 'paid' ? 'Оплачено ' + som(sum) : b.dataset.do === 'waived' ? 'Списано ' + som(sum) : 'Запись отменена');
       } finally { busyNow = false; count(); draw(); }
     }
   });
