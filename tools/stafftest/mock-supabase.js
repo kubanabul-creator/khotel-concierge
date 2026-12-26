@@ -3,7 +3,7 @@ const now = Date.now(), ago = m => new Date(now - m * 60000).toISOString(), day 
 const DB = window.__DB = {
   staff: [{ login: 'aigul', email: 'aigul@staff.khotel.internal', name: 'Айгуль Тестова', role: 'front', owner: false, active: true }],
   settings: [{ key: 'custom_roles', value: '[]' }, { key: 'staff_import', value: JSON.stringify([{ name: 'Бурул Тестова', login: 'burul_kh', role: 'front', note: 'ресепшен' }, { name: 'Таалайбек Тестов', login: 'taalaibek_kh', role: 'bell', note: 'беллбой' }, { name: 'Азиза', login: 'aziza_kh', role: 'maid', note: 'флорист · вход не нужен', on: false }]) }],
-  role_access: [{ role: 'front', items: ['tickets', 'feed', 'hk', 'log', 'info', 'tickets_all', 'hk_front', 'info_edit'], name: null }],
+  role_access: [{ role: 'front', items: ['tickets', 'feed', 'hk', 'bills', 'log', 'info', 'tickets_all', 'hk_front', 'info_edit'], name: null }],
   tickets: [
     { id: 101, room: '204', lang: 'en', guest_text: 'Could you bring two towels to my room please', guest_text_ru: 'Принесите, пожалуйста, два полотенца в номер', staff_role: 'maid', task_ru: 'Номер 204 · принести 2 полотенца', urgent: false, reason: null, status: 'accepted', accepted_by: 'Айгуль Тестова', created_at: ago(14), accepted_at: ago(12), done_at: null, demo: false },
     { id: 102, room: '301', lang: 'zh', guest_text: '房间的空调不工作', guest_text_ru: 'В номере не работает кондиционер', staff_role: 'eng', task_ru: 'Номер 301 · не работает кондиционер', urgent: false, reason: null, status: 'new', accepted_by: null, created_at: ago(12), demo: false },
@@ -142,7 +142,15 @@ for (const [id, n] of [[101, 3], [104, 0]]) Object.assign(DB.tickets.find(t => t
 DB.guest_messages.forEach(m => { if (!m.from_guest && m.room === '204') { m.delivered_at = m.created_at; m.seen_at = m.created_at; } });
 Object.assign(DB.room_state.find(r => r.room === '211') || {}, { hk: 'dirty', mb_check: true });
 Object.assign(DB.room_state.find(r => r.room === '208') || {}, { flag: 'late_out', flag_note: 'до 15:00', flag_at: ago(40) });
-DB.minibar_items = [{ id: 11, name: 'Сникерс', price: 150, active: true, sort: 11 }, { id: 12, name: 'Боржоми', price: 0, active: true, sort: 12 }, { id: 13, name: 'Кола', price: 120, active: true, sort: 13 }];
+DB.minibar_items = [['Кола', 120], ['Фанта', 120], ['Спрайт', 120], ['Боржоми', 150], ['Сникерс', 100], ['Чипсы Принглс', 350]].map(([name, price], i) => ({ id: 11 + i, kind: 'bar', name, price, active: true, sort: i + 1 }))
+  .concat([['Полотенце', 1000], ['Постельное бельё', 2500], ['Курение в номере', 8700], ['Посуда разбита', 300], ['Ключ от номера', 500]].map(([name, price], i) => ({ id: 31 + i, kind: 'fine', name, price, active: true, sort: i + 1 })));
+// ?noprice=1 — суммы ещё не заданы, как на рабочей базе в первый день
+if (new URLSearchParams(location.search).get('noprice')) DB.minibar_items.forEach(x => { x.price = 0; });
+// счета гостей («Мини-бар и штрафы»): оплаченные, списанный, «всё в порядке»
+DB.room_bills = (() => { const L = (...a) => a.map(([id, n]) => { const m = DB.minibar_items.find(x => x.id === id); return { id, kind: m.kind, name: m.name, n, price: m.price }; }), T = i => i.reduce((s, x) => s + x.n * x.price, 0);
+  const mk = (id, room, status, items, min, how, reason) => ({ id, room, status, items, total: T(items), note: null, photos: [], guest_left: false, asked_at: ago(min + 6), asked_by: 'Нурлан Тестов', asked_login: 'nurlan', sent_at: ago(min), sent_by: 'Ширин Тестова', sent_login: 'shirin', closed_at: ['paid', 'waived'].includes(status) ? ago(min - 4) : null, closed_by: 'Нурлан Тестов', closed_login: 'nurlan', how, reason, created_at: ago(min + 6) });
+  return [mk(4, '305', 'paid', L([11, 2], [15, 1]), 50, 'Карта'), mk(3, '212', 'ok', [], 95), mk(2, '301', 'waived', L([34, 1]), 60 * 26, null, 'Бокал был с трещиной'), mk(1, '207', 'paid', L([33, 1], [14, 2]), 60 * 28, 'Наличные')]; })();
+
 // шаг 3: заявка «ко времени» (побудка завтра утром, принята), такси через 12 минут (не принято), согласование позднего выезда
 const inMin = m => new Date(now + m * 60000).toISOString();
 Object.assign(DB.tickets.find(t => t.id === 104) || {}, { ask_decision: true });
@@ -195,7 +203,20 @@ DB.guest_messages.push({ id: 4.5, room: '210', ticket_id: null, staff_name: 'Н�
 // срочная заявка чужой службы уже есть: #103 (инженер, протечка). У горничной (?as=maid) она должна стоять красной сверху «Новых».
 // сводка без имён гостей: её получают те, у кого нет права на имена (горничная)
 const todayLite = () => DB.room_today.map(r => ({ room: r.room, date: day(0), status: r.status, check_in: r.check_in, check_out: r.check_out, pax: r.guest ? 2 : 0, has_guest: !!r.guest, arr: false, arr_pax: 0 }));
+const billEmit = (type, b) => setTimeout(() => (chans.room_bills || []).forEach(cb => cb({ eventType: type, new: { ...b } })), 60);
 const RPC = {
+  // проверка номера и счёт гостю: как функции базы room_check_ask, room_bill_send, room_bill_close, price_save
+  room_check_ask: ({ p_room }) => { const w = DB.staff[0], txt = 'Гость уходит: проверьте мини-бар и номер', t = { id: Date.now(), room: p_room, lang: 'ru', guest_text: txt, guest_text_ru: txt, staff_role: 'maid', task_ru: `Номер ${p_room} · ${txt} (поручил(а) ${w.name})`, urgent: false, reason: 'staff', status: 'new', accepted_by: null, created_at: new Date().toISOString(), demo: false };
+    window.__emit('tickets', 'INSERT', t);
+    const b = { id: Date.now(), room: p_room, status: 'asked', items: [], total: 0, note: null, photos: [], ticket_id: t.id, guest_left: false, asked_at: new Date().toISOString(), asked_by: w.name, asked_login: w.login, created_at: new Date().toISOString() }; DB.room_bills.unshift(b); billEmit('INSERT', b); return { ...b }; },
+  room_bill_send: ({ p_room, p_items, p_note, p_photos }) => { const w = window.__sendAs || DB.staff[0], s = DB.room_state.find(x => x.room === p_room);
+    const items = p_items.map(i => { const m = DB.minibar_items.find(x => x.id === i.id); return { id: m.id, kind: m.kind, name: m.name, n: i.n, price: m.price }; });
+    let b = DB.room_bills.find(x => x.room === p_room && x.status === 'asked'); if (!b) { b = { id: Date.now(), room: p_room, created_at: new Date().toISOString() }; DB.room_bills.unshift(b); }
+    Object.assign(b, { status: items.length ? 'sent' : 'ok', items, total: items.reduce((a, i) => a + i.n * i.price, 0), note: p_note, photos: p_photos || [], guest_left: !(s && s.occupied), sent_at: new Date().toISOString(), sent_by: w.name, sent_login: w.login });
+    if (s) s.mb_check = false; const t = DB.tickets.find(x => x.id === b.ticket_id); if (t) { Object.assign(t, { status: 'done', done_at: new Date().toISOString(), accepted_by: t.accepted_by || w.name, done_by: w.name }); window.__emit('tickets', 'UPDATE', { ...t }); }
+    DB.room_events.push({ id: Date.now(), room: p_room, kind: 'minibar', items, total: b.total, text: p_note, bill_id: b.id, by_name: w.name, by_login: w.login, created_at: new Date().toISOString() }); billEmit('UPDATE', b); return { ...b }; },
+  room_bill_close: ({ p_id, p_status, p_how, p_reason }) => { const b = DB.room_bills.find(x => x.id === p_id); Object.assign(b, { status: p_status, how: p_how, reason: p_reason, closed_at: new Date().toISOString(), closed_by: DB.staff[0].name, closed_login: DB.staff[0].login }); billEmit('UPDATE', b); return { ...b }; },
+  price_save: ({ p_rows }) => { for (const r of p_rows) { const m = DB.minibar_items.find(x => x.id === r.id); if (m) Object.assign(m, r); else DB.minibar_items.push({ ...r, id: Date.now() + Math.floor(Math.random() * 1000) }); } return DB.minibar_items.map(x => ({ ...x })); },
   // «Переотправить сообщение»; через секунду «функция ring» пишет, до скольких телефонов дошло (window.__resent, по умолчанию 0)
   ticket_resend: ({ p_id }) => { const t = DB.tickets.find(x => x.id === p_id); Object.assign(t, { resent_at: new Date().toISOString(), resent_by: DB.staff[0].name, resent_n: (t.resent_n || 0) + 1, resent_sent: null }); setTimeout(() => { t.resent_sent = window.__resent ?? 0; window.__emit('tickets', 'UPDATE', { ...t }); }, 1000); return { resent_at: t.resent_at, resent_by: t.resent_by, resent_n: t.resent_n, resent_sent: null }; },
   // раздел «Поручения»: службы с людьми и числом телефонов

@@ -3,10 +3,11 @@
 // Вызывают база (триггер tickets_ring при новой заявке: { id }) и ежеминутная задача khotel-ring (срочные: без id).
 // Повторы идут только службе заявки. Ещё два вызова: { id, resend } — ресепшн нажал «Переотправить» (ticket_resend),
 // и ежеминутная проверка late(): служба молчит 5 минут — один раз сообщаем тем, кто видит все заявки (tickets.late_at).
+// { bill } — горничная прислала проверку номера: сумма ресепшну; { left } — гость выехал из уже проверенного номера.
 // Время последнего звонка — tickets.ring_at: по нему два вызова подряд не шлют одно и то же.
 // Кому слать, решает notifyTicket. push.ts и rules.ts — ссылки на файлы concierge (выкладываются вместе с этой функцией).
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { loginsByName, loginsCan, notifyLogins, notifyTicket, roomTitle } from "./push.ts";
+import { loginsByName, loginsCan, notifyLogins, notifyRoles, notifyTicket, roomTitle } from "./push.ts";
 import { ALSO, withNames } from "./rules.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -47,6 +48,26 @@ async function late() {
   }
 }
 
+const som = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " сом";
+// счёт гостя: ресепшну сразу и ещё раз через 20 секунд, если его не закрыли
+async function bill(id: number) {
+  for (const pause of [0, STEP]) {
+    await wait(pause);
+    const { data: b } = await db.from("room_bills").select("id,room,status,items,total,note,sent_by,sent_login").eq("id", id).maybeSingle();
+    if (!b || !(b.status === "sent" || (b.status === "ok" && !pause))) return;
+    const items = (b.items || []) as { name: string; n: number; price: number }[], free = items.filter((i) => !i.price).length;
+    await notifyLogins(db, (await loginsCan(db, "bills")).filter((l) => l !== b.sent_login), {
+      title: b.status === "ok" ? `✅ Номер ${b.room}: всё в порядке` : `К оплате ${som(b.total)} · Номер ${b.room}`,
+      body: `${items.length ? items.map((i) => i.name + (i.n > 1 ? ` ×${i.n}` : "")).join(", ") + (free ? ` (без цены: ${free})` : "") : "Долгов нет"}${b.note ? `. ${b.note}` : ""} · ${b.sent_by || ""}`.slice(0, 180),
+      tag: `bill-${b.room}`, url: `./staff.html#room=${encodeURIComponent(b.room)}`,
+    }, b.status === "sent");
+  }
+}
+async function left(id: number) {
+  const { data: e } = await db.from("room_events").select("room,by_login").eq("id", id).eq("kind", "checkout").maybeSingle();
+  if (e) await notifyRoles(db, ["maid"], { title: `🚪 Номер ${e.room}: гость выехал`, body: "Номер уже проверен, можно убирать", tag: `hk-${e.room}-checkout`, url: `./staff.html#room=${encodeURIComponent(e.room)}` }, e.by_login || "");
+}
+
 // один звонок по всем подходящим заявкам; заявку «занимаем» отметкой ring_at, поэтому параллельный вызов её пропустит
 async function pass(id: number | null) {
   let q = db.from("tickets").select("id").eq("status", "new").eq("demo", false);
@@ -81,7 +102,8 @@ Deno.serve(async (req) => {
   const { data: sec } = await db.from("settings").select("value").eq("key", "hook_secret").maybeSingle();
   if (!sec || body.secret !== sec.value) return json({ error: "forbidden" }, 403);
   const id = Number(body.id) || null;
-  const run = id && body.resend === true ? resend(id) : id ? series(id) : Promise.all([series(null), late().catch((e) => console.error("late", e))]);
+  const billId = Number(body.bill) || 0, leftId = Number(body.left) || 0;
+  const run = billId ? bill(billId) : leftId ? left(leftId) : id && body.resend === true ? resend(id) : id ? series(id) : Promise.all([series(null), late().catch((e) => console.error("late", e))]);
   // deno-lint-ignore no-explicit-any
   (globalThis as any).EdgeRuntime.waitUntil(run);
   return json({ ok: true });

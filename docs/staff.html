@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="hk.css">
 <link rel="stylesheet" href="feed.css">
 <link rel="stylesheet" href="assign.css">
+<link rel="stylesheet" href="bills.css">
 <style>
 /* Стиль портала K Hotel: Plus Jakarta Sans, лавандово-серый фон, белые карточки, королевский синий акцент */
 @font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:400 800;font-display:swap;src:url(fonts/jakarta-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
@@ -760,6 +761,7 @@ dialog.ask .ab.stack button+button{border-left:0;border-bottom:.5px solid rgba(6
     <button data-t="chat"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>Сообщения<span class="tbadge hide" id="chatTabN"></span></button>
     <button data-t="feed"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/></svg>Лента смены<span class="tbadge hide" id="feedTabN"></span></button>
     <button data-t="hk"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6"/><path d="M3 21h18"/></svg>Номера<span class="tbadge hide" id="hkTabN"></span></button>
+    <button data-t="bills" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2v20l2.3-1.4L9.7 22l2.3-1.4 2.3 1.4 2.4-1.4L19 22V2l-2.3 1.4L14.3 2 12 3.4 9.7 2 7.3 3.4z"/><path d="M9 8h6M9 12h6"/></svg>Мини-бар и штрафы<span class="tbadge hide" id="billTabN" title="Ждут оплаты"></span></button>
     <button data-t="log"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>Журнал диалогов</button>
     <button data-t="analytics" id="anTab" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Аналитика</button>
     <button data-t="cafe" id="cafeTab" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>Кафе</button>
@@ -807,6 +809,7 @@ dialog.ask .ab.stack button+button{border-left:0;border-bottom:.5px solid rgba(6
   <div class="wrap hide" id="tab-hk"></div>
   <div class="wrap hide" id="tab-feed"></div>
   <div class="wrap hide" id="tab-assign"></div>
+  <div class="wrap hide" id="tab-bills"></div>
   <div class="wrap hide" id="tab-rooms">
     <div class="f noprint"><button class="btn" onclick="print()"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>Печать всех QR-кодов</button><button class="btn ghost" id="qrZip"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>Скачать все (ZIP)</button></div>
     <div class="rooms" id="rooms"></div>
@@ -970,10 +973,11 @@ import { initNav } from './nav.js';
 import { initHK, taskFormHtml, taskFormBind, taskFormRead, taskFormReset, sendTask, TASK_ROLES } from './hk.js';
 import { initFeed } from './feed.js';
 import { initAssign } from './assign.js';
+import { initBills, som, listText } from './bills.js';
 import { openCredsList } from './creds-list.js';
 import { initCafe } from './cafe-admin.js';
 import { doorSign, doorPng } from './door.js';
-let hk = null, cafe = null, feed = null, assign = null;
+let hk = null, cafe = null, feed = null, assign = null, bills = null;
 import QRCode from 'https://esm.sh/qrcode@1.5.4';
 
 const URL_ = 'https://drbgghnbymqosxeijxhh.supabase.co';
@@ -1197,6 +1201,8 @@ const isOpen = t => t.status === 'new' || t.status === 'accepted';
 const canAct = t => !!me && (me.owner || me.role === 'all' || myRole(t) || (t.status !== 'new' && t.accepted_by === me.name));
 // Ресепшн чужие заявки наблюдает: через 5 минут без ответа может переотправить их той же службе (функция базы ticket_resend)
 const RESEND_MIN = 5;
+// «Гость уходит: проверьте номер» (room_check_ask): закрывается сама, когда горничная отправит результат из карточки номера
+const isCheck = t => t.reason === 'staff' && /· Гость уходит: проверьте/.test(t.task_ru || '') && can('hk');
 const watcher = t => can('tickets_all') && !myRole(t);
 const sentAt = t => Math.max(+new Date(t.created_at), t.resent_at ? +new Date(t.resent_at) : 0);
 const resendIn = t => Math.max(0, Math.ceil(RESEND_MIN - (Date.now() - sentAt(t)) / 60000));
@@ -1383,8 +1389,8 @@ function render() {
       <div><span class="pill dot ${t.status}">${t.status === 'new' ? 'Новая' : t.status === 'accepted' ? 'В работе · ' + esc(t.accepted_by) : t.status === 'done' ? (t.decision === 'yes' ? 'Одобрено · ' : t.decision === 'no' ? 'Отказано · ' : 'Сделано · ') + esc(t.done_by || t.accepted_by) : t.status}</span>${t.guest_rating === 1 ? '<span class="rate-b up" title="Оценка гостя">' + ic('up') + ' гость доволен</span>' : t.guest_rating === -1 ? '<span class="rate-b down" title="Оценка гостя">' + ic('down') + ' гость недоволен</span>' : ''}</div>
       <div class="btns">
         ${t.status === 'new' && watcher(t) && !resendIn(t) ? `<button class="btn${canAct(t) ? ' ghost' : ''}" data-a="resend">Переотправить сообщение</button>` : ''}
-        ${t.status === 'new' && canAct(t) ? `<button class="btn" data-a="accept">Принять</button>` : ''}
-        ${!isOpen(t) || !canAct(t) ? '' : t.ask_decision ? `<button class="btn okb" data-a="yes">Одобрить</button><button class="btn ghost nob" data-a="no">Отказать</button>` : `<button class="btn okb" data-a="done">Сделано</button>`}
+        ${t.status === 'new' && canAct(t) ? `<button class="btn" data-a="accept">${isCheck(t) ? 'Принять и проверить' : 'Принять'}</button>` : ''}
+        ${!isOpen(t) || !canAct(t) ? '' : isCheck(t) ? (t.status === 'new' ? '' : `<button class="btn" data-a="check">Проверить номер</button>`) : t.ask_decision ? `<button class="btn okb" data-a="yes">Одобрить</button><button class="btn ghost nob" data-a="no">Отказать</button>` : `<button class="btn okb" data-a="done">Сделано</button>`}
         ${t.status === 'done' && canAct(t) ? `<button class="btn ghost" data-a="reopen">Вернуть в работу</button>` : ''}
         ${noRoom(t) || !(canAct(t) || seeAll()) ? '' : `<button class="btn ghost" data-a="reply">${ic('chat')} ${awaiting(t) ? 'Ответить гостю' : 'Написать гостю'}</button>`}
         ${t.status === 'accepted' && t.accepted_by === me.name ? '<button class="btn ghost" data-a="unaccept">Вернуть в новые</button>' : ''}
@@ -1461,6 +1467,7 @@ async function kbAsk(t) {
 // «Сделано» с карточки или перетаскиванием
 async function markDone(id) {
   const cur = tickets.find(x => x.id === id);
+  if (cur && isCheck(cur)) { toast('Отправьте результат', 'Заявка закроется сама, когда вы отправите проверку номера.'); return goRoom(cur.room); }
   // заявку ведёт коллега: случайное нажатие закрыло бы его работу и сообщило гостю «Сделано»
   if (cur && cur.status === 'accepted' && cur.accepted_by && cur.accepted_by !== me.name
     && !(await ask('Заявку ведёт ' + first(cur.accepted_by), 'Закрыть её за коллегу? Гость получит «Сделано».', 'Закрыть', 'Отмена'))) return;
@@ -1473,6 +1480,7 @@ async function markDone(id) {
 async function accept(id) {
   if (!(await setStatus(id, 'accepted'))) return;
   const t = tickets.find(x => x.id === id);
+  if (t && isCheck(t)) return goRoom(t.room); // сразу список: что взяли и что испорчено
   if (t && matchMedia('(max-width:640px)').matches && mCol !== 'accepted') toast('Принято · ' + roomLabel(t), 'Заявка в колонке «В работе». Нажмите, чтобы открыть.', { go: () => goTicket(id) });
 }
 async function unaccept(id) {
@@ -1769,7 +1777,7 @@ function renderChat() {
 // Страница сама не перезагружается (pwa-refresh.js), пока есть что потерять: недописанное сообщение гостю, несохранённые
 // правки в «Справке», «Доступах» и форме нового сотрудника, открытая карточка в «Номерах», лист «Новое поручение»
 window.khCanReload = () => !KHRing.on() && !$('#chatText').value.trim() && !Object.keys(chatPending).length && !infoDirty().length && !userFormDirty() && !accDirtyN()
-  && !(hk && hk.busy && hk.busy()) && !(feed && feed.busy && feed.busy()) && !(assign && assign.busy()) && !(cafe && cafe.busy && cafe.busy()) && $('#tkSheet').classList.contains('hide');
+  && !(hk && hk.busy && hk.busy()) && !(feed && feed.busy && feed.busy()) && !(assign && assign.busy()) && !(bills && bills.busy()) && !(cafe && cafe.busy && cafe.busy()) && $('#tkSheet').classList.contains('hide');
 // Сотрудник открыл чат номера: у гостя галочки под его сообщениями станут синими
 const readSent = {};
 function markRead(room) {
@@ -1964,6 +1972,7 @@ $('#list').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return;
   const card = b.closest('.card'), id = +card.dataset.id, t = tickets.find(x => x.id === id);
   if (b.dataset.a === 'accept') accept(id);
+  if (b.dataset.a === 'check') goRoom(t.room);
   if (b.dataset.a === 'resend') { b.disabled = true; await resend(id); b.disabled = false; }
   if (b.dataset.a === 'unaccept') unaccept(id);
   if (b.dataset.a === 'done') markDone(id);
@@ -2075,7 +2084,8 @@ const PAGES = {
   log: ['Журнал диалогов', 'Сообщения гостей: что понял консьерж, что ответил и через сколько минут ответил сотрудник. Выберите дату, чтобы посмотреть прошлые дни.'],
   info: ['Справка отеля', 'Консьерж отвечает гостям только по этой справке. Изменения действуют сразу после сохранения.'],
   feed: ['Лента смены', 'Общая лента хаускипинга и ресепшна вместо группы. Заезды, выезды и уборка попадают сюда сами из «Номеров»; пишите, прикладывайте фото и голосовые, под объявлениями и происшествиями отмечайте «Прочитал(а)».'],
-  hk: ['Номера', 'Статусы уборки, проверка старшей горничной, мини-бар, комментарии и фото по номерам. Нажмите на номер, чтобы открыть его.'],
+  bills: ['Мини-бар и штрафы', 'Что гость должен оплатить при выезде и суммы, по которым считается счёт. Цены и штрафы меняет владелец в любое время.'],
+  hk: ['Номера', 'Статусы уборки, проверка номера при выезде, мини-бар и штрафы, комментарии и фото по номерам. Нажмите на номер, чтобы открыть его.'],
   rooms: ['QR-коды', 'Таблички с QR-кодами: у каждого номера свой код. Гость сканирует, и консьерж сразу знает его номер, вводить ничего не нужно.'],
   analytics: ['Аналитика', 'Как быстро персонал отвечает гостям, где задержки и что консьерж не понимает. Кнопка «Разбор ИИ» найдёт слабые места и предложит улучшения.'],
   cafe: ['Кафе', 'Меню кафе при отеле с ценами — его видят все сотрудники, а меняют те, кому это разрешено в «Доступах». Владельцу и тем, кому открыт раздел, здесь же видны заказы гостей: что заказали, на какую сумму и принял ли их сотрудник кафе.'],
@@ -2123,12 +2133,13 @@ $('#tabs').onclick = e => {
   const pg = PAGES[b.dataset.t]; $('#pageTitle').textContent = pg[0]; $('#pageLede').textContent = pg[1]; $('#menuCur').textContent = pg[0];
   menuSet(false);
   if (assign && b.dataset.t !== 'assign') assign.leave();
-  for (const t of ['tickets', 'assign', 'chat', 'feed', 'hk', 'rooms', 'info', 'log', 'users', 'access', 'analytics', 'cafe']) $('#tab-' + t).classList.toggle('hide', t !== b.dataset.t);
+  for (const t of ['tickets', 'assign', 'chat', 'feed', 'hk', 'bills', 'rooms', 'info', 'log', 'users', 'access', 'analytics', 'cafe']) $('#tab-' + t).classList.toggle('hide', t !== b.dataset.t);
   nag();
   if (b.dataset.t === 'chat') renderChat();
   if (b.dataset.t === 'hk' && hk) hk.load();
   if (b.dataset.t === 'feed' && feed) feed.load();
   if (b.dataset.t === 'assign' && assign) assign.load();
+  if (b.dataset.t === 'bills' && bills) bills.load();
   if (b.dataset.t === 'rooms' && can('rooms')) loadRooms();
   if (b.dataset.t === 'info') loadInfo();
   if (b.dataset.t === 'log') loadLog();
@@ -2145,6 +2156,7 @@ const userFormDirty = () => !!($('#uName').value.trim() || $('#uLogin').value.tr
 function leaveAsk(tab) {
   if (tab === 'access' && accDirtyN()) return 'В «Доступах» есть несохранённые изменения. Уйти со вкладки? Они не применятся, пока вы не нажмёте «Сохранить».';
   if (tab === 'info' && infoDirty().length) return `В «Справке отеля» не сохранено: ${infoDirty().map(x => x[1]).join(', ')}. Уйти со вкладки? Изменения останутся в полях, но гости и консьерж их не увидят, пока вы не нажмёте «Сохранить».`;
+  if (tab === 'bills' && bills && bills.dirty()) return 'Суммы не сохранены. Уйти со вкладки? Они останутся в полях, но в счета не попадут, пока вы не нажмёте «Сохранить».';
   if (tab === 'users' && userFormDirty()) return 'Новый сотрудник не добавлен: вы начали заполнять форму. Уйти со вкладки? Сотрудник появится только после кнопки «Добавить».';
   return '';
 }
@@ -2756,13 +2768,17 @@ async function start() {
   if (data.must_change_pass && !data.owner) return showChange(data, session.user.email);
   me = data;
   try { chatSeen = JSON.parse(localStorage.getItem(seenKey()) || '{}') || {}; } catch (e) { chatSeen = {}; }
-  hk = initHK({ sb, me, esc, root: $('#tab-hk'), can, chat: openChat, canChat: () => can('tickets') && seeAll(), onWait: n => { const b = $('#hkTabN'); b.textContent = n; b.classList.toggle('hide', !n); } });
+  hk = initHK({ sb, me, esc, root: $('#tab-hk'), can, chat: openChat, canChat: () => can('tickets') && seeAll(), askBox: ask, onWait: n => { const b = $('#hkTabN'); b.textContent = n; b.classList.toggle('hide', !n); } });
   feed = initFeed({ sb, me, esc, root: $('#tab-feed'), ask, onRoom: goRoom, canRoom: () => can('hk'), roleName: k => k === 'all' ? 'Все службы' : ROLES[k] || k, onUnread: n => { const b = $('#feedTabN'); b.textContent = n > 99 ? '99+' : n; b.classList.toggle('hide', !n); feedUnread = can('feed') ? n : 0; menuBadge(); },
     // новое сообщение в ленте, пока она не на экране: звук и плашка, как было в группе (события из «Номеров» — без звука)
     onNew: x => { if (!can('feed') || x.kind === 'event') return; beep(x.kind === 'incident' ? 4 : 2);
       toast(x.kind === 'incident' ? 'Происшествие' : x.kind === 'announce' ? 'Объявление всем' : 'Лента смены', (x.room ? 'Номер ' + x.room + ' · ' : '') + (x.by_name ? x.by_name + ': ' : '') + (x.text || (x.audio ? 'голосовое сообщение' : x.photo ? 'фото' : ''))); } });
   cafe = initCafe({ sb, esc, root: $('#tab-cafe'), canReport: () => can('cafe'), isOwner: () => !!me.owner, canEdit: () => can('cafe_edit'), toast, ask, translate: cafeTranslate });
   assign = initAssign({ sb, me, esc, root: $('#tab-assign'), roleName: k => ROLES[k] || k, seeAll, also: () => ALSO_ROLES[me.role] || [], toast, ask, stt: staffStt, onSent: () => loadTickets() });
+  bills = initBills({ sb, me, esc, root: $('#tab-bills'), ask, toast, can, onRoom: goRoom, onDirty: () => {},
+    onCount: n => { const b = $('#billTabN'); b.textContent = n; b.classList.toggle('hide', !n); },
+    // горничная прислала результат: ресепшну, у которого гость стоит у стойки, — звук и плашка с суммой
+    onNew: b => { beep(b.items.length ? 3 : 2); toast(b.items.length ? `Номер ${b.room}: к оплате ${som(b.total)}` : `Номер ${b.room} проверен`, b.items.length ? listText(b.items) : 'Всё в порядке', { go: () => goRoom(b.room) }); } });
   // Что видит сотрудник, решает владелец во вкладке «Сотрудники» → «Доступы по службам»
   await loadCustomRoles();
   await loadAccess();
@@ -2780,6 +2796,7 @@ async function start() {
   // Ссылка staff.html#admin: владелец сразу попадает во вкладку «Сотрудники»
   if (location.hash === '#admin' && me.owner) $('#usersTab').click();
   if (can('feed') && location.hash !== '#feed') feed.peek();
+  if (can('bills')) bills.load(); // счётчик «ждут оплаты» и звук о новом счёте
   openLink(location.hash); // панель открыли нажатием на уведомление
   listen();
   sb.channel('access').on('postgres_changes', { event: '*', schema: 'public', table: 'role_access' }, async () => { await loadAccess(); applyAccess(); if (me.owner && !$('#tab-access').classList.contains('hide') && !accDirtyN()) accRender(); }).subscribe();
@@ -3003,11 +3020,11 @@ function editRow(tr) {
   tr.querySelector('[data-f=name]').focus();
 }
 // ---- Доступы (как в кассе): службы с разделами + сотрудники со службой или своей настройкой ----
-const ACC_TABS = [['tickets', 'Заявки'], ['assign', 'Поручения службам'], ['feed', 'Лента смены'], ['hk', 'Номера'], ['log', 'Журнал диалогов'], ['analytics', 'Аналитика'], ['cafe', 'Кафе: заказы и отчёт'], ['info', 'Справка отеля'], ['rooms', 'QR-коды']];
+const ACC_TABS = [['tickets', 'Заявки'], ['assign', 'Поручения службам'], ['feed', 'Лента смены'], ['hk', 'Номера'], ['bills', 'Мини-бар и штрафы'], ['log', 'Журнал диалогов'], ['analytics', 'Аналитика'], ['cafe', 'Кафе: заказы и отчёт'], ['info', 'Справка отеля'], ['rooms', 'QR-коды']];
 const ACC_ACTS = [['tickets_all', 'Видит заявки всех служб', 'Чужие только наблюдает: принять не может, через 5 минут без ответа может переотправить'], ['info_edit', 'Редактирует справку отеля', 'Справка, правила, карточка гостя, ответы персонала. Без этого только чтение'], ['hk_inspect', 'Принимает уборку номеров', '«Принять уборку», «Вернуть на уборку»'], ['hk_front', 'Отмечает заселение и выезд', '«Гость заселился», «Гость выехал»'], ['hk_stay', 'Уточняет статус гостя', '«Гость выехал», «Гость продлил» — без заселения'], ['hk_manage', 'Снимает номер с продажи, назначает генеральную уборку', 'Иначе только уборка, мини-бар, заметки и поручения'], ['cafe_edit', 'Меняет меню и цены кафе', 'Блюда, цены, «нет в наличии» — вкладка «Кафе», «Меню». Гости видят изменения сразу']];
 const ACC_NAME = new Map([...ACC_TABS, ...ACC_ACTS.map(x => [x[0], x[1]])]);
 // подписи галочек в «Доступах», где короткого названия раздела мало: что именно открывает раздел
-const ACC_LABEL = { log: 'Журнал диалогов: переписка всех гостей с консьержем и отзывы', hk: 'Номера (имена гостей видят только те, кто отмечает заселение и выезд или принимает уборку)' };
+const ACC_LABEL = { log: 'Журнал диалогов: переписка всех гостей с консьержем и отзывы', bills: 'Мини-бар и штрафы: счета гостей, «Оплачено» и «Списать» (суммы меняет только владелец)', hk: 'Номера (имена гостей видят только те, кто отмечает заселение и выезд или принимает уборку)' };
 // набор по умолчанию для службы без своей строки в «Доступах» (тот же, что в базе): журнал диалогов в него не входит
 const ACC_BASE = ['tickets', 'hk', 'info'];
 const UKEY = l => 'user:' + l;
