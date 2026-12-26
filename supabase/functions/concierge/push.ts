@@ -2,7 +2,7 @@
 // Ключи VAPID хранятся в settings.vapid_jwk (созданы раньше; сотрудникам не видны).
 import webpush from "npm:web-push@3.6.7";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { ALSO, HK_FIRST, HK_ROLES, withNames } from "./rules.ts";
+import { ALSO, HK_FIRST, HK_ROLES, OWN_ONLY, withNames } from "./rules.ts";
 
 const SUBJECT = "https://kubanabul-creator.github.io/khotel-concierge/";
 let ready = false, publicKey = "";
@@ -87,11 +87,19 @@ export async function loginsCan(db: SupabaseClient, item: string, owners = false
   return staff.filter((s) => (owners || !s.owner) && can(s, item)).map((s) => s.login);
 }
 
+// Кто наблюдает за заявками чужой службы и узнаёт, что её не приняли: «Видит заявки всех служб», кроме владельцев.
+// У кафе (OWN_ONLY) — без «Всех служб»: остаётся ресепшн
+export async function watchers(db: SupabaseClient, role: string) {
+  const { staff, can } = await people(db);
+  return staff.filter((s) => !s.owner && can(s, "tickets_all") && !(OWN_ONLY.includes(role) && s.role === "all")).map((s) => s.login);
+}
+
 // Новая заявка: уведомляем службу заявки, тех, кто видит заявки всех служб (ресепшн координирует всё), и «Все службы».
 // also — вторая служба из правил (кража: охрана и ресепшн): уведомление получает и она.
 // Срочное — всем. Число телефонов, до которых дошло первое уведомление, пишем в заявку (tickets.push_sent):
 // панель показывает его на карточке, чтобы «никому не дошло» было видно сразу.
 // opt.except — логины, которым не слать (автор поручения: своё уведомление ему не нужно).
+// Заказ кафе (OWN_ONLY) — только своей службе. Не дошло ни до одного её телефона — ресепшну: пусть позвонит в кафе.
 export async function notifyTicket(db: SupabaseClient, t: { id: number; room: string; staff_role: string; task_ru: string; urgent: boolean }, note = "", also: string[] = [], opt: { except?: string[] } = {}) {
   let sent = 0;
   try {
@@ -114,18 +122,25 @@ export async function notifyTicket(db: SupabaseClient, t: { id: number; room: st
       const have = new Set((hs || []).map((s) => s.login));
       hkFirst = hk.length > 0 && hk.every((l) => have.has(l));
     }
-    const logins = (staff || []).filter((s) => t.urgent || s.role === "all" || (!hkFirst && can(s, "tickets_all")) || own(s)).map((s) => s.login)
+    const solo = !t.urgent && OWN_ONLY.includes(t.staff_role);
+    const logins = (staff || []).filter((s) => own(s) || (!solo && (t.urgent || s.role === "all" || (!hkFirst && can(s, "tickets_all"))))).map((s) => s.login)
       .filter((l) => !(opt.except || []).includes(l));
     const { data: subs } = logins.length ? await db.from("push_subscriptions").select("endpoint,sub,login").in("login", logins) : { data: [] };
+    // заявку проверочного номера сотрудник не должен принять за гостевую
+    const test = t.room === "TEST" ? "ТЕСТ · " : "", svc = names[t.staff_role] || t.staff_role;
+    const body = t.task_ru.replace(/^Номер\s+\S+\s+·\s*/, ""), tag = "ticket-" + t.id, url = "./staff.html#t=" + t.id;
     if (subs?.length) {
       const payload = JSON.stringify({
-        // заявку проверочного номера сотрудник не должен принять за гостевую
-        title: (t.room === "TEST" ? "ТЕСТ · " : "") + (note ? note + " · " : t.urgent ? "🔴 СРОЧНО · " : "") + `${roomTitle(t.room)} · ${names[t.staff_role] || t.staff_role}`,
-        body: t.task_ru.replace(/^Номер\s+\S+\s+·\s*/, ""),
-        tag: "ticket-" + t.id, urgent: t.urgent && !note, url: "./staff.html#t=" + t.id,
+        title: test + (note ? note + " · " : t.urgent ? "🔴 СРОЧНО · " : "") + `${roomTitle(t.room)} · ${svc}`,
+        body, tag, urgent: t.urgent && !note, url,
       });
       const res = await Promise.allSettled(subs.map((s) => sendOne(db, s, payload)));
       sent = res.filter((r) => r.status === "fulfilled" && r.value).length;
+    }
+    // повторный звонок (функция ring) в except держит всех чужих, поэтому ресепшну он не повторяется
+    if (solo && !sent) {
+      const w = (await watchers(db, t.staff_role)).filter((l) => !(opt.except || []).includes(l));
+      await notifyLogins(db, w, { title: `${test}${note ? note + " · " : ""}${svc} не получает уведомления · ${roomTitle(t.room)}`, body: `Позвоните туда. ${body}`.slice(0, 180), tag, url });
     }
   } catch (e) {
     console.error("notifyTicket", e);

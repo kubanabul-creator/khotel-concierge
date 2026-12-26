@@ -2,7 +2,7 @@
 const now = Date.now(), ago = m => new Date(now - m * 60000).toISOString(), day = n => new Date(now + n * 864e5).toISOString().slice(0, 10);
 const DB = window.__DB = {
   staff: [{ login: 'aigul', email: 'aigul@staff.khotel.internal', name: 'Айгуль Тестова', role: 'front', owner: false, active: true }],
-  settings: [{ key: 'custom_roles', value: '[]' }, { key: 'staff_import', value: JSON.stringify([{ name: 'Бурул Тестова', login: 'burul_kh', role: 'front', note: 'ресепшен' }, { name: 'Таалайбек Тестов', login: 'taalaibek_kh', role: 'bell', note: 'беллбой' }, { name: 'Азиза', login: 'aziza_kh', role: 'maid', note: 'флорист · вход не нужен', on: false }]) }],
+  settings: [{ key: 'custom_roles', value: '["Кафе"]' }, { key: 'staff_import', value: JSON.stringify([{ name: 'Бурул Тестова', login: 'burul_kh', role: 'front', note: 'ресепшен' }, { name: 'Таалайбек Тестов', login: 'taalaibek_kh', role: 'bell', note: 'беллбой' }, { name: 'Азиза', login: 'aziza_kh', role: 'maid', note: 'флорист · вход не нужен', on: false }]) }],
   role_access: [{ role: 'front', items: ['tickets', 'feed', 'hk', 'bills', 'log', 'info', 'tickets_all', 'hk_front', 'info_edit'], name: null }],
   tickets: [
     { id: 101, room: '204', lang: 'en', guest_text: 'Could you bring two towels to my room please', guest_text_ru: 'Принесите, пожалуйста, два полотенца в номер', staff_role: 'maid', task_ru: 'Номер 204 · принести 2 полотенца', urgent: false, reason: null, status: 'accepted', accepted_by: 'Айгуль Тестова', created_at: ago(14), accepted_at: ago(12), done_at: null, demo: false },
@@ -110,9 +110,20 @@ for (const [i, t] of [
 const CAFE_MENU = await (await fetch('./cafe_menu.json')).text();
 // ?as=cafe — арендатор кафе: раздел «Кафе» и своё право менять меню
 if (new URLSearchParams(location.search).get('as') === 'cafe') {
-  Object.assign(DB.staff[0], { role: 'Кафе', owner: false });
+  Object.assign(DB.staff[0], { role: 'Кафе', owner: false, name: 'Алия Тестова' });
   DB.role_access.push({ role: 'user:' + DB.staff[0].login, items: ['tickets', 'cafe', 'cafe_edit'], name: null });
 }
+// заказы кафе: два прежних и новый — window.__cafeOrder(). &cafepush=1 — на телефоне кафе включены уведомления
+if (new URLSearchParams(location.search).get('as') !== 'cafe') DB.staff.push({ login: 'cafe_test', email: 'cafe_test@staff.khotel.internal', name: 'Алия Тестова', role: 'Кафе', owner: false, active: true });
+const cafeTk = (id, room, m, status, items) => {
+  const sum = items.reduce((s, i) => s + i.sum, 0), at = new Date(Date.now() - m * 6e4).toISOString(), list = items.map(i => `${i.ru} ×${i.qty}`), who = status === 'new' ? null : 'Алия Тестова';
+  (DB.cafe_orders ||= []).push({ id, created_at: at, room, lang: 'en', items, total_kgs: sum, currency: 'KGS', total_cur: null, note: null, ticket_id: id, demo: false });
+  return { id, room, lang: 'en', guest_text: '🍽 Chicken bowl ×1', guest_text_ru: 'Заказ в кафе: ' + list.join(', '), staff_role: 'Кафе', task_ru: `Номер ${room} · Кафе: ${list.join('; ')}. Итого ${sum} сом`, urgent: false, reason: null, status, demo: false, also_role: null,
+    accepted_by: who, done_by: status === 'done' ? who : null, created_at: at, accepted_at: who ? new Date(Date.now() - (m - 2) * 6e4).toISOString() : null, done_at: status === 'done' ? new Date(Date.now() - (m - 25) * 6e4).toISOString() : null };
+};
+const dish = (ru, price, qty = 1) => ({ ru, qty, price, sum: price * qty });
+DB.tickets.push(cafeTk(130, '212', 95, 'done', [dish('Боул с курицей', 600), dish('Капучино', 200, 2)]), cafeTk(131, '301', 14, 'accepted', [dish('Сырники', 350, 2)]));
+window.__cafeOrder = (room = '205', m = 0, push = 0) => { const t = cafeTk(Date.now(), room, m, 'new', [dish('Овощной салат с курицей', 500), dish('Салат с уткой', 600)]); t.push_sent = push; window.__emit('tickets', 'INSERT', t); return t.id; };
 // настройки, прежние значения которых база складывает в settings_history (30 последних на ключ)
 const HIST_KEYS = ['hotel_info', 'rules', 'guest_card', 'kb_learned'];
 const KEY_OF = { settings: 'key', role_access: 'role' };
@@ -238,7 +249,7 @@ const RPC = {
   // «Переотправить сообщение»; через секунду «функция ring» пишет, до скольких телефонов дошло (window.__resent, по умолчанию 0)
   ticket_resend: ({ p_id }) => { const t = DB.tickets.find(x => x.id === p_id); Object.assign(t, { resent_at: new Date().toISOString(), resent_by: DB.staff[0].name, resent_n: (t.resent_n || 0) + 1, resent_sent: null }); setTimeout(() => { t.resent_sent = window.__resent ?? 0; window.__emit('tickets', 'UPDATE', { ...t }); }, 1000); return { resent_at: t.resent_at, resent_by: t.resent_by, resent_n: t.resent_n, resent_sent: null }; },
   // раздел «Поручения»: службы с людьми и числом телефонов
-  task_services: () => [['maid', 7, 2], ['senior', 1, 1], ['front', 5, 2], ['bell', 3, 2], ['eng', 1, 0], ['security', 1, 0], ['kitchen', 2, 0], ['waiter', 2, 1]].map(([role, people, phones]) => ({ role, people, phones })),
+  task_services: () => [['maid', 7, 2], ['senior', 1, 1], ['front', 5, 2], ['bell', 3, 2], ['eng', 1, 0], ['security', 1, 0], ['kitchen', 2, 0], ['waiter', 2, 1], ['Кафе', 1, new URLSearchParams(location.search).get('cafepush') ? 1 : 0]].map(([role, people, phones]) => ({ role, people, phones })),
   // как функция базы: не даёт затереть чужую правку. window.__menuConflict = 1 — меню «только что изменил другой»
   cafe_menu_save: a => {
     const row = DB.settings.find(x => x.key === 'cafe_menu');

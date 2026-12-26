@@ -7,7 +7,7 @@
 // Время последнего звонка — tickets.ring_at: по нему два вызова подряд не шлют одно и то же.
 // Кому слать, решает notifyTicket. push.ts и rules.ts — ссылки на файлы concierge (выкладываются вместе с этой функцией).
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { loginsByName, loginsCan, notifyLogins, notifyRoles, notifyTicket, roomTitle } from "./push.ts";
+import { loginsByName, loginsCan, notifyLogins, notifyRoles, notifyTicket, roomTitle, watchers } from "./push.ts";
 import { AHEAD_MIN, ALSO, startMs, withNames } from "./rules.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -40,10 +40,10 @@ async function late() {
     .is("late_at", null).neq("staff_role", "front").lte("created_at", mins(5)).gte("created_at", mins(10))
     .or(`staff_role.neq.waiter,due_at.is.null,due_at.lte."${mins(-AHEAD_MIN)}"`).select("id,room,staff_role,task_ru");
   if (!list?.length) return;
-  const names = withNames((await db.from("role_access").select("role,name")).data), all = await loginsCan(db, "tickets_all");
+  const names = withNames((await db.from("role_access").select("role,name")).data);
   for (const t of list) {
     const out = new Set(await others(t.staff_role));
-    await notifyLogins(db, all.filter((l) => out.has(l)), {
+    await notifyLogins(db, (await watchers(db, t.staff_role)).filter((l) => out.has(l)), {
       title: `Не отвечают 5 минут · ${roomTitle(t.room)} · ${names[t.staff_role] || t.staff_role}`,
       body: `${String(t.task_ru || "").replace(/^Номер\s+\S+\s+·\s*/, "")}. Откройте и нажмите «Переотправить»`.slice(0, 180), tag: `esc-${t.id}`, url: `./staff.html#t=${t.id}`,
     });

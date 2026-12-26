@@ -1105,7 +1105,7 @@ const ownTask = t => !!me && t.reason === 'staff' && String(t.task_ru || '').end
 const newColShown = () => document.body.dataset.tab === 'tickets' && !(chatRoom && isPhone()) && (!matchMedia('(max-width:640px)').matches || mCol === 'new');
 function notify(t) {
   // своя служба, «видит все» или срочная (о ней знают все, но принимает её своя служба), и не мои же поручения
-  if (!can('tickets') || !(mine(t) || alsoMine(t) || t.urgent) || ownTask(t)) return;
+  if (!can('tickets') || !(mine(t) || alsoMine(t) || t.urgent) || ownTask(t) || aside(t)) return;
   // звонит экран «входящий звонок»; если эта заявка мне не звонит (чужая служба, «Смена закончена») — короткий сигнал
   ringFrom.set(t.id, Date.now()); KHRing.sync();
   // чужую заявку ресепшн только наблюдает: плашка без звука (о срочной — короткий сигнал)
@@ -1137,7 +1137,7 @@ async function loadTickets() {
   if (authLost) { authLost = false; $('#authBar').classList.add('hide'); } // вход вернулся сам (продлился после обрыва связи)
   lastOk = Date.now(); netDown = false; netDraw();
   // заявки, которые принёс не живой канал, а эта проверка (канал отвалился, телефон спал): один сигнал на всю пачку
-  const fresh = seenReady ? data.filter(t => !seen.has(t.id) && t.status === 'new' && (mine(t) || alsoMine(t)) && !ownTask(t)) : [];
+  const fresh = seenReady ? data.filter(t => !seen.has(t.id) && t.status === 'new' && (mine(t) || alsoMine(t)) && !ownTask(t) && !aside(t)) : [];
   data.forEach(t => seen.add(t.id)); seenReady = true;
   tickets = data;
   const full = fullToday();
@@ -1186,7 +1186,7 @@ function ringList() {
   if (!me || authLost || !can('tickets')) return [];
   const now = Date.now();
   return tickets.filter(t => {
-    if (t.status !== 'new' || ownTask(t)) return false;
+    if (t.status !== 'new' || ownTask(t) || aside(t)) return false;
     const age = now - new Date(t.created_at), here = ringFrom.has(t.id) ? now - ringFrom.get(t.id) : age;
     if (t.urgent) return canAct(t) && here < 30 * 60e3;
     if (resting() || !canAct(t)) return false;
@@ -1199,6 +1199,13 @@ const mine = t => !!me && (me.owner || me.role === 'all' || can('tickets_all') |
 // Заявку ведёт другая служба, но видна она и моей (tickets.also_role, ставит база): завтрак в номер относит официант, готовит кухня
 const alsoMine = t => !!me && !!t.also_role && t.also_role === me.role;
 const isOpen = t => t.status === 'new' || t.status === 'accepted';
+// Заказ кафе — дело службы «Кафе» (решение владельца 26.12.2026): другим он не звонит, не всплывает и в счётчики не входит.
+// Ресепшн видит его на доске и через 5 минут без ответа напоминает, как по любой чужой заявке. Владельцу и «Всем службам» его нет и на доске:
+// он в «Кафе» → «Заказы и отчёт», а на доску вернётся, если выбрать службу «Кафе» в фильтре. Принятый самим человеком остаётся у него.
+// То же правило для уведомлений на телефон: OWN_ONLY в rules.ts
+const OWN_ONLY = ['Кафе'];
+const aside = t => !!me && !t.urgent && OWN_ONLY.includes(t.staff_role) && !myRole(t) && !(t.status !== 'new' && t.accepted_by === me.name);
+const offBoard = t => aside(t) && (me.owner || me.role === 'all');
 // С какого момента заявка ждёт ответа. Завтрак к утру просят с вечера: пока до срока больше часа, никого не торопим
 // (то же правило на сервере: startMs в rules.ts)
 const startAt = t => Math.max(+new Date(t.created_at), t.staff_role === 'waiter' && t.due_at ? new Date(t.due_at) - 3600e3 : 0);
@@ -1222,8 +1229,10 @@ function watchLine(t) {
   // срочную видят все службы, но принимает её своя
   if (!watcher(t)) return `<div class="watch">Принимает «${svc}».</div>`;
   const left = resendIn(t);
-  const was = !t.resent_at ? '' : `Переотправлено в ${dt(t.resent_at)}${t.resent_by ? ' · ' + esc(first(t.resent_by)) : ''}${n == null ? '' : n ? ` · дошло до ${n} тел.` : ''}.`;
-  return `<div class="watch${n === 0 ? ' bad' : ''}">${was}${n === 0 ? ' Ни один телефон службы сообщение не получил: позвоните сотруднику.' : ''} Отвечает «${svc}»${left ? `. Переотправить можно через ${left} мин` : ' — ответа нет'}.</div>`;
+  const was = !t.resent_at ? '' : `Переотправлено в ${dt(t.resent_at)}${t.resent_by ? ' · ' + esc(first(t.resent_by)) : ''}${n == null ? '' : n ? ` · дошло до ${n} тел` : ''}.`;
+  // заказ кафе сразу уходит только в кафе: push_sent = 0 значит, что там его не получил ни один телефон
+  const cold = n === 0 || (n == null && t.push_sent === 0 && OWN_ONLY.includes(t.staff_role));
+  return `<div class="watch${cold ? ' bad' : ''}">${was}${cold ? ' Ни один телефон службы сообщение не получил: позвоните сотруднику.' : ''} Отвечает «${svc}»${left ? `. Переотправить можно через ${left} мин` : ' — ответа нет'}.</div>`;
 }
 async function resend(id) {
   const t = tickets.find(x => x.id === id); if (!t) return;
@@ -1238,7 +1247,7 @@ const roomLabel = t => noRoom(t) ? 'Без номера' : 'Номер ' + t.roo
 const tkLine = t => (noRoom(t) ? '' : 'Номер ' + t.room + ' · ') + taskText(t);
 // Что стоит на доске. Фильтр службы (у сотрудника без «видит все» он закреплён) срочные заявки не прячет:
 // её видят все, а принимает своя служба. Закрытая срочная остаётся у того, кто её делал
-const onBoard = t => t.status !== 'cancelled' && (!role || t.staff_role === role || (role === me?.role && ((ALSO_ROLES[role] || []).includes(t.staff_role) || alsoMine(t)))
+const onBoard = t => t.status !== 'cancelled' && (!role ? !offBoard(t) : t.staff_role === role || (role === me?.role && ((ALSO_ROLES[role] || []).includes(t.staff_role) || alsoMine(t)))
   || (t.urgent && (isOpen(t) || (!!me && t.accepted_by === me.name))));
 // Кому база отдаёт сводку ресепшна с именами гостей (то же условие, что в «Номерах» и в политике чтения room_today)
 const fullToday = () => can('hk_front') || can('hk_inspect') || can('hk_stay') || can('tickets_all');
@@ -1264,7 +1273,7 @@ function duePill(t) {
 }
 // Заявки «ко времени», которые ещё впереди или просрочены: отдельным списком над доской, чтобы смена их не забыла
 function dueBar() {
-  const list = tickets.filter(t => t.due_at && isOpen(t) && (seeAll() || myRole(t) || alsoMine(t))).sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
+  const list = tickets.filter(t => t.due_at && isOpen(t) && !offBoard(t) && (seeAll() || myRole(t) || alsoMine(t))).sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
   const el = $('#dueBar'); el.classList.toggle('hide', !list.length);
   el.innerHTML = list.length ? `<b>${ic('clock')} Ко времени</b>` + list.map(t => {
     const late = new Date(t.due_at) < Date.now();
@@ -1278,7 +1287,7 @@ function pushPill(t) {
 }
 // Непринятые заявки моей службы: повторяем звук и держим полосу на всех вкладках, пока их не примут.
 // Чужие у наблюдающего ресепшна — только когда служба молчит 5 минут
-const waitingMine = () => can('tickets') ? tickets.filter(t => t.status === 'new' && (seeAll() || myRole(t)) && Date.now() - (canAct(t) || t.urgent ? startAt(t) : sentAt(t)) > (canAct(t) || t.urgent ? 1 : RESEND_MIN) * 60e3) : [];
+const waitingMine = () => can('tickets') ? tickets.filter(t => t.status === 'new' && (seeAll() || myRole(t)) && !offBoard(t) && Date.now() - (canAct(t) || t.urgent ? startAt(t) : sentAt(t)) > (canAct(t) || t.urgent ? 1 : RESEND_MIN) * 60e3) : [];
 let nagN = 0;
 function nag() {
   const w = waitingMine(), bar = $('#nagBar');
@@ -1329,7 +1338,7 @@ function workPill(t) {
 // «Давно в работе» (час и больше): над доской у тех, кто видит заявки всех служб; по нажатию — заявка на доске
 let workAll = false;
 function workBar() {
-  const list = seeAll() ? tickets.filter(t => workMin(t) >= 60).sort((a, b) => workMin(b) - workMin(a)) : [];
+  const list = seeAll() ? tickets.filter(t => workMin(t) >= 60 && !offBoard(t)).sort((a, b) => workMin(b) - workMin(a)) : [];
   const el = $('#workBar'); el.classList.toggle('hide', !list.length);
   if (!list.length) { el.innerHTML = ''; workAll = false; return; }
   const show = workAll ? list : list.slice(0, 3);
@@ -1344,7 +1353,7 @@ let mCol = 'new'; // какая колонка открыта на телефо�
 // (без ленты и переписки: у переписки свой счётчик на значке сообщений); синяя точка — непрочитанное в «Ленте смены»
 let feedUnread = 0;
 function menuBadge() {
-  const n = me && can('tickets') ? tickets.filter(t => t.status === 'new' && mine(t)).length : 0, b = $('#menuN');
+  const n = me && can('tickets') ? tickets.filter(t => t.status === 'new' && mine(t) && !aside(t)).length : 0, b = $('#menuN');
   b.textContent = n > 99 ? '99+' : n; b.classList.toggle('hide', !n);
   $('#menuF').classList.toggle('hide', !feedUnread);
 }
@@ -1353,11 +1362,11 @@ function render() {
   // вход пропал: доска без входа была бы пустой, а пустая доска читается как «заявок нет»
   if (authLost) { $('#kpis').innerHTML = ''; $('#mSeg').innerHTML = ''; $('#dueBar').classList.add('hide'); $('#workBar').classList.add('hide'); $('#nagBar').classList.add('hide'); $('#list').innerHTML = '<div class="empty" style="grid-column:1/-1">Сессия закончилась, войдите заново.</div>'; return; }
   const list = tickets.filter(onBoard);
-  const nBadge = tickets.filter(t => mine(t) && (t.status === 'new' || awaiting(t))).length;
+  const counted = t => mine(t) && !aside(t), nBadge = tickets.filter(t => counted(t) && (t.status === 'new' || awaiting(t))).length;
   $('#newCnt').textContent = nBadge; $('#newCnt').classList.toggle('hide', !nBadge);
   menuBadge(); nag(); dueBar(); workBar();
   // в заголовке вкладки — новые заявки и чаты с непрочитанным (без повторов)
-  const nTitle = nBadge + Object.values(CH).filter(c => c.unread && !c.tks.some(t => mine(t) && awaiting(t))).length;
+  const nTitle = nBadge + Object.values(CH).filter(c => c.unread && !c.tks.some(t => counted(t) && awaiting(t))).length;
   document.title = (nTitle ? `(${nTitle}) ` : '') + 'K Hotel · Панель персонала';
   const today = new Date().toDateString();
   // плитки считают то же, что стоит на доске (с тем же фильтром службы), иначе «Срочные: 1» при пустой доске
@@ -1933,7 +1942,7 @@ function goTicket(id) {
   if (isPhone()) closeRoom();
   $('#tabs button[data-t=tickets]').click();
   if (['new', 'accepted', 'done'].includes(t.status)) mCol = t.status;
-  if (role && t.staff_role !== role && !$('#roleSel').disabled) { role = ''; $('#roleSel').value = ''; }
+  if (!$('#roleSel').disabled) { if (offBoard(t)) $('#roleSel').value = role = t.staff_role; else if (role && t.staff_role !== role) { role = ''; $('#roleSel').value = ''; } }
   render();
   const el = document.querySelector(`#list .card[data-id="${id}"]`);
   if (!el) { toast('Заявка #' + id, 'Её уже нет на доске: закрыта больше суток назад или отменена.'); return; }
@@ -2715,13 +2724,14 @@ function listen() {
         const was = tickets[i]; tickets[i] = p.new;
         // ресепшн переотправил: у своей службы заявка звонит снова, даже если раньше нажали «Позже»
         if ((p.new.resent_n || 0) > (was.resent_n || 0) && p.new.status === 'new' && myRole(p.new)) { ringFrom.set(p.new.id, Date.now()); KHRing.sync(); if (!KHRing.on()) beep(3); toast('Ресепшн напоминает', tkLine(p.new), { urg: true, go: () => goTicket(p.new.id) }); }
-        if (p.new.status === 'cancelled' && was.status !== 'cancelled' && (mine(p.new) || alsoMine(p.new))) toast(p.new.reason === 'staff' ? 'Поручение отменено' : 'Гость отменил просьбу', 'Номер ' + p.new.room + ' · ' + String(p.new.task_ru || '').replace(/^Номер\s+\S+\s+·\s*/, ''));
+        if (p.new.status === 'cancelled' && was.status !== 'cancelled' && (mine(p.new) || alsoMine(p.new)) && (!aside(p.new) || (p.new.late_at && !offBoard(p.new)))) toast(p.new.reason === 'staff' ? 'Поручение отменено' : 'Гость отменил просьбу', 'Номер ' + p.new.room + ' · ' + String(p.new.task_ru || '').replace(/^Номер\s+\S+\s+·\s*/, ''));
         // «палец вниз» от гостя: метку на закрытой карточке легко пропустить, а «Вернуть в работу» нажимает человек —
         // поэтому звук и красная плашка тем, кто видит все заявки или вёл эту; нажатие открывает её на доске
         if (p.new.guest_rating === -1 && was.guest_rating !== -1 && can('tickets') && (seeAll() || myTicket(p.new))) { beep(); toast('Гость недоволен', tkLine(p.new), { urg: true, go: () => goTicket(p.new.id) }); }
       }
     }
     if (assign) assign.changed(p.new);
+    if (cafe && p.new && OWN_ONLY.includes(p.new.staff_role)) cafe.changed(); // открытый отчёт кафе обновляется сам
     render(); KHRing.sync(); // приняли на другом устройстве — звонок замолкает сразу
   }).subscribe(s => { if (s === 'SUBSCRIBED') { if (subOnce) loadTickets(); subOnce = true; } }); // канал восстановился: дочитываем пропущенное
   // переписка по заявкам: ответ гостя или коллеги появляется сразу

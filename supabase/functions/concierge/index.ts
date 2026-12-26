@@ -4,10 +4,10 @@
 // Без ключа консьерж всё равно работает: просьба уходит ресепшну как есть.
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { AHEAD_MIN, breakfastChange, breakfastHours, breakfastTask, breakfastWish, decide, decideOne, DECIDE, HK_FIRST, HK_ROLES, hotelHM, INTENT_NAMES, roleNames, roleOk, RULES, STAFF, startMs, type Action } from "./rules.ts";
+import { AHEAD_MIN, breakfastChange, breakfastHours, breakfastTask, breakfastWish, decide, decideOne, DECIDE, HK_FIRST, HK_ROLES, hotelHM, INTENT_NAMES, OWN_ONLY, roleNames, roleOk, RULES, STAFF, startMs, type Action } from "./rules.ts";
 import { admin, likeExact } from "./admin.ts";
 import { review as aiReview, stats as analyticsStats } from "./analytics.ts";
-import { guestSubscribe, guestUnsubscribe, loginsByName, loginsCan, loginsWhere, notifyGuest, notifyLogins, notifyRoles, notifyTicket, pushKey, roomTitle, subscribe as pushSubscribe, test as pushTest, unsubscribe as pushUnsubscribe } from "./push.ts";
+import { guestSubscribe, guestUnsubscribe, loginsByName, loginsCan, loginsWhere, notifyGuest, notifyLogins, notifyRoles, notifyTicket, pushKey, roomTitle, subscribe as pushSubscribe, test as pushTest, unsubscribe as pushUnsubscribe, watchers } from "./push.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const KEY = Deno.env.get("ANTHROPIC_API_KEY");
@@ -450,7 +450,7 @@ async function relayToStaff(room: string, lang: string, text: string, textRu: st
   background((async () => {
     // у автора вопроса уведомления могут быть выключены: тогда ответ гостя получают его служба и ресепшн
     if (await notifyLogins(db, who, note)) return;
-    const more = [...new Set([...await loginsWhere(db, th.role), ...await loginsCan(db, "tickets_all")])].filter((l) => !who.includes(l));
+    const more = [...new Set([...await loginsWhere(db, th.role), ...await watchers(db, th.role)])].filter((l) => !who.includes(l));
     await notifyLogins(db, more, note);
   })());
   return row.id as number;
@@ -1240,10 +1240,12 @@ async function escalate(body: Record<string, unknown>) {
       if (!took?.length) continue;
       // первый шаг — те, кто видит заявки всех служб (ресепшн, своя служба с этим правом), кроме владельцев:
       // заявку хаускипинга им при создании могли не слать, остальные они получали и теперь получают напоминание
-      const lvl1 = await loginsCan(db, "tickets_all");
-      const owners = await loginsWhere(db, "owners");
+      const lvl1 = await watchers(db, t.staff_role);
+      // заказ кафе: владельцу не пишем, на обоих шагах напоминаем самому кафе и ресепшну
+      const solo = OWN_ONLY.includes(t.staff_role) && !t.urgent;
+      const owners = solo ? [] : await loginsWhere(db, "owners");
       // первый шаг пропущен (проверка не запускалась) — на втором шлём и его получателям
-      const who = next === 2 ? [...new Set([...owners, ...(t.esc_level === 0 ? lvl1 : [])])] : lvl1;
+      const who = solo ? [...new Set([...await loginsWhere(db, t.staff_role), ...lvl1])] : next === 2 ? [...new Set([...owners, ...(t.esc_level === 0 ? lvl1 : [])])] : lvl1;
       // срочное доходит и до тех, кто нажал «Смена закончена»
       let n = await notifyLogins(db, who, note("Никто не принял"), true, !!t.urgent);
       // первый шаг никому не дошёл (у ресепшна нет уведомлений) — не ждём ещё 10 минут, сразу владельцу
@@ -1262,7 +1264,7 @@ async function escalate(body: Record<string, unknown>) {
     const { data: took } = await db.from("tickets").update({ nag_at: new Date().toISOString() }).eq("id", t.id).eq("status", "new")
       .or(`nag_at.is.null,nag_at.lt."${cut}"`).select("id");
     if (!took?.length) continue;
-    const who = [...new Set([...await loginsWhere(db, t.staff_role), ...await loginsCan(db, "tickets_all")])];
+    const who = [...new Set([...await loginsWhere(db, t.staff_role), ...await watchers(db, t.staff_role)])];
     sent += await notifyLogins(db, who, note("Всё ещё не принято"), true, !!t.urgent);
   }
   // Заявку приняли и забыли нажать «Сделано»: через 40 минут напоминаем принявшему, через 90 — ещё и тем, кто видит все заявки.
@@ -1277,7 +1279,7 @@ async function escalate(body: Record<string, unknown>) {
     const { data: took } = await db.from("tickets").update({ work_level: want }).eq("id", t.id).eq("work_level", t.work_level).eq("status", "accepted").select("id");
     if (!took?.length) continue;
     const mine = await loginsByName(db, t.accepted_by || "");
-    const who = want === 1 ? mine : [...new Set([...mine, ...await loginsCan(db, "tickets_all")])];
+    const who = want === 1 ? mine : [...new Set([...mine, ...await watchers(db, t.staff_role)])];
     sent += await notifyLogins(db, who, {
       title: `⏳ ${roomTitle(t.room)}: сделано?`,
       body: `В работе ${Math.round(m)} мин${t.accepted_by ? " · " + String(t.accepted_by).trim().split(/\s+/)[0] : ""}: ${taskText(t.task_ru)}`.slice(0, 180),
@@ -1332,8 +1334,8 @@ async function escalate(body: Record<string, unknown>) {
     if (!took?.length) continue;
     const hm = new Date(new Date(t.due_at).getTime() + 6 * 3600e3).toISOString().slice(11, 16);
     const who = [...new Set([
-      ...await loginsByName(db, t.accepted_by || ""), ...await loginsWhere(db, t.staff_role), ...await loginsCan(db, "tickets_all"),
-      ...(want === 3 ? await loginsWhere(db, "owners") : []),
+      ...await loginsByName(db, t.accepted_by || ""), ...await loginsWhere(db, t.staff_role), ...await watchers(db, t.staff_role),
+      ...(want === 3 && !OWN_ONLY.includes(t.staff_role) ? await loginsWhere(db, "owners") : []),
     ])];
     sent += await notifyLogins(db, who, {
       title: `${want === 1 ? `⏰ Через ${Math.max(1, Math.round(left))} мин` : want === 2 ? "⏰ Пора" : "🔴 Срок прошёл"} · ${hm} · ${roomTitle(t.room)}`,
@@ -1582,11 +1584,11 @@ Deno.serve(async (req) => {
     if (body.action === "guest_cancel") {
       // гость передумал: отменить можно только заявку, которую ещё никто не принял
       const { data: c } = await db.from("tickets").update({ status: "cancelled" }).eq("id", Number(body.ticket)).eq("room", body.room as string)
-        .eq("status", "new").eq("demo", false).select("id,room,staff_role,task_ru,urgent,esc_level");
+        .eq("status", "new").eq("demo", false).select("id,room,staff_role,task_ru,urgent,esc_level,late_at");
       if (c?.length) background(notifyTicket(db, c[0], "Гость отменил"));
-      // заявку хаускипинга уже передавали ресепшну как непринятую — сообщаем им и об отмене (тот же tag заменит старое уведомление)
-      if (c?.length && HK_FIRST.includes(c[0].staff_role) && !c[0].urgent && c[0].esc_level >= 1) {
-        background(notifyLogins(db, await loginsCan(db, "tickets_all"), { title: `Гость отменил · Номер ${c[0].room}`, body: taskText(c[0].task_ru).slice(0, 180), tag: `esc-${c[0].id}` }));
+      // заявку хаускипинга или заказ кафе уже передавали ресепшну как непринятые — сообщаем им и об отмене (тот же tag заменит старое уведомление)
+      if (c?.length && !c[0].urgent && (HK_FIRST.includes(c[0].staff_role) && c[0].esc_level >= 1 || OWN_ONLY.includes(c[0].staff_role) && c[0].late_at)) {
+        background(notifyLogins(db, await watchers(db, c[0].staff_role), { title: `Гость отменил · Номер ${c[0].room}`, body: taskText(c[0].task_ru).slice(0, 180), tag: `esc-${c[0].id}` }));
       }
       if (!c?.length) {
         // заявку уже приняли: статус не меняем (закрывает сотрудник), исполнителю один раз уходит «гость просит отменить»
@@ -1617,13 +1619,13 @@ Deno.serve(async (req) => {
       const v = Number(body.value), id = Number(body.ticket);
       if (![1, -1].includes(v) || !id) return json({ error: "bad" }, 400);
       const { data } = await db.from("tickets").update({ guest_rating: v }).eq("id", id).eq("room", body.room as string)
-        .eq("status", "done").is("guest_rating", null).select("id,room,task_ru,accepted_by");
+        .eq("status", "done").is("guest_rating", null).select("id,room,staff_role,task_ru,accepted_by");
       // 👎 — сразу тем, кто видит все заявки, и исполнителю; никому не дошло — владельцам. Статус заявки не меняем
       if (v === -1 && data?.length) {
         const t = data[0];
         const note = { title: `👎 ${roomTitle(t.room)}: гость недоволен`, body: taskText(t.task_ru).slice(0, 160) + (t.accepted_by ? ` · выполнял(а): ${t.accepted_by}` : ""), tag: `rate-${t.id}` };
         background((async () => {
-          const who = [...new Set([...await loginsCan(db, "tickets_all"), ...await loginsByName(db, t.accepted_by || "")])];
+          const who = [...new Set([...await watchers(db, t.staff_role), ...await loginsByName(db, t.accepted_by || "")])];
           if (!(await notifyLogins(db, who, note, true))) await notifyLogins(db, await loginsWhere(db, "owners"), note, true);
         })());
       }

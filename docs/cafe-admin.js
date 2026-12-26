@@ -1,6 +1,7 @@
 // Вкладка «Кафе» в панели персонала: отчёт по заказам гостей в кафе при отеле.
 // «Заказы и отчёт» видят те, кому владелец дал раздел «Кафе» в доступах; «Меню» видят все сотрудники.
 // Данные: таблица cafe_orders (сервер пишет её при заказе) + статус заявки из tickets.
+// Заказы приходят только службе «Кафе» (решение владельца 26.12.2026). Владелец видит их здесь, а сверху — доходят ли до кафе уведомления.
 // Оформление в стиле iOS: сегменты, «пилюля» с датами и календарь-попап, как в приложении «Календарь».
 // Подраздел «Меню» (все сотрудники): всё меню кафе с ценами, вариантами, гарнирами и переводами названий.
 // Кнопка «Изменить» в «Меню» — у тех, кому владелец дал «Меняет меню и цены кафе» (редактор — cafe-edit.js).
@@ -15,6 +16,7 @@ export function initCafe({ sb, esc, root, canReport = () => true, isOwner = () =
     clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
     list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
     star: '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
+    phone: '<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/>',
     door: '<path d="M13 4h3a2 2 0 0 1 2 2v14"/><path d="M2 20h3"/><path d="M13 20h9"/><path d="M10 12v.01"/><path d="M13 4.562v16.157a1 1 0 0 1-1.242.97L5 20V5.562a2 2 0 0 1 1.515-1.94l4-1A2 2 0 0 1 13 4.561Z"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
     left: '<path d="m15 18-6-6 6-6"/>', right: '<path d="m9 18 6-6-6-6"/>',
@@ -200,6 +202,9 @@ export function initCafe({ sb, esc, root, canReport = () => true, isOwner = () =
   .cf-hours .orig{flex:1 1 220px}
   .cf-hours.ro{color:var(--ink);font-weight:600}
   .cf-hours.ro .cf-i{color:var(--ios)}
+  .cf-who{display:flex;align-items:flex-start;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:14px;margin-bottom:14px;font-size:15px;line-height:1.4;color:#6b6b70}
+  .cf-who b{display:block;font-size:16px;color:var(--ink);margin-bottom:2px}
+  .cf-who .cf-ic{flex:none}
   @media(max-width:560px){.cf-views .seg{width:100%;display:flex}.cf-views .seg button{flex:1;justify-content:center;padding:8px 6px;font-size:14px}.cf-mhead{padding:14px}.cf-mhead .cf-ic{width:42px;height:42px;border-radius:12px}.cf-mhead h1{font-size:18px}.cf-mhead .cnt{display:none}.cf-tiles{display:flex;overflow-x:auto;scrollbar-width:none;gap:10px;margin:0 -16px 12px;padding:2px 16px 8px}.cf-tiles::-webkit-scrollbar{display:none}.cf-tile{flex:none;width:96px;align-items:center;text-align:center;gap:8px;padding:12px 6px;border-radius:18px}.cf-tile .ti{width:46px;height:46px;border-radius:13px}.cf-tile .ti .cf-i{width:25px;height:25px}.cf-tile b{font-size:13.5px;white-space:nowrap}.cf-tile b.f{display:none}.cf-tile b.s{display:block}.cf-tiles{align-items:flex-start}.cf-tile small{font-size:12px}.cf-tile:hover{transform:none}.cf-sh{grid-template-columns:42px minmax(0,1fr) 28px;gap:12px;padding:12px}.cf-sh .ti{width:42px;height:42px;border-radius:12px}.cf-sh .ti .cf-i{width:23px;height:23px}.cf-sh b{font-size:17px}.cf-sh .rg{display:none}.cf-sb .in{padding:2px 14px 8px}.cf-mi .nm{font-size:15.5px}.cf-mi .pr{font-size:16px}#tab-cafe #cfMenuQ{width:100%}}
   @media(max-width:1000px){.cf-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cf-grid{grid-template-columns:1fr}}
   @media(max-width:560px){.cf-kpi .v{font-size:21px;white-space:nowrap}.cf-kpi{padding:14px}#cfSeg{display:flex;width:100%;overflow-x:auto;scrollbar-width:none}#cfSeg::-webkit-scrollbar{display:none}#cfSeg button{flex:none;padding:7px 11px;font-size:13.5px}#tab-cafe .search{flex:1 1 130px;min-width:130px}#tab-cafe .search input{width:100%}.cf-ord{grid-template-columns:52px minmax(0,1fr);}.cf-ord .tm{display:none}.cf-sum{grid-column:2;flex-direction:row;align-items:center;justify-content:space-between}.cf-cal{width:min(320px,calc(100vw - 40px))}}
@@ -207,6 +212,7 @@ export function initCafe({ sb, esc, root, canReport = () => true, isOwner = () =
   document.head.appendChild(css);
 
   root.innerHTML = `
+    <div class="cf-who" id="cfWho" hidden></div>
     <div class="cf-hours" id="cfHours" hidden></div>
     <div class="cf-views" id="cfViewsWrap"><div class="seg" id="cfViews"><button data-v="menu">${I('book')}Меню</button><button data-v="rep">${I('chart')}Заказы и отчёт</button></div></div>
     <div id="cfMenuV" hidden>
@@ -492,10 +498,30 @@ export function initCafe({ sb, esc, root, canReport = () => true, isOwner = () =
     drawHours('Сохранено. ' + hoursText(hours) + ': гости увидят это сразу.');
   }
 
+  // ---------- Кому приходят заказы (видит владелец) ----------
+  // Сколько в службе «Кафе» людей и телефонов с уведомлениями — функция базы task_services()
+  async function loadWho() {
+    const box = $('#cfWho'); if (!isOwner()) { box.hidden = true; return; }
+    const [sv, st] = await Promise.all([sb.rpc('task_services'), sb.from('staff').select('name').eq('role', 'Кафе').eq('active', true)]);
+    if (sv.error) return; // не прочиталось (нет связи): прежнюю строку не трогаем
+    const s = (sv.data || []).find(x => x.role === 'Кафе') || { people: 0, phones: 0 };
+    const who = (st.data || []).map(x => x.name).filter(Boolean).join(', ');
+    const [icon, color, title, text] = !s.people ? ['phone', 'red', 'В службе «Кафе» никого нет', 'Пока сотрудника нет, заказы принимает ресепшн. Добавьте человека в «Сотрудниках» и выберите службу «Кафе».']
+      : !s.phones ? ['phone', 'red', 'На телефоне кафе уведомления не включены', `Пока они выключены, ${who || 'кафе'} видит заказ только в открытой панели, а ресепшну приходит просьба позвонить в кафе. Включают их на самом телефоне кафе: кнопка «Уведомления на телефон».`]
+        : ['phone', 'green', `Заказы получает ${who || 'служба «Кафе»'}`, `Уведомления включены, устройств: ${s.phones}. Вам заказы не приходят, они в отчёте ниже.`];
+    box.innerHTML = `<span class="cf-ic ${color}">${I(icon)}</span><div><b>${esc(title)}</b>${esc(text)}</div>`; box.hidden = false;
+  }
+  // Заказ пришёл или сменил статус, пока открыт отчёт: перечитываем (строка cafe_orders появляется чуть позже заявки)
+  let chT;
+  function changed() {
+    if (root.classList.contains('hide') || view !== 'rep') return;
+    clearTimeout(chT); chT = setTimeout(() => { if (!root.classList.contains('hide') && view === 'rep') loadRep(); }, 1200);
+  }
+
   // ---------- Переключатель «Меню» / «Заказы и отчёт» ----------
   let view = null;
   function load() {
-    loadHours();
+    loadHours(); loadWho();
     const rep = canReport();
     $('#cfViewsWrap').hidden = !rep;
     if (!view) view = rep ? (localStorage.getItem('kh-cafe-view') || 'rep') : 'menu';
@@ -505,5 +531,5 @@ export function initCafe({ sb, esc, root, canReport = () => true, isOwner = () =
     return view === 'menu' ? loadMenu() : loadRep();
   }
   $('#cfViews').onclick = e => { const b = e.target.closest('button'); if (!b) return; view = b.dataset.v; localStorage.setItem('kh-cafe-view', view); load(); };
-  return { load, busy: () => editor.busy(), redraw: () => { if (menu && view === 'menu') drawMenu(); } };
+  return { load, changed, busy: () => editor.busy(), redraw: () => { if (menu && view === 'menu') drawMenu(); } };
 }
