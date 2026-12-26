@@ -4,7 +4,7 @@
 // Без ключа консьерж всё равно работает: просьба уходит ресепшну как есть.
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { AHEAD_MIN, breakfastHours, breakfastTask, breakfastWish, decide, decideOne, DECIDE, HK_FIRST, HK_ROLES, hotelHM, INTENT_NAMES, roleNames, roleOk, RULES, STAFF, startMs, type Action } from "./rules.ts";
+import { AHEAD_MIN, breakfastChange, breakfastHours, breakfastTask, breakfastWish, decide, decideOne, DECIDE, HK_FIRST, HK_ROLES, hotelHM, INTENT_NAMES, roleNames, roleOk, RULES, STAFF, startMs, type Action } from "./rules.ts";
 import { admin, likeExact } from "./admin.ts";
 import { review as aiReview, stats as analyticsStats } from "./analytics.ts";
 import { guestSubscribe, guestUnsubscribe, loginsByName, loginsCan, loginsWhere, notifyGuest, notifyLogins, notifyRoles, notifyTicket, pushKey, roomTitle, subscribe as pushSubscribe, test as pushTest, unsubscribe as pushUnsubscribe } from "./push.ts";
@@ -151,7 +151,8 @@ const SCHEMA = {
         properties: {
           i: { type: "string", enum: INTENT_NAMES },
           item: nul("string"), n: nul("integer"), items: { type: "array", items: { type: "string" } },
-          hour: nul("number"), h: nul("number"), age: nul("integer"), known: nul("boolean"), type: nul("string"),
+          hour: nul("number"), h: nul("number"), age: nul("integer"), type: nul("string"),
+          known: { ...nul("boolean"), description: "Only for questions. true: the hotel info answers the question, even if the answer is \"no\" or some details are up to the reception. false: the hotel info says nothing about it" },
           at: nul("string"), task: nul("string"),
         },
       },
@@ -164,7 +165,7 @@ const SCHEMA = {
   },
 };
 
-const INTENT_HELP = `faq{known} — вопрос об отеле (known=false, если ответа нет в справке); nearby{known} — что рядом;
+const INTENT_HELP = `faq{known} — вопрос об отеле. known=true — ответ в справке есть, даже если этот ответ «нет» («лифта нет») или подробности решает ресепшн («выезд до 12:00, позже — по согласованию»); known=false — только если в справке об этом ни слова; nearby{known} — что рядом;
 smalltalk; feedback — благодарность или отзыв; unclear — непонятно, что нужно;
 amenity{item,n} — принести вещь в номер (полотенце, вода, утюг, тапочки, подушка, одеяло, зубная щётка, адаптер…); посуда и кипяток — это dishes;
 dishes{item,n} — посуда: принести в номер тарелки, чашки, бокалы, приборы, штопор, кипяток, лёд или забрать грязную посуду (item: «забрать посуду»);
@@ -175,7 +176,7 @@ food_order{items,n,known} — заказ еды или напитка из ме�
 tech_fix — что-то сломалось (не срочно); tech_urgent — протечка, вода на полу, нет света, запах газа;
 alarm{h} — звонок-побудка, h = через сколько часов от текущего времени;
 taxi — вызвать городское такси, в том числе в аэропорт или из аэропорта (вызывает ресепшн); key — потерял ключ; room_change; extend — продлить проживание; early_checkin; late_checkout{hour} — час выезда 0–24;
-bill — счёт; price{known} — цены; noise — шумят соседи; theft — кража; lost_doc — потерял документы;
+bill — счёт; price{known} — вопрос о цене: known=true, если в справке есть цена или сказано, что это бесплатно или входит в стоимость; noise — шумят соседи; theft — кража; lost_doc — потерял документы;
 discount — просит скидку; dispute — спор о сумме; call_room — связаться с другим номером или узнать, кто там живёт;
 tour{known} — заказать экскурсию; tour_info{known}; transfer — только если гость прямо просит трансфер отеля или водителя отеля (платная услуга); просто «мне нужно в аэропорт» — это taxi;
 spa_book{age} — сауна или СПА; sos_medical — плохо со здоровьем; sos_fire — дым, пожар; sos_security — угроза, драка, чужой у двери;
@@ -322,7 +323,7 @@ ${INTENT_HELP}
   · task — что сделать сотруднику именно по этой части просьбы, по-русски, коротко и без номера комнаты («2 полотенца», «такси в аэропорт на 05:30», «поздний выезд до 15:00»); null, если сотрудник не нужен.
   · at — время исполнения по времени Бишкека, если гость назвал конкретное время или срок («разбудите в 7», «такси на 05:30», «уборка в 14:00», «через час» — посчитай от текущего времени). Если это сегодня или ближайшее такое время — «ЧЧ:ММ»; если гость назвал другой день (завтра, послезавтра, число) — «ГГГГ-ММ-ДД ЧЧ:ММ». null, если время не названо, нужно прямо сейчас или это вопрос-согласование («можно выехать в 15:00?»). Для побудки заполняй и h, и at.
 - reply — ответ гостю на его языке, 1–2 коротких тёплых предложения. Если нужен сотрудник — скажи, что просьба передана сотруднику; не пиши, что уже сделано или настроено. Если ответ есть в справке — дай его. Если создаёшь заявку, не задавай в reply вопросов.
-  · Вопрос, на который в справке нет ответа (known=false): в reply дай только ту часть ответа, которая в справке есть (например, что завтрак включён), и НЕ пиши, что уточнишь на ресепшне — эту фразу добавит система. Если в справке по вопросу нет ничего — reply пустая строка.
+  · Вопрос, на который в справке нет ответа (known=false): в reply дай только ту часть ответа, которая в справке есть (спросили про халат и сейф, а в справке только халат — ответь про халат), и НЕ пиши, что уточнишь на ресепшне — эту фразу добавит система. Если в справке по вопросу нет ничего — reply пустая строка: не пиши гостю, что в справке этого нет.
   · Завтрак отеля в номер (room_breakfast) — бесплатно, он входит в стоимость; приносит официант отеля. Не сказано, на сколько человек, — n = null; не сказано, к какому времени, — hour = null: сам не додумывай, спроси об этом в clarify_question. На вопрос «можно ли завтрак в номер» (faq) отвечай: да, бесплатно, напишите, на сколько человек и к какому времени.
   · Еда и напитки из кафе (food_order): заявку не создаём, task = null. В reply скажи, что заказать можно в меню кафе по кнопке ниже. Если гость просит блюдо или напиток, которого в меню кафе нет, поставь known=false и в reply скажи, что этого в меню нет и что посмотреть меню и заказать другое можно по кнопке ниже; не обещай, что блюдо приготовят или что просьба передана. Вопрос о блюдах и ценах — menu_info: отвечай по меню кафе (known=true, если ответ в меню есть).
   · Угроза жизни или здоровью (sos_medical, sos_fire, sos_security): не обещай, что к гостю уже идут, и не называй время. Скажи, что сообщение срочно передано сотрудникам, и что при необходимости нужно звонить на ресепшн или 112.
@@ -331,7 +332,7 @@ ${INTENT_HELP}
 - staff_task_ru — заявка сотруднику по-русски, коротко: «Номер ${room} · что сделать». Пусто, если сотрудник не нужен.
 - order_summary — что именно сделают сотрудники, на языке гостя, одной короткой фразой без «я передал» (например, гостю по-английски: «Bring 2 towels and a bottle of water to the room», по-китайски: «送2条毛巾和一瓶水到房间»). Гость подтвердит её перед отправкой. Пусто, если сотрудник не нужен.
 
-ВАЖНО: reply, reply_declined, clarify_question и order_summary гость читает сам — пиши их только на языке гостя (поле lang), никогда не по-русски, если гость пишет не по-русски. По-русски — только guest_text_ru и staff_task_ru. Ресепшн на языке гостя называй: en — reception, zh — 前台, tr — resepsiyon; слово administrator не используй. О себе по-русски пиши без рода: «передано», «понятно», а не «передал» или «поняла».`;
+ВАЖНО: reply, reply_declined, clarify_question и order_summary гость читает сам — пиши их только на языке гостя (поле lang), никогда не по-русски, если гость пишет не по-русски. По-русски — только guest_text_ru и staff_task_ru. Ни одного русского слова в китайском, турецком или английском ответе; названия и адрес пиши латиницей целиком (Аалы Токомбаева — Aaly Tokombaev). Ресепшн на языке гостя называй: en — reception, zh — 前台, tr — resepsiyon; слово administrator не используй. О себе по-русски пиши без рода: «передано», «понятно», а не «передал» или «поняла».`;
 
   const dialog = history.slice(-6).map((h) => `${h.role === "guest" ? "Гость" : h.role === "staff" ? "Сотрудник отеля" : "Консьерж"}: ${h.text}`).join("\n");
   const user = `Время в Бишкеке: ${bishkekNow()}. Номер: ${room}.${hint ? ` Язык, выбранный гостем в приложении: ${LANG_NAMES[hint] || hint}.` : ""}
@@ -444,12 +445,16 @@ async function relayToStaff(room: string, lang: string, text: string, textRu: st
 }
 
 const NO_CONFIRM = ["complaint", "noise", "theft", "lost_doc"];
+// намерения-вопросы: на них ИИ отвечает сам, по справке
+const INFO = ["faq", "price", "menu_info", "nearby", "tour_info"];
+// в ответе уже есть встречный вопрос («сколько человек и к какому времени») — второй раз не спрашиваем
+const ASKS_RE = /[?？]|几人|几位|多少人|how many|kaç kişi|сколько человек|канча киши/i;
 
 // Открытые заявки гостя за нынешнее проживание (не старше суток), свежие первыми: по ним ИИ узнаёт вопрос «ну что?» и дополнение.
 // Срочные не берём: дописанное к тревоге («дым усилился») должно остаться срочным, а не уйти обычным сообщением в переписку.
 async function openTickets(room: string) {
   const from = new Date(Math.max(await stayStart(room), Date.now() - 24 * 3600e3)).toISOString();
-  const { data } = await db.from("tickets").select("id,status,staff_role,accepted_by,task_ru,created_at,accepted_at").eq("room", room).eq("demo", false)
+  const { data } = await db.from("tickets").select("id,status,staff_role,also_role,accepted_by,task_ru,created_at,accepted_at,due_at").eq("room", room).eq("demo", false)
     .in("status", ["new", "accepted"]).eq("urgent", false).or('reason.is.null,reason.not.in.("staff","лимит сообщений")')
     .gte("created_at", from).order("id", { ascending: false }).limit(5);
   return data || [];
@@ -490,6 +495,7 @@ async function ask(body: Record<string, unknown>) {
   // fu — открытая заявка, о которой гость спрашивает или которую дополняет (followup)
   // deno-lint-ignore no-explicit-any
   let fu: any = null;
+  let change: { task_ru: string; due_at: string | null } | null = null; // заказанный раньше завтрак гость дополнил: новый текст и срок
   // сразу сотрудникам, без подтверждения гостем: вопрос без ответа в справке; просьба, собранная кнопками плитки
   // (гость уже выбрал и нажал «Отправить»); жалоба, шум, кража, потеря документов (ждать второго нажатия нельзя)
   let direct = body.tile === true;
@@ -518,6 +524,7 @@ async function ask(body: Record<string, unknown>) {
       // какая заявка: названная ИИ по номеру, иначе та, по которой идёт переписка, иначе самая свежая
       const f = actions.find((a) => a.i === "followup");
       if (f) fu = open[(Number(f.n) || 0) - 1] || open.find((t) => t.id === thread?.ticket) || open[0];
+      if (f?.task && fu?.also_role && !answer) change = breakfastChange(fu, f.task, atMs(f, Date.now()), breakfastHours(s.hotel_info), Date.now());
     }
     const fuOnly = !!fu && actions.every((a) => a.i === "followup");
     // побудка: ИИ назвал время (at или hour), но не посчитал h — считаем сами, иначе правила переспросят «во сколько?»
@@ -632,10 +639,14 @@ async function ask(body: Record<string, unknown>) {
         }
         break;
       }
-      case "clarify":
+      case "clarify": {
+        // спросил и попросил сразу («можно ли завтрак в номер и сколько это стоит?»): сначала ответ из справки, потом уточнение
+        const q = u.clarify_question || tr("clarify", lang), own = actions.some((a) => INFO.includes(a.i) && a.known !== false) ? String(u.reply || "").trim() : "";
+        const info = own && !unsupportedFacts(own, sources).length ? own : "";
         // гость отвечает сотруднику: не переспрашиваем, ответ уже ушёл в переписку
-        reply = relay ? tr("relayed", lang) : u.clarify_question || tr("clarify", lang);
+        reply = relay ? tr("relayed", lang) : !info ? q : ASKS_RE.test(info) ? info : `${info} ${q}`;
         break;
+      }
       case "reject":
         // одна часть просьбы вне правил отеля, но остальные выполнимы: оформляем их и говорим гостю, что именно не принято
         tks = split(["ok", "human"]);
@@ -699,6 +710,11 @@ async function ask(body: Record<string, unknown>) {
   if (relay && thread && !viaFu) msgId = await relayToStaff(room, lang, text, u?.guest_text_ru || null, thread);
   // гость спросил об открытой заявке или дополнил её: сообщение — в её переписку, уведомление — исполнителю (или службе)
   else if (fu) msgId = await relayToStaff(room, lang, text, u?.guest_text_ru || null, { ticket: fu.id, role: fu.staff_role, staff: fu.accepted_by || "" });
+  if (change) {
+    // срок сдвинулся — напоминания («за час», «пора») отсчитываем заново
+    const c = change, { data: ch } = await db.from("tickets").update({ ...c, ...(c.due_at !== fu.due_at ? { due_level: 0, prep_at: null } : {}) }).eq("id", fu.id).in("status", ["new", "accepted"]).select("id");
+    if (ch?.length) background((async () => { await notifyLogins(db, await loginsWhere(db, fu.also_role), { title: `🍳 Завтрак изменился · ${roomTitle(room)}`, body: taskText(c.task_ru).slice(0, 180), tag: `ticket-${fu.id}`, url: `./staff.html#t=${fu.id}` }); })());
+  }
   // при еде в составе просьбы гость до подтверждения остального видит, что еду заказывают в меню кафе
   const cafeNote = cafe && !offNote ? tr("cafe", lang) : "";
   if (draftId) return json({ draft: draftId, summary, lang, verdict: "confirm", ...(declined || cafeNote ? { note: [declined, cafeNote].filter(Boolean).join(" ") } : {}), ...(cafe ? { cafe: true } : {}) });
@@ -893,8 +909,10 @@ const EN_RE = /(?<!\p{L})(the|and|you|your|please|bring|room|will|with|have|our|
 // остальные — без них и, кроме английского, не по-английски
 function scriptOk(t: string, lang: string) {
   const cjk = /[\u4e00-\u9fff]/.test(t), cyr = /[\u0400-\u04ff]/.test(t);
-  if (lang.startsWith("zh")) return cjk;
-  if (lang.startsWith("ja")) return cjk || /[\u3040-\u30ff]/.test(t);
+  // «Выезд до 12:00, позже — с 前台» — это не китайский: русские слова вне кавычек (название кафе) значат, что нужен перевод
+  const rus = /[\u0400-\u04ff]{3}/.test(t.replace(/«[^»]*»+|“[^”]*”|"[^"]*"/g, ""));
+  if (lang.startsWith("zh")) return cjk && !rus;
+  if (lang.startsWith("ja")) return (cjk || /[\u3040-\u30ff]/.test(t)) && !rus;
   if (["ru", "ky", "kk", "uk", "be"].includes(lang.slice(0, 2))) return cyr;
   if (cjk || cyr) return false;
   return lang.startsWith("en") || (t.match(EN_RE) || []).length < 2;

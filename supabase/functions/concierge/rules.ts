@@ -181,6 +181,35 @@ export function breakfastWish(item: string | null | undefined, hm: string, ...te
   }
   return '';
 }
+
+// Гость дополнил завтрак, который уже заказал («без молока», «лучше к 8:00», «нас трое»). Переписку по заявке получает официант,
+// кухня её не видит, поэтому новое пишем в саму заявку. Возвращает новый текст и срок; null — гость просто повторил заказ.
+// ИИ часто повторяет заявку целиком («Завтрак в номер: 2 порции, 27.12 к 08:00 · без свинины») — тогда берём из неё число порций
+// и пожелания; сказанное своими словами дописываем как есть. Срок меняем, только если новое время попадает в часы завтрака.
+const BK_RE = /Завтрак в номер: (\d+) порци\S*, (?:\d\d\.\d\d к (\d\d:\d\d)|сейчас)(?: · (.*))?$/is;
+export function breakfastChange(t: { task_ru: string; due_at: string | null }, add: string, at: number, bh: Breakfast | null, now: number): { task_ru: string; due_at: string | null } | null {
+  const text = String(add || '').replace(/\s+/g, ' ').trim().slice(0, 200), old = BK_RE.exec(t.task_ru), full = BK_RE.exec(text);
+  if (!text) return null;
+  const has = (a: string, b: string) => a.toLowerCase().includes(b.toLowerCase());
+  const hm = at ? hotelHM(at) : '', fits = at - now > 20 * 60e3 && at - now < 48 * 3600e3 && (!bh || (hm >= bh.from && hm <= bh.to));
+  const due = fits && !(t.due_at && Math.abs(Date.parse(t.due_at) - at) < 60e3) ? new Date(at).toISOString() : t.due_at;
+  const plus = (s: string) => has(s, text) ? s : `${s}${s ? ' · ' : ''}дополнение: ${text}`;
+  let task: string;
+  if (!old) task = plus(t.task_ru);
+  else {
+    let n = +old[1], note = (old[3] || '').trim();
+    // повтор целиком берём, только если его время совпало со сроком: иначе новое время потерялось бы
+    if (full && +full[1] >= 1 && +full[1] <= RULES.maxQty && (full[2] || '') === (due ? hotelHM(Date.parse(due)) : '')) {
+      const wish = (full[3] || '').trim();
+      n = +full[1];
+      if (wish && !has(note, wish)) note = !note || has(wish, note) ? wish : `${note} · ${wish}`;
+    } else note = plus(note);
+    task = t.task_ru.slice(0, old.index) + breakfastTask(n, due, note);
+  }
+  task = task.slice(0, 600);
+  return task === t.task_ru && due === t.due_at ? null : { task_ru: task, due_at: due };
+}
+
 // С какого момента официант должен ответить. Завтрак к утру просят с вечера: пока до срока больше часа, никого не торопим.
 // То же правило в панели (startAt в staff.html) и в функции ring
 export const AHEAD_MIN = 60;
