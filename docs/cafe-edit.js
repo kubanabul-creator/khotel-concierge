@@ -1,7 +1,9 @@
 // Редактор меню кафе: лист в стиле iOS — название, цена или размеры, наличие, переводы, удаление.
 // Открывают те, у кого право «Меняет меню и цены кафе». Записывает только функция базы cafe_menu_save: она проверяет
 // право и само меню и не даёт затереть чужую правку. Блюда «нет в наличии» лежат в разделе отдельно (section.off):
-// гостю и консьержу они не видны.
+// гостю и консьержу они не видны. Фото блюда — папка cafe-photos (открытая: её видят гости), в меню хранится только имя (dish.ph):
+// <имя>.jpg — большое, <имя>-s.jpg — квадрат для списка. Старое фото при замене не удаляем: «Отменить» возвращает его.
+export const PHOTOS = 'https://drbgghnbymqosxeijxhh.supabase.co/storage/v1/object/public/cafe-photos/';
 export function initCafeEdit({ sb, esc, toast, ask, translate, onSaved }) {
   const LANGS = [['en', 'English'], ['zh', '中文'], ['tr', 'Türkçe'], ['ky', 'Кыргызча']];
   let dlg = null;
@@ -108,7 +110,14 @@ export function initCafeEdit({ sb, esc, toast, ask, translate, onSaved }) {
   .cfe-x{flex:none;width:30px;height:30px;border-radius:50%;border:0;background:#ff3b30;color:#fff;font-size:18px;line-height:1;cursor:pointer}
   .cfe-link{display:flex;width:100%;align-items:center;min-height:44px;padding:0 16px;border:0;border-top:.5px solid rgba(60,60,67,.29);background:#fff;color:#007aff;font:inherit;font-size:17px;cursor:pointer}
   .cfe-link:first-child{border-top:0}
-  .cfe-link.del{justify-content:center;color:#ff3b30}`;
+  .cfe-link.del{justify-content:center;color:#ff3b30}
+  .cfe-pic{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;background:#e5e5ea}
+  .cfe-shot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;min-height:132px;border:0;background:#fff;color:#007aff;font:inherit;font-size:17px;cursor:pointer}
+  .cfe-shot svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .cfe-two{display:flex;border-top:.5px solid rgba(60,60,67,.29)}
+  .cfe-two button{flex:1;min-height:46px;border:0;background:#fff;color:#007aff;font:inherit;font-size:17px;cursor:pointer}
+  .cfe-two button+button{border-left:.5px solid rgba(60,60,67,.29);color:#ff3b30}
+  dialog.cfe .cfe-row select{flex:1;min-width:0;border:0;background:transparent;color:#007aff;font:inherit;font-size:17px;text-align:right;text-align-last:right;padding:11px 0;margin:0;outline:0;cursor:pointer}`;
   document.head.appendChild(css);
 
   // ---------- лист блюда ----------
@@ -119,13 +128,42 @@ export function initCafeEdit({ sb, esc, toast, ask, translate, onSaved }) {
   const norm = t => clean(t).toLowerCase().replace(/ё/g, 'е').replace(/[.,!?«»"'()-]/g, '');
   const gap = n => LANGS.some(([l]) => !(n && n[l]));
 
+  // Фото сжимаем в телефоне: большое до 1400 точек по длинной стороне и квадрат 360 для списка
+  async function shrink(file) {
+    let bmp;
+    try { bmp = await createImageBitmap(file); }
+    catch (e) {
+      const url = URL.createObjectURL(file), img = new Image(); img.src = url;
+      try { await img.decode(); } catch (er) { throw new Error('этот файл не открылся как фото. Выберите снимок JPG или PNG'); } finally { setTimeout(() => URL.revokeObjectURL(url), 2000); }
+      bmp = img;
+    }
+    const W = bmp.width || bmp.naturalWidth, H = bmp.height || bmp.naturalHeight;
+    const draw = (w, h, sx, sy, sw, sh) => {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.imageSmoothingQuality = 'high';
+      x.drawImage(bmp, sx, sy, sw, sh, 0, 0, w, h);
+      return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('фото не удалось подготовить')), 'image/jpeg', .84));
+    };
+    const k = Math.min(1, 1400 / Math.max(W, H)), q = Math.min(W, H), t = Math.min(360, q);
+    return { big: await draw(Math.max(1, Math.round(W * k)), Math.max(1, Math.round(H * k)), 0, 0, W, H), small: await draw(t, t, (W - q) / 2, (H - q) / 2, q, q) };
+  }
+  async function upload(pic) {
+    // имя только из букв: цифр из адреса фото не должно быть среди цифр меню, по которым консьерж проверяет свои ответы
+    const name = Array.from(crypto.getRandomValues(new Uint8Array(20)), n => String.fromCharCode(97 + n % 26)).join('');
+    const put = (path, blob) => sb.storage.from('cafe-photos').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+    for (const r of await Promise.all([put(name + '.jpg', pic.big), put(name + '-s.jpg', pic.small)])) if (r.error) throw r.error;
+    return name;
+  }
+
   function open(menu, secId, id) {
     if (dlg) return;
     const before = id ? snap(menu, id) : null;
     if (id && !before) return;
     const dish = before ? before.dish : null;
-    const sec = menu.sections.find(s => s.id === (before ? before.sec : secId));
+    // раздел нового блюда можно выбрать на самом листе
+    let sec = menu.sections.find(s => s.id === (before ? before.sec : secId));
     if (!sec) return;
+    let ph = (dish && dish.ph) || '', pic = null; // pic — выбранное и ещё не загруженное фото
     const newId = id || rid('d');
     const gaps = !!dish && (gap(dish.n) || !!(dish.d && dish.d.ru && gap(dish.d)) || (dish.v || []).some(v => gap(v.n)));
     let sizes = dish && dish.v ? dish.v.map(v => ({ id: v.id, n: v.n, ru: v.n.ru, p: String(v.p) })) : null;
@@ -134,8 +172,12 @@ export function initCafeEdit({ sb, esc, toast, ask, translate, onSaved }) {
     const row = (label, field) => `<label class="cfe-row">${label ? `<span class="lg">${label}</span>` : ''}${field}</label>`;
     dlg.innerHTML = `<div class="cfe-nav"><button type="button" data-a="cancel">Отмена</button><b>${dish ? 'Блюдо' : 'Новое блюдо'}</b><button type="button" class="ok" data-a="save">Сохранить</button></div>
       <div class="cfe-body">
-        <div class="cfe-cap">${esc(sec.n.ru)}</div>
+        <div class="cfe-cap">Фото</div>
+        <div class="cfe-grp" id="cfePhoto"></div>
+        <input type="file" id="cfeFile" accept="image/*" hidden>
+        <div class="cfe-cap">${dish ? esc(sec.n.ru) : 'Блюдо'}</div>
         <div class="cfe-grp">
+          ${dish ? '' : row('', `<span>Раздел</span><select id="cfeSec" aria-label="Раздел меню">${menu.sections.map(s => `<option value="${esc(s.id)}"${s === sec ? ' selected' : ''}>${esc(s.n.ru)}</option>`).join('')}</select>`)}
           ${row('', `<input type="text" id="cfeName" maxlength="120" placeholder="Название" autocomplete="off" value="${esc(dish ? dish.n.ru : '')}">`)}
           ${row('', `<textarea id="cfeDesc" rows="2" maxlength="300" placeholder="Описание (необязательно)">${esc((dish && dish.d && dish.d.ru) || '')}</textarea>`)}
         </div>
@@ -163,13 +205,21 @@ export function initCafeEdit({ sb, esc, toast, ask, translate, onSaved }) {
     }
     let single = dish ? String(dish.p) : '';
     drawPrices();
+    function drawPhoto() {
+      const src = pic ? pic.url : ph ? PHOTOS + ph + '.jpg' : '';
+      $('#cfePhoto').innerHTML = src
+        ? `<img class="cfe-pic" src="${esc(src)}" alt="Фото блюда"><div class="cfe-two"><button type="button" data-a="photo">Заменить</button><button type="button" data-a="nophoto">Убрать</button></div>`
+        : '<button type="button" class="cfe-shot" data-a="photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>Добавить фото</button>';
+    }
+    drawPhoto();
 
-    const form = () => JSON.stringify([$('#cfeName').value.trim(), $('#cfeDesc').value.trim(), sizes ? sizes.map(z => [z.id, z.ru.trim(), z.p.trim()]) : single.trim(), $('#cfeOn').checked, LANGS.map(([l]) => dlg.querySelector(`[data-l="${l}"]`).value.trim())]);
+    const form = () => JSON.stringify([ph, pic && pic.url, $('#cfeName').value.trim(), $('#cfeDesc').value.trim(), sizes ? sizes.map(z => [z.id, z.ru.trim(), z.p.trim()]) : single.trim(), $('#cfeOn').checked, LANGS.map(([l]) => dlg.querySelector(`[data-l="${l}"]`).value.trim())]);
     const start = form();
     const dirty = () => form() !== start;
     const sync = () => { $('[data-a="save"]').disabled = !!dish && !dirty() && !gaps; };
     const own = dlg;
-    const close = () => { if (own.open) own.close(); own.remove(); if (dlg === own) dlg = null; };
+    const forget = () => { if (pic) URL.revokeObjectURL(pic.url); pic = null; };
+    const close = () => { if (own.open) own.close(); own.remove(); forget(); if (dlg === own) dlg = null; };
     own.addEventListener('close', close); // браузер закрыл лист сам (Esc дважды)
     let saving = false;
 
@@ -179,7 +229,16 @@ export function initCafeEdit({ sb, esc, toast, ask, translate, onSaved }) {
       if (t.id === 'cfePrice') single = t.value;
       err(''); sync();
     });
-    dlg.addEventListener('change', sync);
+    dlg.addEventListener('change', async e => {
+      if (e.target.id === 'cfeSec') sec = menu.sections.find(s => s.id === e.target.value) || sec;
+      if (e.target.id === 'cfeFile') {
+        const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+        err('');
+        try { const made = await shrink(f); if (dlg !== own) return; forget(); pic = { ...made, url: URL.createObjectURL(made.big) }; drawPhoto(); }
+        catch (x) { return err('Фото не добавилось: ' + x.message + '.'); }
+      }
+      sync();
+    });
     async function cancel() {
       if (saving) return;
       if (dirty() && !(await ask('Не сохранять изменения?', '', 'Не сохранять', 'Вернуться'))) return;
@@ -192,6 +251,8 @@ export function initCafeEdit({ sb, esc, toast, ask, translate, onSaved }) {
       if (a === 'cancel') return cancel();
       if (a === 'save') return save();
       if (a === 'delete') return remove();
+      if (a === 'photo') return $('#cfeFile').click();
+      if (a === 'nophoto') { forget(); ph = ''; drawPhoto(); }
       if (a === 'size') {
         if (!sizes) sizes = [{ id: rid('s'), ru: '', p: single }, { id: rid('s'), ru: '', p: '' }];
         else sizes.push({ id: rid('s'), ru: '', p: '' });
@@ -254,14 +315,19 @@ export function initCafeEdit({ sb, esc, toast, ask, translate, onSaved }) {
         const v = !touched(l) && (!dish || again) ? tr(name)[l] : typed[l] || tr(name)[l];
         if (v) n[l] = v;
       }
+      if (pic) {
+        try { ph = await upload(pic); forget(); drawPhoto(); }
+        catch (e) { busy(false); return err('Фото не загрузилось: ' + (/row-level|policy|unauthor|403/i.test(e.message || '') ? 'нет права менять меню' : lost(e)) + '.'); }
+      }
       const next = { ...(dish || {}), id: newId, n, p: prices[0] };
+      if (ph) next.ph = ph; else delete next.ph;
       if (sizes) next.v = sizes.map((z, i) => ({ id: z.id, n: needSize(z) ? merge(oldSize(z) && oldSize(z).n, clean(z.ru)) : oldSize(z).n, p: prices[i] }));
       else delete next.v;
       if (!desc) delete next.d; else if (needDesc) next.d = merge(oldDesc, desc);
       const after = { sec: sec.id, off: !on, at: before ? before.at : undefined, dish: next };
       const r = await commit(change(newId, before, after));
       if (r.err) { busy(false); if (r.menu) onSaved(r.menu); return err('Не сохранилось: ' + r.err + '.'); }
-      close(); onSaved(r.menu);
+      close(); onSaved(r.menu, sec.id);
       const untranslated = texts.some(t => LANGS.some(([l]) => !(tl[t] || {})[l]));
       done(newId, before, after, dish ? 'Сохранено' : 'Блюдо добавлено', untranslated ? 'Перевелось не всё: проверьте названия для гостей.' : '');
     }
@@ -276,7 +342,6 @@ export function initCafeEdit({ sb, esc, toast, ask, translate, onSaved }) {
     }
 
     document.body.append(dlg); dlg.showModal(); sync();
-    if (!dish) $('#cfeName').focus();
   }
 
   return { open, busy: () => !!dlg };

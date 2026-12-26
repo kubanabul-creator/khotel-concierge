@@ -123,6 +123,10 @@ const cafeTk = (id, room, m, status, items) => {
 };
 const dish = (ru, price, qty = 1) => ({ ru, qty, price, sum: price * qty });
 DB.tickets.push(cafeTk(130, '212', 95, 'done', [dish('Боул с курицей', 600), dish('Капучино', 200, 2)]), cafeTk(131, '301', 14, 'accepted', [dish('Сырники', 350, 2)]));
+// архив: заказы прошлых дней, один незакрытый со вчера и комментарий гостя с переводом
+DB.tickets.push(cafeTk(140, '204', 1500, 'done', [dish('Авторский завтрак', 550), dish('Овсяная каша', 250)]), cafeTk(141, '208', 1440 + 300, 'accepted', [dish('Том ям', 480)]),
+  cafeTk(142, '305', 2 * 1440 + 90, 'done', [dish('Стейк рибай (гарнир: овощи гриль)', 1450), dish('Лимонад облепиха', 250, 2)]), cafeTk(143, '201', 2 * 1440 + 200, 'cancelled', [dish('Капучино', 200)]), cafeTk(144, '301', 33 * 1440, 'done', [dish('Сырники', 350)]));
+Object.assign(DB.cafe_orders.find(o => o.id === 131), { note: 'no onions please', note_ru: 'без лука, пожалуйста', currency: 'USD', total_cur: 8.01 });
 window.__cafeOrder = (room = '205', m = 0, push = 0) => { const t = cafeTk(Date.now(), room, m, 'new', [dish('Овощной салат с курицей', 500), dish('Салат с уткой', 600)]); t.push_sent = push; window.__emit('tickets', 'INSERT', t); return t.id; };
 // настройки, прежние значения которых база складывает в settings_history (30 последних на ключ)
 const HIST_KEYS = ['hotel_info', 'rules', 'guest_card', 'kb_learned'];
@@ -155,12 +159,14 @@ function q(table) {
     if (k === 'insert' || k === 'upsert') return v => { op = k; patch = v; return api; };
     if (k === 'delete') return () => { op = 'delete'; return api; };
     if (k === 'eq') return (c, v) => { filters.push(r => String(r[c]) === String(v)); return api; };
+    // даты сравниваем только в заказах кафе: остальные списки в этой копии от дат не зависят
+    if (['gte', 'lt'].includes(k)) return (c, v) => { if (table === 'cafe_orders' || (table === 'tickets' && k === 'lt')) filters.push(r => k === 'lt' ? new Date(r[c]) < new Date(v) : new Date(r[c]) >= new Date(v)); return api; };
     if (k === 'neq') return (c, v) => { filters.push(r => String(r[c]) !== String(v)); return api; };
     if (k === 'in') return (c, vs) => { filters.push(r => vs.map(String).includes(String(r[c]))); return api; };
     if (k === 'maybeSingle' || k === 'single') return () => { single = true; return api; };
     // сортировка и предел — только для таблиц, где от них зависит, что увидит сотрудник (история изменений справки)
-    if (k === 'order') return (c, o) => { if (table === 'settings_history') ord = { c, asc: !o || o.ascending !== false }; return api; };
-    if (k === 'limit') return n => { if (table === 'settings_history') lim = n; return api; };
+    if (k === 'order') return (c, o) => { if (['settings_history', 'cafe_orders'].includes(table)) ord = { c, asc: !o || o.ascending !== false }; return api; };
+    if (k === 'limit') return n => { if (['settings_history', 'cafe_orders'].includes(table)) lim = n; return api; };
     return () => api;
   } });
   return api;

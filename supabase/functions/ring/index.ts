@@ -2,13 +2,13 @@
 // Обычная — ещё два раза в первую минуту, срочная — каждые 20 секунд до 30 минут. Дальше напоминает escalate в concierge.
 // Вызывают база (триггер tickets_ring при новой заявке: { id }) и ежеминутная задача khotel-ring (срочные: без id).
 // Повторы идут только службе заявки. Ещё два вызова: { id, resend } — ресепшн нажал «Переотправить» (ticket_resend),
-// и ежеминутная проверка late(): служба молчит 5 минут — один раз сообщаем тем, кто видит все заявки (tickets.late_at).
+// и ежеминутная проверка late(): служба молчит 5 минут — один раз сообщаем тем, кто видит все заявки, а о заказе кафе — самому кафе (tickets.late_at).
 // { bill } — горничная прислала проверку номера: сумма ресепшну; { left } — гость выехал из уже проверенного номера.
 // Время последнего звонка — tickets.ring_at: по нему два вызова подряд не шлют одно и то же.
 // Кому слать, решает notifyTicket. push.ts и rules.ts — ссылки на файлы concierge (выкладываются вместе с этой функцией).
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { loginsByName, loginsCan, notifyLogins, notifyRoles, notifyTicket, roomTitle, watchers } from "./push.ts";
-import { AHEAD_MIN, ALSO, startMs, withNames } from "./rules.ts";
+import { loginsByName, loginsCan, loginsWhere, notifyLogins, notifyRoles, notifyTicket, roomTitle, watchers } from "./push.ts";
+import { AHEAD_MIN, ALSO, OWN_ONLY, startMs, withNames } from "./rules.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
@@ -33,7 +33,7 @@ async function resend(id: number) {
   }
 }
 
-// служба не отвечает 5 минут: сообщаем наблюдающим (своей службе и так напоминают).
+// служба не отвечает 5 минут: сообщаем наблюдающим (своей службе и так напоминают). За кафе не наблюдает никто: напоминаем ему самому.
 // Завтрак к утру, который попросили с вечера, не ждёт ответа сейчас: о нём позже напомнит escalate
 async function late() {
   const { data: list } = await db.from("tickets").update({ late_at: new Date().toISOString() }).eq("status", "new").eq("demo", false).eq("urgent", false)
@@ -42,6 +42,13 @@ async function late() {
   if (!list?.length) return;
   const names = withNames((await db.from("role_access").select("role,name")).data);
   for (const t of list) {
+    if (OWN_ONLY.includes(t.staff_role)) {
+      await notifyLogins(db, await loginsWhere(db, t.staff_role), {
+        title: `⏰ Заказ ждёт 5 минут · ${roomTitle(t.room)}`,
+        body: `${String(t.task_ru || "").replace(/^Номер\s+\S+\s+·\s*/, "")}. Откройте и нажмите «Принять»`.slice(0, 180), tag: `esc-${t.id}`, url: `./staff.html#t=${t.id}`,
+      }, true);
+      continue;
+    }
     const out = new Set(await others(t.staff_role));
     await notifyLogins(db, (await watchers(db, t.staff_role)).filter((l) => out.has(l)), {
       title: `Не отвечают 5 минут · ${roomTitle(t.room)} · ${names[t.staff_role] || t.staff_role}`,

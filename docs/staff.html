@@ -976,6 +976,7 @@ import { initFeed } from './feed.js';
 import { initAssign } from './assign.js';
 import { initBills, som, listText } from './bills.js';
 import { openCredsList } from './creds-list.js';
+import { pushAsk } from './push-ask.js';
 import { initCafe } from './cafe-admin.js';
 import { doorSign, doorPng } from './door.js';
 let hk = null, cafe = null, feed = null, assign = null, bills = null;
@@ -1200,7 +1201,7 @@ const mine = t => !!me && (me.owner || me.role === 'all' || can('tickets_all') |
 const alsoMine = t => !!me && !!t.also_role && t.also_role === me.role;
 const isOpen = t => t.status === 'new' || t.status === 'accepted';
 // Заказ кафе — дело службы «Кафе» (решение владельца 26.12.2026): другим он не звонит, не всплывает и в счётчики не входит.
-// Ресепшн видит его на доске и через 5 минут без ответа напоминает, как по любой чужой заявке. Владельцу и «Всем службам» его нет и на доске:
+// Ресепшн просто видит его на доске: ни звука, ни полосы «Не принято». Владельцу и «Всем службам» его нет и на доске:
 // он в «Кафе» → «Заказы и отчёт», а на доску вернётся, если выбрать службу «Кафе» в фильтре. Принятый самим человеком остаётся у него.
 // То же правило для уведомлений на телефон: OWN_ONLY в rules.ts
 const OWN_ONLY = ['Кафе'];
@@ -1247,7 +1248,8 @@ const roomLabel = t => noRoom(t) ? 'Без номера' : 'Номер ' + t.roo
 const tkLine = t => (noRoom(t) ? '' : 'Номер ' + t.room + ' · ') + taskText(t);
 // Что стоит на доске. Фильтр службы (у сотрудника без «видит все» он закреплён) срочные заявки не прячет:
 // её видят все, а принимает своя служба. Закрытая срочная остаётся у того, кто её делал
-const onBoard = t => t.status !== 'cancelled' && (!role ? !offBoard(t) : t.staff_role === role || (role === me?.role && ((ALSO_ROLES[role] || []).includes(t.staff_role) || alsoMine(t)))
+const past = t => OWN_ONLY.includes(t.staff_role) && t.status === 'done' && new Date(t.done_at || t.created_at) < new Date().setHours(0, 0, 0, 0); // закрытый вчера заказ кафе — уже в «Архиве»
+const onBoard = t => t.status !== 'cancelled' && !past(t) && (!role ? !offBoard(t) : t.staff_role === role || (role === me?.role && ((ALSO_ROLES[role] || []).includes(t.staff_role) || alsoMine(t)))
   || (t.urgent && (isOpen(t) || (!!me && t.accepted_by === me.name))));
 // Кому база отдаёт сводку ресепшна с именами гостей (то же условие, что в «Номерах» и в политике чтения room_today)
 const fullToday = () => can('hk_front') || can('hk_inspect') || can('hk_stay') || can('tickets_all');
@@ -1286,8 +1288,8 @@ function pushPill(t) {
   return t.push_sent ? `<span class="pill" title="Уведомление о заявке получили столько телефонов сотрудников">дошло до ${t.push_sent} тел.</span>` : '<span class="pill wait bad" title="Ни один телефон не получил уведомление: у сотрудников службы они не включены">уведомление никому не дошло</span>';
 }
 // Непринятые заявки моей службы: повторяем звук и держим полосу на всех вкладках, пока их не примут.
-// Чужие у наблюдающего ресепшна — только когда служба молчит 5 минут
-const waitingMine = () => can('tickets') ? tickets.filter(t => t.status === 'new' && (seeAll() || myRole(t)) && !offBoard(t) && Date.now() - (canAct(t) || t.urgent ? startAt(t) : sentAt(t)) > (canAct(t) || t.urgent ? 1 : RESEND_MIN) * 60e3) : [];
+// Чужие у наблюдающего ресепшна — только когда служба молчит 5 минут (о заказах кафе не напоминаем и ему)
+const waitingMine = () => can('tickets') ? tickets.filter(t => t.status === 'new' && (seeAll() || myRole(t)) && !aside(t) && Date.now() - (canAct(t) || t.urgent ? startAt(t) : sentAt(t)) > (canAct(t) || t.urgent ? 1 : RESEND_MIN) * 60e3) : [];
 let nagN = 0;
 function nag() {
   const w = waitingMine(), bar = $('#nagBar');
@@ -1338,7 +1340,7 @@ function workPill(t) {
 // «Давно в работе» (час и больше): над доской у тех, кто видит заявки всех служб; по нажатию — заявка на доске
 let workAll = false;
 function workBar() {
-  const list = seeAll() ? tickets.filter(t => workMin(t) >= 60 && !offBoard(t)).sort((a, b) => workMin(b) - workMin(a)) : [];
+  const list = seeAll() ? tickets.filter(t => workMin(t) >= 60 && !aside(t)).sort((a, b) => workMin(b) - workMin(a)) : [];
   const el = $('#workBar'); el.classList.toggle('hide', !list.length);
   if (!list.length) { el.innerHTML = ''; workAll = false; return; }
   const show = workAll ? list : list.slice(0, 3);
@@ -2107,7 +2109,7 @@ const PAGES = {
   hk: ['Номера', 'Статусы уборки, проверка номера при выезде, мини-бар и штрафы, комментарии и фото по номерам. Нажмите на номер, чтобы открыть его.'],
   rooms: ['QR-коды', 'Таблички с QR-кодами: у каждого номера свой код. Гость сканирует, и консьерж сразу знает его номер, вводить ничего не нужно.'],
   analytics: ['Аналитика', 'Как быстро персонал отвечает гостям, где задержки и что консьерж не понимает. Кнопка «Разбор ИИ» найдёт слабые места и предложит улучшения.'],
-  cafe: ['Кафе', 'Меню кафе при отеле с ценами — его видят все сотрудники, а меняют те, кому это разрешено в «Доступах». Владельцу и тем, кому открыт раздел, здесь же видны заказы гостей: что заказали, на какую сумму и принял ли их сотрудник кафе.'],
+  cafe: ['Кафе', 'Заказы гостей, архив прошлых дней и меню кафе. Меню видят все сотрудники, а меняют его и ставят фото те, кому это разрешено в «Доступах».'],
   access: ['Доступы', 'Что видит каждая служба и каждый сотрудник. Изменения применяются у сотрудников сразу после сохранения.'],
   users: ['Сотрудники', 'Логины и пароли выдаёт владелец. Отключённый сотрудник больше не войдёт в панель.'],
 };
@@ -2724,14 +2726,14 @@ function listen() {
         const was = tickets[i]; tickets[i] = p.new;
         // ресепшн переотправил: у своей службы заявка звонит снова, даже если раньше нажали «Позже»
         if ((p.new.resent_n || 0) > (was.resent_n || 0) && p.new.status === 'new' && myRole(p.new)) { ringFrom.set(p.new.id, Date.now()); KHRing.sync(); if (!KHRing.on()) beep(3); toast('Ресепшн напоминает', tkLine(p.new), { urg: true, go: () => goTicket(p.new.id) }); }
-        if (p.new.status === 'cancelled' && was.status !== 'cancelled' && (mine(p.new) || alsoMine(p.new)) && (!aside(p.new) || (p.new.late_at && !offBoard(p.new)))) toast(p.new.reason === 'staff' ? 'Поручение отменено' : 'Гость отменил просьбу', 'Номер ' + p.new.room + ' · ' + String(p.new.task_ru || '').replace(/^Номер\s+\S+\s+·\s*/, ''));
+        if (p.new.status === 'cancelled' && was.status !== 'cancelled' && (mine(p.new) || alsoMine(p.new)) && !aside(p.new)) toast(p.new.reason === 'staff' ? 'Поручение отменено' : 'Гость отменил просьбу', 'Номер ' + p.new.room + ' · ' + String(p.new.task_ru || '').replace(/^Номер\s+\S+\s+·\s*/, ''));
         // «палец вниз» от гостя: метку на закрытой карточке легко пропустить, а «Вернуть в работу» нажимает человек —
         // поэтому звук и красная плашка тем, кто видит все заявки или вёл эту; нажатие открывает её на доске
-        if (p.new.guest_rating === -1 && was.guest_rating !== -1 && can('tickets') && (seeAll() || myTicket(p.new))) { beep(); toast('Гость недоволен', tkLine(p.new), { urg: true, go: () => goTicket(p.new.id) }); }
+        if (p.new.guest_rating === -1 && was.guest_rating !== -1 && can('tickets') && !aside(p.new) && (seeAll() || myTicket(p.new))) { beep(); toast('Гость недоволен', tkLine(p.new), { urg: true, go: () => goTicket(p.new.id) }); }
       }
     }
     if (assign) assign.changed(p.new);
-    if (cafe && p.new && OWN_ONLY.includes(p.new.staff_role)) cafe.changed(); // открытый отчёт кафе обновляется сам
+    if (cafe && p.new && OWN_ONLY.includes(p.new.staff_role)) cafe.changed(); // открытый список заказов кафе обновляется сам
     render(); KHRing.sync(); // приняли на другом устройстве — звонок замолкает сразу
   }).subscribe(s => { if (s === 'SUBSCRIBED') { if (subOnce) loadTickets(); subOnce = true; } }); // канал восстановился: дочитываем пропущенное
   // переписка по заявкам: ответ гостя или коллеги появляется сразу
@@ -2793,7 +2795,10 @@ async function start() {
     // новое сообщение в ленте, пока она не на экране: звук и плашка, как было в группе (события из «Номеров» — без звука)
     onNew: x => { if (!can('feed') || x.kind === 'event') return; beep(x.kind === 'incident' ? 4 : 2);
       toast(x.kind === 'incident' ? 'Происшествие' : x.kind === 'announce' ? 'Объявление всем' : 'Лента смены', (x.room ? 'Номер ' + x.room + ' · ' : '') + (x.by_name ? x.by_name + ': ' : '') + (x.text || (x.audio ? 'голосовое сообщение' : x.photo ? 'фото' : ''))); } });
-  cafe = initCafe({ sb, esc, root: $('#tab-cafe'), canReport: () => can('cafe'), isOwner: () => !!me.owner, canEdit: () => can('cafe_edit'), toast, ask, translate: cafeTranslate });
+  cafe = initCafe({ sb, esc, root: $('#tab-cafe'), canReport: () => can('cafe'), isOwner: () => !!me.owner, canEdit: () => can('cafe_edit'), toast, ask, translate: cafeTranslate,
+    // «Принять» и «Сделано» в списке заказов — только у самого кафе
+    act: { can: () => cafeMan() && can('tickets'), accept: id => accept(id), done: id => setStatus(id, 'done') },
+    push: { own: cafeMan, phone: isPhoneDev, kind: pushKind, ask: askPush, test: () => fn({ action: 'push_test' }), remote: () => pushAsk({ kind: () => 'remote', enable: sendPushLink }) } });
   assign = initAssign({ sb, me, esc, root: $('#tab-assign'), roleName: k => ROLES[k] || k, seeAll, also: () => ALSO_ROLES[me.role] || [], toast, ask, stt: staffStt, onSent: () => loadTickets() });
   bills = initBills({ sb, me, esc, root: $('#tab-bills'), ask, toast, can, onRoom: goRoom, onDirty: () => {},
     onCount: n => { const b = $('#billTabN'); b.textContent = n; b.classList.toggle('hide', !n); },
@@ -2810,7 +2815,9 @@ async function start() {
   applyAccess();
   if (can('hk_inspect')) hk.load(); // счётчик «ждут проверки» на кнопке «Номера», пока раздел не открыт
   $('#loginBox').classList.add('hide'); $('#authWrap').classList.add('hide'); $('#app').classList.remove('hide');
-  pushState(); restDraw(); setInterval(restDraw, 60000);
+  // заказы кафе не получает никто, кроме него самого: пока уведомлений нет, при каждом входе просим их включить
+  pushState().then(() => { cafe.who(); if (cafeMan() && can('tickets')) askPush(); });
+  restDraw(); setInterval(restDraw, 60000);
   await loadTickets(); tickets.forEach(t => seen.add(t.id));
   // на компьютере возвращаем окно сообщений, если оно было открыто до обновления страницы
   try { const st = JSON.parse(sessionStorage.getItem('kh-chat') || 'null'); chatReady = true; if (st && st.o && !isPhone() && can('tickets')) { if (st.r) openChat(st.r, st.t || null); else { chatOpen = true; render(); } } } catch (e) {}
@@ -3043,11 +3050,11 @@ function editRow(tr) {
   tr.querySelector('[data-f=name]').focus();
 }
 // ---- Доступы (как в кассе): службы с разделами + сотрудники со службой или своей настройкой ----
-const ACC_TABS = [['tickets', 'Заявки'], ['assign', 'Поручения службам'], ['feed', 'Лента смены'], ['hk', 'Номера'], ['bills', 'Мини-бар и штрафы'], ['log', 'Журнал диалогов'], ['analytics', 'Аналитика'], ['cafe', 'Кафе: заказы и отчёт'], ['info', 'Справка отеля'], ['rooms', 'QR-коды']];
-const ACC_ACTS = [['tickets_all', 'Видит заявки всех служб', 'Чужие только наблюдает: принять не может, через 5 минут без ответа может переотправить'], ['info_edit', 'Редактирует справку отеля', 'Справка, правила, карточка гостя, ответы персонала. Без этого только чтение'], ['hk_inspect', 'Принимает уборку номеров', '«Принять уборку», «Вернуть на уборку»'], ['hk_front', 'Отмечает заселение и выезд', '«Гость заселился», «Гость выехал»'], ['hk_stay', 'Уточняет статус гостя', '«Гость выехал», «Гость продлил» — без заселения'], ['hk_manage', 'Снимает номер с продажи, назначает генеральную уборку', 'Иначе только уборка, мини-бар, заметки и поручения'], ['cafe_edit', 'Меняет меню и цены кафе', 'Блюда, цены, «нет в наличии» — вкладка «Кафе», «Меню». Гости видят изменения сразу']];
+const ACC_TABS = [['tickets', 'Заявки'], ['assign', 'Поручения службам'], ['feed', 'Лента смены'], ['hk', 'Номера'], ['bills', 'Мини-бар и штрафы'], ['log', 'Журнал диалогов'], ['analytics', 'Аналитика'], ['cafe', 'Кафе: заказы и архив', 'Само меню видят все сотрудники'], ['info', 'Справка отеля'], ['rooms', 'QR-коды']];
+const ACC_ACTS = [['tickets_all', 'Видит заявки всех служб', 'Чужие только наблюдает: принять не может, через 5 минут без ответа может переотправить'], ['info_edit', 'Редактирует справку отеля', 'Справка, правила, карточка гостя, ответы персонала. Без этого только чтение'], ['hk_inspect', 'Принимает уборку номеров', '«Принять уборку», «Вернуть на уборку»'], ['hk_front', 'Отмечает заселение и выезд', '«Гость заселился», «Гость выехал»'], ['hk_stay', 'Уточняет статус гостя', '«Гость выехал», «Гость продлил» — без заселения'], ['hk_manage', 'Снимает номер с продажи, назначает генеральную уборку', 'Иначе только уборка, мини-бар, заметки и поручения'], ['cafe_edit', 'Кафе: меняет меню и фото блюд', 'Добавляет и убирает блюда, ставит фото, меняет цены и «нет в наличии». Гости видят изменения сразу. Без этой галочки меню только для просмотра']];
 const ACC_NAME = new Map([...ACC_TABS, ...ACC_ACTS.map(x => [x[0], x[1]])]);
 // подписи галочек в «Доступах», где короткого названия раздела мало: что именно открывает раздел
-const ACC_LABEL = { log: 'Журнал диалогов: переписка всех гостей с консьержем и отзывы', bills: 'Мини-бар и штрафы: счета гостей, «Оплачено» и «Списать» (суммы меняет только владелец)', hk: 'Номера (имена гостей видят только те, кто отмечает заселение и выезд или принимает уборку)' };
+const ACC_LABEL = { cafe: 'Заказы, отчёт и архив', cafe_edit: 'Меняет меню и фото блюд', log: 'Журнал диалогов: переписка всех гостей с консьержем и отзывы', bills: 'Мини-бар и штрафы: счета гостей, «Оплачено» и «Списать» (суммы меняет только владелец)', hk: 'Номера (имена гостей видят только те, кто отмечает заселение и выезд или принимает уборку)' };
 // набор по умолчанию для службы без своей строки в «Доступах» (тот же, что в базе): журнал диалогов в него не входит
 const ACC_BASE = ['tickets', 'hk', 'info'];
 const UKEY = l => 'user:' + l;
@@ -3103,7 +3110,11 @@ function permGrid(items, onChange, locked = []) {
       box.append(l);
     });
   };
-  add(ACC_TABS, 'Разделы'); add(ACC_ACTS, 'Действия');
+  // оба права на кафе стоят рядом: иначе «Меняет меню» терялось в конце длинного списка
+  const cafeOnly = x => x[0].startsWith('cafe');
+  add(ACC_TABS.filter(x => !cafeOnly(x)), 'Разделы');
+  add([...ACC_TABS, ...ACC_ACTS].filter(cafeOnly), 'Кафе');
+  add(ACC_ACTS.filter(x => !cafeOnly(x)), 'Действия');
   return box;
 }
 async function openAccess() {
@@ -3468,6 +3479,8 @@ $('#restBtn').onclick = () => {
 };
 $('#restBar').onclick = e => { if (e.target.closest('#restOff')) restSet(0); };
 let pushOn = false;
+// Чего не хватает этому устройству, чтобы получать уведомления (окно push-ask.js)
+const pushKind = () => pushOn ? 'on' : inApp ? 'inapp' : isIos && !standalone ? 'ios' : !pushOk ? 'none' : Notification.permission === 'denied' ? 'denied' : 'ask';
 function pushBtnDraw() { $('#pushBtn').innerHTML = ic('smartphone') + (pushOn ? ' Уведомления включены' : isPhoneDev ? ' Уведомления на телефон' : ' Уведомления на этом компьютере'); }
 async function pushState() {
   pushBtnDraw();
@@ -3502,6 +3515,28 @@ async function pushOff() {
   } catch (e) {}
   pushOn = false;
 }
+// Включить уведомления на этом устройстве; вызывать по нажатию (иначе iPhone не покажет вопрос)
+async function pushEnable() {
+  if (await Notification.requestPermission() !== 'granted') return { denied: true };
+  const reg = await navigator.serviceWorker.ready;
+  const { key } = await fn({ action: 'push_key' });
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) });
+  const r = await fn({ action: 'push_subscribe', sub: sub.toJSON() });
+  pushOn = true; pushBtnDraw();
+  $('#pushCta').classList.add('hide');
+  return { sent: r.sent };
+}
+// Сотрудник кафе: окно «Включите уведомления» при входе и кнопка в разделе «Кафе»
+const cafeMan = () => !!me && !me.owner && OWN_ONLY.includes(me.role);
+const askPush = () => pushAsk({ kind: pushKind, enable: pushEnable, ios: isIos, android: /android/i.test(UA), onClose: () => cafe && cafe.who() });
+// Владелец: уведомления включаются только на телефоне самого сотрудника, поэтому отправляем ему ссылку на панель
+async function sendPushLink() {
+  const text = `Включите уведомления о заказах кафе. Откройте на своём телефоне ${location.origin + location.pathname}, войдите под своим логином и нажмите «Включить».`;
+  if (navigator.share) { try { await navigator.share({ text }); return { sent: 1, title: 'Ссылка отправлена' }; } catch (e) { if (e.name === 'AbortError') return { back: true }; } }
+  await navigator.clipboard.writeText(text);
+  return { sent: 1, title: 'Текст со ссылкой скопирован' };
+}
 $('#pushCtaBtn').onclick = () => $('#pushBtn').click();
 $('#pushBtn').onclick = async () => {
   pushHint('');
@@ -3511,15 +3546,8 @@ $('#pushBtn').onclick = async () => {
     pushHint('Уведомления на этом устройстве выключены.'); return;
   }
   try {
-    const perm = await Notification.requestPermission();
-    if (perm !== 'granted') { pushHint('Уведомления запрещены. Разрешите их для этого сайта в настройках браузера или телефона и нажмите кнопку ещё раз.'); return; }
-    const reg = await navigator.serviceWorker.ready;
-    const { key } = await fn({ action: 'push_key' });
-    let sub = await reg.pushManager.getSubscription();
-    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) });
-    const r = await fn({ action: 'push_subscribe', sub: sub.toJSON() });
-    pushOn = true; pushBtnDraw();
-    $('#pushCta').classList.add('hide');
+    const r = await pushEnable();
+    if (r.denied) { pushHint('Уведомления запрещены. Разрешите их для этого сайта в настройках браузера или телефона и нажмите кнопку ещё раз.'); return; }
     pushHint(r.sent ? 'Готово: на это устройство пришло пробное уведомление. Новые заявки будут приходить так же, даже когда панель закрыта.' : 'Подписка сохранена, но пробное уведомление не дошло. Напишите об этом, проверим.');
   } catch (e) { pushHint('Не получилось включить уведомления: ' + e.message); }
 };

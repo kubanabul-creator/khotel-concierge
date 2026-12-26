@@ -35,7 +35,7 @@
       if (String(url).indexOf('/functions/v1/cafe') >= 0) {
         var hh = window.__hours || { open: true };
         var cm = { name: { ru: 'Кафе', en: 'Café' }, sections: [{ id: 'hot', n: { ru: 'Горячее', en: 'Hot dishes' }, items: [
-          { id: 'plov', n: { ru: 'Плов', en: 'Plov' }, p: 350 }, { id: 'lagman', n: { ru: 'Лагман', en: 'Lagman' }, p: 320 }] },
+          { id: 'plov', n: { ru: 'Плов', en: 'Plov', zh: '抓饭', ky: 'Палоо', tr: 'Pilav' }, p: 350, ph: 'plovplovplovplov', d: { ru: 'Рис, говядина, жёлтая морковь', en: 'Rice, beef and yellow carrots', zh: '米饭、牛肉和黄胡萝卜', ky: 'Күрүч, уй эти, сары сабиз' } }, { id: 'lagman', n: { ru: 'Лагман', en: 'Lagman' }, p: 320 }] },
           { id: 'coffee', n: { ru: 'Кофе и горячие напитки', en: 'Coffee & hot drinks', ky: 'Кофе жана ысык суусундуктар', tr: 'Kahve ve sıcak içecekler', zh: '咖啡和热饮' }, items: [{ id: 'latte', n: { ru: 'Латте', en: 'Latte' }, p: 220 }] }] };
         // sessionStorage 'mock-gone' = id блюда (или 'all') — его сняли с наличия; переживает перезагрузку
         var gone = sessionStorage.getItem('mock-gone');
@@ -43,7 +43,7 @@
         if (gone === 'all' && b.action === 'menu') return Promise.resolve(new Response(JSON.stringify({ menu: null, fx: null, hours: hh }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
         // window.__cafeFail = 'changed' — меню обновилось, пока гость собирал заказ: плов подорожал, лагман сняли
         if (b.action === 'order' && window.__cafeFail === 'changed') { window.__cafeFail = ''; var nm2 = JSON.parse(JSON.stringify(cm)); nm2.sections[0].items = [{ id: 'plov', n: { ru: 'Плов', en: 'Plov' }, p: 390 }]; return new Promise(function (res) { setTimeout(function () { res(new Response(JSON.stringify({ error: 'changed', menu: nm2 }), { status: 409, headers: { 'Content-Type': 'application/json' } })); }, 80); }); }
-        var co = b.action === 'menu' ? { menu: cm, fx: null, hours: hh }
+        var co = b.action === 'menu' ? { menu: cm, fx: { USD: 87.4, RUB: 1.05, CNY: 12.1, date: '26.12.2026' }, hours: hh }
           : b.action === 'order' ? (window.__cafeFail ? { __status: window.__cafeFail === 'busy' ? 429 : 500, error: window.__cafeFail === 'busy' ? 'busy' : 'ticket' } : hh.open ? { ok: true, ticket: 700, total_kgs: 350, currency: 'KGS', total_cur: null, lines: [{ name: 'Plov', qty: 1, sum: 350 }] } : { __status: 409, error: 'closed', hours: hh }) : {};
         var cst = co.__status || 200; delete co.__status;
         return new Promise(function (res) { setTimeout(function () { res(new Response(JSON.stringify(co), { status: cst, headers: { 'Content-Type': 'application/json' } })); }, 80); });

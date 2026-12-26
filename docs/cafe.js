@@ -7,6 +7,7 @@
     utensils: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
     bag: '<path d="M16 10a4 4 0 0 1-8 0"/><path d="M3.103 6.034h17.794"/><path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z"/>',
     minus: '<path d="M5 12h14"/>',
+    cf_globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
     back: '<path d="m15 18-6-6 6-6"/>',
     cf_sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
     cf_leaf: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>',
@@ -29,10 +30,20 @@
     ru: { tile: 'Кафе', title: 'Кафе', cart: 'Корзина', empty: 'Корзина пуста', total: 'Итого', order: 'Заказать', note: 'Комментарий для кафе (необязательно)', pay: 'Оплата — кафе в сомах при получении заказа.', fx: d => `Другие валюты — примерно, по курсу Нацбанка КР${d ? ' на ' + d : ''}.`, choose: 'Выберите', done: (s) => `Заказ передан в кафе: ${s}. Сотрудник кафе свяжется с вами.`, err: 'Не получилось отправить заказ. Попробуйте ещё раз или напишите в чат.', busy: 'Слишком много заказов из номера. Позвоните на ресепшн.', load: 'Загружаем меню…', noload: 'Меню сейчас недоступно.', changed: 'Меню только что обновилось. Проверьте заказ и сумму.', add: 'Добавить', items: n => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'позиция' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'позиции' : 'позиций'), cur: 'Валюта', back: 'Меню', closed: (f, t) => 'Кафе сейчас закрыто.' + (f && t ? ` Заказы принимаются с ${f} до ${t}.` : ''), opens: f => f ? `Откроется в ${f}` : 'Закрыто' },
     ky: { tile: 'Кафе', title: 'Кафе', cart: 'Себет', empty: 'Себет бош', total: 'Жалпы', order: 'Буйрутма берүү', note: 'Кафеге комментарий (милдеттүү эмес)', pay: 'Төлөм — буйрутманы алганда кафеге сом менен.', fx: d => `Башка валюталар болжолдуу, КР Улуттук банкынын курсу${d ? ' (' + d + ')' : ''}.`, choose: 'Тандаңыз', done: (s) => `Буйрутма кафеге жөнөтүлдү: ${s}. Кафенин кызматкери сиз менен байланышат.`, err: 'Буйрутма жөнөтүлгөн жок. Кайра аракет кылыңыз же чатка жазыңыз.', busy: 'Бөлмөдөн өтө көп буйрутма келди. Ресепшнге чалыңыз.', load: 'Меню жүктөлүүдө…', noload: 'Меню азыр жеткиликсиз.', changed: 'Меню жаңы эле жаңыртылды. Буйрутманы жана сумманы текшериңиз.', add: 'Кошуу', items: n => n + ' даана', cur: 'Валюта', back: 'Меню', closed: (f, t) => 'Кафе азыр жабык.' + (f && t ? ` Буйрутма кабыл алуу убактысы: ${f}–${t}.` : ''), opens: f => f ? `Ачылат: ${f}` : 'Жабык' },
   };
-  const tx = k => (TX[ui] || TX.en)[k];
-  const nm = n => (n && (n[ui] || n.en || n.ru)) || '';
+  // Язык меню кафе. Открывается на языке гостя, а выбор валюты вверху переключает и язык (решение владельца 26.12.2026):
+  // сом — кыргызский, доллар — английский, рубль — русский, юань — китайский. Любой другой язык — кнопкой рядом с крестиком.
+  // Остальная страница и чат остаются на языке гостя (ui); сотруднику кафе заказ всегда уходит по-русски (функция cafe).
+  const CUR_LANG = { KGS: 'ky', USD: 'en', RUB: 'ru', CNY: 'zh' };
+  const LNAME = { ky: 'Кыргызча', en: 'English', zh: '中文', tr: 'Türkçe', ru: 'Русский' };
+  let cl = 'en';
+  // выбор помним до смены языка самой страницы
+  const langLoad = () => { let v = null; try { v = JSON.parse(sessionStorage.getItem('kh-cafe-lang') || 'null'); } catch (e) {} cl = v && v.ui === ui && TX[v.l] ? v.l : TX[ui] ? ui : 'en'; };
+  const langSet2 = l => { cl = l; sessionStorage.setItem('kh-cafe-lang', JSON.stringify({ ui, l })); };
+  const asGuest = f => { const was = cl; cl = TX[ui] ? ui : 'en'; try { return f(); } finally { cl = was; } };
+  const tx = k => (TX[cl] || TX.en)[k];
+  const nm = n => (n && (n[cl] || n.en || n.ru)) || '';
   const CURS = [['KGS', 'сом'], ['USD', '$'], ['RUB', '₽'], ['CNY', '¥']];
-  const som = () => (ui === 'ru' || ui === 'ky' ? 'сом' : 'KGS'); // функция, а не константа: язык меняется при открытой странице
+  const som = () => (cl === 'ru' || cl === 'ky' ? 'сом' : 'KGS'); // функция, а не константа: язык меняется при открытой странице
 
   let menu = null, fx = null, cur = localStorage.getItem('kh-cafe-cur') || 'KGS', sec = null, view = 'menu', sending = false;
   let cart = {}; // ключ id|v|o → {id, v, o, q}
@@ -86,6 +97,22 @@
   .cafe .sh .ti .ico{width:24px;height:24px;stroke-width:1.9}
   .cafe .sh b{display:block;font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
   .cafe .sh small{display:block;font-size:13px;color:var(--mute);margin-top:1px}
+  .cafe .lng{position:relative;flex:none;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:18px;background:var(--soft);color:var(--ink);font-size:14.5px;font-weight:700}
+  .cafe .lng .ico{width:17px;height:17px}
+  .cafe .lng select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}
+  .cafe .row .ph{width:84px;height:84px;border-radius:16px;flex:none;border:0;padding:0;overflow:hidden;background:color-mix(in srgb,var(--acc) 9%,#fff);display:grid;place-items:center;color:var(--acc);align-self:flex-start}
+  .cafe .row button.ph{cursor:pointer}
+  .cafe .row .ph img{width:100%;height:100%;object-fit:cover;display:block}
+  .cafe .row .ph .ico{width:30px;height:30px;opacity:.55}
+  .cafe .look{position:absolute;inset:0;z-index:3;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.42)}
+  .cafe .look .lksh{width:100%;max-width:560px;max-height:92%;overflow-y:auto;background:var(--panel);border-radius:28px 28px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom));position:relative}
+  .cafe .look .big{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--soft)}
+  .cafe .look .xbtn{position:absolute;right:14px;top:14px;background:rgba(255,255,255,.92);z-index:1}
+  .cafe .look .row{border:0;padding:16px 18px 6px;align-items:flex-start}
+  .cafe .look .row .t b{font-size:22px;font-weight:800;letter-spacing:-.01em}
+  .cafe .look .row .t small.p{font-size:17px;margin-top:4px}
+  .cafe .look .stp button{width:44px;height:44px}
+  .cafe .look p{padding:2px 18px 8px;font-size:16px;line-height:1.45;color:var(--mute);margin:0}
   .cafe .cb{flex:1;overflow-y:auto;padding:12px 12px 110px}
   .cafe h3{font-size:13px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;margin:16px 6px 8px}
   .cafe h3:first-child{margin-top:4px}
@@ -154,6 +181,7 @@
   }
 
   window.openCafe = async function () {
+    langLoad(); look = null;
     view = 'menu'; fail = ''; box.classList.add('on');
     window.khArmBack && window.khArmBack(); // системное «Назад» закроет кафе, а не уведёт со страницы
     try { cart = JSON.parse(sessionStorage.getItem('kh-cart') || '{}'); } catch (e) { cart = {}; }
@@ -172,7 +200,7 @@
   };
   const close = () => { box.classList.remove('on'); clearTimeout(hoursT); };
   // системное «Назад» (вызывает страница): из корзины — в меню, корзина сохраняется; из меню — закрыть кафе. probe — только узнать, открыто ли
-  window.cafeBack = probe => { if (!box.classList.contains('on')) return false; if (probe) return true; if (view === 'cart') { view = 'menu'; draw(); } else close(); return true; };
+  window.cafeBack = probe => { if (!box.classList.contains('on')) return false; if (probe) return true; if (look) { look = null; draw(); } else if (view === 'cart') { view = 'menu'; draw(); } else close(); return true; };
   // Сверка часов с сервером. Экран перерисовываем, только если кафе открылось или закрылось: перерисовка сбрасывает прокрутку.
   async function checkHours() {
     clearTimeout(hoursT);
@@ -194,13 +222,21 @@
   function head() {
     const back = view === 'cart' ? `<button class="xbtn" data-c="back" aria-label="back">${ic('back')}</button>` : '';
     const title = view === 'cart' ? tx('cart') : (menu ? nm(menu.name) : tx('title'));
-    return `<div class="ch"><div class="cht">${back}<b>${esc(title)}</b><button class="xbtn" data-c="close" aria-label="close">${ic('x')}</button></div>
+    return `<div class="ch"><div class="cht">${back}<b>${esc(title)}</b><label class="lng">${ic('cf_globe')}<span>${cl.toUpperCase()}</span><select id="cafeLang" aria-label="Language">${Object.entries(LNAME).map(([l, n]) => `<option value="${l}"${l === cl ? ' selected' : ''}>${n}</option>`).join('')}</select></label><button class="xbtn" data-c="close" aria-label="close">${ic('x')}</button></div>
       ${shutBar()}<div class="seg">${CURS.filter(([c]) => rate(c)).map(([c, s]) => `<button data-cur="${c}" class="${c === cur ? 'on' : ''}">${s === 'сом' ? som() : s + ' ' + c}</button>`).join('')}</div>
       ${view === 'menu' && menu ? `<div class="chips">${menu.sections.map(s => { const v = secv(s); return `<button data-sec="${s.id}" class="${s.id === sec ? 'on' : ''}" style="${v.st}"><span class="ti">${ic(v.i)}</span><span class="l">${esc(nm(s.n))}</span></button>`; }).join('')}</div>` : ''}</div>`;
   }
 
   function qtyIn(id) { return Object.values(cart).filter(c => c.id === id).reduce((s, c) => s + c.q, 0); }
-  function itemRow(it) {
+  // Фото блюда: квадрат в списке, по нажатию — большое. Хотя бы у одного блюда раздела есть фото — у остальных значок, чтобы названия стояли ровно
+  const PHOTOS = 'https://drbgghnbymqosxeijxhh.supabase.co/storage/v1/object/public/cafe-photos/';
+  let look = null; // блюдо, открытое большим фото
+  const pic = (it, s) => it.ph ? `<button class="ph" data-look="${esc(it.id)}" aria-label="${esc(nm(it.n))}"><img src="${PHOTOS}${esc(it.ph)}-s.jpg" alt="" loading="lazy"></button>` : s.items.some(x => x.ph) ? `<span class="ph">${ic(secv(s).i)}</span>` : '';
+  function lookSheet() {
+    const it = look && items().get(look); if (!it) { look = null; return ''; }
+    return `<div class="look" data-lookbg><div class="lksh" role="dialog" aria-label="${esc(nm(it.n))}"><button class="xbtn" data-c="unlook" aria-label="close">${ic('x')}</button>${it.ph ? `<img class="big" src="${PHOTOS}${esc(it.ph)}.jpg" alt="">` : ''}${itemRow(it)}${it.d ? `<p>${esc(nm(it.d))}</p>` : ''}</div></div>`;
+  }
+  function itemRow(it, s) {
     const q = qtyIn(it.id);
     let extra = '';
     if (it.v && it.v.length) {
@@ -211,19 +247,26 @@
     const step = it.v && it.v.length ? (q ? `<div class="stp"><span>${q}</span></div>` : '')
       : `<div class="stp">${q ? `<button data-dec="${it.id}" aria-label="-">${ic('minus')}</button><span>${q}</span>` : ''}<button class="add" data-inc="${it.id}" aria-label="+">${ic('plus')}</button></div>`;
     const priceTxt = it.v && it.v.length ? it.v.map(v => `${nm(v.n)} ${money(v.p)}`).join(' · ') : money(it.p);
-    return `<div class="row"><div class="t"><b>${esc(nm(it.n))}</b><small class="p">${esc(priceTxt)}</small>${extra}</div>${step}</div>`;
+    return `<div class="row">${s ? pic(it, s) : ''}<div class="t"><b>${esc(nm(it.n))}</b><small class="p">${esc(priceTxt)}</small>${extra}</div>${step}</div>`;
   }
   let pickOpt = null;
 
+  // перерисовка не должна возвращать список к началу: место прокрутки держим, пока открыт тот же раздел
+  let drawn = '';
   function draw() {
+    const at = view + '|' + sec, old = box.querySelector('.cb'), y = old && drawn === at ? old.scrollTop : 0;
+    box.lang = cl; paint(); drawn = at;
+    const cb = box.querySelector('.cb'); if (cb && y) cb.scrollTop = y;
+  }
+  function paint() {
     if (!menu) { box.innerHTML = head() + `<div class="cb"><div class="msgc">${tx('noload')}</div></div>`; return; }
     if (view === 'cart') return drawCart();
     const s = menu.sections.find(x => x.id === sec) || menu.sections[0];
     const n = count(), t = totalKgs();
     const sv = secv(s), oldCh = box.querySelector('.chips'), sl = oldCh ? oldCh.scrollLeft : 0;
-    box.innerHTML = head() + `<div class="cb">${fail === 'changed' ? changedBar() : ''}<div class="sh" style="${sv.st}"><span class="ti">${ic(sv.i)}</span><b>${esc(nm(s.n))}</b></div><div class="grp">${s.items.map(itemRow).join('')}</div>
+    box.innerHTML = head() + `<div class="cb">${fail === 'changed' ? changedBar() : ''}<div class="sh" style="${sv.st}"><span class="ti">${ic(sv.i)}</span><b>${esc(nm(s.n))}</b></div><div class="grp">${s.items.map(it => itemRow(it, s)).join('')}</div>
       ${menu.note ? `<p class="note">${esc(nm(menu.note))}</p>` : ''}</div>
-      <div class="foot"><button class="cartbtn" data-c="cart" ${n ? '' : 'disabled'}>${ic('bag')}<b>${n ? tx('cart') : tx('empty')}</b>${n ? `<span class="n">${n}</span><span class="s">${money(t)}</span>` : ''}</button></div>`;
+      <div class="foot"><button class="cartbtn" data-c="cart" ${n ? '' : 'disabled'}>${ic('bag')}<b>${n ? tx('cart') : tx('empty')}</b>${n ? `<span class="n">${n}</span><span class="s">${money(t)}</span>` : ''}</button></div>` + lookSheet();
     const ch = box.querySelector('.chips'); if (ch) { ch.scrollLeft = sl; const on = ch.querySelector('.on'); if (on) { const r = on.getBoundingClientRect(), cr = ch.getBoundingClientRect(); if (r.left < cr.left || r.right > cr.right) ch.scrollLeft += r.left - cr.left - 12; } }
   }
 
@@ -248,14 +291,18 @@
   function add(id, v, o) { const k = key(id, v, o); cart[k] = cart[k] || { id, v: v || null, o: o || null, q: 0 }; cart[k].q = Math.min(20, cart[k].q + 1); keep(); }
   function dec(k) { if (!cart[k]) return; cart[k].q--; if (cart[k].q <= 0) delete cart[k]; keep(); }
 
+  box.addEventListener('change', e => { if (e.target.id === 'cafeLang') { langSet2(e.target.value); draw(); } });
   box.addEventListener('input', e => { if (e.target.id === 'cafeNote') sessionStorage.setItem('kh-cart-note', e.target.value); });
   box.addEventListener('click', async e => {
+    if (e.target.hasAttribute('data-lookbg')) { look = null; return draw(); }
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset, all = items();
+    if (d.look) { look = d.look; window.khArmBack && window.khArmBack(1); return draw(); } // большое фото — второй слой для «Назад»
+    if (d.c === 'unlook') { look = null; return draw(); }
     if (d.c === 'close') return close();
     if (d.c === 'back') { view = 'menu'; return draw(); }
     if (d.c === 'cart') { view = 'cart'; window.khArmBack && window.khArmBack(1); return draw(); } // корзина — второй слой для «Назад»
-    if (d.cur) { cur = d.cur; localStorage.setItem('kh-cafe-cur', cur); return draw(); }
+    if (d.cur) { cur = d.cur; localStorage.setItem('kh-cafe-cur', cur); if (CUR_LANG[cur]) langSet2(CUR_LANG[cur]); return draw(); }
     if (d.sec) { sec = d.sec; pickOpt = null; draw(); box.querySelector('.cb').scrollTop = 0; return; }
     if (d.inc) { const it = all.get(d.inc); if (it.o) { pickOpt = pickOpt === it.id ? null : it.id; return draw(); } add(it.id); return draw(); }
     if (d.addo) { add(d.addo, null, d.o); pickOpt = null; return draw(); }
@@ -268,10 +315,10 @@
       const note = (sessionStorage.getItem('kh-cart-note') || '').trim();
       try {
         const r = await api({ action: 'order', lang: ui, currency: cur, note, total: totalKgs(), items: Object.values(cart).map(c => ({ id: c.id, v: c.v, o: c.o, q: c.q })) });
-        const summary = r.lines.map(l => `${l.name} ×${l.qty}`).join(', ') + ` — ${money(r.total_kgs)}${cur !== 'KGS' && rate(cur) ? ` (${money(r.total_kgs, 'KGS')})` : ''}`;
+        const [summary, doneTxt] = asGuest(() => { const x = r.lines.map(l => `${l.name} ×${l.qty}`).join(', ') + ` — ${money(r.total_kgs)}${cur !== 'KGS' && rate(cur) ? ` (${money(r.total_kgs, 'KGS')})` : ''}`; return [x, tx('done')(x)]; });
         cart = {}; keep(); sessionStorage.removeItem('kh-cart-note');
         if (typeof S !== 'undefined' && S && S.msgs) {
-          S.msgs.push({ k: 'bot', text: tx('done')(summary), ticket: r.ticket });
+          S.msgs.push({ k: 'bot', text: doneTxt, ticket: r.ticket });
           if (typeof tickets !== 'undefined') tickets[r.ticket] = 'new';
           try { save(); render(); } catch (er) {}
         }
@@ -284,7 +331,7 @@
         if (er.code === 'menu') menu = null; // все блюда сняты
         // гость закрыл кафе, пока заказ отправлялся: о неудаче говорим в чате, иначе он решит, что заказ ушёл
         if (!box.classList.contains('on') && typeof S !== 'undefined' && S && S.msgs) {
-          S.msgs.push({ k: 'bot', text: er.code === 'closed' ? tx('closed')(hours.from, hours.till) : tx(fail), call: 'rec' });
+          S.msgs.push({ k: 'bot', text: asGuest(() => er.code === 'closed' ? tx('closed')(hours.from, hours.till) : tx(fail)), call: 'rec' });
           try { save(); render(); } catch (e2) {}
         }
       }
@@ -292,5 +339,5 @@
       watchHours();
     }
   });
-  window.cafeTileLabel = () => tx('tile');
+  window.cafeTileLabel = () => (TX[ui] || TX.en).tile;
 })();

@@ -88,10 +88,11 @@ export async function loginsCan(db: SupabaseClient, item: string, owners = false
 }
 
 // Кто наблюдает за заявками чужой службы и узнаёт, что её не приняли: «Видит заявки всех служб», кроме владельцев.
-// У кафе (OWN_ONLY) — без «Всех служб»: остаётся ресепшн
-export async function watchers(db: SupabaseClient, role: string) {
+// За заказами кафе (OWN_ONLY) не наблюдает никто: ресепшн видит их на доске, но уведомлений о них не получает. Срочное — как у всех
+export async function watchers(db: SupabaseClient, role: string, urgent = false) {
+  if (OWN_ONLY.includes(role) && !urgent) return [];
   const { staff, can } = await people(db);
-  return staff.filter((s) => !s.owner && can(s, "tickets_all") && !(OWN_ONLY.includes(role) && s.role === "all")).map((s) => s.login);
+  return staff.filter((s) => !s.owner && can(s, "tickets_all")).map((s) => s.login);
 }
 
 // Новая заявка: уведомляем службу заявки, тех, кто видит заявки всех служб (ресепшн координирует всё), и «Все службы».
@@ -99,7 +100,7 @@ export async function watchers(db: SupabaseClient, role: string) {
 // Срочное — всем. Число телефонов, до которых дошло первое уведомление, пишем в заявку (tickets.push_sent):
 // панель показывает его на карточке, чтобы «никому не дошло» было видно сразу.
 // opt.except — логины, которым не слать (автор поручения: своё уведомление ему не нужно).
-// Заказ кафе (OWN_ONLY) — только своей службе. Не дошло ни до одного её телефона — ресепшну: пусть позвонит в кафе.
+// Заказ кафе (OWN_ONLY) — только своей службе, даже если у неё нет ни одного телефона: это видно на карточке (push_sent = 0).
 export async function notifyTicket(db: SupabaseClient, t: { id: number; room: string; staff_role: string; task_ru: string; urgent: boolean }, note = "", also: string[] = [], opt: { except?: string[] } = {}) {
   let sent = 0;
   try {
@@ -136,11 +137,6 @@ export async function notifyTicket(db: SupabaseClient, t: { id: number; room: st
       });
       const res = await Promise.allSettled(subs.map((s) => sendOne(db, s, payload)));
       sent = res.filter((r) => r.status === "fulfilled" && r.value).length;
-    }
-    // повторный звонок (функция ring) в except держит всех чужих, поэтому ресепшну он не повторяется
-    if (solo && !sent) {
-      const w = (await watchers(db, t.staff_role)).filter((l) => !(opt.except || []).includes(l));
-      await notifyLogins(db, w, { title: `${test}${note ? note + " · " : ""}${svc} не получает уведомления · ${roomTitle(t.room)}`, body: `Позвоните туда. ${body}`.slice(0, 180), tag, url });
     }
   } catch (e) {
     console.error("notifyTicket", e);

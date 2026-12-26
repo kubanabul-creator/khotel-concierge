@@ -1240,12 +1240,12 @@ async function escalate(body: Record<string, unknown>) {
       if (!took?.length) continue;
       // первый шаг — те, кто видит заявки всех служб (ресепшн, своя служба с этим правом), кроме владельцев:
       // заявку хаускипинга им при создании могли не слать, остальные они получали и теперь получают напоминание
-      const lvl1 = await watchers(db, t.staff_role);
-      // заказ кафе: владельцу не пишем, на обоих шагах напоминаем самому кафе и ресепшну
+      const lvl1 = await watchers(db, t.staff_role, !!t.urgent);
+      // заказ кафе: ни владельцу, ни ресепшну не пишем, на обоих шагах напоминаем самому кафе
       const solo = OWN_ONLY.includes(t.staff_role) && !t.urgent;
       const owners = solo ? [] : await loginsWhere(db, "owners");
       // первый шаг пропущен (проверка не запускалась) — на втором шлём и его получателям
-      const who = solo ? [...new Set([...await loginsWhere(db, t.staff_role), ...lvl1])] : next === 2 ? [...new Set([...owners, ...(t.esc_level === 0 ? lvl1 : [])])] : lvl1;
+      const who = solo ? await loginsWhere(db, t.staff_role) : next === 2 ? [...new Set([...owners, ...(t.esc_level === 0 ? lvl1 : [])])] : lvl1;
       // срочное доходит и до тех, кто нажал «Смена закончена»
       let n = await notifyLogins(db, who, note("Никто не принял"), true, !!t.urgent);
       // первый шаг никому не дошёл (у ресепшна нет уведомлений) — не ждём ещё 10 минут, сразу владельцу
@@ -1264,7 +1264,7 @@ async function escalate(body: Record<string, unknown>) {
     const { data: took } = await db.from("tickets").update({ nag_at: new Date().toISOString() }).eq("id", t.id).eq("status", "new")
       .or(`nag_at.is.null,nag_at.lt."${cut}"`).select("id");
     if (!took?.length) continue;
-    const who = [...new Set([...await loginsWhere(db, t.staff_role), ...await watchers(db, t.staff_role)])];
+    const who = [...new Set([...await loginsWhere(db, t.staff_role), ...await watchers(db, t.staff_role, !!t.urgent)])];
     sent += await notifyLogins(db, who, note("Всё ещё не принято"), true, !!t.urgent);
   }
   // Заявку приняли и забыли нажать «Сделано»: через 40 минут напоминаем принявшему, через 90 — ещё и тем, кто видит все заявки.
@@ -1584,10 +1584,10 @@ Deno.serve(async (req) => {
     if (body.action === "guest_cancel") {
       // гость передумал: отменить можно только заявку, которую ещё никто не принял
       const { data: c } = await db.from("tickets").update({ status: "cancelled" }).eq("id", Number(body.ticket)).eq("room", body.room as string)
-        .eq("status", "new").eq("demo", false).select("id,room,staff_role,task_ru,urgent,esc_level,late_at");
+        .eq("status", "new").eq("demo", false).select("id,room,staff_role,task_ru,urgent,esc_level");
       if (c?.length) background(notifyTicket(db, c[0], "Гость отменил"));
-      // заявку хаускипинга или заказ кафе уже передавали ресепшну как непринятые — сообщаем им и об отмене (тот же tag заменит старое уведомление)
-      if (c?.length && !c[0].urgent && (HK_FIRST.includes(c[0].staff_role) && c[0].esc_level >= 1 || OWN_ONLY.includes(c[0].staff_role) && c[0].late_at)) {
+      // заявку хаускипинга уже передавали ресепшну как непринятую — сообщаем им и об отмене (тот же tag заменит старое уведомление)
+      if (c?.length && !c[0].urgent && HK_FIRST.includes(c[0].staff_role) && c[0].esc_level >= 1) {
         background(notifyLogins(db, await watchers(db, c[0].staff_role), { title: `Гость отменил · Номер ${c[0].room}`, body: taskText(c[0].task_ru).slice(0, 180), tag: `esc-${c[0].id}` }));
       }
       if (!c?.length) {
@@ -1620,13 +1620,14 @@ Deno.serve(async (req) => {
       if (![1, -1].includes(v) || !id) return json({ error: "bad" }, 400);
       const { data } = await db.from("tickets").update({ guest_rating: v }).eq("id", id).eq("room", body.room as string)
         .eq("status", "done").is("guest_rating", null).select("id,room,staff_role,task_ru,accepted_by");
-      // 👎 — сразу тем, кто видит все заявки, и исполнителю; никому не дошло — владельцам. Статус заявки не меняем
+      // 👎 — сразу тем, кто видит все заявки, и исполнителю; никому не дошло — владельцам. О заказе кафе — только самому кафе. Статус заявки не меняем
       if (v === -1 && data?.length) {
         const t = data[0];
         const note = { title: `👎 ${roomTitle(t.room)}: гость недоволен`, body: taskText(t.task_ru).slice(0, 160) + (t.accepted_by ? ` · выполнял(а): ${t.accepted_by}` : ""), tag: `rate-${t.id}` };
         background((async () => {
-          const who = [...new Set([...await watchers(db, t.staff_role), ...await loginsByName(db, t.accepted_by || "")])];
-          if (!(await notifyLogins(db, who, note, true))) await notifyLogins(db, await loginsWhere(db, "owners"), note, true);
+          const solo = OWN_ONLY.includes(t.staff_role);
+          const who = solo ? await loginsWhere(db, t.staff_role) : [...new Set([...await watchers(db, t.staff_role), ...await loginsByName(db, t.accepted_by || "")])];
+          if (!(await notifyLogins(db, who, note, true)) && !solo) await notifyLogins(db, await loginsWhere(db, "owners"), note, true);
         })());
       }
       return json({ ok: !!data?.length });
