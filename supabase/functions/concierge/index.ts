@@ -919,7 +919,7 @@ async function status(room: string, sinceMsg: number, seenUpto = 0, own = true) 
 const LANG_NAMES: Record<string, string> = { en: "English", zh: "Chinese (Simplified)", tr: "Turkish", ru: "Russian", ky: "Kyrgyz", de: "German", fr: "French", ko: "Korean", ar: "Arabic", fa: "Persian", kk: "Kazakh", uz: "Uzbek" };
 
 // Частые английские слова: два и больше в тексте для гостя с другим языком — ИИ ответил по-английски (турку, немцу)
-const EN_RE = /(?<!\p{L})(the|and|you|your|please|bring|room|will|with|have|our|staff|tomorrow|towels?)(?!\p{L})/giu;
+const EN_RE = /(?<!\p{L})(the|and|you|your|please|bring|room|will|with|have|our|staff|tomorrow|towels?|to|be|by|for|is|are|from|confirmed|reception|request)(?!\p{L})/giu;
 // Подходит ли текст языку гостя: китайский — иероглифы, японский — иероглифы или кана, русский и кыргызский — кириллица,
 // остальные — без них и, кроме английского, не по-английски
 function scriptOk(t: string, lang: string) {
