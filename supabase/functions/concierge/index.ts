@@ -4,7 +4,7 @@
 // Без ключа консьерж всё равно работает: просьба уходит ресепшну как есть.
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { decide, decideOne, DECIDE, HK_FIRST, HK_ROLES, INTENT_NAMES, roleNames, roleOk, STAFF, type Action } from "./rules.ts";
+import { AHEAD_MIN, breakfastHours, breakfastTask, breakfastWish, decide, decideOne, DECIDE, HK_FIRST, HK_ROLES, hotelHM, INTENT_NAMES, roleNames, roleOk, RULES, STAFF, startMs, type Action } from "./rules.ts";
 import { admin, likeExact } from "./admin.ts";
 import { review as aiReview, stats as analyticsStats } from "./analytics.ts";
 import { guestSubscribe, guestUnsubscribe, loginsByName, loginsCan, loginsWhere, notifyGuest, notifyLogins, notifyRoles, notifyTicket, pushKey, roomTitle, subscribe as pushSubscribe, test as pushTest, unsubscribe as pushUnsubscribe } from "./push.ts";
@@ -96,6 +96,13 @@ const T: Record<string, Record<string, string>> = {
     ru: "Еду и напитки заказывают в меню кафе: нажмите кнопку ниже, там блюда и цены.",
     ky: "Тамак-аш менен суусундуктар кафенин менюсунан буйрутма берилет: төмөнкү баскычты басыңыз, анда тамактар жана баалар бар.",
   },
+  bk_off: {
+    en: "Hotel breakfast is available from {a} to {b}, and we can bring it to your room too. At other times you can order from the café menu: tap the button below.",
+    zh: "酒店早餐供应时间为 {a}–{b}，也可以送到您的房间。其他时间可以在咖啡厅菜单中点餐：请点击下方按钮。",
+    tr: "Otel kahvaltısı {a}–{b} saatleri arasındadır, odanıza da getirebiliriz. Diğer saatlerde kafe menüsünden sipariş verebilirsiniz: aşağıdaki düğmeye dokunun.",
+    ru: "Завтрак отеля — с {a} до {b}, можем принести его и в номер. В другое время можно заказать в меню кафе: нажмите кнопку ниже.",
+    ky: "Мейманкананын эртең мененки тамагы {a}–{b} аралыгында, бөлмөңүзгө да алып келебиз. Башка убакта кафенин менюсунан буйрутма бериңиз: төмөнкү баскычты басыңыз.",
+  },
   fu_new: {
     en: "Your request is already with our staff, but nobody has taken it yet. I have reminded them.",
     zh: "您的请求已转给工作人员，但还没有人接单。我已再次提醒他们。",
@@ -159,10 +166,12 @@ const SCHEMA = {
 
 const INTENT_HELP = `faq{known} — вопрос об отеле (known=false, если ответа нет в справке); nearby{known} — что рядом;
 smalltalk; feedback — благодарность или отзыв; unclear — непонятно, что нужно;
-amenity{item,n} — принести вещь в номер (полотенце, вода, утюг, тапочки, подушка, одеяло, зубная щётка, адаптер…);
+amenity{item,n} — принести вещь в номер (полотенце, вода, утюг, тапочки, подушка, одеяло, зубная щётка, адаптер…); посуда и кипяток — это dishes;
+dishes{item,n} — посуда: принести в номер тарелки, чашки, бокалы, приборы, штопор, кипяток, лёд или забрать грязную посуду (item: «забрать посуду»);
+room_breakfast{n,hour,item} — принести в номер завтрак отеля: n — на сколько человек, hour — к какому часу дня (8.5 = 8:30; «сейчас» — текущее время), item — пожелания гостя к завтраку по-русски («без свинины», «аллергия на орехи»): назвал — обязательно запиши, не назвал — null;
 cleaning — уборка или смена белья; dnd — не беспокоить; complaint — жалоба на сервис или чистоту;
 luggage — помочь с багажом; laundry — стирка или глажка; charger{type} — зарядка;
-food_order{items,n,known} — заказ еды (known=false, если такого блюда или напитка нет в меню кафе); menu_info{known}; table_book — забронировать столик;
+food_order{items,n,known} — заказ еды или напитка из меню кафе (known=false, если такого в меню нет); просто «завтрак в номер» без названия блюда — это room_breakfast; menu_info{known}; table_book — забронировать столик;
 tech_fix — что-то сломалось (не срочно); tech_urgent — протечка, вода на полу, нет света, запах газа;
 alarm{h} — звонок-побудка, h = через сколько часов от текущего времени;
 taxi — вызвать городское такси, в том числе в аэропорт или из аэропорта (вызывает ресепшн); key — потерял ключ; room_change; extend — продлить проживание; early_checkin; late_checkout{hour} — час выезда 0–24;
@@ -314,10 +323,11 @@ ${INTENT_HELP}
   · at — время исполнения по времени Бишкека, если гость назвал конкретное время или срок («разбудите в 7», «такси на 05:30», «уборка в 14:00», «через час» — посчитай от текущего времени). Если это сегодня или ближайшее такое время — «ЧЧ:ММ»; если гость назвал другой день (завтра, послезавтра, число) — «ГГГГ-ММ-ДД ЧЧ:ММ». null, если время не названо, нужно прямо сейчас или это вопрос-согласование («можно выехать в 15:00?»). Для побудки заполняй и h, и at.
 - reply — ответ гостю на его языке, 1–2 коротких тёплых предложения. Если нужен сотрудник — скажи, что просьба передана сотруднику; не пиши, что уже сделано или настроено. Если ответ есть в справке — дай его. Если создаёшь заявку, не задавай в reply вопросов.
   · Вопрос, на который в справке нет ответа (known=false): в reply дай только ту часть ответа, которая в справке есть (например, что завтрак включён), и НЕ пиши, что уточнишь на ресепшне — эту фразу добавит система. Если в справке по вопросу нет ничего — reply пустая строка.
+  · Завтрак отеля в номер (room_breakfast) — бесплатно, он входит в стоимость; приносит официант отеля. Не сказано, на сколько человек, — n = null; не сказано, к какому времени, — hour = null: сам не додумывай, спроси об этом в clarify_question. На вопрос «можно ли завтрак в номер» (faq) отвечай: да, бесплатно, напишите, на сколько человек и к какому времени.
   · Еда и напитки из кафе (food_order): заявку не создаём, task = null. В reply скажи, что заказать можно в меню кафе по кнопке ниже. Если гость просит блюдо или напиток, которого в меню кафе нет, поставь known=false и в reply скажи, что этого в меню нет и что посмотреть меню и заказать другое можно по кнопке ниже; не обещай, что блюдо приготовят или что просьба передана. Вопрос о блюдах и ценах — menu_info: отвечай по меню кафе (known=true, если ответ в меню есть).
   · Угроза жизни или здоровью (sos_medical, sos_fire, sos_security): не обещай, что к гостю уже идут, и не называй время. Скажи, что сообщение срочно передано сотрудникам, и что при необходимости нужно звонить на ресепшн или 112.
 - reply_declined — вежливый отказ на языке гостя на случай, если правила отеля это запрещают (коротко, с причиной).
-- clarify_question — уточняющий вопрос на языке гостя, если не хватает данных (например, во сколько разбудить); иначе пустая строка.
+- clarify_question — уточняющий вопрос на языке гостя, если не хватает данных (например, во сколько разбудить, на сколько человек и к какому времени принести завтрак); иначе пустая строка.
 - staff_task_ru — заявка сотруднику по-русски, коротко: «Номер ${room} · что сделать». Пусто, если сотрудник не нужен.
 - order_summary — что именно сделают сотрудники, на языке гостя, одной короткой фразой без «я передал» (например, гостю по-английски: «Bring 2 towels and a bottle of water to the room», по-китайски: «送2条毛巾和一瓶水到房间»). Гость подтвердит её перед отправкой. Пусто, если сотрудник не нужен.
 
@@ -484,6 +494,7 @@ async function ask(body: Record<string, unknown>) {
   // (гость уже выбрал и нажал «Отправить»); жалоба, шум, кража, потеря документов (ждать второго нажатия нельзя)
   let direct = body.tile === true;
   let cafe = false; // гость просит еду: заявку не создаём, страница покажет кнопку «Меню кафе»
+  let offNote = false; // про меню кафе уже сказано в отказе («завтрак с 7:00 до 10:00»)
   if (!u && isSos(text)) {
     // ИИ недоступен, а в тексте слова о пожаре, здоровье или угрозе: срочная заявка без разбора
     verdict = { v: "urgent", s: ["front"], why: "ИИ недоступен: срочные слова в тексте" };
@@ -512,12 +523,28 @@ async function ask(body: Record<string, unknown>) {
     // побудка: ИИ назвал время (at или hour), но не посчитал h — считаем сами, иначе правила переспросят «во сколько?»
     for (const a of actions) {
       if (a.i !== "alarm" || (typeof a.h === "number" && a.h > 0)) continue;
-      if (!a.at && typeof a.hour === "number" && a.hour >= 0 && a.hour <= 24) a.at = `${String(Math.floor(a.hour) % 24).padStart(2, "0")}:${String(Math.min(59, Math.round((a.hour % 1) * 60))).padStart(2, "0")}`;
+      if (!a.at && typeof a.hour === "number" && a.hour >= 0 && a.hour <= 24) a.at = hhmm(a.hour);
       // прошедшую дату не берём: тогда правила переспросят или откажут, как раньше
       const ms = atMs(a, Date.now());
       if (ms > Date.now() - 5 * 60e3) a.h = Math.max(0.1, Math.round((ms - Date.now()) / 360e3) / 10);
     }
+    // завтрак в номер: ИИ мог дать только час или только «ЧЧ:ММ» — приводим к одному; вне часов завтрака — отказ (off);
+    // текст заявки собираем сами: число порций и время в нём обязаны быть
+    const bh = actions.some((a) => a.i === "room_breakfast") ? breakfastHours(s.hotel_info) : null, bkAt: string[] = [];
+    for (const a of actions) {
+      if (a.i !== "room_breakfast") continue;
+      if (!a.at && typeof a.hour === "number" && a.hour >= 0 && a.hour <= 24) a.at = hhmm(a.hour);
+      const ms = atMs(a, Date.now());
+      if (!ms) { a.hour = null; continue; } // времени нет — правила переспросят
+      const t = hotelHM(ms);
+      a.hour = Number(t.slice(0, 2)) + Number(t.slice(3)) / 60;
+      if (bh && t < bh.from && t >= "04:00") a.early = true;
+      else if (bh && (t < bh.from || t > bh.to)) a.off = `завтрак отеля с ${bh.from} до ${bh.to}`;
+      a.task = breakfastTask(a.n || 1, dueOf([a]), breakfastWish(a.item, t, a.task, actions.length === 1 ? u.staff_task_ru : ""));
+      bkAt.push(t, t.replace(/^0/, ""));
+    }
     verdict = decide(actions);
+    const bkOff = verdict.v === "reject" && actions.some((a) => a.off);
     if (actions.some((a) => NO_CONFIRM.includes(a.i))) direct = true;
     const staff = verdict.s.find((x) => STAFF[x]) || "front";
     const task = u.staff_task_ru || `Номер ${room} · ${u.guest_text_ru || text}`;
@@ -536,7 +563,8 @@ async function ask(body: Record<string, unknown>) {
         const role = r.s.find((x) => STAFF[x]) || "front";
         // согласование (поздний выезд, продление…) — всегда своя заявка: на неё отвечают «Одобрить / Отказать», а не «Сделано»
         const ask = DECIDE.includes(a.i);
-        const key = multi ? role + (ask ? ":ask" : "") : "one";
+        // завтрак к утру — отдельная заявка: бокалы, которые просят сейчас, не должны ждать его срока
+        const key = multi ? role + (ask ? ":ask" : a.i === "room_breakfast" ? ":bk" : "") : "one";
         const g = by.get(key) || { role, ask: false, acts: [], why: null, also: new Set<string>() };
         g.acts.push(a); if (ask) g.ask = true;
         // вторая служба из правил (кража: охрана и ресепшн; трансфер: водитель и ресепшн) получит уведомление о той же заявке
@@ -551,7 +579,7 @@ async function ask(body: Record<string, unknown>) {
         // срок — только у обычных просьб: «можно выехать в 15:00?» — это вопрос, а не заявка «к 15:00»
         const due = g.ask ? null : dueOf(g.acts.filter((a) => a.i !== "dnd"));
         return {
-          staff_role: g.role, task_ru: (gs.length > 1 || cut) && parts.length ? `Номер ${room} · ${parts.join("; ")}` : task, urgent: false, reason: g.why,
+          staff_role: g.role, task_ru: (gs.length > 1 || cut || g.acts.some((a) => a.i === "room_breakfast")) && parts.length ? `Номер ${room} · ${parts.join("; ")}` : task, urgent: false, reason: g.why,
           ...(due ? { due_at: due } : {}), ...(g.ask && g.acts.length === g.acts.filter((a) => DECIDE.includes(a.i)).length ? { ask_decision: true } : {}),
           // «не беспокоить»: кроме заявки горничным — отметка на доске «Номера» (mark — служебное поле, не колонка заявки)
           ...(g.acts.some((a) => a.i === "dnd") ? { mark: "dnd" } : {}),
@@ -561,7 +589,7 @@ async function ask(body: Record<string, unknown>) {
     };
     const foodOnly = actions.length > 0 && actions.every((a) => a.i === "food_order");
     // откуда ИИ мог взять цифры: справка, ответы персонала, карточка гостя, услуги, меню кафе, слова самого гостя
-    const sources = [s.hotel_info, s.kb_learned, s.guest_card, s.services, s.cafe_menu, s.cafe_hours, s.rules, text, history.map((h) => h.text).join(" "), room, bishkekNow(), openText, "18:00 48 10 112"].join("\n");
+    const sources = [s.hotel_info, s.kb_learned, s.guest_card, s.services, s.cafe_menu, s.cafe_hours, s.rules, text, history.map((h) => h.text).join(" "), room, bishkekNow(), openText, "18:00 48 10 112", bkAt.join(" ")].join("\n"); // bkAt: «7点半» гостя — это 7:30, такое время в ответе — не выдумка
     switch (verdict.v) {
       case "urgent":
         // фиксированный текст: без обещаний «к вам уже идут», с ресепшном и 112; на редком языке — ответ ИИ и та же строка по-английски
@@ -611,8 +639,10 @@ async function ask(body: Record<string, unknown>) {
       case "reject":
         // одна часть просьбы вне правил отеля, но остальные выполнимы: оформляем их и говорим гостю, что именно не принято
         tks = split(["ok", "human"]);
-        declined = u.reply_declined || tr("declined", lang);
+        declined = bkOff && bh && T.bk_off[lang] ? tr("bk_off", lang).replace("{a}", bh.from.replace(/^0/, "")).replace("{b}", bh.to.replace(/^0/, "")) : u.reply_declined || tr("declined", lang);
         reply = declined + (tks.length ? " " + tr("rest", lang) : "");
+        // завтрак отеля закончился: под ответом — кнопка «Меню кафе»
+        if (bkOff) { cafe = true; offNote = true; }
         break;
       default: // deny
         reply = u.reply_declined || tr("declined", lang);
@@ -670,7 +700,7 @@ async function ask(body: Record<string, unknown>) {
   // гость спросил об открытой заявке или дополнил её: сообщение — в её переписку, уведомление — исполнителю (или службе)
   else if (fu) msgId = await relayToStaff(room, lang, text, u?.guest_text_ru || null, { ticket: fu.id, role: fu.staff_role, staff: fu.accepted_by || "" });
   // при еде в составе просьбы гость до подтверждения остального видит, что еду заказывают в меню кафе
-  const cafeNote = cafe ? tr("cafe", lang) : "";
+  const cafeNote = cafe && !offNote ? tr("cafe", lang) : "";
   if (draftId) return json({ draft: draftId, summary, lang, verdict: "confirm", ...(declined || cafeNote ? { note: [declined, cafeNote].filter(Boolean).join(" ") } : {}), ...(cafe ? { cafe: true } : {}) });
   // ticket — первая заявка (так её ждут страницы, открытые до обновления), tickets — все, parts — их служба и срок
   return json({ reply, lang, verdict: verdict.v, ticket: ids[0] ?? null, tickets: ids, parts, relayed: (relay && !!thread) || !!fu, msg: msgId, ...(cafe ? { cafe: true } : {}) });
@@ -714,6 +744,9 @@ async function overLimit(room: string, text: string, lang: string, logged: numbe
 function partOf(id: number, t: Record<string, unknown>) {
   return { id, staff_role: t.staff_role, due_at: t.due_at ?? null, ask_decision: !!t.ask_decision };
 }
+
+// Час дробью (8.5) → «08:30»
+const hhmm = (h: number) => `${String(Math.floor(h) % 24).padStart(2, "0")}:${String(Math.min(59, Math.round((h % 1) * 60))).padStart(2, "0")}`;
 
 // Срок одного действия в миллисекундах: «ЧЧ:ММ» из просьбы — ближайшее такое время по Бишкеку (UTC+6),
 // для побудки — ещё и «через h часов». 0 — время не названо.
@@ -1059,6 +1092,30 @@ async function serviceOrder(body: Record<string, unknown>) {
   return json({ ok: true, ticket: r.id });
 }
 
+// Плитка «Завтрак»: принести завтрак отеля в номер. Порции и время гость выбрал кнопками, поэтому без ИИ: сразу заявка официанту.
+// Кухня видит её сама (tickets.also_role). at — срок в ISO, пусто — «сейчас»; text — просьба на языке гостя, как он её видит в чате.
+async function roomBreakfast(body: Record<string, unknown>) {
+  const room = body.room as string, lang = String(body.lang || "en").slice(0, 5), now = Date.now();
+  const n = Math.round(Number(body.n)), at = body.at ? Date.parse(String(body.at)) : 0;
+  if (!(n >= 1 && n <= RULES.maxQty) || Number.isNaN(at)) return json({ error: "bad" }, 400);
+  const { data: hi } = await db.from("settings").select("value").eq("key", "hotel_info").maybeSingle();
+  const bh = breakfastHours(hi?.value), hm = hotelHM(at || now);
+  // часы завтрака поменяли или окно пролежало открытым: отдаём свежие часы, гость выберет время заново
+  if ((at && (at < now - 5 * 60e3 || at > now + 48 * 3600e3)) || (bh && (hm < bh.from || hm > bh.to))) return json({ error: "time", breakfast: bh }, 409);
+  const { count } = await db.from("tickets").select("id", { count: "exact", head: true }).eq("room", room).eq("demo", false).like("task_ru", "%· Завтрак в номер:%")
+    .gte("created_at", new Date(now - 3600e3).toISOString());
+  if ((count || 0) >= 5) return json({ error: "busy" }, 429);
+  const note = String(body.note || "").replace(/\s+/g, " ").trim().slice(0, 200);
+  // пожелание переводим для кухни, но гостя дольше 5 секунд не держим: не успели — уходит как написал
+  const noteRu = note && !lang.startsWith("ru") ? await Promise.race([translate(note, "ru", true).catch(() => note), new Promise<string>((r) => setTimeout(() => r(note), 5000))]) : note;
+  const due = at && at - now > 20 * 60e3 ? new Date(at).toISOString() : null, task = breakfastTask(n, due, noteRu);
+  const part = { staff_role: "waiter", due_at: due };
+  const r = await createTicket(room, lang, String(body.text || "").trim().slice(0, 400) || task, task, { ...part, task_ru: `Номер ${room} · ${task}`, urgent: false, reason: null });
+  if (!r.id) return json({ error: "ticket" }, 500);
+  await db.from("conversation_log").insert({ room, lang, guest_text: `[Завтрак] ${task}`, verdict: "ok: завтрак в номер", reply: "", ticket_id: r.id, model: null, ms: Date.now() - now });
+  return json({ ok: true, ticket: r.id, parts: [partOf(r.id, part)] });
+}
+
 // Черновик ответа гостю для сотрудника: ИИ пишет по-русски, сотрудник правит и отправляет (перевод — при отправке)
 async function staffDraft(req: Request, body: Record<string, unknown>) {
   const st = await staffCaller(req);
@@ -1132,11 +1189,12 @@ async function escalate(body: Record<string, unknown>) {
   if (!(await hookOk(body))) return json({ error: "forbidden" }, 403);
   const since = new Date(Date.now() - 24 * 3600e3).toISOString();
   const names = await roleNames(db);
-  const { data: list } = await db.from("tickets").select("id,room,staff_role,task_ru,urgent,created_at,esc_level,reason,nag_at")
-    .eq("status", "new").eq("demo", false).gte("created_at", since);
+  const { data: list } = await db.from("tickets").select("id,room,staff_role,task_ru,urgent,created_at,esc_level,reason,nag_at,due_at")
+    .eq("status", "new").eq("demo", false).or(`created_at.gte."${since}",due_at.gte."${since}"`);
   let sent = 0;
   for (const t of list || []) {
-    const age = minsSince(t.created_at), [l1, l2] = t.urgent ? [3, 5] : [10, 20];
+    // завтрак, который попросили с вечера: ждём с «часа до срока», а не с вечера (startMs)
+    const age = (Date.now() - startMs(t)) / 60000, [l1, l2] = t.urgent ? [3, 5] : [10, 20];
     const m = Math.round(age);
     const note = (title: string) => ({
       title: `${t.urgent ? "🔴 " : ""}⏰ ${title} ${m} мин · ${roomTitle(t.room)}`,
@@ -1249,6 +1307,19 @@ async function escalate(body: Record<string, unknown>) {
       body: `${names[t.staff_role] || t.staff_role}: ${taskText(t.task_ru)}`.slice(0, 180),
       tag: `due-${t.id}`, url: `./staff.html#t=${t.id}`,
     }, true);
+  }
+  // Завтрак в номер, который попросили заранее: за час до срока напоминаем кухне и официанту, один раз (tickets.prep_at).
+  // Уведомление никому не дошло (выключены или смена не началась) — ресепшну: пусть позвонит.
+  const { data: bk } = await db.from("tickets").select("id,room,staff_role,also_role,task_ru,created_at,due_at")
+    .in("status", ["new", "accepted"]).eq("demo", false).not("also_role", "is", null).is("prep_at", null)
+    .gt("due_at", new Date().toISOString()).lte("due_at", new Date(Date.now() + (AHEAD_MIN + 1) * 60e3).toISOString());
+  for (const t of bk || []) {
+    const { data: took } = await db.from("tickets").update({ prep_at: new Date().toISOString() }).eq("id", t.id).is("prep_at", null).select("id");
+    // попросили меньше чем за полтора часа — первое уведомление только что было
+    if (!took?.length || Date.parse(t.due_at) - Date.parse(t.created_at) < 90 * 60e3) continue;
+    const task = taskText(t.task_ru), note = { title: `🍳 К ${hotelHM(Date.parse(t.due_at))} · ${roomTitle(t.room)}`, body: task.slice(0, 180), tag: `prep-${t.id}`, url: `./staff.html#t=${t.id}` };
+    const n = await notifyLogins(db, [...new Set([...await loginsWhere(db, t.also_role), ...await loginsWhere(db, t.staff_role)])], note, true);
+    sent += n || await notifyLogins(db, await loginsCan(db, "tickets_all"), { ...note, body: `Кухня и официант уведомление не получили, позвоните им. ${task}`.slice(0, 180) }, true);
   }
   return json({ ok: true, checked: (list || []).length, due: (due || []).length, sent, retried });
 }
@@ -1504,9 +1575,10 @@ Deno.serve(async (req) => {
       let card = {};
       try { card = JSON.parse(s.guest_card || "{}"); } catch { /* пустая карточка */ }
       const services = parseServices(s.services).map((x) => ({ id: x.id, ru: x.ru, price: x.price, names: x.names || {}, prices: x.prices || {} }));
-      return json({ ok: true, room: body.room, hotel: s.hotel_name || "K Hotel", card, services });
+      return json({ ok: true, room: body.room, hotel: s.hotel_name || "K Hotel", card, services, breakfast: breakfastHours(s.hotel_info) });
     }
     if (body.action === "service_order") return await serviceOrder(body);
+    if (body.action === "breakfast") return await roomBreakfast(body);
     if (body.action === "rate") {
       // 👍 / 👎 гостя к выполненной заявке своего номера, один раз
       const v = Number(body.value), id = Number(body.ticket);

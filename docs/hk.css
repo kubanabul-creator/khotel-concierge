@@ -98,8 +98,11 @@
 .hk-task-f{display:flex;flex-direction:column;gap:8px;min-width:0}
 .hk-task-l{font-size:13px;font-weight:600;color:#8e8e93}
 .hk-task-l i{font-style:normal;font-weight:500}
-.seg.hk-task-seg{display:flex;width:100%}
-.seg.hk-task-seg button{flex:1 1 auto;min-width:0;padding:8px 4px;font-size:13.5px;overflow:hidden;text-overflow:ellipsis}
+/* пять служб в одну строку на телефоне не помещаются: три сверху, две снизу */
+.seg.hk-task-seg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%}
+.seg.hk-task-seg button{grid-column:span 2;min-width:0;padding:8px 4px;font-size:14px;overflow:hidden;text-overflow:ellipsis}
+.seg.hk-task-seg button:nth-child(n+4){grid-column:span 3}
+.seg.hk-task-seg button:nth-child(4)::before{display:none}
 .hk-task-items{display:flex;flex-wrap:wrap;gap:8px}
 .hk-task-items .btn{min-height:40px;white-space:normal;text-align:left}
 .hk-task-items .btn.on{border-color:var(--blue);background-color:var(--blue-s);color:var(--blue)}

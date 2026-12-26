@@ -200,6 +200,8 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
 .opts{display:flex;flex-wrap:wrap;gap:8px}
 .opts button{flex:1 1 30%;min-width:90px;border:1.5px solid var(--line);background:var(--panel);border-radius:14px;padding:12px 8px;font:inherit;font-size:15px;font-weight:700;color:var(--ink);cursor:pointer}
 .opts button.on{border-color:var(--acc);background:var(--acc-s);color:var(--acc)}
+.opts.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.opts.four button{min-width:0;padding-left:4px;padding-right:4px}
+.sheet .lbl i{font-style:normal;font-weight:600;text-transform:none;letter-spacing:0;color:var(--ink)}
 .svcl{display:flex;flex-direction:column;background:var(--bg);border-radius:16px;overflow:hidden}
 .svci{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}
 .svci:last-child{border-bottom:0}
@@ -445,13 +447,33 @@ const LOLD = {
 for (const k in LOLD) L[k].draftOld = LOLD[k];
 // Заявки «ко времени», согласования и названия служб (когда из одной просьбы получилось несколько заявок)
 const LS3 = {
-  en: { sched: t => `Scheduled for ${t}`, approved: 'Approved', notOk: 'Unfortunately, not possible this time', svc: { front: 'Reception', maid: 'Housekeeping', senior: 'Housekeeping', laundry: 'Laundry', eng: 'Maintenance', kitchen: 'Kitchen', security: 'Security', bell: 'Bellboy', driver: 'Driver', tours: 'Tours' } },
-  zh: { sched: t => `已安排在 ${t}`, approved: '已批准', notOk: '很抱歉，这次无法安排', svc: { front: '前台', maid: '客房服务', senior: '客房服务', laundry: '洗衣服务', eng: '维修', kitchen: '厨房', security: '保安', bell: '行李员', driver: '司机', tours: '旅游服务' } },
-  tr: { sched: t => `${t} için planlandı`, approved: 'Onaylandı', notOk: 'Maalesef bu kez mümkün değil', svc: { front: 'Resepsiyon', maid: 'Kat hizmetleri', senior: 'Kat hizmetleri', laundry: 'Çamaşırhane', eng: 'Teknik servis', kitchen: 'Mutfak', security: 'Güvenlik', bell: 'Bellboy', driver: 'Şoför', tours: 'Turlar' } },
-  ru: { sched: t => `Запланировано на ${t}`, approved: 'Одобрено', notOk: 'К сожалению, не получится', svc: { front: 'Ресепшн', maid: 'Горничная', senior: 'Горничная', laundry: 'Прачечная', eng: 'Инженер', kitchen: 'Кухня', security: 'Охрана', bell: 'Беллбой', driver: 'Водитель', tours: 'Экскурсии' } },
-  ky: { sched: t => `${t} убакытына пландалды`, approved: 'Макулдашылды', notOk: 'Тилекке каршы, мүмкүн эмес', svc: { front: 'Ресепшн', maid: 'Тазалык кызматы', senior: 'Тазалык кызматы', laundry: 'Кир жуу', eng: 'Инженер', kitchen: 'Ашкана', security: 'Күзөт', bell: 'Беллбой', driver: 'Айдоочу', tours: 'Экскурсиялар' } },
+  en: { sched: t => `Scheduled for ${t}`, approved: 'Approved', notOk: 'Unfortunately, not possible this time', svc: { front: 'Reception', maid: 'Housekeeping', senior: 'Housekeeping', laundry: 'Laundry', eng: 'Maintenance', kitchen: 'Kitchen', waiter: 'Waiter', security: 'Security', bell: 'Bellboy', driver: 'Driver', tours: 'Tours' } },
+  zh: { sched: t => `已安排在 ${t}`, approved: '已批准', notOk: '很抱歉，这次无法安排', svc: { front: '前台', maid: '客房服务', senior: '客房服务', laundry: '洗衣服务', eng: '维修', kitchen: '厨房', waiter: '服务员', security: '保安', bell: '行李员', driver: '司机', tours: '旅游服务' } },
+  tr: { sched: t => `${t} için planlandı`, approved: 'Onaylandı', notOk: 'Maalesef bu kez mümkün değil', svc: { front: 'Resepsiyon', maid: 'Kat hizmetleri', senior: 'Kat hizmetleri', laundry: 'Çamaşırhane', eng: 'Teknik servis', kitchen: 'Mutfak', waiter: 'Garson', security: 'Güvenlik', bell: 'Bellboy', driver: 'Şoför', tours: 'Turlar' } },
+  ru: { sched: t => `Запланировано на ${t}`, approved: 'Одобрено', notOk: 'К сожалению, не получится', svc: { front: 'Ресепшн', maid: 'Горничная', senior: 'Горничная', laundry: 'Прачечная', eng: 'Инженер', kitchen: 'Кухня', waiter: 'Официант', security: 'Охрана', bell: 'Беллбой', driver: 'Водитель', tours: 'Экскурсии' } },
+  ky: { sched: t => `${t} убакытына пландалды`, approved: 'Макулдашылды', notOk: 'Тилекке каршы, мүмкүн эмес', svc: { front: 'Ресепшн', maid: 'Тазалык кызматы', senior: 'Тазалык кызматы', laundry: 'Кир жуу', eng: 'Инженер', kitchen: 'Ашкана', waiter: 'Официант', security: 'Күзөт', bell: 'Беллбой', driver: 'Айдоочу', tours: 'Экскурсиялар' } },
 };
 for (const k in LS3) Object.assign(L[k], LS3[k]);
+// Завтрак отеля: где и во сколько, и «принести в номер» (заявка официанту). w — { day, t }: к какому времени, null — сейчас.
+// Часы и этаж сервер берёт из «Справки отеля» (breakfastHours в rules.ts)
+const LBF = {
+  en: { bfSub: (a, b, f) => `Served ${a}–${b}${f === 1 ? ' on the ground floor (1st floor)' : f ? ` on floor ${f}` : ''}. It is included in your room rate, and we can bring it to your room free of charge.`,
+    bfN: 'For how many people?', bfAt: 'What time?', bfDays: ['today', 'tomorrow'], bfNote: 'Wishes: e.g. no meat, allergies', bfGo: 'Bring to my room', bfErr: 'Could not send the request. Please try again or call reception.',
+    bfReq: (n, w) => `Please bring breakfast for ${n} to my room ${w ? `${w.day} at ${w.t}` : 'now'}`, bfDone: w => `Your breakfast request has been passed to our waiter${w ? `: ${w.day} at ${w.t}` : ''}.` },
+  zh: { bfSub: (a, b, f) => `供应时间 ${a}–${b}${f ? `，地点：${f}楼` : ''}。房费已含早餐，也可以免费送到您的房间。`,
+    bfN: '几位用餐？', bfAt: '几点送到？', bfDays: ['今天', '明天'], bfNote: '备注：例如不吃肉、过敏', bfGo: '送到房间', bfErr: '未能发送，请重试或致电前台。',
+    bfReq: (n, w) => `请把${n}人份的早餐送到我的房间，时间：${w ? w.day + w.t : '现在'}`, bfDone: w => `早餐请求已转给服务员${w ? `：${w.day}${w.t}` : ''}。` },
+  tr: { bfSub: (a, b, f) => `Kahvaltı ${a}–${b} arasında${f === 1 ? ', giriş katında (1. kat)' : f ? `, ${f}. katta` : ''}. Oda fiyatına dahildir; isterseniz odanıza ücretsiz getiririz.`,
+    bfN: 'Kaç kişilik?', bfAt: 'Saat kaçta?', bfDays: ['bugün', 'yarın'], bfNote: 'Notunuz: örneğin etsiz, alerji', bfGo: 'Odama getirin', bfErr: 'Talep gönderilemedi. Tekrar deneyin veya resepsiyonu arayın.',
+    bfReq: (n, w) => `Lütfen ${n} kişilik kahvaltıyı odama getirin: ${w ? `${w.day} ${w.t}` : 'şimdi'}`, bfDone: w => `Kahvaltı talebiniz garsonumuza iletildi${w ? `: ${w.day} ${w.t}` : ''}.` },
+  ru: { bfSub: (a, b, f) => `С ${a} до ${b}${f ? `, ${f} этаж` : ''}. Входит в стоимость номера, можем бесплатно принести и в номер.`,
+    bfN: 'На сколько человек?', bfAt: 'К какому времени?', bfDays: ['сегодня', 'завтра'], bfNote: 'Пожелания: без мяса, аллергия', bfGo: 'Принести в номер', bfErr: 'Просьба не отправилась. Попробуйте ещё раз или позвоните на ресепшн.',
+    bfReq: (n, w) => `Принесите, пожалуйста, завтрак в номер: ${n} ${pl(n, 'порция', 'порции', 'порций')}, ${w ? `${w.day} к ${w.t}` : 'сейчас'}`, bfDone: w => `Просьба передана официанту${w ? `: завтрак ${w.day} к ${w.t}` : ''}.` },
+  ky: { bfSub: (a, b, f) => `Саат ${a}–${b}${f ? `, ${f}-кабат` : ''}. Бөлмөнүн баасына кирет, бөлмөңүзгө да акысыз алып келебиз.`,
+    bfN: 'Канча кишиге?', bfAt: 'Саат канчага?', bfDays: ['бүгүн', 'эртең'], bfNote: 'Каалооңуз: этсиз, аллергия', bfGo: 'Бөлмөгө алып келүү', bfErr: 'Өтүнүч жөнөтүлгөн жок. Кайра аракет кылыңыз же ресепшнге чалыңыз.',
+    bfReq: (n, w) => `Бөлмөгө ${n} кишиге эртең мененки тамак алып келиңизчи: ${w ? `${w.day} ${w.t}` : 'азыр'}`, bfDone: w => `Өтүнүчүңүз официантка жөнөтүлдү${w ? `: ${w.day} ${w.t}` : ''}.` },
+};
+for (const k in LBF) Object.assign(L[k], LBF[k]);
 // Срочная заявка (без срока), заявку не приняли за 10 минут, голос дважды не разобрал просьбу, кнопка меню кафе под ответом о еде, строка после 👎
 const L8 = {
   en: { sentUrgent: 'Sent to staff as urgent', late: 'Not accepted yet. We have reminded the staff', vUnclear: 'I could not catch your request. Please type it or tap the microphone again.', cafeOpen: 'Open café menu', ratedBad: 'Thank you. We have told the reception — they will get in touch with you.' },
@@ -495,6 +517,7 @@ let tickets = {}, tinfo = {}, busy = false, card = {}, cancelArm = null, cancelA
 // статусы заявок переживают перезагрузку страницы (до первого ответа сервера показываем последние известные)
 for (const id in (S.tk || {})) { tickets[id] = S.tk[id].status; tinfo[id] = S.tk[id]; }
 let services = []; // платные услуги отеля из hello: [{id, ru, price, names}]
+let breakfast = null; // часы завтрака из hello: { from: '07:00', to: '10:00', floor }; null — в справке их нет
 const svcName = x => (x.names && x.names[ui]) || x.ru;
 const svcPrice = x => (x.prices && x.prices[ui]) || x.price;
 // галочки: одна серая — отправляется, две серые — доставлено, две синие — прочитано
@@ -564,7 +587,8 @@ function ticketRows(d, m, ids) {
     else if (due) label = `${T('sent')} · ${due}`;
     else {
       const born = bornAt(id, m), age = born ? Date.now() - born : DAY_MS;
-      if (age < ETA_MS) { label = `${T('sent')} · ${T('eta')}`; etaNext = Math.min(etaNext || Infinity, born + ETA_MS); }
+      // завтрак ещё нужно приготовить: официанту «до 10 минут» не обещаем
+      if (age < ETA_MS) { label = info.staff_role === 'waiter' ? T('sent') : `${T('sent')} · ${T('eta')}`; etaNext = Math.min(etaNext || Infinity, born + ETA_MS); }
       // «ещё не приняли» и кнопку звонка показываем только по свежему ответу сервера: статус из памяти телефона мог устареть
       // и только про заявку, которая есть в этом ответе: заявку вне нынешнего проживания сервер больше не отдаёт, её статус застыл
       else if (age < DAY_MS && Date.now() - syncAt < SYNC_MS && live.has(+id)) { label = T('late'); cls += ' late'; needCall = true; }
@@ -987,8 +1011,12 @@ function tilesHtml() {
 }
 let pk = {};   // состояние открытого окна выбора
 const opt = (key, val, label) => `<button data-o="${key}" data-v="${val}" class="${pk[key] === val ? 'on' : ''}">${label}</button>`;
-function sheet(title, body, withSend) {
-  $('#pick').innerHTML = `<div class="sheet"><h2>${title}</h2>${body}${withSend ? `<button class="bigbtn" data-x="send">${T('send')}</button>` : ''}<button class="bigbtn ghost" data-x="close">${T('close')}</button></div>`;
+// withSend — true или своя подпись кнопки; ready — выбрано всё, что нужно для отправки.
+// pickKind — какое окно уже на экране: после нажатия на вариант оно перерисовывается на месте, а не выезжает снизу заново
+let pickKind = '';
+function sheet(title, body, withSend, ready = true) {
+  const again = $('#pick').style.display !== 'none' && pickKind === pk.kind; pickKind = pk.kind;
+  $('#pick').innerHTML = `<div class="sheet"${again ? ' style="animation:none"' : ''}><h2>${title}</h2>${body}${withSend ? `<button class="bigbtn" data-x="send"${ready ? '' : ' disabled'}>${withSend === true ? T('send') : withSend}</button>` : ''}<button class="bigbtn ghost" data-x="close">${T('close')}</button></div>`;
   $('#pick').style.display = ''; armBack();
 }
 function closeSheet() { $('#pick').style.display = 'none'; }
@@ -1011,6 +1039,13 @@ function drawPick() {
       <div class="lbl">${T('when')}</div><div class="opts">${opt('t', 'now', T('now'))}${opt('t', '30', T('in30'))}${opt('t', 'time', T('atTime'))}</div>
       ${pk.t === 'time' ? `<input type="time" id="pkTime" value="${pk.time || nowPlus(60)}">${bkNote()}` : ''}`, true);
   else if (k === 'services') sheet(`<span class="ico-t">${ic('concierge')}${T('svcT')}</span>`, `<p class="sub">${T('svcSub')}</p><div class="svcl">${services.map(x => `<div class="svci"><span><b>${esc(svcName(x))}</b><small>${esc(svcPrice(x))}</small></span><button data-svc="${esc(x.id)}" class="${pk.sel === x.id ? 'on' : ''}">${pk.sel === x.id ? T('svcOk') : T('svcAdd')}</button></div>`).join('')}</div>`, false);
+  else if (k === 'breakfast') {
+    const { day, soon, list } = bfSlots(), cut = s => s.replace(/^0/, '');
+    sheet(`<span class="ico-t">${ic('coffee')}${T('tl').breakfast}</span>`, `<p class="sub">${T('bfSub')(cut(breakfast.from), cut(breakfast.to), breakfast.floor)}</p>
+      <div class="lbl">${T('bfN')}</div><div class="opts four">${[1, 2, 3, 4].map(n => opt('n', String(n), n)).join('')}</div>
+      <div class="lbl">${T('bfAt')} <i>${T('bfDays')[day]}, ${bkDay(day)}</i></div><div class="opts four">${soon ? opt('at', 'now', T('now')) : ''}${list.map(x => opt('at', x.at, x.t)).join('')}</div>${bkNote()}
+      <input type="text" id="pkNote" maxlength="120" placeholder="${T('bfNote')}" aria-label="${T('bfNote')}" value="${esc(pk.note || '')}">`, T('bfGo'), !!(pk.n && pk.at));
+  }
   else if (k === 'wake') sheet(T('tl').wake, `<div class="lbl">${T('wakeT')}</div><input type="time" id="pkTime" value="${pk.time || '07:00'}">${bkNote()}`, true);
   else if (k === 'checkout') sheet(T('coT'), `<p class="sub">${T('coSub')}</p><div class="opts">${['bill', 'bell', 'taxi'].map(x => `<button data-m="${x}" class="${(pk.m || []).includes(x) ? 'on' : ''}">${T({ bill: 'coBill', bell: 'coBell', taxi: 'coTaxi' }[x])}</button>`).join('')}</div>`, true);
   else if (k === 'rate') sheet(T('rateT'), `<div class="stars">${[1, 2, 3, 4, 5].map(n => `<button data-star="${n}" class="${(pk.stars || 0) >= n ? 'on' : ''}">★</button>`).join('')}</div><textarea id="pkText" placeholder="${T('ratePh')}">${pk.text || ''}</textarea>`, true);
@@ -1021,9 +1056,40 @@ function drawPick() {
       : `<p class="sub">${T('wifiNone')}</p><button class="bigbtn" data-x="askwifi">${T('askRec')}</button>`, false);
   }
 }
+// Время завтрака в номер по часам отеля: каждые полчаса, не раньше чем через 20 минут. На сегодня времени нет — предлагаем завтра.
+// «Сейчас» — пока завтрак идёт и до конца больше 15 минут. at — срок в ISO, его ждёт сервер
+function bfSlots() {
+  const min = s => +s.slice(0, 2) * 60 + +s.slice(3), a = min(breakfast.from), b = min(breakfast.to), d = bk(), now = d.getUTCHours() * 60 + d.getUTCMinutes();
+  const all = []; for (let m = a; m <= b; m += 30) all.push(m);
+  const soon = now >= a && now <= b - 15, left = all.filter(m => m >= now + 20), day = soon || left.length ? 0 : 1;
+  const at = m => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + day, 0, m) - 6 * 3600e3).toISOString();
+  return { day, soon, list: (day ? all : left).map(m => ({ at: at(m), t: Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') })) };
+}
+// Завтрак в номер: заявка сразу уходит официанту, без ИИ и второго подтверждения — гость всё выбрал кнопками
+async function bfSend(n, at, note) {
+  const d = at === 'now' ? null : bk(+new Date(at)), w = d && { day: T('bfDays')[bkDM(d) === bkDay(0) ? 0 : 1], t: bkHM(d).replace(/^0/, '') };
+  const text = T('bfReq')(n, w) + (note ? '. ' + note[0].toUpperCase() + note.slice(1) : ''), mine = { k: 'me', text, at: Date.now(), tk: 'sent' };
+  S.msgs.push(mine); save(); render();
+  try {
+    const r = await call({ action: 'breakfast', n, at: at === 'now' ? null : at, note, text, lang: ui });
+    mine.tk = 'read'; seedTickets(r);
+    S.msgs.push({ k: 'bot', text: T('bfDone')(w), ticket: r.ticket });
+    say(T('bfDone')(w), ui); maybeGuide();
+  } catch (e) {
+    // часы завтрака поменяли, пока окно было открыто: берём свежие и просим выбрать время заново
+    if (/409/.test(e.message)) {
+      S.msgs.splice(S.msgs.indexOf(mine), 1);
+      const h = await call({ action: 'hello', lang: ui }).catch(() => null); if (h) breakfast = h.breakfast || null;
+      if (breakfast) { save(); render(); pk = { kind: 'breakfast', n: String(n), note }; drawPick(); return; }
+    }
+    if (e.message !== 'room') S.msgs.push({ k: 'bot', text: T('bfErr'), call: 'rec' });
+  }
+  save(); render();
+}
 function openTile(k) {
   const R = T('req');
-  if (k === 'breakfast') { send(R.breakfast); return; }
+  // часов завтрака в справке нет — как раньше, спрашиваем консьержа
+  if (k === 'breakfast' && !breakfast) { send(R.breakfast); return; }
   if (k === 'driver') { openDriver(); return; }
   if (k === 'cafe') { openCafe(); return; }
   pk = { kind: k, m: k === 'checkout' ? ['bill'] : [] };
@@ -1044,7 +1110,8 @@ $('#pick').onclick = async e => {
   if (e.target.id === 'pick') { closeSheet(); return; }
   const b = e.target.closest('button'); if (!b) return;
   const R = T('req');
-  pk.to = ($('#pkWhere') || {}).value ?? pk.to; // набранный адрес такси переживает перерисовку окна
+  pk.to = ($('#pkWhere') || {}).value ?? pk.to; // набранный адрес такси и пожелания к завтраку переживают перерисовку окна
+  pk.note = ($('#pkNote') || {}).value ?? pk.note;
   if (b.dataset.copy != null) { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = T('copied'); } catch (err) {} return; }
   if (b.dataset.svc) {
     // первое нажатие — выбрать, второе — подтвердить заказ
@@ -1077,6 +1144,7 @@ $('#pick').onclick = async e => {
       if (pk.w === 'other' && !to) { const f = $('#pkWhere'); if (f) f.focus(); return; }
       closeSheet(); send(R.taxi(pk.w, pk.t === 'time' ? { t: t || nowPlus(60) } : { k: pk.t }) + (to ? T('taxiTo')(to) : ''), { tile: true });
     }
+    else if (pk.kind === 'breakfast') { if (!pk.n || !pk.at) return; const { n, at, note } = pk; closeSheet(); bfSend(+n, at, (note || '').replace(/\s+/g, ' ').trim()); }
     // «сегодня или завтра» — по часам отеля, и дата в тексте: сервер считает срок по Бишкеку
     else if (pk.kind === 'wake') { const tt = t || '07:00'; const [h, m] = tt.split(':').map(Number); const d = bk(); const tomorrow = h * 60 + m <= d.getUTCHours() * 60 + d.getUTCMinutes(); closeSheet(); send(R.wake(tt, tomorrow) + ' (' + bkDay(tomorrow ? 1 : 0) + ')', { tile: true }); }
     else if (pk.kind === 'checkout') {
@@ -1364,7 +1432,7 @@ function start() {
   render();
   poll(); // статусы заявок — сразу, не дожидаясь hello: до ответа сервера «ещё не приняли» не показываем
   // lang — язык интерфейса: сервер запоминает его по номеру и переводит на него сообщения сотрудников
-  call({ action: 'hello', lang: ui }).then(h => { card = (h && h.card) || {}; services = (h && h.services) || []; render(); poll(); }).catch(() => {});
+  call({ action: 'hello', lang: ui }).then(h => { card = (h && h.card) || {}; services = (h && h.services) || []; breakfast = (h && h.breakfast) || null; render(); poll(); }).catch(() => {});
   if (pushOk() && Notification.permission === 'granted') guestPush(false).catch(() => {});
   if (!started) { started = true; setInterval(poll, 5000); document.addEventListener('visibilitychange', poll); }
 }

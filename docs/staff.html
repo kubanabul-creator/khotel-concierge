@@ -563,8 +563,8 @@ dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
 .duebar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:10px 12px;box-shadow:var(--shadow)}
 .duebar>b{display:inline-flex;align-items:center;gap:6px;font-size:14px;margin-right:4px;color:#0A5BD3}.duebar>b svg{width:16px;height:16px}
 .duebar button{display:inline-flex;align-items:center;gap:8px;max-width:100%;border:0;border-radius:12px;background:#E8F1FF;color:var(--ink);font:inherit;font-size:14px;line-height:1.3;padding:8px 12px;cursor:pointer;text-align:left}
-.duebar button i{font-style:normal;font-weight:800;color:#0A5BD3;white-space:nowrap}
-.duebar button u{text-decoration:none;font-size:12px;font-weight:700;color:#9A5B00;background:#FFF1D6;border-radius:99px;padding:1px 8px;white-space:nowrap}
+.duebar button i{flex:none;font-style:normal;font-weight:800;color:#0A5BD3;white-space:nowrap}
+.duebar button u{flex:none;margin-left:auto;text-decoration:none;font-size:12px;font-weight:700;color:#9A5B00;background:#FFF1D6;border-radius:99px;padding:1px 8px;white-space:nowrap}
 .duebar button.bad{background:#FFE8E6}.duebar button.bad i{color:#D70015}
 .tk em{display:block;font-style:normal;font-size:12.5px;font-weight:700;color:#0A5BD3;margin-top:2px}
 @media(max-width:640px){.duebar button{width:100%}}
@@ -985,7 +985,7 @@ const KEY = 'sb_publishable_fedb9JJFupugI8qMRpQN1A__s9aHyCf';
 const FN = URL_ + '/functions/v1/concierge';
 const FN_PASS = URL_ + '/functions/v1/staffpass';
 const sb = createClient(URL_, KEY);
-const ROLES = { front: 'Ресепшн', senior: 'Старшая горничная', maid: 'Горничная', laundry: 'Прачечная', kitchen: 'Кухня', bell: 'Беллбой', eng: 'Инженер', security: 'Охрана', driver: 'Водитель', tours: 'Менеджер услуг' };
+const ROLES = { front: 'Ресепшн', senior: 'Старшая горничная', maid: 'Горничная', laundry: 'Прачечная', kitchen: 'Кухня', waiter: 'Официант отеля', bell: 'Беллбой', eng: 'Инженер', security: 'Охрана', driver: 'Водитель', tours: 'Менеджер услуг' };
 const ROLE_DEF = { ...ROLES }; // встроенные названия: к ним возвращаемся, когда переименование в «Доступах» сняли
 // Старшая горничная видит и заявки горничных
 // Хаускипинг — одна служба: горничные и старшая горничная. Прачечная входит в него: это вид заявки, а не отдельная служба сотрудников.
@@ -1104,14 +1104,14 @@ const ownTask = t => !!me && t.reason === 'staff' && String(t.task_ru || '').end
 const newColShown = () => document.body.dataset.tab === 'tickets' && !(chatRoom && isPhone()) && (!matchMedia('(max-width:640px)').matches || mCol === 'new');
 function notify(t) {
   // своя служба, «видит все» или срочная (о ней знают все, но принимает её своя служба), и не мои же поручения
-  if (!can('tickets') || !(mine(t) || t.urgent) || ownTask(t)) return;
+  if (!can('tickets') || !(mine(t) || alsoMine(t) || t.urgent) || ownTask(t)) return;
   // звонит экран «входящий звонок»; если эта заявка мне не звонит (чужая служба, «Смена закончена») — короткий сигнал
   ringFrom.set(t.id, Date.now()); KHRing.sync();
   // чужую заявку ресепшн только наблюдает: плашка без звука (о срочной — короткий сигнал)
-  if (!KHRing.on() && (canAct(t) || (t.urgent && seeAll()))) beep();
+  if (!KHRing.on() && (canAct(t) || alsoMine(t) || (t.urgent && seeAll()))) beep();
   // уведомления на этом устройстве включены — о заявке придёт уведомление сервера, второе от страницы было бы повтором
   // баннер страницы не дублирует уведомление сервера только там, где сервер точно его шлёт этому сотруднику
-  const pushed = pushOn && (t.urgent || myRole(t) || (can('tickets_all') && !['maid', 'laundry'].includes(t.staff_role)));
+  const pushed = pushOn && (t.urgent || myRole(t) || alsoMine(t) || (can('tickets_all') && !['maid', 'laundry'].includes(t.staff_role)));
   try { if (!pushed && Notification.permission === 'granted') new Notification((t.urgent ? '🔴 СРОЧНО · ' : '') + roomLabel(t), { body: t.task_ru }); } catch (e) {}
   // открыт другой раздел или другая колонка: плашка сверху, по нажатию — эта заявка на доске
   if (t.status === 'new' && !newColShown()) toast(t.urgent ? 'Срочная заявка' : t.reason === 'staff' ? 'Новое поручение' : 'Новая заявка', tkLine(t), { urg: t.urgent, go: () => goTicket(t.id) });
@@ -1136,7 +1136,7 @@ async function loadTickets() {
   if (authLost) { authLost = false; $('#authBar').classList.add('hide'); } // вход вернулся сам (продлился после обрыва связи)
   lastOk = Date.now(); netDown = false; netDraw();
   // заявки, которые принёс не живой канал, а эта проверка (канал отвалился, телефон спал): один сигнал на всю пачку
-  const fresh = seenReady ? data.filter(t => !seen.has(t.id) && t.status === 'new' && mine(t) && !ownTask(t)) : [];
+  const fresh = seenReady ? data.filter(t => !seen.has(t.id) && t.status === 'new' && (mine(t) || alsoMine(t)) && !ownTask(t)) : [];
   data.forEach(t => seen.add(t.id)); seenReady = true;
   tickets = data;
   const full = fullToday();
@@ -1195,7 +1195,13 @@ function ringList() {
 
 // Заявка «моя»: её я вижу на доске и о ней мне нужен звук
 const mine = t => !!me && (me.owner || me.role === 'all' || can('tickets_all') || t.staff_role === me.role || (ALSO_ROLES[me.role] || []).includes(t.staff_role));
+// Заявку ведёт другая служба, но видна она и моей (tickets.also_role, ставит база): завтрак в номер относит официант, готовит кухня
+const alsoMine = t => !!me && !!t.also_role && t.also_role === me.role;
 const isOpen = t => t.status === 'new' || t.status === 'accepted';
+// С какого момента заявка ждёт ответа. Завтрак к утру просят с вечера: пока до срока больше часа, никого не торопим
+// (то же правило на сервере: startMs в rules.ts)
+const startAt = t => Math.max(+new Date(t.created_at), t.staff_role === 'waiter' && t.due_at ? new Date(t.due_at) - 3600e3 : 0);
+const ahead = t => startAt(t) > Date.now();
 // Принимает и закрывает заявку, в том числе срочную, только служба, которой она адресована (и владелец).
 // Начатое доводит тот, кто принял. То же правило в базе: триггер tickets_act_guard
 const canAct = t => !!me && (me.owner || me.role === 'all' || myRole(t) || (t.status !== 'new' && t.accepted_by === me.name));
@@ -1204,11 +1210,14 @@ const RESEND_MIN = 5;
 // «Гость уходит: проверьте номер» (room_check_ask): закрывается сама, когда горничная отправит результат из карточки номера
 const isCheck = t => t.reason === 'staff' && /· Гость уходит: проверьте/.test(t.task_ru || '') && can('hk');
 const watcher = t => can('tickets_all') && !myRole(t);
-const sentAt = t => Math.max(+new Date(t.created_at), t.resent_at ? +new Date(t.resent_at) : 0);
+const sentAt = t => Math.max(startAt(t), t.resent_at ? +new Date(t.resent_at) : 0);
 const resendIn = t => Math.max(0, Math.ceil(RESEND_MIN - (Date.now() - sentAt(t)) / 60000));
 function watchLine(t) {
-  if (t.status !== 'new' || myRole(t)) return '';
   const n = t.resent_sent, svc = esc(ROLES[t.staff_role] || t.staff_role);
+  // кухне: что от неё нужно по чужой заявке — и пока её не приняли, и пока завтрак ещё не отнесли
+  if (alsoMine(t) && isOpen(t)) return `<div class="watch"><b>Приготовьте${t.due_at ? ' ' + dueText(t) : ' сейчас'}.</b> Отнесёт «${svc}», он и закроет заявку.</div>`;
+  if (t.status !== 'new' || myRole(t)) return '';
+  if (watcher(t) && ahead(t)) return `<div class="watch">Отвечает «${svc}», срок ${dueText(t)}. Сейчас торопить не нужно.</div>`;
   // срочную видят все службы, но принимает её своя
   if (!watcher(t)) return `<div class="watch">Принимает «${svc}».</div>`;
   const left = resendIn(t);
@@ -1228,7 +1237,7 @@ const roomLabel = t => noRoom(t) ? 'Без номера' : 'Номер ' + t.roo
 const tkLine = t => (noRoom(t) ? '' : 'Номер ' + t.room + ' · ') + taskText(t);
 // Что стоит на доске. Фильтр службы (у сотрудника без «видит все» он закреплён) срочные заявки не прячет:
 // её видят все, а принимает своя служба. Закрытая срочная остаётся у того, кто её делал
-const onBoard = t => t.status !== 'cancelled' && (!role || t.staff_role === role || (role === me?.role && (ALSO_ROLES[role] || []).includes(t.staff_role))
+const onBoard = t => t.status !== 'cancelled' && (!role || t.staff_role === role || (role === me?.role && ((ALSO_ROLES[role] || []).includes(t.staff_role) || alsoMine(t)))
   || (t.urgent && (isOpen(t) || (!!me && t.accepted_by === me.name))));
 // Кому база отдаёт сводку ресепшна с именами гостей (то же условие, что в «Номерах» и в политике чтения room_today)
 const fullToday = () => can('hk_front') || can('hk_inspect') || can('hk_stay') || can('tickets_all');
@@ -1236,7 +1245,7 @@ const fullToday = () => can('hk_front') || can('hk_inspect') || can('hk_stay') |
 const awaiting = t => { const c = CH[t.room]; return !!c && isOpen(t) && (msgs[t.id] || []).some(m => c.unreadIds.has(m.id)); };
 function waitPill(t) {
   if (t.status !== 'new') return '';
-  const m = Math.max(0, Math.round((Date.now() - new Date(t.created_at)) / 60000));
+  const m = Math.max(0, Math.round((Date.now() - startAt(t)) / 60000));
   if (m < 1) return '';
   const [w, b] = t.urgent ? [2, 3] : [5, 10];
   return `<span class="pill wait ${m >= b ? 'bad' : m >= w ? 'warn' : ''}">ждёт ${fwait(m)}</span>`;
@@ -1254,7 +1263,7 @@ function duePill(t) {
 }
 // Заявки «ко времени», которые ещё впереди или просрочены: отдельным списком над доской, чтобы смена их не забыла
 function dueBar() {
-  const list = tickets.filter(t => t.due_at && isOpen(t) && (seeAll() || myRole(t))).sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
+  const list = tickets.filter(t => t.due_at && isOpen(t) && (seeAll() || myRole(t) || alsoMine(t))).sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
   const el = $('#dueBar'); el.classList.toggle('hide', !list.length);
   el.innerHTML = list.length ? `<b>${ic('clock')} Ко времени</b>` + list.map(t => {
     const late = new Date(t.due_at) < Date.now();
@@ -1268,12 +1277,12 @@ function pushPill(t) {
 }
 // Непринятые заявки моей службы: повторяем звук и держим полосу на всех вкладках, пока их не примут.
 // Чужие у наблюдающего ресепшна — только когда служба молчит 5 минут
-const waitingMine = () => can('tickets') ? tickets.filter(t => t.status === 'new' && (seeAll() || myRole(t)) && Date.now() - (canAct(t) || t.urgent ? new Date(t.created_at) : sentAt(t)) > (canAct(t) || t.urgent ? 1 : RESEND_MIN) * 60e3) : [];
+const waitingMine = () => can('tickets') ? tickets.filter(t => t.status === 'new' && (seeAll() || myRole(t)) && Date.now() - (canAct(t) || t.urgent ? startAt(t) : sentAt(t)) > (canAct(t) || t.urgent ? 1 : RESEND_MIN) * 60e3) : [];
 let nagN = 0;
 function nag() {
   const w = waitingMine(), bar = $('#nagBar');
   if (!w.length || !me) { bar.classList.add('hide'); nagN = 0; return; }
-  const old = w.reduce((a, t) => new Date(t.created_at) < new Date(a.created_at) ? t : a), m = Math.round((Date.now() - new Date(old.created_at)) / 60000);
+  const old = w.reduce((a, t) => startAt(t) < startAt(a) ? t : a), m = Math.round((Date.now() - startAt(old)) / 60000);
   const urg = w.some(t => t.urgent);
   bar.classList.toggle('urg', urg);
   bar.innerHTML = `${ic('bell')}<span><b>Не принято: ${w.length}</b> · ${esc(roomLabel(old))} ждёт ${fwait(m)}</span><i>Открыть</i>`;
@@ -1284,7 +1293,7 @@ function nagTick() {
   if (KHRing.on()) return; // уже звонит
   // звук — пока заявка «свежая»: обычная до 2 часов, срочная до 30 минут (столько же напоминает сервер);
   // дальше остаётся только полоса, иначе забытая заявка пищала бы без конца
-  const w = waitingMine().filter(t => Date.now() - new Date(t.created_at) < (t.urgent ? 30 : 120) * 60e3); if (!w.length) return;
+  const w = waitingMine().filter(t => Date.now() - startAt(t) < (t.urgent ? 30 : 120) * 60e3); if (!w.length) return;
   // срочные — каждые 30 секунд, обычные — каждые полторы минуты
   nagN++;
   if (w.some(t => t.urgent) || nagN % 3 === 0) { beep(3); const t = w[0]; toast(`Не принято: ${w.length}`, tkLine(t), { urg: t.urgent, go: () => goTicket(t.id) }); }
@@ -1384,7 +1393,7 @@ function render() {
       ${t.reason === 'staff' ? '<div class="reason">Поручение сотрудника: гость об этом не писал</div>'
         : `<div class="guest"><b>Гость:</b> «${esc(t.guest_text)}»${t.guest_text_ru && t.lang !== 'ru' ? '<br><b>Перевод:</b> «' + esc(t.guest_text_ru) + '»' : ''}</div>
       ${t.reason ? `<div class="reason">Почему передано: ${esc(t.reason)}</div>` : ''}`}
-      ${t.from_role && t.from_role !== 'duty' && t.from_role !== t.staff_role ? `<div class="fromrole">${esc(ROLES[t.from_role] || t.from_role)} → ресепшн: в службе нет сотрудников</div>` : ''}
+      ${t.from_role && t.from_role !== 'duty' && t.from_role !== t.staff_role ? `<div class="fromrole">${esc(ROLES[t.from_role] || t.from_role)} → ресепшн: в службе сейчас никого нет</div>` : ''}
       ${lastLine(t)}${watchLine(t)}
       <div><span class="pill dot ${t.status}">${t.status === 'new' ? 'Новая' : t.status === 'accepted' ? 'В работе · ' + esc(t.accepted_by) : t.status === 'done' ? (t.decision === 'yes' ? 'Одобрено · ' : t.decision === 'no' ? 'Отказано · ' : 'Сделано · ') + esc(t.done_by || t.accepted_by) : t.status}</span>${t.guest_rating === 1 ? '<span class="rate-b up" title="Оценка гостя">' + ic('up') + ' гость доволен</span>' : t.guest_rating === -1 ? '<span class="rate-b down" title="Оценка гостя">' + ic('down') + ' гость недоволен</span>' : ''}</div>
       <div class="btns">
@@ -2219,7 +2228,7 @@ async function loadAnalytics(withAi) {
       ['По сотрудникам', tbl(['Сотрудник', 'Принял', 'Принимает', 'Выполняет', ic('up'), ic('down')], s.by_staff.map(r => `<tr><td>${esc(r.name)}</td><td>${r.n}</td><td>${fm(r.accept_avg)}</td><td>${fm(r.done_avg)}</td><td>${r.up}</td><td>${r.down}</td></tr>`))],
       ['Заявки по часам', `<div class="bars">${hours.map(x => `<div class="${x.accept_avg >= s.slow_min ? 'slow' : ''}" style="height:${Math.round(x.n / maxN * 100)}%" title="${x.h}:00 — ${x.n} заявок, принимали за ${fm(x.accept_avg)}">${x.h % 3 === 0 ? `<span>${x.h}</span>` : ''}</div>`).join('')}</div><p class="orig" style="margin-top:22px">Красным — часы, когда заявки принимали дольше ${s.slow_min} минут.</p>`],
       ['Самые долгие ответы', tbl(['№', 'Номер', 'Служба', 'Что', 'Принял', 'Через'], s.slowest.map(t => `<tr><td>${t.id}</td><td>${esc(t.room)}</td><td>${esc(t.role)}</td><td>${esc(t.task.replace(/^Номер\s+\S+\s+·\s*/, ''))}</td><td>${esc(t.by || '')}</td><td><span class="rt ${t.min >= s.slow_min ? 'slow' : ''}">${fm(t.min)}</span></td></tr>`))],
-      ['Консьерж: как понимает гостей', `<ul class="an-list"><li>Сообщений: <b>${s.messages}</b></li><li>Заказы кнопками «Услуги» и «Кафе»: <b>${s.tile_orders || 0}</b></li><li>Переспросил гостя: <b>${s.clarify}</b></li><li>Передал на ресепшн (не смог решить сам): <b>${s.human}</b></li><li>Отказал по правилам: <b>${s.declined}</b></li><li>Сбои ИИ: <b class="${s.errors ? 'rt slow' : ''}">${s.errors}</b></li><li>Остановлен ответ с цифрой не из справки: <b>${s.guard || 0}</b></li>${s.no_key > 0 ? `<li>Без ключа ИИ, передано на ресепшн без разбора: <b>${s.no_key}</b></li>` : ''}<li>Языки: ${Object.entries(s.langs).sort((a, b) => b[1] - a[1]).map(([l, n]) => `${LANGS[l] || l} ${n}`).join(', ') || '—'}</li></ul>`],
+      ['Консьерж: как понимает гостей', `<ul class="an-list"><li>Сообщений: <b>${s.messages}</b></li><li>Заказы кнопками «Услуги», «Кафе» и «Завтрак»: <b>${s.tile_orders || 0}</b></li><li>Переспросил гостя: <b>${s.clarify}</b></li><li>Передал на ресепшн (не смог решить сам): <b>${s.human}</b></li><li>Отказал по правилам: <b>${s.declined}</b></li><li>Сбои ИИ: <b class="${s.errors ? 'rt slow' : ''}">${s.errors}</b></li><li>Остановлен ответ с цифрой не из справки: <b>${s.guard || 0}</b></li>${s.no_key > 0 ? `<li>Без ключа ИИ, передано на ресепшн без разбора: <b>${s.no_key}</b></li>` : ''}<li>Языки: ${Object.entries(s.langs).sort((a, b) => b[1] - a[1]).map(([l, n]) => `${LANGS[l] || l} ${n}`).join(', ') || '—'}</li></ul>`],
       ['Вопросы, на которые нет ответа в справке', s.unknown_questions.length ? '<ul class="an-list">' + s.unknown_questions.map(q => `<li>${esc(q)}</li>`).join('') + '</ul><p class="orig">Допишите ответы во вкладке «Справка отеля».</p>' : '<p class="orig">Таких вопросов не было</p>'],
       ['Отзывы гостей', (s.feedback_comments.length || s.disliked.length) ? '<ul class="an-list">' + s.disliked.map(d => `<li>${ic('down')} ${esc(d.task.replace(/^Номер\s+\S+\s+·\s*/, ''))}${d.by ? ' · ' + esc(d.by) : ''}</li>`).join('') + s.feedback_comments.map(c => `<li>${esc(c)}</li>`).join('') + '</ul>' : '<p class="orig">Отзывов пока нет</p>'],
     ];
@@ -2638,8 +2647,8 @@ $('#lgDemo').onchange = () => loadLog();
 $('#lgTest').onchange = () => loadLog();
 // Решение консьержа и намерения — словами: в базе лежат служебные коды
 const VERD = { clarify: 'Переспросил гостя', reject: 'Отказал по правилам отеля', deny: 'Отказал: вопрос безопасности', urgent: 'Срочно передал сотруднику', human: 'Передал сотруднику', busy: 'Лимит сообщений: передал на ресепшн' };
-const NEED = { item: 'что именно принести', h: 'через сколько часов', hour: 'до какого часа' };
-const INTENT_RU = { faq: 'вопрос об отеле', nearby: 'что рядом', smalltalk: 'разговор', feedback: 'отзыв', unclear: 'непонятно', amenity: 'принести в номер', cleaning: 'уборка', dnd: 'не беспокоить', complaint: 'жалоба', luggage: 'багаж', laundry: 'прачечная', charger: 'зарядка', food_order: 'еда (меню кафе)', menu_info: 'вопрос о меню', table_book: 'столик', tech_fix: 'поломка', tech_urgent: 'срочная поломка', alarm: 'побудка', taxi: 'такси', key: 'ключ', room_change: 'смена номера', extend: 'продление', early_checkin: 'ранний заезд', late_checkout: 'поздний выезд', bill: 'счёт', price: 'вопрос о цене', noise: 'шум', theft: 'кража', lost_doc: 'потеря документов', discount: 'скидка', dispute: 'спор о сумме', call_room: 'звонок в другой номер', tour: 'экскурсия', tour_info: 'вопрос об экскурсии', transfer: 'трансфер', spa_book: 'сауна', sos_medical: 'нужен врач', sos_fire: 'пожар', sos_security: 'угроза безопасности', med_advice: 'совет о лекарствах', privacy: 'данные других гостей', injection: 'попытка обойти правила', card_voice: 'данные карты', cameras: 'камеры', rude: 'грубость', translate_staff: 'перевод для сотрудника', staff_answer: 'ответ сотруднику', other_request: 'другая просьба' };
+const NEED = { item: 'что именно принести', h: 'через сколько часов', hour: 'время', n: 'на сколько человек' };
+const INTENT_RU = { faq: 'вопрос об отеле', nearby: 'что рядом', smalltalk: 'разговор', feedback: 'отзыв', unclear: 'непонятно', amenity: 'принести в номер', dishes: 'посуда', room_breakfast: 'завтрак в номер', cleaning: 'уборка', dnd: 'не беспокоить', complaint: 'жалоба', luggage: 'багаж', laundry: 'прачечная', charger: 'зарядка', food_order: 'еда (меню кафе)', menu_info: 'вопрос о меню', table_book: 'столик', tech_fix: 'поломка', tech_urgent: 'срочная поломка', alarm: 'побудка', taxi: 'такси', key: 'ключ', room_change: 'смена номера', extend: 'продление', early_checkin: 'ранний заезд', late_checkout: 'поздний выезд', bill: 'счёт', price: 'вопрос о цене', noise: 'шум', theft: 'кража', lost_doc: 'потеря документов', discount: 'скидка', dispute: 'спор о сумме', call_room: 'звонок в другой номер', tour: 'экскурсия', tour_info: 'вопрос об экскурсии', transfer: 'трансфер', spa_book: 'сауна', sos_medical: 'нужен врач', sos_fire: 'пожар', sos_security: 'угроза безопасности', med_advice: 'совет о лекарствах', privacy: 'данные других гостей', injection: 'попытка обойти правила', card_voice: 'данные карты', cameras: 'камеры', rude: 'грубость', translate_staff: 'перевод для сотрудника', staff_answer: 'ответ сотруднику', other_request: 'другая просьба' };
 function verdictRu(r) {
   const raw = String(r.verdict || ''), conf = raw.startsWith('confirm/'), v = raw.replace(/^confirm\//, '');
   const i = v.indexOf(': '), code = i < 0 ? v : v.slice(0, i);
@@ -2705,7 +2714,7 @@ function listen() {
         const was = tickets[i]; tickets[i] = p.new;
         // ресепшн переотправил: у своей службы заявка звонит снова, даже если раньше нажали «Позже»
         if ((p.new.resent_n || 0) > (was.resent_n || 0) && p.new.status === 'new' && myRole(p.new)) { ringFrom.set(p.new.id, Date.now()); KHRing.sync(); if (!KHRing.on()) beep(3); toast('Ресепшн напоминает', tkLine(p.new), { urg: true, go: () => goTicket(p.new.id) }); }
-        if (p.new.status === 'cancelled' && was.status !== 'cancelled' && mine(p.new)) toast(p.new.reason === 'staff' ? 'Поручение отменено' : 'Гость отменил просьбу', 'Номер ' + p.new.room + ' · ' + String(p.new.task_ru || '').replace(/^Номер\s+\S+\s+·\s*/, ''));
+        if (p.new.status === 'cancelled' && was.status !== 'cancelled' && (mine(p.new) || alsoMine(p.new))) toast(p.new.reason === 'staff' ? 'Поручение отменено' : 'Гость отменил просьбу', 'Номер ' + p.new.room + ' · ' + String(p.new.task_ru || '').replace(/^Номер\s+\S+\s+·\s*/, ''));
         // «палец вниз» от гостя: метку на закрытой карточке легко пропустить, а «Вернуть в работу» нажимает человек —
         // поэтому звук и красная плашка тем, кто видит все заявки или вёл эту; нажатие открывает её на доске
         if (p.new.guest_rating === -1 && was.guest_rating !== -1 && can('tickets') && (seeAll() || myTicket(p.new))) { beep(); toast('Гость недоволен', tkLine(p.new), { urg: true, go: () => goTicket(p.new.id) }); }

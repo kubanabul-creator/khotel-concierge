@@ -49,12 +49,14 @@ const failText = (e, what = 'Не сохранилось') => netFail(e) ? `${wh
    taskFormHtml отдаёт только поля («Кому», «Что», «Свой текст», «К какому времени»): кнопку отправки и место
    для сообщения ставит тот, кто вставляет форму. Состояние формы живёт в самой разметке (data-n у кнопок «Что»),
    поэтому читать и сбрасывать её можно из любого места. Стили — hk.css, классы hk-task*; нужны общие .seg, .btn и .hide страницы. */
-export const TASK_ROLES = [['maid', 'Хаускипинг'], ['bell', 'Беллбой'], ['front', 'Ресепшн'], ['eng', 'Инженер']];
+export const TASK_ROLES = [['maid', 'Хаускипинг'], ['waiter', 'Официант'], ['bell', 'Беллбой'], ['front', 'Ресепшн'], ['eng', 'Инженер']];
+// Что носит официант отеля. По словам «Завтрак в номер» база показывает поручение и кухне: ×2 — две порции
+const TASK_WAITER = ['Завтрак в номер', 'Посуда и приборы', 'Кипяток', 'Забрать посуду'];
 export const TASK_ITEMS = ['Полотенца', 'Вода', 'Тапочки', 'Одеяло', 'Подушка', 'Халат', 'Зубной набор', 'Переходник', 'Утюг', 'Гладильная доска',
-  'Доп. кровать', 'Детская кроватка', 'Забрать посуду', 'Забрать вещи в прачечную', 'Уборка по просьбе гостя'];
+  'Доп. кровать', 'Детская кроватка', 'Забрать вещи в прачечную', 'Уборка по просьбе гостя', ...TASK_WAITER];
 const TASK_LAUNDRY = 'Забрать вещи в прачечную';
 // это действия, а не предметы: количество у них не спрашиваем
-const TASK_ONCE = ['Забрать посуду', TASK_LAUNDRY, 'Уборка по просьбе гостя'];
+const TASK_ONCE = ['Забрать посуду', 'Кипяток', TASK_LAUNDRY, 'Уборка по просьбе гостя'];
 const taskEl = (box, p) => box.querySelector('#' + p + 'Form');
 const taskN = (b, n) => { b.dataset.n = n; b.classList.toggle('on', n > 0); b.setAttribute('aria-pressed', n > 0 ? 'true' : 'false'); };
 // Список выбранного со счётчиками стоит под кнопками, а не внутри них: кнопки не прыгают под пальцем, когда что-то выбрали
@@ -62,6 +64,13 @@ const taskN = (b, n) => { b.dataset.n = n; b.classList.toggle('on', n > 0); b.se
 function taskSel(f, p) {
   const on = [...f.querySelectorAll('[data-ti]')].filter(b => +b.dataset.n > 0 && !TASK_ONCE.includes(TASK_ITEMS[+b.dataset.ti]));
   f.querySelector('#' + p + 'Sel').innerHTML = on.map(b => `<div class="hk-task-row"><span>${TASK_ITEMS[+b.dataset.ti]}</span><span class="hk-cnt"><button type="button" data-tq="-1" data-i="${b.dataset.ti}" aria-label="Меньше">−</button><b>${b.dataset.n}</b><button type="button" data-tq="1" data-i="${b.dataset.ti}" aria-label="Больше">+</button></span></div>`).join('');
+}
+// У официанта свой набор кнопок «Что», у остальных служб — общий: лишнее прячем и снимаем с него выбор
+const taskHid = (n, role) => TASK_WAITER.includes(n) !== (role === 'waiter');
+function taskItems(f, p) {
+  const rb = f.querySelector('[data-trole].on'), role = rb ? rb.dataset.trole : TASK_ROLES[0][0];
+  f.querySelectorAll('[data-ti]').forEach(b => { const off = taskHid(TASK_ITEMS[+b.dataset.ti], role); b.classList.toggle('hide', off); if (off) taskN(b, 0); });
+  taskSel(f, p);
 }
 // «Сегодня / Завтра» и «Без времени» имеют смысл, только когда время выбрано
 function taskWhen(f, p) {
@@ -76,7 +85,7 @@ export function taskFormHtml(esc, p) {
     <div class="hk-task-f"><span class="hk-task-l">Кому</span>
       <div class="seg hk-task-seg" id="${p}Role">${TASK_ROLES.map(([k, v], i) => `<button type="button" data-trole="${k}" class="${i ? '' : 'on'}">${esc(v)}</button>`).join('')}</div></div>
     <div class="hk-task-f"><span class="hk-task-l">Что</span>
-      <div class="hk-task-items">${TASK_ITEMS.map((n, i) => `<button type="button" class="btn ghost" data-ti="${i}" data-n="0" aria-pressed="false">${esc(n)}</button>`).join('')}</div>
+      <div class="hk-task-items">${TASK_ITEMS.map((n, i) => `<button type="button" class="btn ghost${taskHid(n, TASK_ROLES[0][0]) ? ' hide' : ''}" data-ti="${i}" data-n="0" aria-pressed="false">${esc(n)}</button>`).join('')}</div>
       <div class="hk-task-sel" id="${p}Sel"></div>
       <input id="${p}Text" maxlength="300" autocomplete="off" placeholder="Свой текст: что ещё нужно" aria-label="Свой текст"></div>
     <div class="hk-task-f"><div class="hk-task-lr"><span class="hk-task-l">К какому времени <i>(необязательно)</i></span><button type="button" class="hk-task-clr hide" data-tclr="1">Без времени</button></div>
@@ -92,7 +101,7 @@ export function taskFormBind(box, p) {
   const pick = (sel, b) => f.querySelectorAll(sel).forEach(x => x.classList.toggle('on', x === b));
   f.addEventListener('click', e => {
     const role = e.target.closest('[data-trole]'), day = e.target.closest('[data-tday]'), it = e.target.closest('[data-ti]'), st = e.target.closest('[data-tq]');
-    if (role) pick('[data-trole]', role);
+    if (role) { pick('[data-trole]', role); taskItems(f, p); }
     else if (day) pick('[data-tday]', day);
     else if (it) { taskN(it, +it.dataset.n ? 0 : 1); taskSel(f, p); }
     // «минус» у единицы снимает выбор
@@ -138,7 +147,7 @@ export function taskFormReset(box, p) {
   for (const sel of ['[data-trole]', '[data-tday]']) f.querySelectorAll(sel).forEach((b, i) => b.classList.toggle('on', !i));
   f.querySelectorAll('[data-ti]').forEach(b => taskN(b, 0));
   f.querySelector('#' + p + 'Text').value = ''; f.querySelector('#' + p + 'Time').value = '';
-  taskSel(f, p); taskWhen(f, p);
+  taskItems(f, p); taskWhen(f, p);
 }
 
 // Записать поручение заявкой. room может быть пустым (поручение без номера). Возвращает { error }: null или готовый

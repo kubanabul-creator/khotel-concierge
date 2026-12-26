@@ -10,6 +10,10 @@ export type Action = {
   hour?: number | null; h?: number | null; age?: number | null; known?: boolean | null; type?: string | null;
   // at — время исполнения «ЧЧ:ММ» по Бишкеку, если гость назвал конкретное время; task — что сделать по этой части просьбы (по-русски)
   at?: string | null; task?: string | null;
+  // off — просят вне часов (завтрак отеля в полдень): причина отказа, её ставит ask, а не ИИ
+  off?: string | null;
+  // early — завтрак раньше его часов (ранний выезд): не отказываем, решает ресепшн. Тоже ставит ask
+  early?: boolean;
 };
 export type Verdict = { v: string; s: string[]; why?: string };
 
@@ -17,7 +21,7 @@ export const RULES = { maxQty: 10, lateCheckoutMax: 18, alarmMaxH: 48, spaMinAge
 
 // Роли сотрудников (как в веб-панели)
 export const STAFF: Record<string, string> = {
-  front: 'Ресепшн', maid: 'Горничная', eng: 'Инженер', kitchen: 'Кухня', security: 'Охрана',
+  front: 'Ресепшн', maid: 'Горничная', eng: 'Инженер', kitchen: 'Кухня', waiter: 'Официант отеля', security: 'Охрана',
   senior: 'Старшая горничная', laundry: 'Прачечная', bell: 'Беллбой', driver: 'Водитель', tours: 'Менеджер услуг',
 };
 
@@ -64,6 +68,9 @@ export const INTENTS: Record<string, Def> = {
   amenity: { s: ['maid'], need: ['item'], ck: a => (a.n ?? 1) > RULES.maxQty ? many : null },
   cleaning: { s: ['maid'] }, dnd: { s: ['maid'] }, complaint: { s: ['front'] },
   luggage: { s: ['bell'] }, laundry: { s: ['laundry'] }, charger: { s: ['front'] },
+  // Официант отеля: завтрак отеля в номер (бесплатно, входит в стоимость) и посуда. Заказы из меню кафе носят официанты кафе
+  room_breakfast: { s: ['waiter'], need: ['n', 'hour'], ck: a => a.n! > RULES.maxQty ? many : a.early ? { v: 'human', s: ['front'], why: 'ранний завтрак — решает ресепшн' } : null },
+  dishes: { s: ['waiter'], need: ['item'], ck: a => (a.n ?? 1) > RULES.maxQty ? many : null },
   // еду и напитки гость заказывает сам в плитке «Кафе» (меню с ценами, заказ уходит службе «Кафе»):
   // заявки из чата не создаём, консьерж отвечает ссылкой на меню
   food_order: { s: [] },
@@ -104,6 +111,7 @@ export function decideOne(a: Action): Verdict {
   if (!d) return { v: 'human', s: ['front'], why: 'неизвестное намерение' };
   if (d.urgent) return { v: 'urgent', s: d.s };
   if (d.deny) return { v: 'deny', s: d.s, why: d.deny };
+  if (a.off) return { v: 'reject', s: d.s, why: a.off };
   for (const n of d.need || []) {
     const val = (a as Record<string, unknown>)[n];
     if (val == null || (Array.isArray(val) && !val.length)) return { v: 'clarify', s: d.s, why: 'не хватает: ' + n };
@@ -120,4 +128,63 @@ export function decide(actions: Action[]): Verdict {
   const rs = actions.map(decideOne);
   const top = rs.reduce((b, r) => RANK.indexOf(r.v) < RANK.indexOf(b.v) ? r : b);
   return { v: top.v, s: [...new Set(rs.flatMap(r => r.s))], why: top.why };
+}
+
+// ---------- Завтрак в номер ----------
+// Часы завтрака из «Справки отеля»: в одной фразе со словом «завтрак» — «с 7:00 до 10:00», «7:00–10:30», «с 7 до 10».
+// Отдельной настройки нет: поменяли время в справке — поменялось и у гостя. Не нашли — часы не ограничиваем (null).
+export type Breakfast = { from: string; to: string; floor?: number };
+export function breakfastHours(info: string | null | undefined): Breakfast | null {
+  const T = '(\\d{1,2})(?:[:.](\\d{2}))?', re = new RegExp(`(?:^|[^\\d:.])(?:с\\s*)?${T}\\s*(?:ч\\.?|час\\S*)?\\s*(?:до|[-–—])\\s*${T}(?![\\d:.]*\\d)`, 'i');
+  for (const part of String(info || '').split(/\n|[.!?;](?=\s)/)) {
+    if (!/завтрак/i.test(part)) continue;
+    const m = re.exec(part);
+    if (!m || +m[1] > 23 || +m[3] > 23 || +(m[2] || 0) > 59 || +(m[4] || 0) > 59) continue;
+    const t = (h: string, x?: string) => h.padStart(2, '0') + ':' + (x || '00');
+    const from = t(m[1], m[2]), to = t(m[3], m[4]), f = /(\d{1,2})(?:-?(?:м|ом))?\s+этаж/i.exec(part);
+    if (from < to) return { from, to, ...(f ? { floor: +f[1] } : {}) };
+  }
+  return null;
+}
+// Время в отеле (UTC+6 круглый год): «ЧЧ:ММ» и «ДД.ММ»
+const hotel = (ms: number) => new Date(ms + 6 * 3600e3).toISOString();
+export const hotelHM = (ms: number) => hotel(ms).slice(11, 16);
+const portions = (n: number) => n % 10 === 1 && n % 100 !== 11 ? 'порция' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'порции' : 'порций';
+// Текст заявки. По словам «завтрак в номер» база показывает её и кухне (tickets.also_role, триггер tickets_route_empty):
+// меняете фразу — меняйте и там. Дата нужна: просят с вечера, а читают утром
+export function breakfastTask(n: number, due: string | null, note = '') {
+  const d = due ? hotel(Date.parse(due)) : '';
+  return `Завтрак в номер: ${n} ${portions(n)}, ${d ? `${d.slice(8, 10)}.${d.slice(5, 7)} к ${d.slice(11, 16)}` : 'сейчас'}${note ? ` · ${note}` : ''}`;
+}
+// Пожелания к завтраку («без свинины», «аллергия на орехи») ИИ пишет то в item, то внутрь текста заявки. Терять их нельзя:
+// если item пуст, убираем из его текста то, что уже есть в заявке (завтрак, порции, день, время), и отдаём остаток
+const KNOWN = [
+  /^\s*(?:номер\s+)?[\dA-Za-zА-Яа-я-]{1,8}\s*·/i,
+  /(?:принести|приготовить|подать|доставить|отнести)?\s*завтрак[а-яё]*(?:\s+(?:отеля|гостю|гостям))?(?:\s+в\s+номер[а-яё]*(?:\s+\d+)?)?/gi,
+  /(?:на|для)\s+(?:\d+(?=(?:-х)?\s*(?:человек|персон|гост|чел|[,;.)]|к\s|$))|одного|двоих|двух|троих|трёх|трех|четверых|четыр[её]х|пятерых|пяти)(?:-х)?(?:\s+(?:человек[а-яё]*|персон[а-яё]*|гост[а-яё]*|чел\.?))?(?![а-яё:.\d])/gi,
+  /(?:\d+|одна|одну|две|три|четыре|пять)\s+(?:порци[а-яё]*|персон[а-яё]*|человек[а-яё]*|завтрак[а-яё]*|чел\.?)/gi,
+  /(?:на\s+)?(?:\d{4}-\d{2}-\d{2}|\d{1,2}\.(?:0\d|1[0-2])(?:\.\d{2,4})?(?![:\d])|\d{1,2}\s+(?:январ|феврал|март|апрел|ма|июн|июл|август|сентябр|октябр|ноябр|декабр)[а-яё]*)/gi,
+  /(?:на\s+)?(?:сегодня|завтра|послезавтра)(?:\s+(?:утром|на\s+утро))?/gi,
+  /как можно (?:скорее|быстрее)|прямо сейчас|сейчас|поскорее|срочно|бесплатно|пожалуйста|входит в стоимость/gi,
+];
+// hm — время завтрака «ЧЧ:ММ»: убираем только его, другое время («выезд в 6:00») сотруднику нужно
+export function breakfastWish(item: string | null | undefined, hm: string, ...texts: (string | null | undefined)[]): string {
+  const own = String(item || '').trim();
+  if (own) return own.slice(0, 200);
+  const [h, m] = [+hm.slice(0, 2), hm.slice(3)], at = new RegExp(`(?:(?:к|в|на|около)\\s+)?(?<![\\d:.])0?${h}(?:[:.]${m}${m === '00' ? "|(?=\\s*(?:час|ч\\b|утра|[,;)]|$))" : ''})(?:\\s*(?:час[а-яё]*|ч\\.))?(?:\\s+утра)?`, 'gi');
+  for (const t of texts) {
+    let s = String(t || '');
+    s = s.replace(at, ' ');
+    for (const re of KNOWN) s = s.replace(re, ' ');
+    s = s.replace(/\(\s*[,;.]?\s*\)/g, ' ').replace(/\s+/g, ' ').replace(/\s*([,;.·—–-])(?:\s*[,;.·—–-])+/g, '$1').replace(/\s+([,;.])/g, '$1').replace(/^[\s,;.:·—–-]+|[\s,;.:·—–-]+$/g, '').trim();
+    if (/[а-яёa-z]{3}/i.test(s) && !/^(?:уточнить|количество|время)/i.test(s)) return s.slice(0, 200);
+  }
+  return '';
+}
+// С какого момента официант должен ответить. Завтрак к утру просят с вечера: пока до срока больше часа, никого не торопим.
+// То же правило в панели (startAt в staff.html) и в функции ring
+export const AHEAD_MIN = 60;
+export function startMs(t: { staff_role: string; created_at: string; due_at?: string | null }) {
+  const made = Date.parse(t.created_at);
+  return t.staff_role === 'waiter' && t.due_at ? Math.max(made, Date.parse(t.due_at) - AHEAD_MIN * 60e3) : made;
 }

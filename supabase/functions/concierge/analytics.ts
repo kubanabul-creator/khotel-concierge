@@ -1,7 +1,7 @@
 // Аналитика для владельца: как быстро персонал отвечает гостям, где слабые места, что понимает консьерж.
 // Цифры считаются здесь из заявок и журнала; по кнопке ИИ разбирает их и предлагает улучшения.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { roleNames } from "./rules.ts";
+import { roleNames, startMs } from "./rules.ts";
 
 const SLOW_MIN = 10; // заявка, принятая позже 10 минут, считается медленной
 
@@ -22,11 +22,11 @@ export async function stats(db: SupabaseClient, days: number, src = "real") {
   const day0 = Date.parse(new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10) + "T00:00:00+06:00");
   const since = new Date(days === 1 ? Date.now() - 86400e3 : day0 - (days - 1) * 86400e3).toISOString();
   const [{ data: tk }, { data: log }, { data: fb }, { data: wt }, { data: st }, names] = await Promise.all([
-    db.from("tickets").select("id,room,staff_role,task_ru,urgent,status,accepted_by,created_at,accepted_at,done_at,guest_rating,reason,first_accepted_at,first_accepted_by,first_accepted_login,done_by").gte("created_at", since).neq("room", skip).eq("demo", demo).order("id"),
+    db.from("tickets").select("id,room,staff_role,task_ru,urgent,status,accepted_by,created_at,accepted_at,done_at,guest_rating,reason,first_accepted_at,first_accepted_by,first_accepted_login,done_by,due_at").gte("created_at", since).neq("room", skip).eq("demo", demo).order("id"),
     db.from("conversation_log").select("id,room,lang,guest_text,ai_json,verdict,error,created_at").gte("created_at", since).neq("room", skip).eq("demo", demo).order("id"),
     db.from("guest_feedback").select("room,stars,comment,created_at").gte("created_at", since).neq("room", skip).eq("demo", demo),
     // ждут принятия сейчас — без границы периода, как на доске «Заявки»
-    db.from("tickets").select("id,room,task_ru,created_at").eq("status", "new").neq("room", skip).eq("demo", demo).order("created_at").limit(200),
+    db.from("tickets").select("id,room,task_ru,created_at,staff_role,due_at").eq("status", "new").neq("room", skip).eq("demo", demo).order("created_at").limit(200),
     db.from("staff").select("login,name"),
     roleNames(db),
   ]);
@@ -41,13 +41,18 @@ export async function stats(db: SupabaseClient, days: number, src = "real") {
   };
   // поручения сотрудников и служебная «лимит сообщений» — не заявки гостей (утренняя сводка их тоже не считает)
   const guest = (tk || []).filter((t) => t.reason !== "staff" && t.reason !== "лимит сообщений");
-  const tickets = guest.filter((t) => t.status !== "cancelled").map((t) => ({ ...t, first: react(t) }));
+  // from — с какого времени служба должна была ответить: завтрак к утру просят с вечера, и ночь в ожидание не входит.
+  // Приняли раньше этого времени — считаем от просьбы, как обычно. begin — то же для «сделано»: ночь и здесь не в счёт
+  const tickets = guest.filter((t) => t.status !== "cancelled").map((t) => {
+    const first = react(t), at = startMs(t);
+    return { ...t, first, begin: new Date(at).toISOString(), from: new Date(first && Date.parse(first) < at ? Date.parse(t.created_at) : at).toISOString() };
+  });
 
-  const acc = tickets.filter((t) => t.first).map((t) => mins(t.created_at, t.first!));
-  const done = tickets.filter((t) => t.done_at).map((t) => mins(t.created_at, t.done_at));
+  const acc = tickets.filter((t) => t.first).map((t) => mins(t.from, t.first!));
+  const done = tickets.filter((t) => t.done_at).map((t) => mins(t.begin, t.done_at));
   // не принятые дольше 10 минут считаются медленными вместе с принятыми поздно
-  const ignored = tickets.filter((t) => t.status === "new" && !t.first && mins(t.created_at, now) >= SLOW_MIN);
-  const waiting = (wt || []).map((t) => ({ id: t.id, room: t.room, task: t.task_ru, min: Math.round(mins(t.created_at, now)) }));
+  const ignored = tickets.filter((t) => t.status === "new" && !t.first && mins(t.from, now) >= SLOW_MIN);
+  const waiting = (wt || []).filter((t) => startMs(t) <= Date.now()).map((t) => ({ id: t.id, room: t.room, task: t.task_ru, min: Math.round((Date.now() - startMs(t)) / 60000) }));
   const up = tickets.filter((t) => t.guest_rating === 1).length, down = tickets.filter((t) => t.guest_rating === -1).length;
 
   // по службам
@@ -55,9 +60,9 @@ export async function stats(db: SupabaseClient, days: number, src = "real") {
   for (const t of tickets) {
     const r = byRole[t.staff_role] ||= { role: names[t.staff_role] || t.staff_role, n: 0, acc: [], done: [], slow: 0, down: 0 };
     r.n++;
-    if (t.first) { const m = mins(t.created_at, t.first); r.acc.push(m); if (m >= SLOW_MIN) r.slow++; }
-    else if (t.status === "new" && mins(t.created_at, now) >= SLOW_MIN) r.slow++;
-    if (t.done_at) r.done.push(mins(t.created_at, t.done_at));
+    if (t.first) { const m = mins(t.from, t.first); r.acc.push(m); if (m >= SLOW_MIN) r.slow++; }
+    else if (t.status === "new" && mins(t.from, now) >= SLOW_MIN) r.slow++;
+    if (t.done_at) r.done.push(mins(t.begin, t.done_at));
     if (t.guest_rating === -1) r.down++;
   }
   // по сотрудникам — кто первым взял заявку: считаем по логину, имя — нынешнее из «Сотрудников», чтобы смена имени не делила строку
@@ -70,8 +75,8 @@ export async function stats(db: SupabaseClient, days: number, src = "real") {
     if (!key) continue;
     const s = byStaff[key] ||= { name: whoName(t), n: 0, acc: [], done: [], up: 0, down: 0 };
     s.n++;
-    if (t.first) s.acc.push(mins(t.created_at, t.first));
-    if (t.done_at) s.done.push(mins(t.created_at, t.done_at));
+    if (t.first) s.acc.push(mins(t.from, t.first));
+    if (t.done_at) s.done.push(mins(t.begin, t.done_at));
     if (t.guest_rating === 1) s.up++;
     if (t.guest_rating === -1) s.down++;
   }
@@ -79,7 +84,7 @@ export async function stats(db: SupabaseClient, days: number, src = "real") {
   const hours = Array.from({ length: 24 }, (_, h) => ({ h, n: 0, acc: [] as number[] }));
   for (const t of tickets) {
     const x = hours[hourBishkek(t.created_at)]; x.n++;
-    if (t.first) x.acc.push(mins(t.created_at, t.first));
+    if (t.first) x.acc.push(mins(t.from, t.first));
   }
 
   // что понимает консьерж
@@ -90,8 +95,8 @@ export async function stats(db: SupabaseClient, days: number, src = "real") {
   let clarify = 0, human = 0, declined = 0, errors = 0, guard = 0, noKey = 0, tileOrders = 0;
   const langs: Record<string, number> = {};
   for (const r of rows) {
-    // заказ кнопками «Услуги» и «Кафе» — не сообщение консьержу: в «Сообщений» и языки не входит
-    if (/^\[(Услуги|Кафе)\]/.test(String(r.guest_text || ""))) { tileOrders++; continue; }
+    // заказ кнопками «Услуги», «Кафе» и «Завтрак» — не сообщение консьержу: в «Сообщений» и языки не входит
+    if (/^\[(Услуги|Кафе|Завтрак)\]/.test(String(r.guest_text || ""))) { tileOrders++; continue; }
     langs[r.lang || "?"] = (langs[r.lang || "?"] || 0) + 1;
     if (r.error === "no_api_key") noKey++; else if (String(r.error || "").startsWith("нет в справке")) guard++; else if (r.error) errors++;
     const v = String(r.verdict || "").replace(/^confirm\//, "");
@@ -121,7 +126,7 @@ export async function stats(db: SupabaseClient, days: number, src = "real") {
     by_role: Object.values(byRole).map((r) => ({ role: r.role, n: r.n, accept_avg: avg(r.acc), done_avg: avg(r.done), slow: r.slow, down: r.down })).sort((a, b) => b.n - a.n),
     by_staff: Object.values(byStaff).map((s) => ({ name: s.name, n: s.n, accept_avg: avg(s.acc), done_avg: avg(s.done), up: s.up, down: s.down })).sort((a, b) => b.n - a.n),
     by_hour: hours.filter((x) => x.n).map((x) => ({ h: x.h, n: x.n, accept_avg: avg(x.acc) })),
-    slowest: tickets.filter((t) => t.first).map((t) => ({ id: t.id, room: t.room, role: names[t.staff_role] || t.staff_role, task: t.task_ru, by: whoName(t), min: Math.round(mins(t.created_at, t.first!)) }))
+    slowest: tickets.filter((t) => t.first).map((t) => ({ id: t.id, room: t.room, role: names[t.staff_role] || t.staff_role, task: t.task_ru, by: whoName(t), min: Math.round(mins(t.from, t.first!)) }))
       .sort((a, b) => b.min - a.min).slice(0, 8),
     disliked: tickets.filter((t) => t.guest_rating === -1).map((t) => ({ id: t.id, task: t.task_ru, by: t.done_by || t.accepted_by })).slice(0, 10),
     messages: rows.length - tileOrders, clarify, human, declined, errors, guard, no_key: noKey, tile_orders: tileOrders, langs,

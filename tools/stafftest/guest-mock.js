@@ -48,7 +48,9 @@
         var cst = co.__status || 200; delete co.__status;
         return new Promise(function (res) { setTimeout(function () { res(new Response(JSON.stringify(co), { status: cst, headers: { 'Content-Type': 'application/json' } })); }, 80); });
       }
-      var out = b.action === 'hello' ? { card: window.__card || { phone: '+996 555 000 000', wifi_name: 'KHotel', wifi_pass: 'te<st>&"1234' }, services: [] }
+      var out = b.action === 'hello' ? { card: window.__card || { phone: '+996 555 000 000', wifi_name: 'KHotel', wifi_pass: 'te<st>&"1234' }, services: [], breakfast: window.__bf === undefined ? { from: '07:00', to: '10:00', floor: 1 } : window.__bf }
+        // завтрак в номер: window.__bfFail = 409 | 429 | 500 — просьба не проходит
+        : b.action === 'breakfast' ? (window.__bfFail ? { __status: window.__bfFail, error: 'time' } : (window.__tk = (window.__tk || []).concat({ id: 800, status: 'new', staff_role: 'waiter', due_at: b.at, created_at: new Date().toISOString() }), { ok: true, ticket: 800, parts: [{ id: 800, staff_role: 'waiter', due_at: b.at }] }))
         : b.action === 'status' ? { tickets: [{ id: 101, status: window.__done ? 'done' : 'accepted', accepted_by: 'Айгуль', guest_rating: null }].concat(window.__tk || []).map(function (t) { return rated[t.id] ? Object.assign({}, t, { guest_rating: rated[t.id] }) : t; }), messages: window.__newMsgs, read: window.__read, stay: window.__stay === undefined ? new Date(Date.now() - 3 * 86400e3).toISOString() : window.__stay }
         : b.action === 'ask' ? (window.__ask ? window.__ask(b) : b.tile ? { reply: 'Your request has been passed to our staff. We will take care of it shortly.', lang: 'en', verdict: 'ok', ticket: 200 + window.__calls.length }
           : /help|плохо|fire/i.test(b.text) ? { reply: 'I have urgently passed this to our staff. Someone is coming to you now.', lang: 'en', verdict: 'urgent', ticket: 300 + window.__calls.length }
@@ -69,7 +71,8 @@
         : b.action === 'guest_cancel' ? (b.ticket === 101 && !window.__done ? (window.__told === false ? { ok: false } : { ok: false, told: true }) : { ok: true })
         : b.action === 'rate' ? (rated[b.ticket] = b.value, { ok: true }) : {};
       if (out === null) return Promise.reject(new TypeError('Failed to fetch'));
-      return new Promise(function (res) { setTimeout(function () { res(new Response(JSON.stringify(out), { status: 200, headers: { 'Content-Type': 'application/json' } })); }, b.action === 'ask' ? 1200 : 50); });
+      var st = (out && out.__status) || 200; if (out) delete out.__status;
+      return new Promise(function (res) { setTimeout(function () { res(new Response(JSON.stringify(out), { status: st, headers: { 'Content-Type': 'application/json' } })); }, b.action === 'ask' ? 1200 : 50); });
     }
     return rf(url, opt);
   };

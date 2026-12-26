@@ -8,7 +8,7 @@
 // Кому слать, решает notifyTicket. push.ts и rules.ts — ссылки на файлы concierge (выкладываются вместе с этой функцией).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { loginsByName, loginsCan, notifyLogins, notifyRoles, notifyTicket, roomTitle } from "./push.ts";
-import { ALSO, withNames } from "./rules.ts";
+import { AHEAD_MIN, ALSO, startMs, withNames } from "./rules.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
@@ -33,10 +33,12 @@ async function resend(id: number) {
   }
 }
 
-// служба не отвечает 5 минут: сообщаем наблюдающим (своей службе и так напоминают)
+// служба не отвечает 5 минут: сообщаем наблюдающим (своей службе и так напоминают).
+// Завтрак к утру, который попросили с вечера, не ждёт ответа сейчас: о нём позже напомнит escalate
 async function late() {
   const { data: list } = await db.from("tickets").update({ late_at: new Date().toISOString() }).eq("status", "new").eq("demo", false).eq("urgent", false)
-    .is("late_at", null).neq("staff_role", "front").lte("created_at", mins(5)).gte("created_at", mins(10)).select("id,room,staff_role,task_ru");
+    .is("late_at", null).neq("staff_role", "front").lte("created_at", mins(5)).gte("created_at", mins(10))
+    .or(`staff_role.neq.waiter,due_at.is.null,due_at.lte."${mins(-AHEAD_MIN)}"`).select("id,room,staff_role,task_ru");
   if (!list?.length) return;
   const names = withNames((await db.from("role_access").select("role,name")).data), all = await loginsCan(db, "tickets_all");
   for (const t of list) {
@@ -83,9 +85,10 @@ async function pass(id: number | null) {
   for (const { id: tid } of list || []) {
     const cut = new Date(Date.now() - STEP + 5000).toISOString();
     const { data: took } = await db.from("tickets").update({ ring_at: new Date().toISOString() }).eq("id", tid).eq("status", "new")
-      .or(`ring_at.is.null,ring_at.lt."${cut}"`).select("id,room,staff_role,task_ru,urgent,reason");
+      .or(`ring_at.is.null,ring_at.lt."${cut}"`).select("id,room,staff_role,task_ru,urgent,reason,created_at,due_at");
     const t = took?.[0];
-    if (!t) continue;
+    // завтрак к утру просят и ночью: первого уведомления достаточно, звонить не нужно
+    if (!t || startMs(t) > Date.now()) continue;
     // автору поручения о его же поручении не звоним (имя — в хвосте текста, как в concierge)
     const by = t.reason === "staff" ? /\(поручил\(а\) ([^()]+)\)\s*$|· записал\(а\) ([^·]+?)\s*$/.exec(String(t.task_ru || "")) : null;
     const except = [...await loginsByName(db, (by?.[1] || by?.[2] || "").trim()), ...await others(t.staff_role)];

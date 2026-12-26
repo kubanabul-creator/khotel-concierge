@@ -97,6 +97,9 @@ export async function notifyTicket(db: SupabaseClient, t: { id: number; room: st
   try {
     await init(db);
     const { staff: all, can, names } = await people(db);
+    // вторая служба, которой база показывает эту заявку (завтрак в номер — кухне, tickets.also_role): уведомление получает и она
+    const { data: row } = await db.from("tickets").select("also_role").eq("id", t.id).maybeSingle();
+    if (row?.also_role) also = [...also, row.also_role as string];
     // срочное получают все; обычное — только те, кто не нажал «Смена закончена»
     const staff = all.filter((s) => t.urgent || !resting(s));
     const own = (s: { role: string }) => s.role === t.staff_role || (ALSO[s.role] || []).includes(t.staff_role) || also.includes(s.role);
