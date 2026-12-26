@@ -39,9 +39,11 @@ const steps = list => `<ol>${list.map(([t, s, ic], i) => `<li><i>${i + 1}</i><di
 
 export function pushAsk({ kind, enable, ios, android, onClose }) {
   const k = kind();
-  if (!['ask', 'ios', 'inapp', 'denied', 'remote'].includes(k) || document.querySelector('dialog.pa')) return;
+  if (!['ask', 'ios', 'inapp', 'denied', 'remote'].includes(k) || document.querySelector('dialog.pa[open]')) return;
   if (!document.getElementById('paCss')) document.head.append(Object.assign(document.createElement('style'), { id: 'paCss', textContent: css }));
   const d = document.createElement('dialog'); d.className = 'pa';
+  let gone = false;
+  const shut = () => { if (gone) return; gone = true; if (d.open) d.close(); d.remove(); if (onClose) onClose(); };
   const draw = (icon, title, text, body, go, no) => {
     d.innerHTML = `<div class="pi${icon === 'ok' ? ' ok' : ''}">${svg(icon)}</div><h2>${title}</h2><p>${text}</p>${body}<div class="er" role="alert"></div>${go ? `<button type="button" class="go" data-p="go">${go}</button>` : ''}${no ? `<button type="button" data-p="no">${no}</button>` : ''}`;
   };
@@ -65,7 +67,7 @@ export function pushAsk({ kind, enable, ios, android, onClose }) {
     ['И нажимает «Включить»', 'Панель сама подскажет, что делать', 'bell']]), LINK, 'Закрыть');
   d.onclick = async e => {
     const b = e.target.closest('button[data-p]'); if (!b) return;
-    if (b.dataset.p === 'no') return d.close();
+    if (b.dataset.p === 'no') return shut();
     const was = b.textContent; b.disabled = true; if (k !== 'remote') b.textContent = 'Включаем…';
     try {
       const r = await enable();
@@ -80,6 +82,6 @@ export function pushAsk({ kind, enable, ios, android, onClose }) {
       d.querySelector('.er').textContent = 'Не получилось: ' + (err.message || err);
     }
   };
-  d.addEventListener('close', () => { d.remove(); if (onClose) onClose(); });
+  d.addEventListener('close', shut); // закрыли кнопкой «назад» или Esc
   document.body.append(d); d.showModal();
 }

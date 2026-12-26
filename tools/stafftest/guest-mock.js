@@ -34,8 +34,8 @@
       // функция cafe: маленькое меню и часы работы (window.__hours = { open:false, from:'08:00', till:'22:00' } — «закрыто»)
       if (String(url).indexOf('/functions/v1/cafe') >= 0) {
         var hh = window.__hours || { open: true };
-        var cm = { name: { ru: 'Кафе', en: 'Café' }, sections: [{ id: 'hot', n: { ru: 'Горячее', en: 'Hot dishes' }, items: [
-          { id: 'plov', n: { ru: 'Плов', en: 'Plov', zh: '抓饭', ky: 'Палоо', tr: 'Pilav' }, p: 350, ph: 'plovplovplovplov', d: { ru: 'Рис, говядина, жёлтая морковь', en: 'Rice, beef and yellow carrots', zh: '米饭、牛肉和黄胡萝卜', ky: 'Күрүч, уй эти, сары сабиз' } }, { id: 'lagman', n: { ru: 'Лагман', en: 'Lagman' }, p: 320 }] },
+        var cm = { name: { ru: 'Кафе', en: 'Café', zh: '咖啡厅', ky: 'Кафе', tr: 'Kafe' }, sections: [{ id: 'hot', n: { ru: 'Горячее', en: 'Hot dishes', zh: '热菜', ky: 'Ысык тамактар', tr: 'Sıcak yemekler' }, items: [
+          { id: 'plov', n: { ru: 'Плов', en: 'Plov', zh: '抓饭', ky: 'Палоо', tr: 'Pilav' }, p: 350, ph: 'plovplovplovplov', d: { ru: 'Рис, говядина, жёлтая морковь', en: 'Rice, beef and yellow carrots', zh: '米饭、牛肉和黄胡萝卜', ky: 'Күрүч, уй эти, сары сабиз' } }, { id: 'lagman', n: { ru: 'Лагман', en: 'Lagman', zh: '拉条子', ky: 'Лагман', tr: 'Lagman' }, p: 320 }] },
           { id: 'coffee', n: { ru: 'Кофе и горячие напитки', en: 'Coffee & hot drinks', ky: 'Кофе жана ысык суусундуктар', tr: 'Kahve ve sıcak içecekler', zh: '咖啡和热饮' }, items: [{ id: 'latte', n: { ru: 'Латте', en: 'Latte' }, p: 220 }] }] };
         // sessionStorage 'mock-gone' = id блюда (или 'all') — его сняли с наличия; переживает перезагрузку
         var gone = sessionStorage.getItem('mock-gone');
