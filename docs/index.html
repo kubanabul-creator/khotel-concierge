@@ -276,19 +276,20 @@ textarea:focus{border-color:var(--acc);background:var(--panel)}
 <script src="glass.js"></script>
 <script src="icons.js"></script>
 <script src="cafe.js"></script>
+<script src="ads.js"></script>
 <script src="pwa-refresh.js" defer></script>
 <script>
 const FN = 'https://drbgghnbymqosxeijxhh.supabase.co/functions/v1/concierge';
 const L = {
-  en:{inst:'Install',instT:'Add K Hotel concierge to your home screen — it opens like an app.',instIos:'To use it like an app: tap Share ⎙ below, then “Add to Home Screen”.',askRoom:'Please enter your room number.',badRoom:'Room number not recognized. Please check it or ask reception.',n:'EN',room:'Room',yourRoom:'your room',hi:'Hello! I am the K\u00a0Hotel AI concierge.',hi2:'Write or say what you need in your language. Our staff will receive it right away.',ph:'Type your request…',think:'Concierge is typing…',sent:'Sent to staff',accepted:'Staff is on it',done:'Done ✓',staff:'Reception',err:'No connection. Please try again or call reception.',bad:'Please scan the QR code in your room.',scanT:'Welcome to K Hotel',badT:'Link not valid',sos:'Emergency? Call reception or 112.',speech:'en-US',
+  en:{inst:'Install',instT:'Add K Hotel concierge to your home screen — it opens like an app.',instIos:'To use it like an app: tap Share ⎙ below, then “Add to Home Screen”.',askRoom:'Please enter your room number.',badRoom:'Room number not recognized. Please check it or ask reception.',n:'EN',room:'Room',yourRoom:'your room',hi:'Hello! How can I help?',ph:'Type your request…',think:'Concierge is typing…',sent:'Sent to staff',accepted:'Staff is on it',done:'Done ✓',staff:'Reception',err:'No connection. Please try again or call reception.',bad:'Please scan the QR code in your room.',scanT:'Welcome to K Hotel',badT:'Link not valid',sos:'Emergency? Call reception or 112.',speech:'en-US',
     chips:['Two more towels, please','Please clean my room','Bring drinking water','Call me a taxi','Wake-up call at 7:00','What is the Wi-Fi password?']},
-  zh:{inst:'安装',instT:'将 K Hotel 礼宾添加到主屏幕，像应用一样打开。',instIos:'像应用一样使用：点下方“分享” ⎙，再点“添加到主屏幕”。',askRoom:'请输入您的房间号。',badRoom:'无法识别房间号，请核对或询问前台。',n:'中文',room:'房间',yourRoom:'您的房间',hi:'您好！我是 K\u00a0Hotel 的 AI 礼宾。',hi2:'请用您的语言写下或说出您的需求，工作人员会立即收到。',ph:'输入您的需求…',think:'礼宾正在输入…',sent:'已发送给工作人员',accepted:'工作人员正在处理',done:'已完成 ✓',staff:'前台',err:'网络错误，请重试或致电前台。',bad:'请扫描房间内的二维码。',scanT:'欢迎来到 K Hotel',badT:'链接无效',sos:'紧急情况？请致电前台或 112。',speech:'zh-CN',
+  zh:{inst:'安装',instT:'将 K Hotel 礼宾添加到主屏幕，像应用一样打开。',instIos:'像应用一样使用：点下方“分享” ⎙，再点“添加到主屏幕”。',askRoom:'请输入您的房间号。',badRoom:'无法识别房间号，请核对或询问前台。',n:'中文',room:'房间',yourRoom:'您的房间',hi:'您好！需要什么帮助？',ph:'输入您的需求…',think:'礼宾正在输入…',sent:'已发送给工作人员',accepted:'工作人员正在处理',done:'已完成 ✓',staff:'前台',err:'网络错误，请重试或致电前台。',bad:'请扫描房间内的二维码。',scanT:'欢迎来到 K Hotel',badT:'链接无效',sos:'紧急情况？请致电前台或 112。',speech:'zh-CN',
     chips:['请再给我两条毛巾','请打扫房间','请送饮用水','帮我叫出租车','明早7点叫醒服务','Wi-Fi 密码是多少？']},
-  tr:{inst:'Yükle',instT:'K Hotel konsiyerjini ana ekranınıza ekleyin, uygulama gibi açılır.',instIos:'Uygulama gibi kullanmak için: alttaki Paylaş ⎙ simgesine, sonra “Ana Ekrana Ekle”ye dokunun.',askRoom:'Lütfen oda numaranızı girin.',badRoom:'Oda numarası tanınmadı. Kontrol edin veya resepsiyona sorun.',n:'TR',room:'Oda',yourRoom:'odanız',hi:'Merhaba! Ben K\u00a0Hotel yapay zekâ konsiyerjiyim.',hi2:'İhtiyacınızı kendi dilinizde yazın veya söyleyin. Personelimiz hemen görecek.',ph:'Talebinizi yazın…',think:'Konsiyerj yazıyor…',sent:'Personele iletildi',accepted:'Personel ilgileniyor',done:'Tamamlandı ✓',staff:'Resepsiyon',err:'Bağlantı yok. Tekrar deneyin veya resepsiyonu arayın.',bad:'Lütfen odanızdaki QR kodu okutun.',scanT:"K Hotel'e hoş geldiniz",badT:'Bağlantı geçersiz',sos:'Acil durum mu? Resepsiyonu veya 112\'yi arayın.',speech:'tr-TR',
+  tr:{inst:'Yükle',instT:'K Hotel konsiyerjini ana ekranınıza ekleyin, uygulama gibi açılır.',instIos:'Uygulama gibi kullanmak için: alttaki Paylaş ⎙ simgesine, sonra “Ana Ekrana Ekle”ye dokunun.',askRoom:'Lütfen oda numaranızı girin.',badRoom:'Oda numarası tanınmadı. Kontrol edin veya resepsiyona sorun.',n:'TR',room:'Oda',yourRoom:'odanız',hi:'Merhaba! Nasıl yardımcı olabilirim?',ph:'Talebinizi yazın…',think:'Konsiyerj yazıyor…',sent:'Personele iletildi',accepted:'Personel ilgileniyor',done:'Tamamlandı ✓',staff:'Resepsiyon',err:'Bağlantı yok. Tekrar deneyin veya resepsiyonu arayın.',bad:'Lütfen odanızdaki QR kodu okutun.',scanT:"K Hotel'e hoş geldiniz",badT:'Bağlantı geçersiz',sos:'Acil durum mu? Resepsiyonu veya 112\'yi arayın.',speech:'tr-TR',
     chips:['İki havlu daha lütfen','Odamı temizler misiniz','İçme suyu getirin','Bana taksi çağırın','Saat 7:00\'de uyandırma','Wi-Fi şifresi nedir?']},
-  ru:{inst:'Установить',instT:'Добавьте консьержа K Hotel на главный экран — он откроется как приложение.',instIos:'Чтобы открыть как приложение: нажмите «Поделиться» ⎙ внизу, затем «На экран «Домой»».',askRoom:'Введите, пожалуйста, номер вашей комнаты.',badRoom:'Номер не распознан. Проверьте его или спросите на ресепшне.',n:'RU',room:'Номер',yourRoom:'ваш номер',hi:'Здравствуйте! Я ИИ‑консьерж K\u00a0Hotel.',hi2:'Напишите или скажите, что вам нужно. Сотрудники сразу получат вашу просьбу.',ph:'Напишите просьбу…',think:'Консьерж печатает…',sent:'Передано сотрудникам',accepted:'Сотрудник взял в работу',done:'Сделано ✓',staff:'Ресепшн',err:'Нет связи. Попробуйте ещё раз или позвоните на ресепшн.',bad:'Отсканируйте QR-код в номере.',scanT:'Добро пожаловать в K Hotel',badT:'Ссылка недействительна',sos:'Экстренный случай? Звоните на ресепшн или 112.',speech:'ru-RU',
+  ru:{inst:'Установить',instT:'Добавьте консьержа K Hotel на главный экран — он откроется как приложение.',instIos:'Чтобы открыть как приложение: нажмите «Поделиться» ⎙ внизу, затем «На экран «Домой»».',askRoom:'Введите, пожалуйста, номер вашей комнаты.',badRoom:'Номер не распознан. Проверьте его или спросите на ресепшне.',n:'RU',room:'Номер',yourRoom:'ваш номер',hi:'Здравствуйте! Чем помочь?',ph:'Напишите просьбу…',think:'Консьерж печатает…',sent:'Передано сотрудникам',accepted:'Сотрудник взял в работу',done:'Сделано ✓',staff:'Ресепшн',err:'Нет связи. Попробуйте ещё раз или позвоните на ресепшн.',bad:'Отсканируйте QR-код в номере.',scanT:'Добро пожаловать в K Hotel',badT:'Ссылка недействительна',sos:'Экстренный случай? Звоните на ресепшн или 112.',speech:'ru-RU',
     chips:['Принесите ещё два полотенца','Уберите, пожалуйста, номер','Принесите питьевую воду','Вызовите такси','Разбудите в 7:00','Какой пароль от Wi-Fi?']},
-  ky:{inst:'Орнотуу',instT:'K Hotel консьержин башкы экранга кошуңуз, тиркеме сыяктуу ачылат.',instIos:'Тиркеме катары колдонуу үчүн: төмөндөгү «Бөлүшүү» ⎙ баскычын, андан кийин «Башкы экранга кошуу» дегенди басыңыз.',askRoom:'Бөлмөңүздүн номерин жазыңыз.',badRoom:'Номер таанылган жок. Текшериңиз же ресепшнден сураңыз.',n:'KG',room:'Бөлмө',yourRoom:'сиздин бөлмө',hi:'Саламатсызбы! Мен K\u00a0Hotel ЖИ‑консьержимин.',hi2:'Эмне керек экенин жазыңыз же айтыңыз. Кызматкерлер дароо алышат.',ph:'Өтүнүчүңүздү жазыңыз…',think:'Консьерж жазып жатат…',sent:'Кызматкерлерге жөнөтүлдү',accepted:'Кызматкер аткарып жатат',done:'Аткарылды ✓',staff:'Ресепшн',err:'Байланыш жок. Кайра аракет кылыңыз же ресепшнге чалыңыз.',bad:'Бөлмөдөгү QR-кодду сканерлеңиз.',scanT:'K Hotelге кош келиңиз',badT:'Шилтеме жараксыз',sos:'Шашылыш учурбу? Ресепшнге же 112ге чалыңыз.',speech:'ky-KG',
+  ky:{inst:'Орнотуу',instT:'K Hotel консьержин башкы экранга кошуңуз, тиркеме сыяктуу ачылат.',instIos:'Тиркеме катары колдонуу үчүн: төмөндөгү «Бөлүшүү» ⎙ баскычын, андан кийин «Башкы экранга кошуу» дегенди басыңыз.',askRoom:'Бөлмөңүздүн номерин жазыңыз.',badRoom:'Номер таанылган жок. Текшериңиз же ресепшнден сураңыз.',n:'KG',room:'Бөлмө',yourRoom:'сиздин бөлмө',hi:'Саламатсызбы! Жардам керекпи?',ph:'Өтүнүчүңүздү жазыңыз…',think:'Консьерж жазып жатат…',sent:'Кызматкерлерге жөнөтүлдү',accepted:'Кызматкер аткарып жатат',done:'Аткарылды ✓',staff:'Ресепшн',err:'Байланыш жок. Кайра аракет кылыңыз же ресепшнге чалыңыз.',bad:'Бөлмөдөгү QR-кодду сканерлеңиз.',scanT:'K Hotelге кош келиңиз',badT:'Шилтеме жараксыз',sos:'Шашылыш учурбу? Ресепшнге же 112ге чалыңыз.',speech:'ky-KG',
     chips:['Дагы эки сүлгү алып келиңизчи','Бөлмөнү жыйнап бериңизчи','Ичүүчү суу алып келиңиз','Такси чакырып бериңиз','Саат 7де ойготуңуз','Wi-Fi сырсөзү кандай?']},
 };
 const ORDER = ['en','zh','tr','ru','ky'];
@@ -322,7 +323,8 @@ const LPUSH = {
 for (const k in LPUSH) Object.assign(L[k], LPUSH[k]);
 // Плитки, выбор вариантов, карточки (улучшения для гостя)
 // плитки: [ключ, иконка, цвет]
-const TILES = [['towels', 'towel', 'blue'], ['water', 'droplet', 'cyan'], ['clean', 'sparkles', 'green'], ['laundry', 'washer', 'pink'], ['dnd', 'moon', 'indigo'], ['taxi', 'car', 'yellow'], ['wake', 'alarm', 'orange'], ['breakfast', 'coffee', 'brown'], ['cafe', 'utensils', 'orange'], ['services', 'concierge', 'violet'], ['wifi', 'wifi', 'teal'], ['driver', 'pin', 'red'], ['checkout', 'luggage', 'slate']];
+// частые кнопки — в нижнем ряду, ближе к пальцу
+const TILES = [['checkout', 'luggage', 'slate'], ['driver', 'pin', 'red'], ['laundry', 'washer', 'pink'], ['wake', 'alarm', 'orange'], ['dnd', 'moon', 'indigo'], ['taxi', 'car', 'yellow'], ['wifi', 'wifi', 'teal'], ['cafe', 'utensils', 'orange'], ['towels', 'towel', 'blue'], ['water', 'droplet', 'cyan'], ['clean', 'sparkles', 'green'], ['breakfast', 'coffee', 'brown'], ['services', 'concierge', 'violet']];
 const pl = (n, a, b, c) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
 const L4 = {
   en: { tl: { towels: 'Towels', water: 'Water', clean: 'Cleaning', dnd: 'Do not disturb', taxi: 'Taxi', wake: 'Wake-up call', breakfast: 'Breakfast', wifi: 'Wi-Fi', driver: 'For taxi driver', checkout: 'Check-out' },
@@ -502,8 +504,8 @@ const L8 = {
   ky: { sentUrgent: 'Кызматкерлерге шашылыш жөнөтүлдү', late: 'Азырынча кабыл алынган жок. Кызматкерлерге эскерттик', vUnclear: 'Өтүнүчүңүздү уга албадым. Текст менен жазыңыз же микрофонду кайра басыңыз.', cafeOpen: 'Кафенин менюсун ачуу', ratedBad: 'Рахмат. Ресепшнге билдирдик, сиз менен байланышат.' },
 };
 for (const k in L8) Object.assign(L[k], L8[k]);
-Object.assign(L.en, { brandSub: 'concierge' }); Object.assign(L.zh, { brandSub: '礼宾' }); Object.assign(L.tr, { brandSub: 'konsiyerj' });
-Object.assign(L.ru, { brandSub: 'консьерж' }); Object.assign(L.ky, { brandSub: 'консьерж' });
+Object.assign(L.en, { brandSub: 'AI concierge' }); Object.assign(L.zh, { brandSub: 'AI 礼宾' }); Object.assign(L.tr, { brandSub: 'YZ konsiyerj' });
+Object.assign(L.ru, { brandSub: 'ИИ‑консьерж' }); Object.assign(L.ky, { brandSub: 'ЖИ‑консьерж' });
 const $ = s => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 // Личный QR номера: ?r=номер&t=ключ — консьерж сразу знает номер. Без него просим отсканировать QR в номере.
@@ -675,8 +677,10 @@ function render() {
   $('#text').placeholder = T('ph');
   micLbl();
   const c = $('#chat');
-  c.innerHTML = `<div class="hello"><b>${T('hi')}</b>${T('hi2')}</div>`;
-  if (!S.msgs.length) c.insertAdjacentHTML('beforeend', tilesHtml());
+  c.innerHTML = `<div class="hello"><b>${T('hi')}</b></div>`;
+  // главный экран: реклама сверху, кнопки отеля ниже, у пальца; пока в номере есть открытые заявки, рекламы нет
+  c.classList.toggle('home', !S.msgs.length && !orphans().length);
+  if (!S.msgs.length) c.insertAdjacentHTML('beforeend', (window.adCard && !orphans().length ? adCard() : '') + tilesHtml());
   const lastBot = S.msgs.map(m => m.k).lastIndexOf('bot');
   etaNext = 0;
   // заявки с другого телефона встают в переписку по времени создания; prevK — чьё сообщение было выше («хвостик» у первого в группе)
