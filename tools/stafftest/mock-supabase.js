@@ -111,7 +111,7 @@ const CAFE_MENU = await (await fetch('./cafe_menu.json')).text();
 // ?as=cafe — арендатор кафе: раздел «Кафе» и своё право менять меню
 if (new URLSearchParams(location.search).get('as') === 'cafe') {
   Object.assign(DB.staff[0], { role: 'Кафе', owner: false, name: 'Алия Тестова' });
-  DB.role_access.push({ role: 'user:' + DB.staff[0].login, items: ['tickets', 'cafe', 'cafe_edit'], name: null });
+  DB.role_access.push({ role: 'user:' + DB.staff[0].login, items: ['tickets', 'cafe', 'cafe_edit', 'cafe_hours'], name: null });
 }
 // заказы кафе: два прежних и новый — window.__cafeOrder(). &cafepush=1 — на телефоне кафе включены уведомления
 if (new URLSearchParams(location.search).get('as') !== 'cafe') DB.staff.push({ login: 'cafe_test', email: 'cafe_test@staff.khotel.internal', name: 'Алия Тестова', role: 'Кафе', owner: false, active: true });
@@ -257,6 +257,7 @@ const RPC = {
   // раздел «Поручения»: службы с людьми и числом телефонов
   task_services: () => [['maid', 7, 2], ['senior', 1, 1], ['front', 5, 2], ['bell', 3, 2], ['eng', 1, 0], ['security', 1, 0], ['kitchen', 2, 0], ['waiter', 2, 1], ['Кафе', 1, new URLSearchParams(location.search).get('cafepush') ? 1 : 0]].map(([role, people, phones]) => ({ role, people, phones })),
   // как функция базы: не даёт затереть чужую правку. window.__menuConflict = 1 — меню «только что изменил другой»
+  cafe_hours_save: a => { const row = DB.settings.find(x => x.key === 'cafe_hours'); row.value = JSON.stringify(a.p_open ? { open: a.p_open, close: a.p_close } : {}); return JSON.parse(row.value); },
   cafe_menu_save: a => {
     const row = DB.settings.find(x => x.key === 'cafe_menu');
     if (window.__menuConflict) { window.__menuConflict--; row.updated_at = new Date(Date.now() + 1).toISOString(); }

@@ -7,9 +7,10 @@
 // Оформление в стиле iOS: сегменты, «пилюля» с датами и календарь-попап, как в приложении «Календарь».
 // Подраздел «Меню» (все сотрудники): всё меню кафе с ценами, вариантами, гарнирами и переводами названий.
 // Кнопка «Изменить» в «Меню» — у тех, кому владелец дал «Меняет меню кафе и фото блюд» (редактор — cafe-edit.js).
-// «Часы приёма заказов» (settings.cafe_hours): владелец задаёт «с» и «до» или «Круглосуточно», остальные видят строку с часами.
+// «Часы приёма заказов» (settings.cafe_hours): «с» и «до» или «Круглосуточно» задают владелец и те, у кого право «Меняет часы приёма заказов»,
+// остальные видят строку с часами. Записывает функция базы cafe_hours_save.
 import { initCafeEdit, PHOTOS } from './cafe-edit.js';
-export function initCafe({ sb, esc, root, canReport = () => true, isOwner = () => false, canEdit = () => false, toast, ask, translate, push = null, act = null }) {
+export function initCafe({ sb, esc, root, canReport = () => true, isOwner = () => false, canEdit = () => false, canHours = () => false, toast, ask, translate, push = null, act = null }) {
   const P = { // линейные иконки (Lucide)
     cal: '<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M3 10h18M8 2v4M16 2v4"/>',
     receipt: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/>',
@@ -241,6 +242,7 @@ export function initCafe({ sb, esc, root, canReport = () => true, isOwner = () =
   .cf-hours .orig{flex:1 1 220px}
   .cf-hours.ro{color:var(--ink);font-weight:600}
   .cf-hours.ro .cf-i{color:var(--ios)}
+  .cf-hed{margin-left:auto;border:0;background:none;color:var(--ios);font:inherit;font-size:16px;font-weight:600;min-height:40px;padding:0 4px;cursor:pointer}
   .cf-who{display:flex;align-items:flex-start;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:14px;margin-bottom:14px;font-size:15px;line-height:1.4;color:#6b6b70}
   .cf-who b{display:block;font-size:16px;color:var(--ink);margin-bottom:2px}
   .cf-who .cf-ic{flex:none}
@@ -578,21 +580,29 @@ export function initCafe({ sb, esc, root, canReport = () => true, isOwner = () =
 
   // ---------- Часы приёма заказов ----------
   // settings.cafe_hours: {"open":"08:00","close":"22:00"} по времени Бишкека или {} — круглосуточно. Вне часов гость видит меню,
-  // но заказ не отправит. Закрытие после полуночи («10:00–02:00») сервер тоже понимает. Меняет только владелец.
+  // но заказ не отправит. Закрытие после полуночи («10:00–02:00») сервер тоже понимает.
   const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
-  let hours = null, hoursSeen = false;
+  let hours = null, hoursSeen = false, hoursOpen = false; // hoursOpen — сотрудник кафе раскрыл поля кнопкой «Изменить»
+  const hoursForm = () => canHours() && (isOwner() || hoursOpen);
   const hoursOn = h => !!h && HM.test(h.open || '') && HM.test(h.close || '') && h.open !== h.close;
   const hoursText = h => hoursOn(h) ? `Заказы принимаются с ${h.open} до ${h.close}` : 'Заказы принимаются круглосуточно';
+  // попадает ли нынешнее время в часы приёма (после полуночи — «10:00–02:00»)
+  const hoursNow = h => { if (!hoursOn(h)) return true; const t = hm(new Date()); return h.open < h.close ? t >= h.open && t < h.close : t >= h.open || t < h.close; };
   function drawHours(msg = '') {
     const box = $('#cfHours'); box.hidden = false;
-    if (!isOwner()) { box.className = 'cf-hours ro'; box.innerHTML = `${I('clock')}<span>${hoursText(hours)}</span>`; return; }
-    // поля владельца рисуем один раз: перечитывание при каждом заходе на вкладку не должно стирать то, что он набирает
+    if (!hoursForm()) {
+      delete box.dataset.own; hoursSeen = false; box.className = 'cf-hours ro';
+      box.innerHTML = `${I('clock')}<span>${hoursText(hours)}</span>${canHours() ? '<button type="button" class="cf-hed" id="cfHEdit">Изменить</button>' : ''}`;
+      if (canHours()) $('#cfHEdit').onclick = () => { hoursOpen = true; drawHours(); };
+      return;
+    }
+    // поля рисуем один раз: перечитывание при каждом заходе на вкладку не должно стирать то, что он набирает
     if (!box.dataset.own) {
       box.dataset.own = '1'; box.className = 'cf-hours';
       box.innerHTML = `<b>${I('clock')}Часы приёма заказов</b>
         <label>с <input type="time" id="cfHFrom" aria-label="Заказы принимаются с"></label>
         <label>до <input type="time" id="cfHTo" aria-label="Заказы принимаются до"></label>
-        <button type="button" class="btn" id="cfHSave">Сохранить</button><button type="button" class="btn ghost" id="cfH24">Круглосуточно</button>
+        <button type="button" class="btn" id="cfHSave">Сохранить</button><button type="button" class="btn ghost" id="cfH24">Круглосуточно</button>${isOwner() ? '' : '<button type="button" class="cf-hed" id="cfHNo">Отмена</button>'}
         <span class="orig" id="cfHMsg" role="status"></span>`;
       $('#cfHSave').onclick = () => {
         const open = $('#cfHFrom').value.slice(0, 5), close = $('#cfHTo').value.slice(0, 5);
@@ -601,6 +611,7 @@ export function initCafe({ sb, esc, root, canReport = () => true, isOwner = () =
         saveHours({ open, close });
       };
       $('#cfH24').onclick = () => saveHours({});
+      if ($('#cfHNo')) $('#cfHNo').onclick = () => { hoursOpen = false; drawHours(); };
     }
     if (!hoursSeen || !msg) { $('#cfHFrom').value = hoursOn(hours) ? hours.open : ''; $('#cfHTo').value = hoursOn(hours) ? hours.close : ''; hoursSeen = true; }
     $('#cfHMsg').textContent = msg || 'Сейчас: ' + hoursText(hours).toLowerCase() + '.';
@@ -609,25 +620,26 @@ export function initCafe({ sb, esc, root, canReport = () => true, isOwner = () =
     const { data, error } = await sb.from('settings').select('value').eq('key', 'cafe_hours').maybeSingle();
     if (error) { if (hours) return; $('#cfHours').hidden = true; return; } // не прочиталось: неверные часы не показываем
     let h = {}; try { h = JSON.parse((data && data.value) || '{}') || {}; } catch (e) {}
-    // владелец правит поля: то, что он набрал и ещё не сохранил, перечитыванием не затираем
-    const typing = isOwner() && hoursSeen && ($('#cfHFrom').value.slice(0, 5) !== (hoursOn(hours) ? hours.open : '') || $('#cfHTo').value.slice(0, 5) !== (hoursOn(hours) ? hours.close : ''));
+    // поля раскрыты: то, что человек набрал и ещё не сохранил, перечитыванием не затираем
+    const typing = hoursForm() && hoursSeen && ($('#cfHFrom').value.slice(0, 5) !== (hoursOn(hours) ? hours.open : '') || $('#cfHTo').value.slice(0, 5) !== (hoursOn(hours) ? hours.close : ''));
     hours = h;
     if (typing) $('#cfHMsg').textContent = 'Сейчас: ' + hoursText(hours).toLowerCase() + '. Изменения в полях не сохранены.'; else drawHours();
   }
   async function saveHours(h) {
-    const value = JSON.stringify(h), btns = [$('#cfHSave'), $('#cfH24')];
+    const btns = [$('#cfHSave'), $('#cfH24')];
     btns.forEach(b => { b.disabled = true; });
     let err = '';
     try {
-      // обычная запись по ключу; база молча не меняет строку, если на это нет права, поэтому просим её вернуть
-      const r = await sb.from('settings').update({ value, updated_at: new Date().toISOString() }).eq('key', 'cafe_hours').select('key');
-      if (r.error) err = /fetch|network/i.test(r.error.message || '') ? 'нет связи. Повторите' : 'база ответила ошибкой (' + (r.error.message || 'без текста') + ')';
-      else if (!(r.data || []).length) err = 'часы кафе меняет только владелец';
+      const r = await sb.rpc('cafe_hours_save', { p_open: h.open || '', p_close: h.close || '' });
+      if (r.error) err = /fetch|network|load failed/i.test(r.error.message || '') ? 'нет связи. Повторите' : (r.error.message || 'ошибка базы');
     } catch (e) { err = 'нет связи. Повторите'; }
     btns.forEach(b => { b.disabled = false; });
     if (err) return drawHours('Не сохранилось: ' + err);
-    hours = h; hoursSeen = false;
-    drawHours('Сохранено. ' + hoursText(hours) + ': гости увидят это сразу.');
+    hours = h; hoursSeen = false; hoursOpen = false;
+    // время «с – до» не включает сейчас: гости уже не могут заказать, и это могла быть опечатка
+    const now = hoursNow(h) ? 'Гости увидят это сразу.' : 'Сейчас не это время: гости видят меню, но заказать не могут.';
+    drawHours('Сохранено. ' + hoursText(hours) + '. ' + now);
+    if (!isOwner()) toast('Часы сохранены', hoursText(hours) + '. ' + now);
   }
 
   // ---------- Уведомления о заказах ----------
@@ -646,7 +658,7 @@ export function initCafe({ sb, esc, root, canReport = () => true, isOwner = () =
     if (sv.error) return; // не прочиталось (нет связи): прежнюю строку не трогаем
     const s = (sv.data || []).find(x => x.role === 'Кафе') || { people: 0, phones: 0 };
     const who = (st.data || []).map(x => x.name).filter(Boolean).join(', ');
-    if (!s.people) return put('red', 'phone', 'В службе «Кафе» никого нет', 'Заказы никто не получит. Добавьте человека в «Сотрудниках» и выберите службу «Кафе».');
+    if (!s.people) return put('red', 'phone', 'В службе «Кафе» никого нет', 'Пока сотрудника нет, заказы принимает ресепшн. Добавьте человека в «Сотрудниках» и выберите службу «Кафе».');
     if (!s.phones) return put('red', 'phone', 'На телефоне кафе уведомления не включены', `Заказы идут только туда (${who || 'служба «Кафе»'}), но слышно их, лишь пока панель открыта.`, 'Включить уведомления', 'pri');
     put('green', 'phone', `Заказы получает ${who || 'служба «Кафе»'}`, `Уведомления включены, устройств: ${s.phones}. Вам заказы не приходят, они в списке ниже.`);
   }
