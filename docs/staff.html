@@ -552,14 +552,11 @@ dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
 .nag svg{width:20px;height:20px;flex:none}
 .nag span{flex:1;min-width:0}.nag i{font-style:normal;font-weight:700;white-space:nowrap;background:rgba(255,255,255,.22);border-radius:99px;padding:4px 12px}
 .pushcta{display:flex!important}.pushcta.hide{display:none!important}
-/* Владелец: карточка видна всегда, «Включить» / «Выключить» */
-.pushcta.own{border-radius:22px;padding:12px 14px}
-.pushcta .pi{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;background:#8e8e93}
-.pushcta.on .pi{background:#34c759}.pushcta .pi svg{width:22px;height:22px}
-.pushcta.own .t{min-width:0;font-size:14px;line-height:1.35;color:#6b6b70}.pushcta.own .t b{font-size:16px;color:var(--ink)}
-.pushcta.own .btn{flex:none;min-height:44px;border:0;border-radius:22px;padding:0 18px;font-size:16px;background:#007aff;color:#fff;box-shadow:none}
-.pushcta.own.on .btn{background:rgba(118,118,128,.12);color:#007aff}
-.pushcta.own .btn:disabled{opacity:.5}
+/* Владелец: колокольчик в шапке, зелёный — уведомления включены, серый перечёркнутый — выключены */
+@media(max-width:400px){#bellTop:not(.hide)~*,#bellTop:not(.hide){margin-left:-5px}.side:has(#bellTop:not(.hide)) .nav-t{font-size:16px;letter-spacing:-.3px}}
+#bellTop{color:#8e8e93}#bellTop.on{color:#1f9d47}#bellTop:disabled{opacity:.5}
+/* плашка под шапкой: колокольчик остаётся под пальцем */
+.toast.low{top:calc(env(safe-area-inset-top) + 72px)}.toast.low:not(.on){transform:translate(-50%,-280%)}
 .hint.rest{background:#FFF1D6;color:#5E3A00;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 .hint.rest b{margin:0}.hint.rest .btn{margin-left:auto;padding:7px 14px}
 /* Заявки «ко времени» и согласования */
@@ -758,6 +755,7 @@ dialog.ask .ab.stack button+button{border-left:0;border-bottom:.5px solid rgba(6
   <button type="button" class="nav-back" id="navBack" aria-label="Назад" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
   <div class="brand"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16"/><path d="M2 21h20M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-4h4v4"/></svg></span><div><b>K Hotel</b><small>Консьерж · персонал</small></div></div>
   <b class="nav-t" id="menuCur">Заявки</b>
+  <button type="button" class="chat-top hide" id="bellTop"></button>
   <button type="button" class="chat-top hide" id="chatTop" aria-label="Сообщения"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg><span class="cbadge hide" id="chatTopN"></span></button>
   <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false" aria-label="Меню: выбор раздела"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg><span class="tbadge hide" id="menuN" title="Новые заявки"></span><span class="menu-dot hide" id="menuF" title="Новое в «Ленте смены»"></span></button>
   <div class="side-bg" id="sideBg"></div>
@@ -1334,9 +1332,9 @@ function toast(title, text, opt = {}) {
     document.body.append(el);
   }
   toastGo = opt.go || null;
-  el.className = 'toast on' + (opt.go ? ' tap' : '') + (opt.urg ? ' urg' : '');
+  el.className = 'toast on' + (opt.go ? ' tap' : '') + (opt.urg ? ' urg' : '') + (opt.low ? ' low' : '');
   el.innerHTML = `<b>${esc(title)}</b>${esc(text)}`;
-  clearTimeout(toastT); toastT = setTimeout(() => { el.classList.remove('on'); toastGo = null; }, opt.go ? 8000 : 5000);
+  clearTimeout(toastT); toastT = setTimeout(() => { el.classList.remove('on'); toastGo = null; }, opt.go ? 8000 : opt.low ? 3500 : 5000);
 }
 // «В работе N мин»: сколько заявка уже у принявшего. Заявку «ко времени» до срока не считаем, а после срока считаем
 // от него: побудку приняли вечером, работа по ней начинается утром
@@ -2110,7 +2108,7 @@ $('#filters').onclick = e => { const s = e.target.dataset && e.target.dataset.s;
 $('#roleSel').onchange = e => { role = e.target.value; render(); };
 const soundDraw = () => { $('#soundBtn').innerHTML = sound ? ic('bell') + ' Звук вкл.' : ic('belloff') + ' Звук выкл.'; };
 soundDraw();
-$('#soundBtn').onclick = () => { sound = !sound; try { localStorage.setItem(soundKey(), sound ? '1' : '0'); } catch (e) {} soundDraw(); quietSync(); ownCard(); KHRing.sync(); if (sound) KHRing.sample(); };
+$('#soundBtn').onclick = () => { sound = !sound; try { localStorage.setItem(soundKey(), sound ? '1' : '0'); } catch (e) {} soundDraw(); quietSync(); KHRing.sync(); if (sound) KHRing.sample(); };
 
 const PAGES = {
   tickets: ['Заявки гостей', 'Новые просьбы появляются здесь сами. Звук слышен, пока панель открыта на экране; чтобы не пропустить заявку с закрытым телефоном, включите уведомления. Срочные — сверху и красным.'],
@@ -2835,7 +2833,7 @@ async function start() {
   if (can('hk_inspect')) hk.load(); // счётчик «ждут проверки» на кнопке «Номера», пока раздел не открыт
   $('#loginBox').classList.add('hide'); $('#authWrap').classList.add('hide'); $('#app').classList.remove('hide');
   // заказы кафе не получает никто, кроме него самого: пока уведомлений нет, при каждом входе просим их включить
-  pushState().then(() => { cafe.who(); pushKnown = true; shiftAsk(cafeMan()); });
+  pushState().then(() => { ownBell(); cafe.who(); pushKnown = true; shiftAsk(cafeMan()); });
   setInterval(shiftAsk, 20000);
   restDraw(); setInterval(restDraw, 60000);
   await loadTickets(); tickets.forEach(t => seen.add(t.id));
@@ -3505,26 +3503,31 @@ const ownOff = () => !!me && !!me.owner && !pushOn;
 async function quietSync() {
   try { const c = await caches.open('kh-set'); if (me && me.owner && !sound) await c.put('quiet', new Response('1')); else await c.delete('quiet'); } catch (e) {}
 }
-// Владельцу карточка уведомлений вверху «Заявок» видна всегда: «Включить» / «Выключить» на этом устройстве (решение 26.12.2026).
-// Сотрудникам — только пока уведомления выключены: выключать их на видном месте не предлагаем, иначе заявки потеряются
-function ownCard() {
+// Владельцу — колокольчик в шапке на всех разделах: нажал — включил или выключил на этом устройстве (выбор 26.12.2026).
+// На компьютере шапки нет, там та же кнопка в колонке слева (#pushBtn). Сотрудникам — карточка «Включите уведомления»,
+// только пока они выключены: выключать их на видном месте не предлагаем, иначе заявки потеряются
+function ownBell() {
   if (!me || !me.owner) return;
-  const box = $('#pushCta');
-  box.className = 'pushcta own' + (pushOn ? ' on' : '');
-  box.innerHTML = `<span class="pi">${ic(pushOn ? 'bell' : 'belloff')}</span><div class="t"><b>Уведомления</b>${pushOn ? (sound ? 'Включены, со звуком' : 'Включены, без звука') : 'Выключены'}</div><button type="button" class="btn">${pushOn ? 'Выключить' : 'Включить'}</button>`;
+  $('#pushCta').classList.add('hide');
+  const b = $('#bellTop'), t = pushOn ? 'Уведомления включены. Выключить' : 'Уведомления выключены. Включить';
+  b.className = 'chat-top' + (pushOn ? ' on' : ''); b.innerHTML = ic(pushOn ? 'bell' : 'belloff');
+  b.title = t; b.setAttribute('aria-label', t);
 }
 async function ownToggle(b) {
   b.disabled = true; pushHint('');
-  const at = isPhoneDev ? 'телефон' : 'компьютер';
+  const at = isPhoneDev ? 'телефон' : 'компьютер', low = { low: matchMedia('(max-width:999px)').matches };
+  // подсказка стоит вверху страницы: поднимаемся к ней, где бы ни нажали
+  const hint = t => { if (t) pushHint(t); scrollTo({ top: 0 }); };
   try {
-    if (pushOn) { await pushOff(); toast('Уведомления выключены', `Заявки остаются в панели, на ${at} не приходят`); }
+    if (pushOn) { await pushOff(); toast('Уведомления выключены', `Заявки остаются в панели, на ${at} не приходят`, low); }
+    else if (['ios', 'inapp', 'none'].includes(pushKind())) hint(); // что делать, уже написано вверху (pushState)
     else {
       const r = await pushEnable();
-      if (r.denied) pushHint(isIos ? 'Уведомления запрещены в телефоне. Откройте «Настройки» iPhone → «Уведомления» → «K Персонал», включите «Допуск уведомлений» и нажмите «Включить» ещё раз.' : 'Уведомления запрещены. Разрешите их для этого сайта в настройках браузера и нажмите «Включить» ещё раз.');
-      else toast('Уведомления включены', r.sent ? `Пробное уже пришло${sound ? '' : ', без звука'}` : 'Но пробное уведомление не дошло. Напишите об этом, проверим');
+      if (r.denied) hint(isIos ? 'Уведомления запрещены в телефоне. Откройте «Настройки» iPhone → «Уведомления» → «K Персонал», включите «Допуск уведомлений» и нажмите на колокольчик ещё раз.' : 'Уведомления запрещены. Разрешите их для этого сайта в настройках браузера и попробуйте ещё раз.');
+      else toast(sound ? 'Уведомления включены' : 'Уведомления включены, без звука', r.sent ? 'Пробное уже пришло' : 'Но пробное уведомление не дошло. Напишите об этом, проверим', low);
     }
-  } catch (e) { pushHint('Не получилось включить уведомления: ' + e.message); }
-  b.disabled = false; pushBtnDraw(); ownCard(); KHRing.sync();
+  } catch (e) { hint('Не получилось: ' + e.message); }
+  b.disabled = false; pushBtnDraw(); ownBell(); KHRing.sync();
 }
 // Чего не хватает этому устройству, чтобы получать уведомления (окно push-ask.js)
 const pushKind = () => pushOn ? 'on' : inApp ? 'inapp' : isIos && !standalone ? 'ios' : !pushOk ? 'none' : Notification.permission === 'denied' ? 'denied' : 'ask';
@@ -3536,7 +3539,7 @@ async function pushState() {
   if (inApp) return hint('<b>Уведомления во встроенном браузере не работают</b>Нажмите «⋯» и выберите «Открыть в Safari» (на Android — «Открыть в Chrome»), войдите там и включите уведомления.');
   if (isIos && !standalone) return hint(`<b>Уведомления на iPhone и iPad</b>Нажмите «Поделиться» ⎙ ${isIpad ? 'вверху' : 'внизу'} Safari → «На экран «Домой»». Откройте приложение «K Персонал» с главного экрана, войдите и нажмите «Уведомления на телефон».`);
   if (!pushOk) { $('#pushBtn').classList.add('hide'); pushHint('Этот браузер не умеет показывать уведомления. Откройте панель в Chrome или Safari.'); return; }
-  if (Notification.permission !== 'granted') { $('#pushCta').classList.remove('hide'); ownCard(); }
+  if (Notification.permission !== 'granted') { $('#pushCta').classList.remove('hide'); ownBell(); }
   try {
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
@@ -3547,7 +3550,6 @@ async function pushState() {
       pushOn = true; pushBtnDraw();
     } else $('#pushCta').classList.remove('hide');
   } catch (e) { $('#pushCta').classList.remove('hide'); }
-  ownCard();
 }
 // Снять подписку этого устройства: на сервере и в самом браузере
 async function pushOff() {
@@ -3582,7 +3584,7 @@ const askPush = (note = '') => pushAsk({ kind: pushKind, enable: pushEnable, ios
 // Начало смены (решение владельца 26.12.2026): человек нажал «Я на смене» или впервые за смену открыл панель, а уведомления
 // не включены ни на одном его устройстве — просим включить: сразу, через 5 и ещё через 15 минут. Отдельного табеля в программе нет.
 // Прислать это уведомлением нельзя: телефон без подписки ничего не получает, поэтому окно открывает сама панель, повторы — со звуком.
-// Счёт — на устройстве, новая смена — кнопка «Я на смене» или 10 часов с первого вопроса. Владельца не касается (ownCard).
+// Счёт — на устройстве, новая смена — кнопка «Я на смене» или 10 часов с первого вопроса. Владельца не касается (ownBell).
 const ASK_GAP = [5, 15], SHIFT_H = 10;
 let pushKnown = false, askBusy = false;
 async function shiftAsk(fresh) {
@@ -3614,7 +3616,8 @@ async function sendPushLink() {
   await navigator.clipboard.writeText(text);
   return { sent: 1, title: 'Текст со ссылкой скопирован' };
 }
-$('#pushCta').onclick = e => { const b = e.target.closest('button'); if (b) me && me.owner ? ownToggle(b) : $('#pushBtn').click(); };
+$('#pushCta').onclick = e => { const b = e.target.closest('button'); if (b) $('#pushBtn').click(); };
+$('#bellTop').onclick = () => ownToggle($('#bellTop'));
 $('#pushBtn').onclick = async () => {
   if (me && me.owner) return ownToggle($('#pushBtn'));
   pushHint('');
