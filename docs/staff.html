@@ -552,6 +552,14 @@ dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
 .nag svg{width:20px;height:20px;flex:none}
 .nag span{flex:1;min-width:0}.nag i{font-style:normal;font-weight:700;white-space:nowrap;background:rgba(255,255,255,.22);border-radius:99px;padding:4px 12px}
 .pushcta{display:flex!important}.pushcta.hide{display:none!important}
+/* Владелец: карточка видна всегда, «Включить» / «Выключить» */
+.pushcta.own{border-radius:22px;padding:12px 14px}
+.pushcta .pi{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;background:#8e8e93}
+.pushcta.on .pi{background:#34c759}.pushcta .pi svg{width:22px;height:22px}
+.pushcta.own .t{min-width:0;font-size:14px;line-height:1.35;color:#6b6b70}.pushcta.own .t b{font-size:16px;color:var(--ink)}
+.pushcta.own .btn{flex:none;min-height:44px;border:0;border-radius:22px;padding:0 18px;font-size:16px;background:#007aff;color:#fff;box-shadow:none}
+.pushcta.own.on .btn{background:rgba(118,118,128,.12);color:#007aff}
+.pushcta.own .btn:disabled{opacity:.5}
 .hint.rest{background:#FFF1D6;color:#5E3A00;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 .hint.rest b{margin:0}.hint.rest .btn{margin-left:auto;padding:7px 14px}
 /* Заявки «ко времени» и согласования */
@@ -1002,6 +1010,8 @@ let me = null, tickets = [], msgs = {}, filter = 'active', role = '', sound = tr
 let meUid = '', authLost = false;
 // выбор «Звук вкл./выкл.» переживает перезагрузку страницы
 try { sound = localStorage.getItem('kh-sound') !== '0'; } catch (e) {}
+// у владельца выбор отдельный и по умолчанию «без звука» (его решение 26.12.2026): и для панели, и для уведомлений на этом устройстве
+const soundKey = () => me && me.owner ? 'kh-sound-own' : 'kh-sound';
 // lastOk — когда заявки читались удачно, netDown — последняя попытка не удалась; seenReady — первая загрузка была
 // (после неё новые заявки из запасной проверки дают звук); subOnce — живой канал уже подключался
 let lastOk = 0, netDown = false, seenReady = false, subOnce = false;
@@ -1104,6 +1114,10 @@ addEventListener('pointerdown', () => { try { beepCtx = beepCtx || new (window.A
 const ownTask = t => !!me && t.reason === 'staff' && String(t.task_ru || '').endsWith('(поручил(а) ' + me.name + ')');
 // Колонка «Новые» сейчас перед глазами: открыт раздел «Заявки», чат на телефоне его не закрывает, на телефоне выбрана эта колонка
 const newColShown = () => document.body.dataset.tab === 'tickets' && !(chatRoom && isPhone()) && (!matchMedia('(max-width:640px)').matches || mCol === 'new');
+// Баннер самой страницы. Владельцу — только если уведомления на этом устройстве включены, и без звука, как с сервера
+function banner(title, body) {
+  try { if (Notification.permission === 'granted' && !ownOff()) new Notification(title, { body, ...(me.owner && !sound ? { silent: true } : {}) }); } catch (e) {}
+}
 function notify(t) {
   // своя служба, «видит все» или срочная (о ней знают все, но принимает её своя служба), и не мои же поручения
   if (!can('tickets') || !(mine(t) || alsoMine(t) || t.urgent) || ownTask(t) || aside(t)) return;
@@ -1113,8 +1127,8 @@ function notify(t) {
   if (!KHRing.on() && (canAct(t) || alsoMine(t) || (t.urgent && seeAll()))) beep();
   // уведомления на этом устройстве включены — о заявке придёт уведомление сервера, второе от страницы было бы повтором
   // баннер страницы не дублирует уведомление сервера только там, где сервер точно его шлёт этому сотруднику
-  const pushed = pushOn && (t.urgent || myRole(t) || alsoMine(t) || (can('tickets_all') && !['maid', 'laundry'].includes(t.staff_role)));
-  try { if (!pushed && Notification.permission === 'granted') new Notification((t.urgent ? '🔴 СРОЧНО · ' : '') + roomLabel(t), { body: t.task_ru }); } catch (e) {}
+  const pushed = pushOn && (t.urgent || me.role === 'all' || myRole(t) || alsoMine(t) || (can('tickets_all') && !['maid', 'laundry'].includes(t.staff_role)));
+  if (!pushed) banner((t.urgent ? '🔴 СРОЧНО · ' : '') + roomLabel(t), t.task_ru);
   // открыт другой раздел или другая колонка: плашка сверху, по нажатию — эта заявка на доске
   if (t.status === 'new' && !newColShown()) toast(t.urgent ? 'Срочная заявка' : t.reason === 'staff' ? 'Новое поручение' : 'Новая заявка', tkLine(t), { urg: t.urgent, go: () => goTicket(t.id) });
 }
@@ -1184,7 +1198,7 @@ addEventListener('offline', netLost);
 // ringFrom — когда заявка пришла на это устройство: часы компьютера могут отставать, по ним минуту не отмеряем
 const ringFrom = new Map();
 function ringList() {
-  if (!me || authLost || !can('tickets')) return [];
+  if (!me || authLost || !can('tickets') || ownOff()) return [];
   const now = Date.now();
   return tickets.filter(t => {
     if (t.status !== 'new' || ownTask(t) || aside(t)) return false;
@@ -2096,7 +2110,7 @@ $('#filters').onclick = e => { const s = e.target.dataset && e.target.dataset.s;
 $('#roleSel').onchange = e => { role = e.target.value; render(); };
 const soundDraw = () => { $('#soundBtn').innerHTML = sound ? ic('bell') + ' Звук вкл.' : ic('belloff') + ' Звук выкл.'; };
 soundDraw();
-$('#soundBtn').onclick = () => { sound = !sound; try { localStorage.setItem('kh-sound', sound ? '1' : '0'); } catch (e) {} soundDraw(); KHRing.sync(); if (sound) KHRing.sample(); };
+$('#soundBtn').onclick = () => { sound = !sound; try { localStorage.setItem(soundKey(), sound ? '1' : '0'); } catch (e) {} soundDraw(); quietSync(); ownCard(); KHRing.sync(); if (sound) KHRing.sample(); };
 
 const PAGES = {
   tickets: ['Заявки гостей', 'Новые просьбы появляются здесь сами. Звук слышен, пока панель открыта на экране; чтобы не пропустить заявку с закрытым телефоном, включите уведомления. Срочные — сверху и красным.'],
@@ -2747,7 +2761,7 @@ function listen() {
       beep(); toast('Номер ' + m.room + ' ответил', m.text_ru || '');
       // сервер шлёт «гость ответил» тому, кто ведёт заявку; остальным баннер показывает сама страница
       const tk = m.ticket_id && tickets.find(x => x.id === m.ticket_id);
-      try { if (!(pushOn && tk && tk.accepted_by === me.name) && Notification.permission === 'granted') new Notification('💬 Номер ' + m.room + ' ответил', { body: m.text_ru }); } catch (e) {}
+      if (!(pushOn && tk && tk.accepted_by === me.name)) banner('💬 Номер ' + m.room + ' ответил', m.text_ru);
     }
   }).subscribe();
   sb.channel('gmsgs-read').on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'guest_messages' }, p => {
@@ -2789,6 +2803,11 @@ async function start() {
   // пароль выдан владельцем: пока сотрудник не задал свой, дальше этого экрана панель не идёт
   if (data.must_change_pass && !data.owner) return showChange(data, session.user.email);
   me = data;
+  if (me.owner) {
+    sound = false; try { sound = localStorage.getItem(soundKey()) === '1'; } catch (e) {} soundDraw();
+    PAGES.tickets[1] = 'Новые просьбы появляются здесь сами. Срочные — сверху и красным.'; if (document.body.dataset.tab === 'tickets' || !document.body.dataset.tab) $('#pageLede').textContent = PAGES.tickets[1];
+  }
+  quietSync();
   try { chatSeen = JSON.parse(localStorage.getItem(seenKey()) || '{}') || {}; } catch (e) { chatSeen = {}; }
   hk = initHK({ sb, me, esc, root: $('#tab-hk'), can, chat: openChat, canChat: () => can('tickets') && seeAll(), askBox: ask, onWait: n => { const b = $('#hkTabN'); b.textContent = n; b.classList.toggle('hide', !n); } });
   feed = initFeed({ sb, me, esc, root: $('#tab-feed'), ask, onRoom: goRoom, canRoom: () => can('hk'), roleName: k => k === 'all' ? 'Все службы' : ROLES[k] || k, onUnread: n => { const b = $('#feedTabN'); b.textContent = n > 99 ? '99+' : n; b.classList.toggle('hide', !n); feedUnread = can('feed') ? n : 0; menuBadge(); },
@@ -3479,6 +3498,33 @@ $('#restBtn').onclick = () => {
 };
 $('#restBar').onclick = e => { if (e.target.closest('#restOff')) restSet(0); };
 let pushOn = false;
+// Владелец выключил уведомления на этом устройстве: не всплывает и «входящий звонок», заявки видны на доске и в плашках
+const ownOff = () => !!me && !!me.owner && !pushOn;
+// Метка «без звука» для sw.js: уведомления на закрытую панель показывает он и сам не знает, чей это телефон
+async function quietSync() {
+  try { const c = await caches.open('kh-set'); if (me && me.owner && !sound) await c.put('quiet', new Response('1')); else await c.delete('quiet'); } catch (e) {}
+}
+// Владельцу карточка уведомлений вверху «Заявок» видна всегда: «Включить» / «Выключить» на этом устройстве (решение 26.12.2026).
+// Сотрудникам — только пока уведомления выключены: выключать их на видном месте не предлагаем, иначе заявки потеряются
+function ownCard() {
+  if (!me || !me.owner) return;
+  const box = $('#pushCta');
+  box.className = 'pushcta own' + (pushOn ? ' on' : '');
+  box.innerHTML = `<span class="pi">${ic(pushOn ? 'bell' : 'belloff')}</span><div class="t"><b>Уведомления</b>${pushOn ? (sound ? 'Включены, со звуком' : 'Включены, без звука') : 'Выключены'}</div><button type="button" class="btn">${pushOn ? 'Выключить' : 'Включить'}</button>`;
+}
+async function ownToggle(b) {
+  b.disabled = true; pushHint('');
+  const at = isPhoneDev ? 'телефон' : 'компьютер';
+  try {
+    if (pushOn) { await pushOff(); toast('Уведомления выключены', `Заявки остаются в панели, на ${at} не приходят`); }
+    else {
+      const r = await pushEnable();
+      if (r.denied) pushHint(isIos ? 'Уведомления запрещены в телефоне. Откройте «Настройки» iPhone → «Уведомления» → «K Персонал», включите «Допуск уведомлений» и нажмите «Включить» ещё раз.' : 'Уведомления запрещены. Разрешите их для этого сайта в настройках браузера и нажмите «Включить» ещё раз.');
+      else toast('Уведомления включены', r.sent ? `Пробное уже пришло${sound ? '' : ', без звука'}` : 'Но пробное уведомление не дошло. Напишите об этом, проверим');
+    }
+  } catch (e) { pushHint('Не получилось включить уведомления: ' + e.message); }
+  b.disabled = false; pushBtnDraw(); ownCard(); KHRing.sync();
+}
 // Чего не хватает этому устройству, чтобы получать уведомления (окно push-ask.js)
 const pushKind = () => pushOn ? 'on' : inApp ? 'inapp' : isIos && !standalone ? 'ios' : !pushOk ? 'none' : Notification.permission === 'denied' ? 'denied' : 'ask';
 function pushBtnDraw() { $('#pushBtn').innerHTML = ic('smartphone') + (pushOn ? ' Уведомления включены' : isPhoneDev ? ' Уведомления на телефон' : ' Уведомления на этом компьютере'); }
@@ -3489,7 +3535,7 @@ async function pushState() {
   if (inApp) return hint('<b>Уведомления во встроенном браузере не работают</b>Нажмите «⋯» и выберите «Открыть в Safari» (на Android — «Открыть в Chrome»), войдите там и включите уведомления.');
   if (isIos && !standalone) return hint(`<b>Уведомления на iPhone и iPad</b>Нажмите «Поделиться» ⎙ ${isIpad ? 'вверху' : 'внизу'} Safari → «На экран «Домой»». Откройте приложение «K Персонал» с главного экрана, войдите и нажмите «Уведомления на телефон».`);
   if (!pushOk) { $('#pushBtn').classList.add('hide'); pushHint('Этот браузер не умеет показывать уведомления. Откройте панель в Chrome или Safari.'); return; }
-  if (Notification.permission !== 'granted') $('#pushCta').classList.remove('hide');
+  if (Notification.permission !== 'granted') { $('#pushCta').classList.remove('hide'); ownCard(); }
   try {
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
@@ -3500,6 +3546,7 @@ async function pushState() {
       pushOn = true; pushBtnDraw();
     } else $('#pushCta').classList.remove('hide');
   } catch (e) { $('#pushCta').classList.remove('hide'); }
+  ownCard();
 }
 // Снять подписку этого устройства: на сервере и в самом браузере
 async function pushOff() {
@@ -3518,6 +3565,7 @@ async function pushOff() {
 // Включить уведомления на этом устройстве; вызывать по нажатию (иначе iPhone не покажет вопрос)
 async function pushEnable() {
   if (await Notification.requestPermission() !== 'granted') return { denied: true };
+  await quietSync(); // пробное уведомление владельцу — уже без звука
   const reg = await navigator.serviceWorker.ready;
   const { key } = await fn({ action: 'push_key' });
   let sub = await reg.pushManager.getSubscription();
@@ -3537,8 +3585,9 @@ async function sendPushLink() {
   await navigator.clipboard.writeText(text);
   return { sent: 1, title: 'Текст со ссылкой скопирован' };
 }
-$('#pushCtaBtn').onclick = () => $('#pushBtn').click();
+$('#pushCta').onclick = e => { const b = e.target.closest('button'); if (b) me && me.owner ? ownToggle(b) : $('#pushBtn').click(); };
 $('#pushBtn').onclick = async () => {
+  if (me && me.owner) return ownToggle($('#pushBtn'));
   pushHint('');
   if (pushOn) {
     if (!confirm('Выключить уведомления на этом устройстве? Новые заявки перестанут приходить сюда, пока вы снова их не включите.')) return;

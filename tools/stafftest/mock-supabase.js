@@ -326,6 +326,21 @@ export function createClient() {
 window.__emit = (table, eventType, row) => { if (eventType === 'INSERT') (DB[table] ||= []).push(row); (chans[table] || []).forEach(cb => cb({ eventType, new: row })); };
 // гость оценил закрытую заявку: window.__rate(106, -1) — «палец вниз» (панель должна дать звук и красную плашку «Гость недоволен»)
 window.__rate = (id, v = -1) => { const t = DB.tickets.find(x => x.id === id); if (!t) return; t.guest_rating = v; window.__emit('tickets', 'UPDATE', { ...t }); };
+// Уведомления телефона: ?push=off — можно включить, on — уже включены, denied — запрещены в телефоне.
+// Баннеры самой страницы копятся в window.__NOTES; метка «без звука» для sw.js — настоящая (caches 'kh-set')
+const pushMode = new URLSearchParams(location.search).get('push');
+if (pushMode) {
+  window.__NOTES = [];
+  let sub = null; const mk = () => sub = { endpoint: 'https://push.test/1', toJSON: () => ({ endpoint: 'https://push.test/1', keys: { p256dh: 'x', auth: 'y' } }), unsubscribe: async () => { sub = null; return true; } };
+  if (pushMode === 'on') mk();
+  const reg = { pushManager: { getSubscription: async () => sub, subscribe: async () => mk() } };
+  const N = function (title, o) { window.__NOTES.push({ title, ...o }); };
+  N.permission = pushMode === 'on' ? 'granted' : pushMode === 'denied' ? 'denied' : 'default';
+  N.requestPermission = async () => N.permission = pushMode === 'denied' ? 'denied' : 'granted';
+  Object.defineProperty(window, 'Notification', { value: N, configurable: true });
+  Object.defineProperty(window, 'PushManager', { value: function () {}, configurable: true });
+  Object.defineProperty(navigator, 'serviceWorker', { value: { ready: Promise.resolve(reg), getRegistration: async () => reg, addEventListener() {} }, configurable: true });
+}
 const realFetch = window.fetch.bind(window);
 window.fetch = async (url, opt) => {
   // речь сотрудника (раздел «Поручения»): window.__say — что «услышали»
@@ -370,7 +385,7 @@ window.fetch = async (url, opt) => {
       return new Response(JSON.stringify({ ok: true, services, untranslated: OLD ? undefined : services.filter(x => !x.names).map(x => x.ru) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
     // язык перевода: панель назвала — на него, не назвала — сервер решает сам (здесь английский)
-    const out = b.action === 'staff_reply' ? { ok: true, id: 900 + window.__LOG.length, text_guest: noTr() ? b.text : `[${(b.lang || 'en').toUpperCase()}] ` + b.text, lang: b.lang || 'en' } : b.action === 'analytics' ? { stats: stats(), review: b.ai ? '## Разбор\n- Инженер принимает заявки дольше 10 минут.' : null } : b.action === 'users_list' ? { users: [{ login: 'aigul', name: 'Айгуль Тестова', role: 'all', owner: true, active: true, last_in: ago(60 * 5), push: { n: 2, ok: ago(42), err: false } }, { login: 'gulnara', name: 'Гульнара Тестова', role: 'maid', owner: false, active: true, last_in: null, push: null }, { login: 'nurlan', name: 'Нурлан Тестов', role: 'front', owner: false, active: true, last_in: ago(60 * 30), push: { n: 1, ok: null, err: true } }, { login: 'shirin', name: 'Ширин Тестова', role: 'maid', owner: false, active: true, last_in: ago(60 * 70), push: null }] } : b.action === 'push_test_to' ? { sent: 1 } : b.action === 'users_bulk' ? { ok: true, created: b.users.map(u => u.login), failed: [] } : b.action === 'rest_set' ? { ok: true, rest_until: b.hours ? new Date(Date.now() + b.hours * 3600e3).toISOString() : null } : b.action === 'staff_draft' ? { draft: 'Здравствуйте! Поздний выезд возможен до [время], стоимость [сумма].' } : {};
+    const out = b.action === 'staff_reply' ? { ok: true, id: 900 + window.__LOG.length, text_guest: noTr() ? b.text : `[${(b.lang || 'en').toUpperCase()}] ` + b.text, lang: b.lang || 'en' } : b.action === 'analytics' ? { stats: stats(), review: b.ai ? '## Разбор\n- Инженер принимает заявки дольше 10 минут.' : null } : b.action === 'users_list' ? { users: [{ login: 'aigul', name: 'Айгуль Тестова', role: 'all', owner: true, active: true, last_in: ago(60 * 5), push: { n: 2, ok: ago(42), err: false } }, { login: 'gulnara', name: 'Гульнара Тестова', role: 'maid', owner: false, active: true, last_in: null, push: null }, { login: 'nurlan', name: 'Нурлан Тестов', role: 'front', owner: false, active: true, last_in: ago(60 * 30), push: { n: 1, ok: null, err: true } }, { login: 'shirin', name: 'Ширин Тестова', role: 'maid', owner: false, active: true, last_in: ago(60 * 70), push: null }] } : b.action === 'push_key' ? { key: 'AAAA' } : b.action === 'push_subscribe' ? { ok: true, ...(b.silent ? {} : { sent: 1 }) }: b.action === 'push_test_to' ? { sent: 1 } : b.action === 'users_bulk' ? { ok: true, created: b.users.map(u => u.login), failed: [] } : b.action === 'rest_set' ? { ok: true, rest_until: b.hours ? new Date(Date.now() + b.hours * 3600e3).toISOString() : null } : b.action === 'staff_draft' ? { draft: 'Здравствуйте! Поздний выезд возможен до [время], стоимость [сумма].' } : {};
     return new Response(JSON.stringify(out), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }
   return realFetch(url, opt);

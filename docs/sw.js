@@ -1,6 +1,6 @@
 // Service worker K Hotel: делает страницы устанавливаемыми как приложение
 // и показывает пуш-уведомления о новых заявках на телефоне сотрудника.
-const VERSION = 'khotel-4';
+const VERSION = 'khotel-5';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
@@ -15,19 +15,33 @@ self.addEventListener('fetch', e => {
   e.respondWith(fresh.catch(() => caches.match(req)));
 });
 
+// Без звука — на устройствах владельца (его решение 26.12.2026). Метку «quiet» ставит и снимает сама панель (quietSync в staff.html):
+// владелец вошёл — без звука, вошёл другой сотрудник — со звуком. Не прочиталась за секунду — показываем как обычно, со звуком.
+const isQuiet = async () => {
+  try {
+    return await Promise.race([
+      caches.open('kh-set').then(c => c.match('quiet')).then(r => !!r),
+      new Promise(r => setTimeout(() => r(false), 1000)),
+    ]);
+  } catch (e) { return false; }
+};
+
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { title: 'K Hotel', body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'K Hotel · новая заявка', {
+  const url = d.url || './staff.html';
+  // уведомления гостевой страницы метка владельца не касается
+  e.waitUntil((url.includes('staff.html') ? isQuiet() : Promise.resolve(false)).then(quiet => self.registration.showNotification(d.title || 'K Hotel · новая заявка', {
     body: d.body || '',
     tag: d.tag || 'khotel',
     renotify: true,
     requireInteraction: !!d.urgent,
-    vibrate: d.urgent ? [300, 100, 300, 100, 300] : [200, 100, 200],
+    // беззвучному вибрация запрещена: вместе с silent браузер откажется показать уведомление
+    ...(quiet ? { silent: true } : { vibrate: d.urgent ? [300, 100, 300, 100, 300] : [200, 100, 200] }),
     icon: d.icon || 'icons/staff-192.png',
     badge: d.icon || 'icons/staff-192.png',
-    data: { url: d.url || './staff.html' },
-  }));
+    data: { url },
+  })));
 });
 
 self.addEventListener('notificationclick', e => {
