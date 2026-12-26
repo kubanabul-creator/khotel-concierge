@@ -255,6 +255,8 @@ const RPC = {
   // «Переотправить сообщение»; через секунду «функция ring» пишет, до скольких телефонов дошло (window.__resent, по умолчанию 0)
   ticket_resend: ({ p_id }) => { const t = DB.tickets.find(x => x.id === p_id); Object.assign(t, { resent_at: new Date().toISOString(), resent_by: DB.staff[0].name, resent_n: (t.resent_n || 0) + 1, resent_sent: null }); setTimeout(() => { t.resent_sent = window.__resent ?? 0; window.__emit('tickets', 'UPDATE', { ...t }); }, 1000); return { resent_at: t.resent_at, resent_by: t.resent_by, resent_n: t.resent_n, resent_sent: null }; },
   // раздел «Поручения»: службы с людьми и числом телефонов
+  // ?phones=1 — уведомления уже включены на другом устройстве сотрудника
+  my_phones: () => +new URLSearchParams(location.search).get('phones') || 0,
   task_services: () => [['maid', 7, 2], ['senior', 1, 1], ['front', 5, 2], ['bell', 3, 2], ['eng', 1, 0], ['security', 1, 0], ['kitchen', 2, 0], ['waiter', 2, 1], ['Кафе', 1, new URLSearchParams(location.search).get('cafepush') ? 1 : 0]].map(([role, people, phones]) => ({ role, people, phones })),
   // как функция базы: не даёт затереть чужую правку. window.__menuConflict = 1 — меню «только что изменил другой»
   cafe_hours_save: a => { const row = DB.settings.find(x => x.key === 'cafe_hours'); row.value = JSON.stringify(a.p_open ? { open: a.p_open, close: a.p_close } : {}); return JSON.parse(row.value); },
