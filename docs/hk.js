@@ -13,7 +13,7 @@ const HK = {
 const TYPES = { std: 'Стандарт', sup: 'Улучшенный', lux: 'Люкс', fam: 'Семейный' };
 const NOTE_CAT = { damage: 'Поломка', harm: 'Порча имущества', lost: 'Забытые вещи', other: 'Другое' };
 const NOTE_IC = { damage: 'wrench', harm: 'alert', lost: 'luggage', other: 'note' };
-// Отметки номера (room_state.flag): поздний выезд, «выехал, вещи в номере», «не беспокоить» (сутки с момента отметки)
+// Отметки номера (room_state.flag): поздний выезд, «выехал, вещи в номере», «не беспокоить» (до времени гостя, без него сутки)
 const FLAG = { late_out: ['Поздний выезд', 'out'], luggage: ['Вещи в номере · не убирать', 'late'], dnd: ['Не беспокоить', 'dnd'] };
 // «Уборка» — грязные и убираемые вместе (на плитке их различают цвет и подпись); «Сегодня» — выезды и заезды дня
 const FILTERS = [['all', 'Все'], ['today', 'Сегодня'], ['dirty', 'Уборка'], ['cleaned', 'Проверить'], ['ready', 'Готовы'], ['occ', 'Заняты'], ['ooo', 'Не продаются']];
@@ -203,8 +203,22 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, onWait, askBox }
   const d = v => v && v >= '2000' ? v.slice(8, 10) + '.' + v.slice(5, 7) : '—';
   const short = n => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 ? w[0] + ' ' + w[1][0] + '.' : w[0]; };
   const floor = n => /^\d{3}$/.test(n) ? n[0] : '—';
-  const flagOf = s => s.flag && FLAG[s.flag] && (s.flag !== 'dnd' || Date.now() - new Date(s.flag_at || 0) < 864e5) ? s.flag : null;
-  const flagText = s => FLAG[s.flag][0].split(' · ')[0] + (s.flag_note ? ' ' + s.flag_note : '') + (s.flag === 'luggage' ? ' · не убирать' : '');
+  // «Не беспокоить до 14:00»: сервер пишет срок в flag_note («до ЧЧ:ММ ДД.ММ», по Бишкеку); без срока отметка держится сутки
+  const DND_NOTE = /^до (\d\d):(\d\d) (\d\d)\.(\d\d)$/;
+  const dndEnd = s => {
+    const at = +new Date(s.flag_at || 0), m = DND_NOTE.exec(s.flag_note || '');
+    if (!m) return at + 864e5;
+    const y = new Date(at + 6 * 3600e3).getUTCFullYear(), t = k => Date.UTC(k, m[4] - 1, +m[3], +m[1], +m[2]) - 6 * 3600e3;
+    return t(y) > at ? t(y) : t(y + 1); // поставили 31 декабря на 1 января
+  };
+  // дату показываем, только если она не сегодняшняя: «до 14:00», «до 12:00 завтра»
+  const dndNote = note => {
+    const m = DND_NOTE.exec(note || ''); if (!m) return note;
+    const day = n => { const d = new Date(Date.now() + n * 864e5 + 6 * 3600e3); return d.getUTCDate() === +m[3] && d.getUTCMonth() + 1 === +m[4]; };
+    return `до ${m[1]}:${m[2]}` + (day(0) ? '' : day(1) ? ' завтра' : ` ${m[3]}.${m[4]}`);
+  };
+  const flagOf = s => s.flag && FLAG[s.flag] && (s.flag !== 'dnd' || Date.now() < dndEnd(s)) ? s.flag : null;
+  const flagText = s => FLAG[s.flag][0].split(' · ')[0] + (s.flag_note ? ' ' + (s.flag === 'dnd' ? dndNote(s.flag_note) : s.flag_note) : '') + (s.flag === 'luggage' ? ' · не убирать' : '');
   const money = n => n ? som(n) : 'цена не задана';
   const nextDay = v => { const x = new Date(v + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); };
   // сводка с именами и без: есть ли гость в номере и ждём ли заезд следом

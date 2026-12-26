@@ -601,7 +601,7 @@ async function ask(body: Record<string, unknown>) {
           staff_role: g.role, task_ru: (gs.length > 1 || cut || g.acts.some((a) => a.i === "room_breakfast")) && parts.length ? `Номер ${room} · ${parts.join("; ")}` : task, urgent: false, reason: g.why,
           ...(due ? { due_at: due } : {}), ...(g.ask && g.acts.length === g.acts.filter((a) => DECIDE.includes(a.i)).length ? { ask_decision: true } : {}),
           // «не беспокоить»: кроме заявки горничным — отметка на доске «Номера» (mark — служебное поле, не колонка заявки)
-          ...(g.acts.some((a) => a.i === "dnd") ? { mark: "dnd" } : {}),
+          ...(g.acts.some((a) => a.i === "dnd") ? { mark: "dnd", mark_note: dndNote(g.acts, body) } : {}),
           ...(g.also.size ? { also: [...g.also] } : {}),
         } as Record<string, unknown>;
       });
@@ -796,6 +796,16 @@ function atMs(a: Action, now: number): number {
   return a.i === "alarm" && typeof a.h === "number" && a.h > 0 ? Math.round((now + a.h * 3600e3) / 60e3) * 60e3 : 0;
 }
 
+// «Не беспокоить до 14:00»: срок отметки на доске «Номера» в виде «до ЧЧ:ММ ДД.ММ» по Бишкеку; null — отметка держится сутки.
+// Кнопки гостя присылают срок сами (body.until; у «Весь день» его нет), в набранной просьбе берём время из разбора
+function dndNote(acts: Action[], body: Record<string, unknown>): string | null {
+  const now = Date.now(), a = acts.find((x) => x.i === "dnd");
+  const t = body.tile === true ? Date.parse(String(body.until || "")) : a ? atMs(a, now) : 0;
+  if (!(t > now && t - now < 48 * 3600e3)) return null;
+  const d = new Date(t + 6 * 3600e3), p = (n: number) => String(n).padStart(2, "0");
+  return `до ${p(d.getUTCHours())}:${p(d.getUTCMinutes())} ${p(d.getUTCDate())}.${p(d.getUTCMonth() + 1)}`;
+}
+
 // К какому времени исполнить заявку: самый ранний срок её действий.
 // Заявкой «ко времени» считаем только то, до чего больше 20 минут и меньше 48 часов.
 function dueOf(acts: Action[]): string | null {
@@ -812,7 +822,7 @@ function dueOf(acts: Action[]): string | null {
 async function createTicket(room: string, lang: string, text: string, textRu: string | null, ticket: Record<string, unknown>) {
   // mark — служебная пометка из разбора просьбы, в таблицу заявок она не пишется
   // also — вторая служба из правил: уведомление получает и она (в таблицу не пишется)
-  const { mark, also, ...row } = ticket;
+  const { mark, mark_note, also, ...row } = ticket;
   const { data, error: e } = await db.from("tickets").insert({
     room, lang, guest_text: text, guest_text_ru: textRu, ...row,
   }).select("id,staff_role").single();
@@ -823,8 +833,8 @@ async function createTicket(room: string, lang: string, text: string, textRu: st
     // deno-lint-ignore no-explicit-any
     const rt = (globalThis as any).EdgeRuntime;
     if (rt?.waitUntil) rt.waitUntil(p); else await p;
-    // гость попросил не беспокоить: на доске «Номера» у номера появляется отметка (держится сутки или до снятия)
-    if (mark === "dnd") await db.from("room_state").update({ flag: "dnd", flag_note: null, flag_at: new Date().toISOString() }).eq("room", room).or("flag.is.null,flag.eq.dnd");
+    // гость попросил не беспокоить: на доске «Номера» у номера появляется отметка (до названного времени, без него сутки; или до снятия)
+    if (mark === "dnd") await db.from("room_state").update({ flag: "dnd", flag_note: (mark_note as string) || null, flag_at: new Date().toISOString() }).eq("room", room).or("flag.is.null,flag.eq.dnd");
   }
   return { id, error: e?.message || null };
 }

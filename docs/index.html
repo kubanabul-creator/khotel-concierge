@@ -901,7 +901,7 @@ async function send(text, opt = {}) {
   let r = null;
   try {
     // multi — эта страница умеет показывать несколько заявок из одной просьбы (по одной на службу)
-    r = await call({ action: 'ask', text, lang: ui, history: historyForAi, multi: true, ...(opt.tile ? { tile: true } : {}) });
+    r = await call({ action: 'ask', text, lang: ui, history: historyForAi, multi: true, ...(opt.tile ? { tile: true } : {}), ...(opt.until ? { until: opt.until } : {}) });
     // ответ ушёл сотруднику — синие галочки, когда он прочитает; иначе прочитал и ответил консьерж
     if (r.relayed && r.msg) { mine.tk = 'dlv'; mine.mid = r.msg; } else mine.tk = 'read';
     if (r.verdict === 'confirm' && r.draft) {
@@ -1087,6 +1087,8 @@ function wheelCol(k) {
 }
 // время уже прошло — значит, речь о завтрашнем дне
 function dndTomorrow() { const [h, m] = pk.time.split(':').map(Number), d = bk(); return h * 60 + m <= d.getUTCHours() * 60 + d.getUTCMinutes(); }
+// выбранный срок в ISO: по нему отметка «Не беспокоить» на доске персонала снимается сама
+function dndUntil(tm) { const [h, m] = pk.time.split(':').map(Number), d = bk(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + tm, h, m) - 6 * 3600e3).toISOString(); }
 function dndDayText() { const n = dndTomorrow() ? 1 : 0; return `${T('bfDays')[n]}, ${bkDay(n)}`; }
 function wheelInit() {
   const val = { h: +pk.time.slice(0, 2), m: +pk.time.slice(3) };
@@ -1212,7 +1214,7 @@ $('#pick').onclick = async e => {
       if (pk.w === 'other' && !to) { const f = $('#pkWhere'); if (f) f.focus(); return; }
       closeSheet(); send(R.taxi(pk.w, pk.t === 'time' ? { t: t || nowPlus(60) } : { k: pk.t }) + (to ? T('taxiTo')(to) : ''), { tile: true });
     }
-    else if (pk.kind === 'dnd') { const tm = dndTomorrow() ? 1 : 0; closeSheet(); send(T('dndReq')(pk.time, tm) + ' (' + bkDay(tm) + ')', { tile: true }); } // с датой: горничная видит, о каком дне речь
+    else if (pk.kind === 'dnd') { const tm = dndTomorrow() ? 1 : 0; closeSheet(); send(T('dndReq')(pk.time, tm) + ' (' + bkDay(tm) + ')', { tile: true, until: dndUntil(tm) }); } // с датой: горничная видит, о каком дне речь
     else if (pk.kind === 'breakfast') { if (!pk.n || !pk.at) return; const { n, at, note } = pk; closeSheet(); bfSend(+n, at, (note || '').replace(/\s+/g, ' ').trim()); }
     // «сегодня или завтра» — по часам отеля, и дата в тексте: сервер считает срок по Бишкеку
     else if (pk.kind === 'wake') { const tt = t || '07:00'; const [h, m] = tt.split(':').map(Number); const d = bk(); const tomorrow = h * 60 + m <= d.getUTCHours() * 60 + d.getUTCMinutes(); closeSheet(); send(R.wake(tt, tomorrow) + ' (' + bkDay(tomorrow ? 1 : 0) + ')', { tile: true }); }
