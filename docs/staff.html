@@ -567,7 +567,8 @@ dialog.creds p{font-size:12.5px;color:var(--mute);margin:10px 0 14px}
 .duebar button u{flex:none;margin-left:auto;text-decoration:none;font-size:12px;font-weight:700;color:#9A5B00;background:#FFF1D6;border-radius:99px;padding:1px 8px;white-space:nowrap}
 .duebar button.bad{background:#FFE8E6}.duebar button.bad i{color:#D70015}
 .tk em{display:block;font-style:normal;font-size:12.5px;font-weight:700;color:#0A5BD3;margin-top:2px}
-@media(max-width:640px){.duebar button{width:100%}}
+/* телефон: рядом со сроком и меткой тексту тесно — уходит на вторую строку целиком; короткий срок без метки остаётся в одной */
+@media(max-width:640px){.duebar button{width:100%;flex-wrap:wrap;gap:3px 8px}.duebar button span{order:1;flex:1 1 66%}}
 /* Чат: имя коллеги в синем сообщении, подсказка «гость не получил» */
 .bw.s .b .who{color:rgba(255,255,255,.85)}
 .ev.warn{background:#FFE8E6;color:#B3261E;max-width:92%}
@@ -1267,7 +1268,7 @@ function dueBar() {
   const el = $('#dueBar'); el.classList.toggle('hide', !list.length);
   el.innerHTML = list.length ? `<b>${ic('clock')} Ко времени</b>` + list.map(t => {
     const late = new Date(t.due_at) < Date.now();
-    return `<button type="button" data-due="${t.id}" class="${late ? 'bad' : ''}"><i>${dueText(t).replace(/^к /, '')}</i>${esc(tkLine(t))}${t.status === 'new' ? ' <u>не принята</u>' : ''}</button>`;
+    return `<button type="button" data-due="${t.id}" class="${late ? 'bad' : ''}"><i>${dueText(t).replace(/^к /, '')}</i><span>${esc(tkLine(t))}</span>${t.status === 'new' ? ' <u>не принята</u>' : ''}</button>`;
   }).join('') : '';
 }
 // На скольких телефонах сотрудников сработало уведомление о заявке. 0 — никто его не получил: передайте лично.
@@ -1333,7 +1334,7 @@ function workBar() {
   if (!list.length) { el.innerHTML = ''; workAll = false; return; }
   const show = workAll ? list : list.slice(0, 3);
   el.innerHTML = `<b>${ic('clock')} Давно в работе: ${list.length}</b>` + show.map(t =>
-    `<button type="button" data-due="${t.id}" class="bad"><i>${fwait(workMin(t))}</i>${esc(tkLine(t))}${t.accepted_by ? ' · ' + esc(first(t.accepted_by)) : ''}</button>`).join('')
+    `<button type="button" data-due="${t.id}" class="bad"><i>${fwait(workMin(t))}</i><span>${esc(tkLine(t))}${t.accepted_by ? ' · ' + esc(first(t.accepted_by)) : ''}</span></button>`).join('')
     + (list.length > show.length ? `<button type="button" class="more" data-more="1">Показать все</button>` : '');
 }
 const QUICK = ['Уже идём к вам', 'Будет через 10 минут', 'Будет через 20–30 минут', 'К сожалению, сейчас это недоступно'];
