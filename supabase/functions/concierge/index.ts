@@ -103,6 +103,13 @@ const T: Record<string, Record<string, string>> = {
     ru: "Завтрак отеля — с {a} до {b}, можем принести его и в номер. В другое время можно заказать в меню кафе: нажмите кнопку ниже.",
     ky: "Мейманкананын эртең мененки тамагы {a}–{b} аралыгында, бөлмөңүзгө да алып келебиз. Башка убакта кафенин менюсунан буйрутма бериңиз: төмөнкү баскычты басыңыз.",
   },
+  bk_ask: {
+    en: "Breakfast in your room is free of charge, from {a} to {b}. For how many people and at what time should we bring it?",
+    zh: "早餐可以免费送到您的房间，供应时间 {a}–{b}。请问几位用餐？希望几点送到？",
+    tr: "Kahvaltıyı {a}–{b} arasında odanıza ücretsiz getiririz. Kaç kişilik olsun ve saat kaçta getirelim?",
+    ru: "Завтрак в номер — бесплатно, с {a} до {b}. На сколько человек и к какому времени принести?",
+    ky: "Эртең мененки тамакты бөлмөңүзгө {a}–{b} аралыгында акысыз алып келебиз. Канча кишиге жана саат канчага?",
+  },
   fu_new: {
     en: "Your request is already with our staff, but nobody has taken it yet. I have reminded them.",
     zh: "您的请求已转给工作人员，但还没有人接单。我已再次提醒他们。",
@@ -133,6 +140,8 @@ const T: Record<string, Record<string, string>> = {
   },
 };
 const tr = (k: string, lang: string) => T[k][lang] || T[k].en;
+// часы завтрака в готовый текст: {a} и {b} → «7:00» и «10:00»
+const trHours = (k: string, lang: string, bh: { from: string; to: string }) => tr(k, lang).replace("{a}", bh.from.replace(/^0/, "")).replace("{b}", bh.to.replace(/^0/, ""));
 
 const nul = (type: string) => ({ anyOf: [{ type }, { type: "null" }] });
 const SCHEMA = {
@@ -212,7 +221,10 @@ const FACT_RE = [
   /\d[\d\s.,]*\s?(?:сом|som|kgs|сомов|руб|₽|\$|usd|долл|€|eur|元|tl|lira|лир)/gi, // цена
 ];
 const digits = (s: string) => s.replace(/\D/g, "");
-export function unsupportedFacts(reply: string, sources: string) {
+// «07:00» и «7:00» — одно и то же время (по-турецки ноль впереди пишут всегда): сравниваем без него
+const noZero = (t: string) => t.replace(/(?<!\d)0(\d[:.]\d\d)(?!\d)/g, "$1");
+export function unsupportedFacts(answer: string, src: string) {
+  const reply = noZero(answer), sources = noZero(src);
   const known = new Set<string>();
   for (const m of sources.matchAll(/\d[\d\s.,:()+-]*\d|\d/g)) {
     const d = digits(m[0]);
@@ -641,7 +653,10 @@ async function ask(body: Record<string, unknown>) {
       }
       case "clarify": {
         // спросил и попросил сразу («можно ли завтрак в номер и сколько это стоит?»): сначала ответ из справки, потом уточнение
-        const q = u.clarify_question || tr("clarify", lang), own = actions.some((a) => INFO.includes(a.i) && a.known !== false) ? String(u.reply || "").trim() : "";
+        // завтрак без числа людей и времени: спрашиваем готовым текстом, в нём сразу «бесплатно» и часы
+        const bkAsk = !!bh && !!T.bk_ask[lang] && actions.filter((a) => decideOne(a).v === "clarify").every((a) => a.i === "room_breakfast" && a.n == null && a.hour == null);
+        const q = bkAsk ? trHours("bk_ask", lang, bh!) : u.clarify_question || tr("clarify", lang);
+        const own = actions.some((a) => INFO.includes(a.i) && a.known !== false) ? String(u.reply || "").trim() : "";
         const info = own && !unsupportedFacts(own, sources).length ? own : "";
         // гость отвечает сотруднику: не переспрашиваем, ответ уже ушёл в переписку
         reply = relay ? tr("relayed", lang) : !info ? q : ASKS_RE.test(info) ? info : `${info} ${q}`;
@@ -650,7 +665,7 @@ async function ask(body: Record<string, unknown>) {
       case "reject":
         // одна часть просьбы вне правил отеля, но остальные выполнимы: оформляем их и говорим гостю, что именно не принято
         tks = split(["ok", "human"]);
-        declined = bkOff && bh && T.bk_off[lang] ? tr("bk_off", lang).replace("{a}", bh.from.replace(/^0/, "")).replace("{b}", bh.to.replace(/^0/, "")) : u.reply_declined || tr("declined", lang);
+        declined = bkOff && bh && T.bk_off[lang] ? trHours("bk_off", lang, bh) : u.reply_declined || tr("declined", lang);
         reply = declined + (tks.length ? " " + tr("rest", lang) : "");
         // завтрак отеля закончился: под ответом — кнопка «Меню кафе»
         if (bkOff) { cafe = true; offNote = true; }
