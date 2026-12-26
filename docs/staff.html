@@ -2817,7 +2817,7 @@ async function start() {
   cafe = initCafe({ sb, esc, root: $('#tab-cafe'), canReport: () => can('cafe'), isOwner: () => !!me.owner, canEdit: () => can('cafe_edit'), canHours: () => can('cafe_hours'), toast, ask, translate: cafeTranslate,
     // «Принять» и «Сделано» в списке заказов — только у самого кафе
     act: { can: () => cafeMan() && can('tickets'), accept: id => accept(id), done: id => setStatus(id, 'done') },
-    push: { own: cafeMan, phone: isPhoneDev, kind: pushKind, ask: askPush, test: () => fn({ action: 'push_test' }), remote: () => pushAsk({ kind: () => 'remote', enable: sendPushLink }) } });
+    push: { own: cafeMan, phone: isPhoneDev, kind: pushKind, ask: () => askPush(), test: () => fn({ action: 'push_test' }), remote: () => pushAsk({ kind: () => 'remote', enable: sendPushLink }) } });
   assign = initAssign({ sb, me, esc, root: $('#tab-assign'), roleName: k => ROLES[k] || k, seeAll, also: () => ALSO_ROLES[me.role] || [], toast, ask, stt: staffStt, onSent: () => loadTickets() });
   bills = initBills({ sb, me, esc, root: $('#tab-bills'), ask, toast, can, onRoom: goRoom, onDirty: () => {},
     onCount: n => { const b = $('#billTabN'); b.textContent = n; b.classList.toggle('hide', !n); },
@@ -2835,7 +2835,8 @@ async function start() {
   if (can('hk_inspect')) hk.load(); // счётчик «ждут проверки» на кнопке «Номера», пока раздел не открыт
   $('#loginBox').classList.add('hide'); $('#authWrap').classList.add('hide'); $('#app').classList.remove('hide');
   // заказы кафе не получает никто, кроме него самого: пока уведомлений нет, при каждом входе просим их включить
-  pushState().then(() => { cafe.who(); if (cafeMan() && can('tickets')) askPush(); });
+  pushState().then(() => { cafe.who(); pushKnown = true; shiftAsk(cafeMan()); });
+  setInterval(shiftAsk, 20000);
   restDraw(); setInterval(restDraw, 60000);
   await loadTickets(); tickets.forEach(t => seen.add(t.id));
   // на компьютере возвращаем окно сообщений, если оно было открыто до обновления страницы
@@ -3489,7 +3490,7 @@ function restDraw() {
   if (on) bar.innerHTML = `<b>Вы отдыхаете до ${till}</b>Обычные заявки на ваши устройства не приходят, срочные и происшествия придут. <button class="btn" id="restOff">Я на смене</button>`;
 }
 async function restSet(hours) {
-  try { const r = await fn({ action: 'rest_set', hours }); me.rest_until = r.rest_until; restDraw(); }
+  try { const r = await fn({ action: 'rest_set', hours }); me.rest_until = r.rest_until; restDraw(); if (!hours) shiftAsk(true); }
   catch (e) { alert('Не получилось: ' + e.message); }
 }
 $('#restBtn').onclick = () => {
@@ -3577,7 +3578,35 @@ async function pushEnable() {
 }
 // Сотрудник кафе: окно «Включите уведомления» при входе и кнопка в разделе «Кафе»
 const cafeMan = () => !!me && !me.owner && OWN_ONLY.includes(me.role);
-const askPush = () => pushAsk({ kind: pushKind, enable: pushEnable, ios: isIos, android: /android/i.test(UA), onClose: () => cafe && cafe.who() });
+const askPush = (note = '') => pushAsk({ kind: pushKind, enable: pushEnable, ios: isIos, android: /android/i.test(UA), cafe: cafeMan(), note, onClose: () => cafe && cafe.who() });
+// Начало смены (решение владельца 26.12.2026): человек нажал «Я на смене» или впервые за смену открыл панель, а уведомления
+// не включены ни на одном его устройстве — просим включить: сразу, через 5 и ещё через 15 минут. Отдельного табеля в программе нет.
+// Прислать это уведомлением нельзя: телефон без подписки ничего не получает, поэтому окно открывает сама панель, повторы — со звуком.
+// Счёт — на устройстве, новая смена — кнопка «Я на смене» или 10 часов с первого вопроса. Владельца не касается (ownCard).
+const ASK_GAP = [5, 15], SHIFT_H = 10;
+let pushKnown = false, askBusy = false;
+async function shiftAsk(fresh) {
+  if (!me || me.owner || !pushKnown || askBusy || authLost || !can('tickets') || resting() || !['ask', 'ios', 'inapp', 'denied'].includes(pushKind())) return;
+  const key = 'kh-ask:' + me.login, now = Date.now();
+  let a = null; try { a = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) {}
+  if (fresh === true || !a || now - a.t > SHIFT_H * 3600e3 || a.t > now) { a = { t: now, n: 0, at: now }; try { localStorage.setItem(key, JSON.stringify(a)); } catch (e) {} }
+  if (a.n > ASK_GAP.length || now < a.at) return;
+  // не перебиваем: звонит заявка, открыто окно, человек печатает или говорит — спросим при следующей проверке
+  const f = document.activeElement;
+  if (document.hidden || KHRing.on() || window.khRec || document.querySelector('dialog[open]') || (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName))) return;
+  askBusy = true;
+  try {
+    // уведомления уже приходят на другое его устройство (панель открыта на общем компьютере) — не просим
+    const { data, error } = await sb.rpc('my_phones');
+    if (error || data > 0) return;
+    const next = ASK_GAP[a.n];
+    if (a.n) beep(3);
+    a.n++; a.at = now + (next || 0) * 60e3;
+    try { localStorage.setItem(key, JSON.stringify(a)); } catch (e) {}
+    askPush(next ? `Если не включить, напомним через ${next} минут` : '');
+  } finally { askBusy = false; }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) shiftAsk(); });
 // Владелец: уведомления включаются только на телефоне самого сотрудника, поэтому отправляем ему ссылку на панель
 async function sendPushLink() {
   const text = `Включите уведомления о заказах кафе. Откройте на своём телефоне ${location.origin + location.pathname}, войдите под своим логином и нажмите «Включить».`;

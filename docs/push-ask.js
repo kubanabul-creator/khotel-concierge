@@ -1,4 +1,5 @@
-// Окно «Включите уведомления»: открывается само у сотрудника кафе, пока его телефон не получает уведомления о заказах.
+// Окно «Включите уведомления»: открывается само в начале смены у любого сотрудника, ни одно устройство которого не получает уведомлений
+// (когда и сколько раз — shiftAsk в staff.html). cafe: true — тексты о заказах кафе, иначе о заявках; note — строка мелко под текстом.
 // Заказ кафе приходит только ему (OWN_ONLY в staff.html): без уведомлений закрытая панель молчит, и заказ никто не услышит.
 // Что показать, решает панель: kind() — 'ask' (можно включить кнопкой), 'ios' (iPhone, панель открыта в браузере),
 // 'inapp' (браузер внутри Telegram или WhatsApp), 'denied' (запрещены в телефоне), 'remote' (владелец: включать нужно на телефоне кафе).
@@ -26,6 +27,7 @@ dialog.pa::backdrop{background:rgba(0,0,0,.36)}
 .pa button:disabled{opacity:.5}
 .pa .er{color:#d70015;font-size:15px;margin:-6px auto 14px}
 .pa .er:empty{display:none}
+.pa .nt{font-size:14px;line-height:1.35;color:#6c6c70;margin:-4px auto 14px}
 @media(prefers-reduced-motion:reduce){dialog.pa{animation:none}}`;
 const P = {
   bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
@@ -37,26 +39,27 @@ const P = {
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
 const steps = list => `<ol>${list.map(([t, s, ic], i) => `<li><i>${i + 1}</i><div><b>${t}</b><span>${s}</span></div>${svg(ic)}</li>`).join('')}</ol>`;
 
-export function pushAsk({ kind, enable, ios, android, onClose }) {
+export function pushAsk({ kind, enable, ios, android, onClose, cafe = false, note = '' }) {
   const k = kind();
   if (!['ask', 'ios', 'inapp', 'denied', 'remote'].includes(k) || document.querySelector('dialog.pa[open]')) return;
   if (!document.getElementById('paCss')) document.head.append(Object.assign(document.createElement('style'), { id: 'paCss', textContent: css }));
   const d = document.createElement('dialog'); d.className = 'pa';
   let gone = false;
   const shut = () => { if (gone) return; gone = true; if (d.open) d.close(); d.remove(); if (onClose) onClose(); };
+  const why = cafe ? 'Заказы гостей приходят только вам. ' : 'Вы на смене. ', about = cafe ? 'заказах' : 'заявках';
   const draw = (icon, title, text, body, go, no) => {
-    d.innerHTML = `<div class="pi${icon === 'ok' ? ' ok' : ''}">${svg(icon)}</div><h2>${title}</h2><p>${text}</p>${body}<div class="er" role="alert"></div>${go ? `<button type="button" class="go" data-p="go">${go}</button>` : ''}${no ? `<button type="button" data-p="no">${no}</button>` : ''}`;
+    d.innerHTML = `<div class="pi${icon === 'ok' ? ' ok' : ''}">${svg(icon)}</div><h2>${title}</h2><p>${text}</p>${body}${note && icon !== 'ok' ? `<div class="nt">${note}</div>` : ''}<div class="er" role="alert"></div>${go ? `<button type="button" class="go" data-p="go">${go}</button>` : ''}${no ? `<button type="button" data-p="no">${no}</button>` : ''}`;
   };
-  const denied = () => draw('bell', 'Уведомления запрещены', 'Телефон не даёт панели звонить о заказах. Разрешите это один раз.', steps(ios
-    ? [['Откройте «Настройки» iPhone', 'Раздел «Уведомления»', 'gear'], ['Найдите «K Персонал»', 'Он в общем списке приложений', 'phone'], ['Включите «Допуск уведомлений»', 'И «Звуки», чтобы заказ было слышно', 'bell']]
+  const denied = () => draw('bell', 'Уведомления запрещены', `Сейчас панели запрещено сообщать вам о ${about}. Разрешите это один раз.`, steps(ios
+    ? [['Откройте «Настройки» iPhone', 'Раздел «Уведомления»', 'gear'], ['Найдите «K Персонал»', 'Он в общем списке приложений', 'phone'], ['Включите «Допуск уведомлений»', 'И «Звуки», чтобы было слышно', 'bell']]
     : [['Нажмите значок слева от адреса', 'Вверху браузера, рядом с адресом страницы', 'globe'], ['Откройте «Разрешения»', 'Включите «Уведомления»', 'gear'], ['Вернитесь и обновите страницу', 'Окно закроется само', 'bell']]), '', 'Понятно');
-  if (k === 'ask') draw('bell', 'Включите уведомления о заказах', 'Заказы гостей приходят только вам. Без уведомлений телефон молчит, когда панель закрыта.', '', 'Включить', 'Позже');
+  if (k === 'ask') draw('bell', cafe ? 'Включите уведомления о заказах' : 'Включите уведомления', cafe ? why + 'Без уведомлений телефон молчит, когда панель закрыта.' : why + 'Без уведомлений вы не услышите просьбу гостя, когда панель закрыта.', '', 'Включить', 'Не сейчас');
   if (k === 'denied') denied();
-  if (k === 'ios') draw('bell', 'Поставьте панель на экран «Домой»', 'Заказы гостей приходят только вам. В браузере iPhone не звонит о них, в приложении звонит.', steps([
+  if (k === 'ios') draw('bell', 'Поставьте панель на экран «Домой»', why + `В браузере iPhone молчит о ${about}, в приложении сообщает со звуком.`, steps([
     ['Нажмите «Поделиться»', 'Внизу экрана. Если кнопки нет, сначала нажмите «•••»', 'share'],
     ['Выберите «На экран «Домой»»', 'Затем «Добавить»', 'plus'],
     ['Откройте «K Персонал» с экрана телефона', 'Войдите ещё раз и нажмите «Включить»', 'phone']]), '', 'Понятно');
-  if (k === 'inapp') draw('bell', 'Откройте панель в браузере', 'Заказы гостей приходят только вам. Внутри мессенджера телефон о них не звонит.', steps([
+  if (k === 'inapp') draw('bell', 'Откройте панель в браузере', why + `Внутри мессенджера телефон молчит о ${about}.`, steps([
     ['Нажмите «•••»', 'В углу экрана', 'dots'],
     [android ? 'Выберите «Открыть в Chrome»' : 'Выберите «Открыть в Safari»', 'Или «Открыть в браузере»', 'globe'],
     ['Войдите под своим логином', 'Дальше панель подскажет сама', 'phone']]), '', 'Понятно');
@@ -74,7 +77,7 @@ export function pushAsk({ kind, enable, ios, android, onClose }) {
       if (r.back) { b.disabled = false; return; }
       if (r.denied) return denied();
       if (k === 'remote') { b.disabled = false; b.textContent = r.title; setTimeout(() => { b.textContent = was; }, 2500); return; }
-      draw('ok', r.sent ? 'Готово, заказы придут со звуком' : 'Уведомления включены', r.sent ? 'На этот телефон сейчас пришло пробное уведомление.' : 'Но пробное уведомление не дошло. Сообщите об этом владельцу.', steps([
+      draw('ok', r.sent ? (cafe ? 'Готово, заказы придут со звуком' : 'Готово, заявки придут со звуком') : 'Уведомления включены', r.sent ? 'На этот телефон сейчас пришло пробное уведомление.' : 'Но пробное уведомление не дошло. Сообщите об этом владельцу.', steps([
         ['Звука не было?', 'Выключите беззвучный режим и прибавьте громкость', 'vol'],
         ...(ios ? [['Проверьте настройки iPhone', '«Уведомления» → «K Персонал» → «Звуки»', 'gear']] : [])]), '', 'Готово');
     } catch (err) {
