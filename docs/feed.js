@@ -6,6 +6,7 @@
 // Данные: таблица feed, файлы в бакете feed-media.
 
 import { initVoice, meter } from './voice.js';
+import { keepPlace, seen, settle } from './keep.js';
 
 const EV = {
   checkin: ['user', 'blue'], checkout: ['door', 'orange'], extend: ['checkc', 'green'], cleaning: ['broom', 'grey'],
@@ -328,17 +329,42 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     const me2 = toMe(x), you = me2 ? `<div class="fd-tag you">${ic('user')} ${answersMe(x) ? 'Ответ вам' : 'Вам'}</div>` : '';
     return `<div class="fd-msg ${x.kind}${mine(x) ? ' mine' : ''}${late(x) ? ' late' : ''}${me2 ? ' tome' : ''}" data-id="${x.id}"><div class="fd-b">${head}${you}<div class="fd-who"${x.by_login && !mine(x) ? ` data-who="${esc(x.by_login)}" title="Написать ему (ей)"` : ''}>${who(x)}</div>${quote(x)}${room}${x.text ? `<p>${textHtml(x)}</p>` : ''}${media(x)}<div class="fd-ft">${canReply() ? `<button type="button" class="fd-re" data-re="${x.id}">${ic('undo')}Ответить</button>` : ''}<small>${hm(x.created_at)}</small></div>${acksLine(x)}</div></div>`;
   }
+  // Лента стоит там, где её оставили: внизу — внизу и остаётся (у сообщений появляются отметки, и они растут),
+  // читают старое — прочитанное не уезжает. mark — где стояли, для фото, которые догружаются позже
+  const ROW = '[data-id]'; let mark = [];
+  const setMark = () => { mark = loaded && visible() && !nearBottom() ? seen(q('#fdList'), ROW).slice(0, 3) : []; };
   function draw(toBottom) {
+    if (toBottom || !visible() || !loaded) paint(toBottom);
+    else if (nearBottom()) { paint(false); toEnd(); }
+    else keepPlace(q('#fdList'), ROW, () => paint(false));
+    setMark();
+  }
+  // Меняем только то, что изменилось: строка с прежней разметкой остаётся на месте вместе с фото и играющим голосовым
+  let rowsNow = new Map();
+  function patch(box, list) {
+    const next = new Map(); let cur = box.firstChild;
+    for (const [k, h] of list) {
+      const old = rowsNow.get(k); let el = old && old.h === h ? old.el : null;
+      if (!el) {
+        const t = document.createElement('template'); t.innerHTML = h; el = t.content.firstElementChild;
+        // фото уже загружено — переносим, иначе оно мигнёт
+        if (old) for (const n of el.querySelectorAll('[data-m]')) { const o = [...old.el.querySelectorAll('[data-m]')].find(v => v.dataset.m === n.dataset.m && v.getAttribute('src')); if (o && url(o.dataset.m)) n.replaceWith(o); }
+        for (const n of el.querySelectorAll('[data-vo]')) n.replaceWith(voice.node(n.dataset.vo));
+        if (old && old.el === cur) { cur.replaceWith(el); cur = el; }
+      }
+      next.set(k, { h, el });
+      if (el === cur) cur = cur.nextSibling; else box.insertBefore(el, cur);
+    }
+    while (cur) { const n = cur.nextSibling; cur.remove(); cur = n; }
+    rowsNow = next;
+  }
+  function paint(toBottom) {
     drawTeam();
     const box = q('#fdList');
     if (!items.length) { box.innerHTML = '<p class="empty">Пока пусто. Отметьте заезд или выезд в «Номерах» — событие появится здесь само. Или напишите сообщение ниже.</p>'; return; }
-    let last = '', h = more ? '<button type="button" class="btn ghost fd-more" id="fdMore">Показать раньше</button>' : '';
-    for (const x of items) { const k = dayKey(x.created_at); if (k !== last) { h += `<div class="fd-day"><span>${dayName(x.created_at)}</span></div>`; last = k; } h += item(x); }
-    // уже загруженные фото и голосовые переносим в новый список: иначе перерисовка обрывает воспроизведение
-    const old = new Map([...box.querySelectorAll('[data-m]')].filter(e => e.getAttribute('src')).map(e => [e.dataset.m, e]));
-    box.innerHTML = h;
-    for (const el of box.querySelectorAll('[data-m]')) { const o = old.get(el.dataset.m); if (o && url(o.dataset.m)) el.replaceWith(o); }
-    for (const el of box.querySelectorAll('[data-vo]')) el.replaceWith(voice.node(el.dataset.vo));
+    const list = more ? [['more', '<button type="button" class="btn ghost fd-more" id="fdMore">Показать раньше</button>']] : []; let last = '';
+    for (const x of items) { const k = dayKey(x.created_at); if (k !== last) { list.push(['d' + k, `<div class="fd-day"><span>${dayName(x.created_at)}</span></div>`]); last = k; } list.push(['i' + x.id, item(x)]); }
+    patch(box, list);
     sign(box); loadQuotes();
     if (toBottom && visible()) { pinUntil = Date.now() + 5000; requestAnimationFrame(toEnd); }
   }
@@ -405,7 +431,7 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     const pv = q('#fdPv'); pv.classList.toggle('hide', !f);
     pv.innerHTML = f ? `${ic('clip')} <span>${esc(f.name || 'Фото')}</span><button type="button" id="fdNoFile" aria-label="Убрать фото">${ic('x')}</button>` : '';
   }
-  const grow = () => { const t = q('#fdText'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 132) + 'px'; };
+  const grow = () => { const t = q('#fdText'), y = scrollY; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 132) + 'px'; if (Math.abs(scrollY - y) > 1) window.scrollTo({ top: y }); };
 
   // ---- номер, о котором сообщение: сетка по этажам над полем ввода вместо системного списка ----
   let roomNo = '';
@@ -562,11 +588,10 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
       const { data, error } = await sb.from('feed').select('*').lt('id', first.id).order('id', { ascending: false }).limit(PAGE);
       moreBusy = false;
       if (error) { err('Не загрузилось: ' + error.message); return; }
-      const h0 = document.documentElement.scrollHeight;
       more = (data || []).length >= PAGE;
       items = [...(data || []).filter(v => !items.some(y => y.id === v.id)).sort((a, b) => a.id - b.id), ...items];
-      draw(false);
-      window.scrollTo({ top: window.scrollY + document.documentElement.scrollHeight - h0 }); return;
+      // прежние сообщения встают сверху, а то, что читали, остаётся на месте
+      const was = seen(q('#fdList'), ROW); paint(false); settle(q('#fdList'), ROW, was); setMark(); return;
     }
     const a = e.target.closest('[data-ack]');
     if (a) {
@@ -578,7 +603,8 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
   });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && loaded) catchUp(); });
   // пока догружаются фото, держим ленту у последнего сообщения; любое движение пальцем или колесом это отменяет
-  root.addEventListener('load', e => { if (e.target.matches && e.target.matches('.fd-img') && Date.now() < pinUntil && visible()) toEnd(); }, true);
+  root.addEventListener('load', e => { if (e.target.matches && e.target.matches('.fd-img') && visible()) { if (Date.now() < pinUntil) toEnd(); else { settle(q('#fdList'), ROW, mark); setMark(); } } }, true);
+  let markT = 0; window.addEventListener('scroll', () => { if (!markT) markT = setTimeout(() => { markT = 0; setMark(); }, 120); }, { passive: true });
   ['wheel', 'touchmove'].forEach(t => window.addEventListener(t, () => { pinUntil = 0; }, { passive: true }));
 
   // непрочитанное считаем и до первого открытия вкладки
@@ -602,5 +628,5 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
   }
 
   // busy: пишется или загружается голосовое, выбрано фото, есть недописанный текст — панель не перезагружает страницу сама
-  return { load, peek, team: drawTeam, shift: () => { track(); peopleAt = 0; drawTeam(); }, busy: () => !!rec || voice.playing() || recBusy || !!voiceUp || !!file || busy || !!q('#fdText').value.trim() || !!roomNo, mentions };
+  return { load, peek, team: drawTeam, hold: () => { pinUntil = 0; }, shift: () => { track(); peopleAt = 0; drawTeam(); }, busy: () => !!rec || voice.playing() || recBusy || !!voiceUp || !!file || busy || !!q('#fdText').value.trim() || !!roomNo, mentions };
 }

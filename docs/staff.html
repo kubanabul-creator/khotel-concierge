@@ -994,6 +994,7 @@ import { initNav } from './nav.js';
 import { initHK, taskFormHtml, taskFormBind, taskFormRead, taskFormReset, sendTask, TASK_ROLES } from './hk.js';
 import { initFeed } from './feed.js';
 import { initAssign } from './assign.js';
+import { keepPlace, seen as onScreen } from './keep.js';
 import { initBills, som, listText } from './bills.js';
 import { openCredsList } from './creds-list.js';
 import { pushAsk } from './push-ask.js';
@@ -1396,7 +1397,9 @@ function menuBadge() {
 const ARCH_MIN = 30; // через сколько минут сделанное уходит с доски в архив
 const archived = t => t.status === 'done' && Date.now() - new Date(t.done_at || t.created_at) > ARCH_MIN * 60e3;
 let archOpen = false, archCard = 0;
-function render() {
+const CARDS = '.card,.arch-r';
+function render() { keepPlace($('#list'), CARDS, paintBoard); }
+function paintBoard() {
   if (feed) feed.team();
   renderChat(); // сначала чаты: по ним считается «Гость ответил» на карточках
   // вход пропал: доска без входа была бы пустой, а пустая доска читается как «заявок нет»
@@ -1881,6 +1884,34 @@ function renderChat() {
 }
 // Страница сама не перезагружается (pwa-refresh.js), пока есть что потерять: недописанное сообщение гостю, несохранённые
 // правки в «Справке», «Доступах» и форме нового сотрудника, открытая карточка в «Номерах», лист «Новое поручение»
+// Страница обновилась (вышла новая версия, потянули вниз, Cmd+R) — возвращаем на то же место в том же разделе.
+// Место — видимые карточки (первую могли уже закрыть, тогда по следующей); нет ни одной — просто прокрутка
+const placeBox = () => $('#tab-' + document.body.dataset.tab) || null;
+addEventListener('pagehide', () => {
+  try {
+    const box = placeBox(); if (!me || !box) return;
+    const c = scrollY > 40 ? onScreen(box, '[data-id]').slice(0, 12).map(x => [x.k.slice(1), Math.round(x.y)]) : [], end = document.body.dataset.tab === 'feed' && innerHeight + scrollY >= document.documentElement.scrollHeight - 160;
+    sessionStorage.setItem('kh-place', JSON.stringify({ tab: document.body.dataset.tab, y: scrollY, c, end, mcol: mCol, at: Date.now() }));
+  } catch (e) {}
+});
+function backToPlace() {
+  let p = null; try { p = JSON.parse(sessionStorage.getItem('kh-place') || 'null'); sessionStorage.removeItem('kh-place'); } catch (e) {}
+  if (!p || Date.now() - p.at > 60e3 || p.end || p.y < 40 || location.hash) return;
+  if (p.tab === 'tickets' && p.mcol !== mCol) { mCol = p.mcol; render(); }
+  // разделы догружаются: подводим к месту три секунды, но сразу отпускаем, если человек сам взялся за экран
+  let stop = false; const off = () => { stop = true; }, ev = ['wheel', 'touchstart', 'keydown', 'pointerdown']; ev.forEach(x => addEventListener(x, off, { passive: true }));
+  const t0 = Date.now(), go = () => {
+    if (stop || Date.now() - t0 > 3000) return ev.forEach(x => removeEventListener(x, off));
+    if (document.body.dataset.tab !== p.tab) return void setTimeout(go, 120); // прежний раздел ещё открывается
+    if (p.tab === 'feed' && feed) feed.hold();
+    let d = null;
+    for (const [k, y] of p.c || []) { const r = placeBox()?.querySelector(`[data-id="${CSS.escape(k)}"]`)?.getBoundingClientRect(); if (r && r.height) { d = r.top - y; break; } }
+    if (d == null) d = p.y - scrollY;
+    if (Math.abs(d) > 1) scrollBy({ top: d, behavior: 'instant' });
+    setTimeout(go, 120);
+  };
+  go();
+}
 window.khCanReload = () => !KHRing.on() && !$('#chatText').value.trim() && !Object.keys(chatPending).length && !infoDirty().length && !userFormDirty() && !accDirtyN()
   && !(hk && hk.busy && hk.busy()) && !(feed && feed.busy && feed.busy()) && !(assign && assign.busy()) && !(bills && bills.busy()) && !(cafe && cafe.busy && cafe.busy()) && $('#tkSheet').classList.contains('hide');
 // Сотрудник открыл чат номера: у гостя галочки под его сообщениями станут синими
@@ -2920,6 +2951,7 @@ async function start() {
   shiftMark(true); setInterval(shiftMark, 60000);
   await loadTickets(); tickets.forEach(t => seen.add(t.id));
   // на компьютере возвращаем окно сообщений, если оно было открыто до обновления страницы
+  backToPlace();
   try { const st = JSON.parse(sessionStorage.getItem('kh-chat') || 'null'); chatReady = true; if (st && st.o && !isPhone() && can('tickets')) { if (st.r) openChat(st.r, st.t || null); else { chatOpen = true; render(); } } } catch (e) {}
   chatReady = true;
   navStart();
