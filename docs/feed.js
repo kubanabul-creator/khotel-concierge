@@ -1,6 +1,8 @@
 // Раздел «Лента смены»: общая лента хаускипинга и ресепшна вместо группы WhatsApp.
 // События раздела «Номера» (заезд, выезд, убрано, принято, продлил, мини-бар, заметки) попадают сюда сами — триггер в базе.
 // Сотрудники пишут текст, прикладывают фото и голосовые, под объявлениями и происшествиями отмечают «Прочитал(а)».
+// «@Имя» в тексте адресует сообщение сотруднику: его видят все, а названный получает отметку «Вам» и своё уведомление.
+// Отдельного поля в базе нет: кому адресовано, читается из текста (так же считает feedHook в функции concierge).
 // Данные: таблица feed, файлы в бакете feed-media.
 
 const EV = {
@@ -15,7 +17,7 @@ const SURE = { incident: ['Отправить как происшествие?',
 
 // onRoom(номер) — открыть карточку в «Номерах» (canRoom — открыт ли сотруднику этот раздел), ask — окно вопроса панели
 export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom, canRoom, ask }) {
-  let items = [], rooms = [], loaded = false, loading = false, chan = null, pres = null, subbed = false, kind = 'msg', file = null, rec = null, recT = 0, recBusy = false, online = [], busy = false, more = true, moreBusy = false, pinUntil = 0, peekN = 0, recCancel = false, voiceUp = 0;
+  let items = [], rooms = [], loaded = false, loading = false, chan = null, pres = null, subbed = false, kind = 'msg', file = null, rec = null, recT = 0, recBusy = false, online = [], busy = false, more = true, moreBusy = false, pinUntil = 0, peekN = 0, peekAt = 0, recCancel = false, voiceUp = 0, staffRows = [], people = [], alias = [], at = null, atSkip = -1;
   // подписанные ссылки на фото и голосовые: выдаются на 6 часов, через 5 берём заново
   const urls = {}, TTL = 5 * 3600e3;
   const url = m => urls[m] && Date.now() - urls[m].at < TTL ? urls[m].u : '';
@@ -36,14 +38,62 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
   const short = n => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 ? w[0] + ' ' + w[1][0] + '.' : w[0] || ''; };
   const who = x => x.by_name ? esc(short(x.by_name)) + (x.by_role && roleName ? ` <i>${esc(roleName(x.by_role))}</i>` : '') : 'Система';
 
+  // ---- «@Имя»: кому адресовано сообщение ----
+  const lc = s => String(s || '').toLowerCase().replace(/ё/g, 'е');
+  const norm = s => lc(s).replace(/\s+/g, ' ').trim();
+  const isWord = c => !!c && /[\p{L}\p{N}_]/u.test(c);
+  const rname = r => r && roleName ? roleName(r) : '';
+  // Справочник: у каждого сотрудника подпись после «@» — самое короткое из «Имя», «Имя Ф.», полного имени и логина,
+  // что не совпадает ни с кем другим. alias — все варианты, длинные первыми; общий для двоих вариант никого не называет.
+  function index(list) {
+    const seen = new Map();
+    for (const p of list) if (p && p.login && p.name && !seen.has(p.login)) seen.set(p.login, { login: p.login, name: String(p.name).trim(), role: p.role || '' });
+    people = [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+    const m = new Map(), forms = p => [p.name.split(/\s+/)[0], short(p.name), p.name, p.login];
+    for (const p of people) for (const a of new Set(forms(p).map(norm))) if (a) m.set(a, m.has(a) && m.get(a) !== p ? null : p);
+    for (const p of people) p.h = forms(p).find(v => m.get(norm(v)) === p) || p.login;
+    alias = [...m.entries()].sort((a, b) => b[0].length - a[0].length);
+  }
+  // Список сотрудников может быть закрыт правами: тогда берём тех, кто писал в ленте и кто сейчас в программе
+  function reindex() {
+    const known = staffRows.length > 1 ? staffRows : [...staffRows, ...items.filter(x => x.kind !== 'event' && x.by_login).map(x => ({ login: x.by_login, name: x.by_name, role: x.by_role })), ...online];
+    index([...known, { login: me.login, name: me.name, role: me.role }]);
+  }
+  let peopleJob = null;
+  function loadPeople() {
+    return peopleJob ||= (async () => {
+      try { const { data } = await sb.from('staff').select('login,name,role').eq('active', true).order('name'); staffRows = data || []; } catch (e) { staffRows = []; }
+      reindex();
+    })();
+  }
+  // Текст по кускам: строка или { p: сотрудник, t: как написано }
+  function parts(text) {
+    const s = String(text || ''), out = []; let from = 0;
+    for (let i = s.indexOf('@'); i >= 0; i = s.indexOf('@', i + 1)) {
+      if (isWord(s[i - 1])) continue;
+      for (const [a, p] of alias) {
+        if (lc(s.substr(i + 1, a.length)) !== a || (isWord(a[a.length - 1]) && isWord(s[i + 1 + a.length]))) continue;
+        if (p) { if (i > from) out.push(s.slice(from, i)); out.push({ p, t: s.substr(i, a.length + 1) }); from = i + 1 + a.length; i = from - 1; }
+        break;
+      }
+    }
+    if (from < s.length) out.push(s.slice(from));
+    return out;
+  }
+  const mentions = x => [...new Set(parts(x && x.text).filter(v => v.p).map(v => v.p.login))];
+  const toMe = x => !!x && !mine(x) && String(x.text || '').includes('@') && mentions(x).includes(me.login);
+  const textHtml = x => parts(x.text).map(v => v.p ? `<span class="fd-at${v.p.login === me.login ? ' you' : ''}">${esc(v.t)}</span>` : esc(v).replace(/\n/g, '<br>')).join('');
+
   root.innerHTML = `
     <div class="fd">
       <div class="fd-on" id="fdOn"></div>
       <div class="fd-list" id="fdList"><p class="orig">Загрузка…</p></div>
       <form class="fd-form" id="fdForm" autocomplete="off">
         <button type="button" class="fd-new hide" id="fdNew">Новые сообщения</button>
+        <div class="fd-atl hide" id="fdAtl" role="listbox" aria-label="Кому"></div>
         <div class="fd-opts">
           <select id="fdRoom" aria-label="Номер"><option value="">Без номера</option></select>
+          <button type="button" class="fd-to" id="fdTo" title="Написать сотруднику">@ Кому</button>
           <div class="seg fd-kind" id="fdKind">${KINDS.map(([k, n]) => `<button type="button" data-k="${k}" class="${k === 'msg' ? 'on' : ''}">${n}</button>`).join('')}</div>
         </div>
         <div class="fd-pv hide" id="fdPv"></div>
@@ -67,10 +117,11 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
         const [a, b] = await Promise.all([
           sb.from('feed').select('*').order('id', { ascending: false }).limit(PAGE),
           sb.from('rooms').select('number').eq('active', true).neq('number', 'TEST').order('number'),
+          loadPeople(),
         ]);
         if (a.error || b.error) throw new Error((a.error || b.error).message);
         items = (a.data || []).slice().sort((x, y) => x.id - y.id); more = (a.data || []).length >= PAGE;
-        rooms = (b.data || []).map(x => x.number);
+        rooms = (b.data || []).map(x => x.number); reindex();
         q('#fdRoom').innerHTML = '<option value="">Без номера</option>' + rooms.map(n => `<option value="${esc(n)}">№ ${esc(n)}</option>`).join('');
         loaded = true; listen(); presence(); draw(true);
       } catch (e) {
@@ -88,7 +139,7 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     if (error || !data) return;
     const m = new Map(items.map(x => [x.id, x])); for (const x of data) m.set(x.id, x);
     const before = items.length ? items[items.length - 1].id : 0;
-    items = [...m.values()].sort((x, y) => x.id - y.id);
+    items = [...m.values()].sort((x, y) => x.id - y.id); reindex();
     const fresh = items.length && items[items.length - 1].id > before;
     // лента прокручена вверх: новое не видно, прочитанным не помечаем (кнопка «Новые сообщения»)
     const end = visible() && nearBottom();
@@ -103,12 +154,12 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
         const x = p.new; if (!x || !x.id) return;
         const i = items.findIndex(y => y.id === x.id);
         // при изменении (отметка «Прочитал(а)») длинный текст в событии не приходит — дополняем тем, что уже есть
-        if (i >= 0) items[i] = { ...items[i], ...x }; else { items.push(x); items.sort((a, b) => a.id - b.id); }
+        if (i >= 0) items[i] = { ...items[i], ...x }; else { items.push(x); items.sort((a, b) => a.id - b.id); if (staffRows.length < 2) reindex(); }
         const show = visible(), end = show && (nearBottom() || (i < 0 && mine(x)));
         draw(i < 0 && end);
         if (end) markSeen(); else unread();
         // новая запись, пока лента не на экране: панель даёт звук и плашку
-        if (i < 0 && p.eventType === 'INSERT' && !show && !mine(x) && onNew) onNew(x);
+        if (i < 0 && p.eventType === 'INSERT' && !show && !mine(x) && onNew) onNew(x, toMe(x));
       });
     // после обрыва связи подписка восстанавливается сама — дочитываем пропущенное
     chan.subscribe(s => { if (s === 'SUBSCRIBED') { if (subbed) catchUp(); subbed = true; } });
@@ -121,7 +172,8 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
       pres.on('presence', { event: 'sync' }, () => {
         const st = pres.presenceState ? pres.presenceState() : {};
         online = Object.values(st).map(a => a[0]).filter(Boolean);
-        drawOnline();
+        if (staffRows.length < 2) reindex();
+        drawOnline(); if (at) atSync();
       });
       pres.subscribe(s => { if (s === 'SUBSCRIBED' && pres.track) pres.track({ login: me.login, name: me.name, role: me.role }).catch(() => {}); });
     } catch (e) {}
@@ -134,8 +186,8 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
 
   // ---- непрочитанное ----
   const lastSeen = () => Number(localStorage.getItem(seenKey) || 0);
-  function unread() { if (onUnread) onUnread(items.filter(x => x.id > lastSeen() && counts(x)).length); newBtn(); }
-  function markSeen() { if (items.length) localStorage.setItem(seenKey, String(items[items.length - 1].id)); if (onUnread) onUnread(0); newBtn(); }
+  function unread() { const l = items.filter(x => x.id > lastSeen() && counts(x)); if (onUnread) onUnread(l.length, l.filter(toMe).length); newBtn(); }
+  function markSeen() { if (items.length) localStorage.setItem(seenKey, String(items[items.length - 1].id)); if (onUnread) onUnread(0, 0); newBtn(); }
   // кнопка «Новые сообщения»: лента на экране, прокручена вверх, а внизу есть чужое непрочитанное
   function newBtn() { q('#fdNew').classList.toggle('hide', !(loaded && visible() && !nearBottom() && items.some(x => x.id > lastSeen() && counts(x)))); }
 
@@ -151,7 +203,7 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     const a = x.acks || [];
     const names = a.length ? `<span class="fd-acks">${ic('check')} ${a.map(v => `${esc(short(v.name))} ${hm(v.at)}`).join(', ')}</span>` : '';
     // у событий из «Номеров» отметки нет (прежние показываем); у сообщений людей кнопка мягкая, у объявлений заметная
-    const btn = x.kind !== 'event' && !mine(x) && !acked(x) ? `<button type="button" class="fd-ok${needAck(x) ? '' : ' soft'}" data-ack="${x.id}">Прочитал(а)</button>` : '';
+    const btn = x.kind !== 'event' && !mine(x) && !acked(x) ? `<button type="button" class="fd-ok${needAck(x) || toMe(x) ? '' : ' soft'}" data-ack="${x.id}">Прочитал(а)</button>` : '';
     return names || btn || extra ? `<div class="fd-foot">${names}${btn}${extra}</div>` : '';
   }
   function item(x) {
@@ -162,7 +214,8 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
       return `<div class="fd-ev ${col}" data-id="${x.id}"><span class="fd-ei">${ic(icon)}</span><div class="fd-eb"><p>${room}<b>${esc(x.text || '')}</b></p>${media(x)}<small>${who(x)} · ${hm(x.created_at)}</small>${acksLine(x, go)}</div></div>`;
     }
     const head = x.kind === 'announce' ? `<div class="fd-tag">${ic('megaphone')} Объявление всем</div>` : x.kind === 'incident' ? `<div class="fd-tag">${ic('alert')} Происшествие</div>` : '';
-    return `<div class="fd-msg ${x.kind}${mine(x) ? ' me' : ''}${late(x) ? ' late' : ''}" data-id="${x.id}"><div class="fd-b">${head}<div class="fd-who">${who(x)}</div>${room}${x.text ? `<p>${esc(x.text).replace(/\n/g, '<br>')}</p>` : ''}${media(x)}<small>${hm(x.created_at)}</small>${acksLine(x)}</div></div>`;
+    const me2 = toMe(x), you = me2 ? `<div class="fd-tag you">${ic('user')} Вам</div>` : '';
+    return `<div class="fd-msg ${x.kind}${mine(x) ? ' me' : ''}${late(x) ? ' late' : ''}${me2 ? ' tome' : ''}" data-id="${x.id}"><div class="fd-b">${head}${you}<div class="fd-who"${x.by_login && !mine(x) ? ` data-who="${esc(x.by_login)}" title="Написать ему (ей)"` : ''}>${who(x)}</div>${room}${x.text ? `<p>${textHtml(x)}</p>` : ''}${media(x)}<small>${hm(x.created_at)}</small>${acksLine(x)}</div></div>`;
   }
   function draw(toBottom) {
     const box = q('#fdList');
@@ -221,7 +274,7 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
       const { data, error } = await sb.from('feed').insert(row).select().maybeSingle();
       if (error) throw new Error(error.message);
       if (data && data.id && !items.some(y => y.id === data.id)) { items.push(data); }
-      q('#fdText').value = ''; q('#fdRoom').value = ''; grow(); setFile(null); setKind('msg');
+      q('#fdText').value = ''; q('#fdRoom').value = ''; grow(); setFile(null); setKind('msg'); atClose();
       draw(true); markSeen();
     } catch (e) { err('Не отправилось: ' + e.message + '. Проверьте интернет и попробуйте ещё раз.'); }
     busy = false; q('#fdSend').disabled = false;
@@ -234,6 +287,57 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     pv.innerHTML = f ? `${ic('clip')} <span>${esc(f.name || 'Фото')}</span><button type="button" id="fdNoFile" aria-label="Убрать фото">${ic('x')}</button>` : '';
   }
   const grow = () => { const t = q('#fdText'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 132) + 'px'; };
+
+  // ---- подсказка после «@»: кому написать ----
+  // «@запрос» перед курсором; null, если «@» стоит внутри слова или упоминание уже дописано
+  function atFind() {
+    const t = q('#fdText'), pos = t.selectionStart, s = t.value.slice(0, pos), i = s.lastIndexOf('@');
+    if (i < 0 || isWord(s[i - 1])) return null;
+    const raw = s.slice(i + 1);
+    if (raw.length > 40 || /\n/.test(raw) || /^\s/.test(raw) || (raw.match(/\s/g) || []).length > 2) return null;
+    const done = parts(s.slice(i)).find(v => v.p);
+    if (done && done.t.length < s.length - i) return null;
+    return { start: i, end: pos, q: norm(raw) };
+  }
+  // Поиск: сначала имя с этих букв, потом фамилия или другое слово имени, потом логин, потом служба; кто в программе — выше
+  function atList(qn) {
+    const on = new Set(online.map(o => o.login));
+    const rank = p => { const n = norm(p.name); return !qn ? 1 : n.startsWith(qn) ? 0 : n.split(' ').some(w => w.startsWith(qn)) ? 1 : lc(p.login).startsWith(qn) ? 2 : norm(rname(p.role)).split(' ').some(w => w.startsWith(qn)) ? 3 : -1; };
+    return people.filter(p => p.login !== me.login).map(p => [rank(p), p]).filter(v => v[0] >= 0)
+      .sort((a, b) => a[0] - b[0] || on.has(b[1].login) - on.has(a[1].login) || a[1].name.localeCompare(b[1].name, 'ru')).map(v => v[1]);
+  }
+  function atDraw() {
+    const box = q('#fdAtl'); box.classList.toggle('hide', !at);
+    if (!at) { box.innerHTML = ''; return; }
+    const on = new Set(online.map(o => o.login)), ini = n => n.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+    box.innerHTML = at.list.length ? at.list.map((p, i) => `<button type="button" role="option" aria-selected="${i === at.i}" class="fd-ato${i === at.i ? ' on' : ''}" data-at="${i}"><span class="fd-ava">${esc(ini(p.name))}</span><span class="fd-atn"><b>${esc(p.name)}</b>${rname(p.role) ? `<i>${esc(rname(p.role))}</i>` : ''}</span>${on.has(p.login) ? '<span class="fd-dot" title="Сейчас в программе"></span>' : ''}</button>`).join('')
+      : '<p class="fd-atz">Список сотрудников пуст. Он появится, когда коллеги напишут в ленту или войдут в программу.</p>';
+    const cur = box.querySelector('.on'); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+  }
+  function atClose() { at = null; atDraw(); }
+  function atSync() {
+    const f = atFind();
+    if (!f || f.start === atSkip) { if (!f) atSkip = -1; if (at) atClose(); return; }
+    atSkip = -1;
+    const list = atList(f.q);
+    // по буквам никого нет — подсказку прячем; пустой запрос («@» или кнопка «Кому») показывает всех
+    if (!list.length && f.q) { if (at) atClose(); return; }
+    const keep = at && at.list[at.i] ? list.findIndex(p => p.login === at.list[at.i].login) : -1;
+    at = { ...f, list, i: keep >= 0 && at.q === f.q ? keep : 0 }; atDraw();
+  }
+  function atPick(p) {
+    const t = q('#fdText'); if (!at || !p) return;
+    const ins = '@' + p.h + ' ', v = t.value;
+    t.value = v.slice(0, at.start) + ins + v.slice(at.end).replace(/^ /, '');
+    const c = at.start + ins.length; atClose(); t.focus(); t.setSelectionRange(c, c); grow();
+  }
+  // «@» в поле по кнопке «Кому» или нажатию на имя автора (тогда сразу с его именем)
+  function atInsert(p) {
+    const t = q('#fdText'), v = t.value, pos = document.activeElement === t ? t.selectionStart : v.length;
+    const pre = v.slice(0, pos), gap = pre && !/\s$/.test(pre) ? ' ' : '', ins = gap + '@' + (p ? p.h + ' ' : '');
+    t.value = pre + ins + v.slice(pos); const c = pos + ins.length;
+    t.focus(); t.setSelectionRange(c, c); grow(); atSkip = -1; atSync();
+  }
 
   // ---- голосовое: нажал — запись, нажал ещё раз — отправка, крестик — отмена ----
   function recUi() {
@@ -271,7 +375,20 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
 
   // ---- события интерфейса ----
   q('#fdForm').addEventListener('submit', e => { e.preventDefault(); send(); });
-  q('#fdText').addEventListener('input', grow);
+  q('#fdText').addEventListener('input', () => { grow(); atSync(); });
+  // курсор переставили мышью или стрелками влево-вправо
+  q('#fdText').addEventListener('click', atSync);
+  q('#fdText').addEventListener('keyup', e => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) atSync(); });
+  q('#fdText').addEventListener('blur', () => setTimeout(() => { if (at && document.activeElement !== q('#fdText')) atClose(); }, 200));
+  q('#fdText').addEventListener('keydown', e => {
+    if (!at) return;
+    const n = at.list.length;
+    if (n && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); at.i = (at.i + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; atDraw(); }
+    else if (n && (e.key === 'Enter' || e.key === 'Tab') && !e.isComposing) { e.preventDefault(); e.stopImmediatePropagation(); atPick(at.list[at.i]); }
+    else if (e.key === 'Escape') { e.preventDefault(); atSkip = at.start; atClose(); }
+  });
+  // палец или мышь по строке подсказки: поле ввода не теряет курсор
+  q('#fdAtl').addEventListener('pointerdown', e => { if (e.target.closest('.fd-ato')) e.preventDefault(); });
   q('#fdText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(max-width:999px)').matches) { e.preventDefault(); send(); } });
   q('#fdFile').addEventListener('change', e => setFile(e.target.files[0]));
   q('#fdMic').addEventListener('click', toggleRec);
@@ -282,6 +399,9 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
   root.addEventListener('click', async e => {
     const k = e.target.closest('#fdKind button'); if (k) { setKind(k.dataset.k); return; }
     if (e.target.closest('#fdNoFile')) { setFile(null); return; }
+    const o = e.target.closest('.fd-ato'); if (o) { if (at) atPick(at.list[Number(o.dataset.at)]); return; }
+    if (e.target.closest('#fdTo')) { if (at) { atSkip = at.start; atClose(); q('#fdText').focus(); } else atInsert(null); return; }
+    const w = e.target.closest('.fd-who[data-who]'); if (w) { const p = people.find(v => v.login === w.dataset.who); if (p) atInsert(p); return; }
     if (e.target.closest('#fdRetry')) { load(); return; }
     const go = e.target.closest('.fd-go'); if (go) { onRoom(go.dataset.room); return; }
     const img = e.target.closest('.fd-img'); if (img && img.src) { window.open(img.src, '_blank'); return; }
@@ -319,16 +439,17 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
       // новое устройство: всё, что уже в ленте, считаем прочитанным, а не показываем «99»
       const { data, error } = await sb.from('feed').select('id').order('id', { ascending: false }).limit(1);
       if (!error) localStorage.setItem(seenKey, String(data && data[0] ? data[0].id : 0));
-    } else list = (await sb.from('feed').select('id,by_login').neq('kind', 'event').gt('id', lastSeen()).order('id', { ascending: false }).limit(99)).data || [];
-    peekN = list.filter(x => x.by_login !== me.login).length;
-    if (onUnread) onUnread(peekN);
+    } else list = (await sb.from('feed').select('id,by_login,text').neq('kind', 'event').gt('id', lastSeen()).order('id', { ascending: false }).limit(99)).data || [];
+    await loadPeople();
+    list = list.filter(x => x.by_login !== me.login); peekN = list.length; peekAt = list.filter(toMe).length;
+    if (onUnread) onUnread(peekN, peekAt);
     if (!chan) sb.channel('feed-peek').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'feed' }, p => {
       if (loaded || !p.new || p.new.by_login === me.login) return;
-      if (p.new.kind !== 'event') { peekN++; if (onUnread) onUnread(peekN); }
-      if (onNew) onNew(p.new);
+      if (p.new.kind !== 'event') { peekN++; if (toMe(p.new)) peekAt++; if (onUnread) onUnread(peekN, peekAt); }
+      if (onNew) onNew(p.new, toMe(p.new));
     }).subscribe();
   }
 
   // busy: пишется или загружается голосовое, выбрано фото, есть недописанный текст — панель не перезагружает страницу сама
-  return { load, peek, busy: () => !!rec || recBusy || !!voiceUp || !!file || busy || !!q('#fdText').value.trim() };
+  return { load, peek, busy: () => !!rec || recBusy || !!voiceUp || !!file || busy || !!q('#fdText').value.trim(), mentions };
 }

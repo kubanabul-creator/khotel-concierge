@@ -2808,10 +2808,11 @@ async function start() {
   quietSync();
   try { chatSeen = JSON.parse(localStorage.getItem(seenKey()) || '{}') || {}; } catch (e) { chatSeen = {}; }
   hk = initHK({ sb, me, esc, root: $('#tab-hk'), can, chat: openChat, canChat: () => can('tickets') && seeAll(), askBox: ask, onWait: n => { const b = $('#hkTabN'); b.textContent = n; b.classList.toggle('hide', !n); } });
-  feed = initFeed({ sb, me, esc, root: $('#tab-feed'), ask, onRoom: goRoom, canRoom: () => can('hk'), roleName: k => k === 'all' ? 'Все службы' : ROLES[k] || k, onUnread: n => { const b = $('#feedTabN'); b.textContent = n > 99 ? '99+' : n; b.classList.toggle('hide', !n); feedUnread = can('feed') ? n : 0; menuBadge(); },
+  feed = initFeed({ sb, me, esc, root: $('#tab-feed'), ask, onRoom: goRoom, canRoom: () => can('hk'), roleName: k => k === 'all' ? 'Все службы' : ROLES[k] || k, onUnread: (n, mine) => { const b = $('#feedTabN'); b.textContent = (mine ? '@ ' : '') + (n > 99 ? '99+' : n); b.title = mine ? 'Вам написали: ' + mine : ''; b.classList.toggle('hide', !n); feedUnread = can('feed') ? n : 0; menuBadge(); },
     // новое сообщение в ленте, пока она не на экране: звук и плашка, как было в группе (события из «Номеров» — без звука)
-    onNew: x => { if (!can('feed') || x.kind === 'event') return; beep(x.kind === 'incident' ? 4 : 2);
-      toast(x.kind === 'incident' ? 'Происшествие' : x.kind === 'announce' ? 'Объявление всем' : 'Лента смены', (x.room ? 'Номер ' + x.room + ' · ' : '') + (x.by_name ? x.by_name + ': ' : '') + (x.text || (x.audio ? 'голосовое сообщение' : x.photo ? 'фото' : ''))); } });
+    // toMe — в сообщении «@Имя» вошедшего: заголовок «Вам» и звук заметнее
+    onNew: (x, toMe) => { if (!can('feed') || x.kind === 'event') return; beep(x.kind === 'incident' ? 4 : toMe ? 3 : 2);
+      toast(x.kind === 'incident' ? 'Происшествие' : toMe ? 'Вам в ленте смены' : x.kind === 'announce' ? 'Объявление всем' : 'Лента смены', (x.room ? 'Номер ' + x.room + ' · ' : '') + (x.by_name ? x.by_name + ': ' : '') + (x.text || (x.audio ? 'голосовое сообщение' : x.photo ? 'фото' : ''))); } });
   cafe = initCafe({ sb, esc, root: $('#tab-cafe'), canReport: () => can('cafe'), isOwner: () => !!me.owner, canEdit: () => can('cafe_edit'), canHours: () => can('cafe_hours'), toast, ask, translate: cafeTranslate,
     // «Принять» и «Сделано» в списке заказов — только у самого кафе
     act: { can: () => cafeMan() && can('tickets'), accept: id => accept(id), done: id => setStatus(id, 'done') },

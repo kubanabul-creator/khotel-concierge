@@ -1502,29 +1502,60 @@ async function hkHook(body: Record<string, unknown>) {
   return json({ ok: true, sent });
 }
 
+// «@Имя» в тексте ленты → логины названных сотрудников. Правило то же, что в docs/feed.js (index, parts):
+// варианты имени — «Имя», «Имя Ф.», полное имя, логин; вариант, общий для двоих, никого не называет; длинный вариант важнее.
+function mentionLogins(text: string, people: { login: string; name?: string | null }[]): string[] {
+  const s = String(text || "");
+  if (!s.includes("@")) return [];
+  const lc = (v: string) => v.toLowerCase().replace(/ё/g, "е");
+  const isWord = (c?: string) => !!c && /[\p{L}\p{N}_]/u.test(c);
+  const m = new Map<string, string | null>();
+  for (const p of people) {
+    const name = String(p.name || "").trim(), w = name.split(/\s+/);
+    if (!p.login || !name) continue;
+    const short = w.length > 1 ? `${w[0]} ${w[1][0]}.` : w[0];
+    for (const a of new Set([w[0], short, name, p.login].map((v) => lc(v).replace(/\s+/g, " ").trim()))) {
+      if (a) m.set(a, m.has(a) && m.get(a) !== p.login ? null : p.login);
+    }
+  }
+  const alias = [...m.entries()].sort((a, b) => b[0].length - a[0].length);
+  const out = new Set<string>();
+  for (let i = s.indexOf("@"); i >= 0; i = s.indexOf("@", i + 1)) {
+    if (isWord(s[i - 1])) continue;
+    for (const [a, login] of alias) {
+      if (lc(s.slice(i + 1, i + 1 + a.length)) !== a || (isWord(a[a.length - 1]) && isWord(s[i + 1 + a.length]))) continue;
+      if (login) { out.add(login); i += a.length; }
+      break;
+    }
+  }
+  return [...out];
+}
+
 // Вызов из базы (триггер feed_push_hook): сообщение в «Ленте смены» → пуш всем, кому открыт раздел, кроме автора
 async function feedHook(body: Record<string, unknown>) {
   if (!(await hookOk(body))) return json({ error: "forbidden" }, 403);
   const { data: f } = await db.from("feed").select("id,kind,room,text,photo,audio,by_name,by_login").eq("id", Number(body.id)).maybeSingle();
   if (!f || f.kind === "event") return json({ ok: false });
   const [{ data: people }, { data: acc }] = await Promise.all([
-    db.from("staff").select("login,role,owner").eq("active", true),
+    db.from("staff").select("login,name,role,owner").eq("active", true),
     db.from("role_access").select("role,items"),
   ]);
   const items = new Map((acc || []).map((a) => [a.role as string, (a.items || []) as string[]]));
+  // названные через «@» получают своё уведомление «Вам» (и без доступа к ленте: текст виден в самом уведомлении)
+  const named = mentionLogins(String(f.text || ""), (people || []) as { login: string; name: string | null }[]).filter((l) => l !== f.by_login);
   // «Происшествие» и «Объявление всем» получают все действующие сотрудники (охрана, инженер, кухня тоже),
   // обычное сообщение — те, кому открыта лента; своя настройка сотрудника (user:логин) важнее настройки его службы
   const everyone = f.kind === "incident" || f.kind === "announce";
   const feedLogins = (people || [])
-    .filter((p) => p.login !== f.by_login && (everyone || p.owner || (items.get(`user:${p.login}`) ?? items.get(p.role) ?? []).includes("feed")))
+    .filter((p) => p.login !== f.by_login && !named.includes(p.login) && (everyone || p.owner || (items.get(`user:${p.login}`) ?? items.get(p.role) ?? []).includes("feed")))
     .map((p) => p.login as string);
   const head = f.kind === "incident" ? "🚨 Происшествие" : f.kind === "announce" ? "📣 Объявление всем" : "💬 Лента";
   const feedText = String(f.text || (f.audio ? "Голосовое сообщение" : f.photo ? "Фото" : "")) + (f.text && f.photo ? " 📷" : "");
-  const sent = await notifyLogins(db, feedLogins, {
-    title: `${head}${f.room ? ` · Номер ${f.room}` : ""}${f.by_name ? ` · ${f.by_name}` : ""}`,
-    body: feedText.slice(0, 180), tag: `feed-${f.id}`, url: "./staff.html#feed",
-  }, f.kind === "incident", everyone);
-  return json({ ok: true, sent });
+  const tail = `${f.room ? ` · Номер ${f.room}` : ""}${f.by_name ? ` · ${f.by_name}` : ""}`;
+  const rest = { body: feedText.slice(0, 180), tag: `feed-${f.id}`, url: "./staff.html#feed" };
+  let sent = await notifyLogins(db, feedLogins, { title: head + tail, ...rest }, f.kind === "incident", everyone);
+  if (named.length) sent += await notifyLogins(db, named, { title: (f.kind === "msg" ? "💬 Вам" : `${head} · вам`) + tail, ...rest }, f.kind === "incident", everyone);
+  return json({ ok: true, sent, named: named.length });
 }
 
 Deno.serve(async (req) => {
