@@ -149,7 +149,7 @@ function q(table) {
     }
     if (op === 'insert' || op === 'upsert') {
       const rows = Array.isArray(patch) ? patch : [patch];
-      rows.forEach((x, i) => { if (x.id == null && !KEY_OF[table]) x.id = Date.now() + i; if (!x.created_at) x.created_at = new Date().toISOString(); if (table === 'tickets' && x.demo == null) x.demo = false; if (table === 'feed') Object.assign(x, { by_login: DB.staff[0].login, by_name: DB.staff[0].name, by_role: DB.staff[0].role, media_bucket: 'feed-media', acks: [] }); });
+      rows.forEach((x, i) => { if (x.id == null && !KEY_OF[table]) x.id = Date.now() + i; if (!x.created_at) x.created_at = new Date().toISOString(); if (table === 'tickets' && x.demo == null) x.demo = false; if (table === 'feed') Object.assign(x, { by_login: DB.staff[0].login, by_name: DB.staff[0].name, by_role: DB.staff[0].role, media_bucket: 'feed-media', acks: [], reply_to: x.reply_to || null }); });
       // upsert по ключу таблицы: строка службы в «Доступах» или настройка заменяется, а не добавляется второй раз
       for (const x of rows) { const k = KEY_OF[table], old = op === 'upsert' && k ? all.find(y => y[k] === x[k]) : null; if (old) Object.assign(old, x); else all.push(x); }
       r = rows; window.__LOG.push({ table, op, patch });
@@ -179,6 +179,7 @@ function q(table) {
 }
 // аудит 22.12: отметка «гость открывал консьерж», «доставлено» и число телефонов у заявки
 DB.room_presence = [{ room: '204', seen_at: ago(20) }];
+DB.feed.forEach(x => { x.reply_to = null; }); Object.assign(DB.feed.find(x => x.id === 6), { reply_to: 5 });
 for (const [id, n] of [[101, 3], [104, 0]]) Object.assign(DB.tickets.find(t => t.id === id) || {}, { push_sent: n });
 DB.guest_messages.forEach(m => { if (!m.from_guest && m.room === '204') { m.delivered_at = m.created_at; m.seen_at = m.created_at; } });
 Object.assign(DB.room_state.find(r => r.room === '211') || {}, { hk: 'dirty', mb_check: true });

@@ -1534,7 +1534,7 @@ function mentionLogins(text: string, people: { login: string; name?: string | nu
 // Вызов из базы (триггер feed_push_hook): сообщение в «Ленте смены» → пуш всем, кому открыт раздел, кроме автора
 async function feedHook(body: Record<string, unknown>) {
   if (!(await hookOk(body))) return json({ error: "forbidden" }, 403);
-  const { data: f } = await db.from("feed").select("id,kind,room,text,photo,audio,by_name,by_login").eq("id", Number(body.id)).maybeSingle();
+  const { data: f } = await db.from("feed").select("*").eq("id", Number(body.id)).maybeSingle();
   if (!f || f.kind === "event") return json({ ok: false });
   const [{ data: people }, { data: acc }] = await Promise.all([
     db.from("staff").select("login,name,role,owner").eq("active", true),
@@ -1543,6 +1543,12 @@ async function feedHook(body: Record<string, unknown>) {
   const items = new Map((acc || []).map((a) => [a.role as string, (a.items || []) as string[]]));
   // названные через «@» получают своё уведомление «Вам» (и без доступа к ленте: текст виден в самом уведомлении)
   const named = mentionLogins(String(f.text || ""), (people || []) as { login: string; name: string | null }[]).filter((l) => l !== f.by_login);
+  // ответ на сообщение адресован его автору
+  if (f.reply_to) {
+    const { data: src } = await db.from("feed").select("by_login").eq("id", f.reply_to).maybeSingle();
+    const to = src?.by_login;
+    if (to && to !== f.by_login && !named.includes(to) && (people || []).some((p) => p.login === to)) named.push(to);
+  }
   // «Происшествие» и «Объявление всем» получают все действующие сотрудники (охрана, инженер, кухня тоже),
   // обычное сообщение — те, кому открыта лента; своя настройка сотрудника (user:логин) важнее настройки его службы
   const everyone = f.kind === "incident" || f.kind === "announce";

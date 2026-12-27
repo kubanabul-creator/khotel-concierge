@@ -63,7 +63,7 @@
 /* «Открыть номер» под событием из «Номеров» */
 .fd-go{margin-left:auto;font:inherit;font-size:13.5px;font-weight:700;color:var(--blue);background:var(--blue-s);border:0;border-radius:10px;padding:7px 14px;cursor:pointer;min-height:44px}
 .fd-msg.late .fd-b{border-color:var(--red);box-shadow:0 0 0 2px rgba(229,72,77,.15)}
-.fd-msg.late .fd-b>small::after{content:" · никто не отметил";color:var(--red);font-weight:700}
+.fd-msg.late .fd-ft>small::after{content:" · никто не отметил";color:var(--red);font-weight:700}
 /* «@Имя» в тексте: сообщение адресовано сотруднику; жёлтая рамка и «Вам» — адресовано вошедшему */
 .fd-at{color:var(--blue);font-weight:600}
 .fd-at.you{background:#fff0c2;color:#7a5200;border-radius:6px;padding:0 4px}
@@ -83,6 +83,16 @@
 .fd-atn i{font-style:normal;font-size:12.5px;color:var(--muted)}
 .fd-ato .fd-dot{flex:none;margin:0}
 .fd-atz{margin:0;padding:10px 12px;font-size:14px;line-height:1.4;color:var(--muted)}
+/* ответ на сообщение: цитата в пузыре, полоса над полем ввода */
+.fd-ft{display:flex;align-items:center;gap:12px;margin-top:2px}.fd-ft>small{margin:0 0 0 auto!important}
+.fd-re{position:relative;display:flex;align-items:center;gap:4px;padding:2px 0;border:0;background:none;color:var(--muted);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.fd-re::after{content:"";position:absolute;inset:-10px -8px}@media (hover:hover){.fd-re:hover{color:var(--blue)}}
+.fd-q{display:block;width:100%;margin:4px 0 2px;padding:5px 10px;border:0;border-left:3px solid var(--blue);border-radius:8px;background:rgba(61,99,234,.09);color:var(--ink);font:inherit;font-size:13.5px;line-height:1.35;text-align:left}button.fd-q{cursor:pointer}
+.fd-q b{display:block;font-size:13px;color:var(--blue)}.fd-q span,.fd-re-bar span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.fd-re-bar{display:flex;align-items:center;gap:10px;padding:6px 4px 6px 12px;border-radius:12px;background:var(--blue-s);font-size:13.5px;line-height:1.3}.fd-re-bar>svg{color:var(--blue)}
+.fd-re-bar div{flex:1;min-width:0}.fd-re-bar b{display:block;color:var(--blue)}.fd-re-bar span{-webkit-line-clamp:1;color:var(--muted)}
+.fd-re-bar button{flex:none;width:44px;height:40px;border:0;background:none;color:var(--muted);font-size:17px;cursor:pointer}
+.fd-msg.hit .fd-b,.fd-ev.hit{animation:fdhit 1.8s ease-out}@keyframes fdhit{0%,40%{box-shadow:0 0 0 3px var(--blue)}100%{box-shadow:0 0 0 3px transparent}}
 /* поле ввода прилипает к низу экрана */
 .fd-form{position:sticky;bottom:0;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 -4px 20px rgba(21,27,52,.08);padding:10px;margin:0 -2px calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
 .fd-form[data-kind=announce]{border-color:#f3dc9a;background:#fffbee}.fd-form[data-kind=incident]{border-color:#f3b9bb;background:#fff5f5}

@@ -112,7 +112,14 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     return out;
   }
   const mentions = x => [...new Set(parts(x && x.text).filter(v => v.p).map(v => v.p.login))];
-  const toMe = x => !!x && !mine(x) && String(x.text || '').includes('@') && mentions(x).includes(me.login);
+  // ---- ответ на сообщение (feed.reply_to): цитата над текстом, адресован автору исходного ----
+  // исходное может быть старше загруженного — такие дочитываем в quotes (null — удалено). Колонки в базе ещё нет — кнопки «Ответить» нет
+  const quotes = {}; let reTo = null;
+  const canReply = () => items.some(x => 'reply_to' in x);
+  const source = x => x.reply_to ? items.find(y => y.id === x.reply_to) || quotes[x.reply_to] : null;
+  const brief = x => String(x.text || '').replace(/\s+/g, ' ').trim().slice(0, 140) || (x.audio ? 'Голосовое сообщение' : x.photo ? 'Фото' : 'Сообщение');
+  const answersMe = x => { const s = source(x); return !!s && s.by_login === me.login; };
+  const toMe = x => !!x && !mine(x) && (answersMe(x) || (String(x.text || '').includes('@') && mentions(x).includes(me.login)));
   const textHtml = x => parts(x.text).map(v => v.p ? `<span class="fd-at${v.p.login === me.login ? ' you' : ''}">${esc(v.t)}</span>` : esc(v).replace(/\n/g, '<br>')).join('');
 
   root.innerHTML = `
@@ -128,6 +135,7 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
           <button type="button" class="fd-to" id="fdTo" title="Написать сотруднику">@ Кому</button>
           <div class="seg fd-kind" id="fdKind">${KINDS.map(([k, n]) => `<button type="button" data-k="${k}" class="${k === 'msg' ? 'on' : ''}">${n}</button>`).join('')}</div>
         </div>
+        <div class="fd-re-bar hide" id="fdRe"></div>
         <div class="fd-pv hide" id="fdPv"></div>
         <div class="fd-row">
           <label class="fd-ib" title="Фото">${ic('camera')}<input type="file" id="fdFile" accept="image/*" hidden></label>
@@ -281,6 +289,34 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     const btn = x.kind !== 'event' && !mine(x) && !acked(x) ? `<button type="button" class="fd-ok${needAck(x) || toMe(x) ? '' : ' soft'}" data-ack="${x.id}">Прочитал(а)</button>` : '';
     return names || btn || extra ? `<div class="fd-foot">${names}${btn}${extra}</div>` : '';
   }
+  function quote(x) {
+    if (!x.reply_to) return '';
+    const s = source(x);
+    if (!s) return `<div class="fd-q">${s === null ? 'Сообщение удалено' : '…'}</div>`;
+    return `<button type="button" class="fd-q" data-q="${s.id}" title="Показать сообщение"><b>${s.by_login === me.login ? 'Вы' : esc(short(s.by_name))}</b><span>${esc(brief(s))}</span></button>`;
+  }
+  async function loadQuotes() {
+    const ids = [...new Set(items.filter(x => x.reply_to && source(x) === undefined).map(x => x.reply_to))]; if (!ids.length) return;
+    const { data, error } = await sb.from('feed').select('*').in('id', ids); if (error) return;
+    for (const id of ids) quotes[id] = (data || []).find(y => y.id === id) || null;
+    draw(false);
+  }
+  // перейти к исходному; если оно выше загруженного — сначала дочитываем до него
+  async function goMsg(id) {
+    const find = () => q(`#fdList [data-id="${id}"]`);
+    if (!find() && items.length) {
+      const { data } = await sb.from('feed').select('*').gte('id', id).lt('id', items[0].id).order('id', { ascending: false }).limit(500);
+      if (data && data.some(y => y.id === id)) { items = [...data.filter(v => !items.some(y => y.id === v.id)).sort((a, b) => a.id - b.id), ...items]; draw(false); }
+    }
+    const el = find(); if (!el) { err('Это сообщение слишком старое, в ленте его уже не показать.'); return; }
+    pinUntil = 0; el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el.classList.add('hit'); setTimeout(() => el.classList.remove('hit'), 1800);
+  }
+  function setReply(x) {
+    reTo = x || null; const b = q('#fdRe'); b.classList.toggle('hide', !reTo);
+    b.innerHTML = reTo ? `${ic('undo')}<div><b>${mine(reTo) ? 'Ответ на своё сообщение' : 'Ответ: ' + esc(short(reTo.by_name))}</b><span>${esc(brief(reTo))}</span></div><button type="button" id="fdReX" aria-label="Не отвечать">${ic('x')}</button>` : '';
+    if (reTo) q('#fdText').focus();
+  }
   function item(x) {
     const room = x.room ? `<span class="fd-room">№ ${esc(x.room)}</span>` : '';
     if (x.kind === 'event') {
@@ -289,8 +325,8 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
       return `<div class="fd-ev ${col}" data-id="${x.id}"><span class="fd-ei">${ic(icon)}</span><div class="fd-eb"><p>${room}<b>${esc(x.text || '')}</b></p>${media(x)}<small>${who(x)} · ${hm(x.created_at)}</small>${acksLine(x, go)}</div></div>`;
     }
     const head = x.kind === 'announce' ? `<div class="fd-tag">${ic('megaphone')} Объявление всем</div>` : x.kind === 'incident' ? `<div class="fd-tag">${ic('alert')} Происшествие</div>` : '';
-    const me2 = toMe(x), you = me2 ? `<div class="fd-tag you">${ic('user')} Вам</div>` : '';
-    return `<div class="fd-msg ${x.kind}${mine(x) ? ' mine' : ''}${late(x) ? ' late' : ''}${me2 ? ' tome' : ''}" data-id="${x.id}"><div class="fd-b">${head}${you}<div class="fd-who"${x.by_login && !mine(x) ? ` data-who="${esc(x.by_login)}" title="Написать ему (ей)"` : ''}>${who(x)}</div>${room}${x.text ? `<p>${textHtml(x)}</p>` : ''}${media(x)}<small>${hm(x.created_at)}</small>${acksLine(x)}</div></div>`;
+    const me2 = toMe(x), you = me2 ? `<div class="fd-tag you">${ic('user')} ${answersMe(x) ? 'Ответ вам' : 'Вам'}</div>` : '';
+    return `<div class="fd-msg ${x.kind}${mine(x) ? ' mine' : ''}${late(x) ? ' late' : ''}${me2 ? ' tome' : ''}" data-id="${x.id}"><div class="fd-b">${head}${you}<div class="fd-who"${x.by_login && !mine(x) ? ` data-who="${esc(x.by_login)}" title="Написать ему (ей)"` : ''}>${who(x)}</div>${quote(x)}${room}${x.text ? `<p>${textHtml(x)}</p>` : ''}${media(x)}<div class="fd-ft">${canReply() ? `<button type="button" class="fd-re" data-re="${x.id}">${ic('undo')}Ответить</button>` : ''}<small>${hm(x.created_at)}</small></div>${acksLine(x)}</div></div>`;
   }
   function draw(toBottom) {
     drawTeam();
@@ -303,7 +339,7 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     box.innerHTML = h;
     for (const el of box.querySelectorAll('[data-m]')) { const o = old.get(el.dataset.m); if (o && url(o.dataset.m)) el.replaceWith(o); }
     for (const el of box.querySelectorAll('[data-vo]')) el.replaceWith(voice.node(el.dataset.vo));
-    sign(box);
+    sign(box); loadQuotes();
     if (toBottom && visible()) { pinUntil = Date.now() + 5000; requestAnimationFrame(toEnd); }
   }
   const toEnd = () => window.scrollTo({ top: document.documentElement.scrollHeight });
@@ -352,12 +388,12 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     // у голосового спросили ещё до загрузки записи
     if (!extra && !(await sure(kind))) { busy = false; q('#fdSend').disabled = false; return; }
     try {
-      const row = { kind, room: roomNo || null, text: text || null, ...(extra || {}) };
+      const row = { kind, room: roomNo || null, text: text || null, ...(reTo ? { reply_to: reTo.id } : {}), ...(extra || {}) };
       if (file) { const b = await shrink(file); row.photo = await upload(b, 'jpg', 'image/jpeg'); }
       const { data, error } = await sb.from('feed').insert(row).select().maybeSingle();
       if (error) throw new Error(error.message);
       if (data && data.id && !items.some(y => y.id === data.id)) { items.push(data); }
-      q('#fdText').value = ''; setRoom(''); grow(); setFile(null); setKind('msg'); atClose();
+      q('#fdText').value = ''; setRoom(''); setReply(null); grow(); setFile(null); setKind('msg'); atClose();
       draw(true); markSeen();
     } catch (e) { err('Не отправилось: ' + e.message + '. Проверьте интернет и попробуйте ещё раз.'); }
     busy = false; q('#fdSend').disabled = false;
@@ -488,6 +524,7 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
   q('#fdText').addEventListener('keyup', e => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) atSync(); });
   q('#fdText').addEventListener('blur', () => setTimeout(() => { if (at && document.activeElement !== q('#fdText')) atClose(); }, 200));
   q('#fdText').addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !at && reTo) { e.preventDefault(); setReply(null); return; }
     if (!at) return;
     const n = at.list.length;
     if (n && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); at.i = (at.i + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; atDraw(); }
@@ -505,6 +542,9 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
   window.addEventListener('scroll', () => { if (loaded && items.length && visible() && items[items.length - 1].id > lastSeen() && nearBottom()) markSeen(); }, { passive: true });
   root.addEventListener('click', async e => {
     const k = e.target.closest('#fdKind button'); if (k) { setKind(k.dataset.k); return; }
+    const re = e.target.closest('[data-re]'); if (re) { setReply(items.find(y => y.id === +re.dataset.re)); return; }
+    if (e.target.closest('#fdReX')) { setReply(null); q('#fdText').focus(); return; }
+    const qt = e.target.closest('[data-q]'); if (qt) { goMsg(+qt.dataset.q); return; }
     if (e.target.closest('#fdNoFile')) { setFile(null); return; }
     const o = e.target.closest('.fd-ato'); if (o) { if (at) atPick(at.list[Number(o.dataset.at)]); return; }
     if (e.target.closest('#fdRoom')) { roomList(q('#fdRoom').getAttribute('aria-expanded') !== 'true'); return; }
