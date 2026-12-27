@@ -37,7 +37,7 @@
   .adlist{flex:none;border-radius:22px;overflow:hidden;background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.9)}
   .adrow{color:var(--ink);text-decoration:none;position:relative}
   .adrow+.adrow::before{content:'';position:absolute;left:66px;right:0;top:0;height:1px;transform:scaleY(.5);background:rgba(60,60,90,.35)}
-  .adrow .e{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:13px;color:#fff}.adrow .e svg{width:22px;height:22px}
+  .adrow .e{flex:none;display:grid;place-items:center;width:42px;height:42px;color:#27304f}.adrow .e svg{width:27px;height:27px;stroke-width:1.7}
   button.adrow{width:100%;border:0;background:none;font:inherit;text-align:left;cursor:pointer;position:relative}
   .adrow+button.adrow::before{content:'';position:absolute;left:66px;right:0;top:0;height:1px;transform:scaleY(.5);background:rgba(60,60,90,.35)}
   .adrow .th{flex:none;width:42px;height:42px;border-radius:13px;background:url(ad-dingo.jpg) 82% 60%/200px}
