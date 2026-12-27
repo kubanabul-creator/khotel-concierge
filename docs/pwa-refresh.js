@@ -15,7 +15,11 @@
       return r.ok ? (r.headers.get('etag') || r.headers.get('last-modified')) : null;
     } catch (e) { return null; }
   };
+  // человек сейчас листает, нажимает или печатает — не перезагружаем у него под рукой, ждём полминуты тишины
+  let touched = 0;
+  ['pointerdown', 'touchstart', 'wheel', 'keydown', 'scroll'].forEach(t => addEventListener(t, () => { touched = Date.now(); }, { passive: true, capture: true }));
   const busy = () => {
+    if (Date.now() - touched < 30e3) return true;
     const a = document.activeElement;
     if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return true;
     if (typeof window.khCanReload === 'function' && !window.khCanReload()) return true;
@@ -33,6 +37,7 @@
   etag().then(v => { base = v; });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
   setInterval(check, 5 * 60e3);
+  setInterval(() => { if (pending && !document.hidden && !busy()) location.reload(); }, 10e3);
 
   // ── Потянуть вниз, чтобы обновить ──
   if (!standalone) return; // в браузере этот жест уже есть

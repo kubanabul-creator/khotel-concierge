@@ -1,6 +1,7 @@
 // Раздел «Поручения» для руководства: выбрать службу, нажать готовое поручение, написать своё или надиктовать — и видеть, кто принял и кто сделал.
 // Поручение — та же заявка с reason = 'staff' (sendTask в hk.js): уведомление, «звонок» и напоминания идут по общим правилам.
 // Готовые поручения: свои списки служб лежат в settings.task_presets ({ служба: [тексты] }), чего там нет — берётся из PRESETS.
+// Поручение можно дать лично выбранным людям (функция базы task_people): у каждого своя заявка, здесь и у ресепшна они показаны вместе.
 import { sendTask, taskDue } from './hk.js';
 
 const PRESETS = {
@@ -33,11 +34,12 @@ export function roomIn(text, rooms) {
 export function initAssign({ sb, me, esc, root, roleName, seeAll, also, toast, ask, stt, onSent }) {
   const ic = window.ic;
   let svcs = null, role = '', rooms = [], own = {}, stamp = null, edit = null, rows = [], hist = 0, seq = 0;
-  let rec = null, recT = 0, wait = false, sending = false, failed = false, shown = false;
+  let rec = null, recT = 0, wait = false, sending = false, failed = false, shown = false, staff = [], to = new Set();
   const autoSet = { room: '', time: '' }; // что подставили из надиктованного: человек поменял — больше не трогаем
   root.innerHTML = `<div class="as">
     <div class="as-svc" id="asSvc" role="tablist" aria-label="Служба"></div>
     <p class="as-warn hide" id="asWarn"></p>
+    <div class="as-main">
     <section class="as-card">
       <div class="as-h"><h3>Готовые поручения</h3><button type="button" class="as-lnk" id="asEdit">Изменить</button></div>
       <div id="asPre"></div>
@@ -49,9 +51,11 @@ export function initAssign({ sb, me, esc, root, roleName, seeAll, also, toast, a
       <div class="as-opt"><label><span>Номер</span><select id="asRoom"><option value="">Без номера</option></select></label>
         <label><span>К какому времени</span><input type="time" id="asTime"></label>
         <div class="seg hide" id="asDay"><button type="button" data-d="0" class="on">Сегодня</button><button type="button" data-d="1">Завтра</button></div></div>
+      <div class="as-who hide" id="asWho"></div>
       <button type="button" class="btn as-send" id="asSend"></button>
       <p class="as-msg" id="asMsg" role="status"></p>
     </section>
+    </div>
     <section class="as-list"><h3 id="asHt">Отправленные</h3><div id="asRows"></div></section></div>`;
   const q = s => root.querySelector(s), text = q('#asText');
   const say = (t, bad) => { const m = q('#asMsg'); m.textContent = t || ''; m.classList.toggle('bad', !!bad); };
@@ -65,10 +69,22 @@ export function initAssign({ sb, me, esc, root, roleName, seeAll, also, toast, a
     const s = svc(), w = q('#asWarn');
     w.classList.toggle('hide', !s || s.phones > 0);
     if (s && !s.phones) w.textContent = `В службе «${name(role)}» ни у кого не включены уведомления на телефон. Поручение увидят, только когда откроют панель.`;
-    q('#asSend').textContent = role ? 'Отправить · ' + name(role) : 'Отправить';
+    drawWho();
     q('#asHt').textContent = role ? 'Отправленные · ' + name(role) : 'Отправленные';
   }
   const name = r => r === 'maid' ? 'Хаускипинг' : roleName(r);
+
+  // ---- кому: вся служба или выбранные люди ----
+  const first = n => String(n || '').trim().split(/\s+/)[0];
+  const picked = () => staff.filter(p => p.role === role && to.has(p.login));
+  function drawWho() {
+    const l = staff.filter(p => p.role === role && p.login !== me.login).sort((a, b) => b.on_shift - a.on_shift || a.name.localeCompare(b.name, 'ru')), sel = picked();
+    const w = q('#asWho'); w.classList.toggle('hide', !l.length);
+    const mute = sel.filter(p => !p.phones).map(p => first(p.name)), away = sel.filter(p => p.phones && !p.on_shift).map(p => first(p.name));
+    w.innerHTML = !l.length ? '' : `<span class="as-wl">Кому</span><div class="as-wb"><button type="button" data-who="" aria-pressed="${!sel.length}" class="${sel.length ? '' : 'on'}">Вся служба</button>${l.map(p => `<button type="button" data-who="${esc(p.login)}" aria-pressed="${to.has(p.login)}" class="${to.has(p.login) ? 'on' : ''}${p.on_shift ? '' : ' off'}">${esc(p.name)}${p.on_shift ? '' : '<small>не на смене</small>'}</button>`).join('')}</div>
+      <p class="as-no">${sel.length > 1 ? 'У каждого будет своя задача, и каждый закроет свою.' : sel.length ? 'Задачу увидит и закроет только этот человек.' : 'Задачу возьмёт тот, кто примет первым.'}${mute.length ? ` <b>Уведомления выключены: ${esc(mute.join(', '))}.</b>` : ''}${away.length ? ` <b>Не на смене, уведомление может не прийти: ${esc(away.join(', '))}.</b>` : ''}</p>`;
+    q('#asSend').textContent = !role ? 'Отправить' : 'Отправить · ' + (sel.length > 3 ? sel.length + ' сотрудникам' : sel.length ? sel.map(p => first(p.name)).join(', ') : name(role));
+  }
 
   // ---- готовые поручения ----
   const has = t => low(text.value).includes(low(t));
@@ -121,13 +137,17 @@ export function initAssign({ sb, me, esc, root, roleName, seeAll, also, toast, a
   const state = t => t.status === 'new' ? ['wait', 'clock', 'Не принято · ' + ago(t.created_at)] : t.status === 'accepted' ? ['work', 'check', `Принято ${clock(t.accepted_at || t.created_at)} · ${t.accepted_by || ''}`]
     : t.status === 'done' ? ['done', 'checkc', `Сделано ${clock(t.done_at || t.created_at)} · ${t.done_by || t.accepted_by || ''}`] : ['off', 'ban', 'Отменено'];
   function drawRows() {
-    let h = '', d = '';
+    let h = '', d = ''; const seen = new Set();
     for (const t of rows) {
+      const g = t.group_id ? rows.filter(x => x.group_id === t.group_id) : [];
+      if (g.length > 1) { if (seen.has(t.group_id)) continue; seen.add(t.group_id); }
       if (dayT(t.created_at) !== d) { d = dayT(t.created_at); h += `<div class="as-day">${d}</div>`; }
-      const [c, i, s] = state(t);
+      const live = g.filter(x => x.status !== 'cancelled'), ok = live.filter(x => x.status === 'done').length;
+      const [c, i, s] = g.length < 2 ? state(t) : !live.length ? ['off', 'ban', 'Отменено'] : ok === live.length ? ['done', 'checkc', `Сделали все: ${ok}`] : [live.every(x => x.status === 'new') ? 'wait' : 'work', 'clock', `Сделали ${ok} из ${live.length}`];
       h += `<article class="as-t ${c}"><p>${t.room && t.room !== '—' ? `<b>№ ${esc(t.room)}</b> ` : ''}${esc(t.guest_text_ru || t.guest_text)}</p>
         <small>${esc(by(t))}${by(t) ? ' · ' : ''}${clock(t.created_at)}${t.due_at ? ` · сделать к ${clock(t.due_at)}${day(t.due_at) === day(t.created_at) ? '' : ', ' + dayT(t.due_at).toLowerCase()}` : ''}${t.from_role && t.from_role !== 'duty' && t.from_role !== t.staff_role ? ' · ушло на ресепшн: в службе никого нет' : ''}</small>
-        <div class="as-f"><span class="as-st">${ic(i)} ${esc(s)}</span>${t.status === 'new' ? `<button type="button" class="as-lnk" data-cancel="${t.id}">Отменить</button>` : ''}</div></article>`;
+        ${g.length > 1 ? `<ul class="as-g">${[...g].sort((x, y) => String(x.for_name).localeCompare(y.for_name, 'ru')).map(x => `<li class="${state(x)[0]}"><b>${esc(x.for_name)}</b><span>${esc(state(x)[2].replace(/ · (?!\d).*$/, ''))}</span>${x.status === 'new' ? `<button type="button" class="as-lnk" data-cancel="${x.id}">Отменить</button>` : ''}</li>`).join('')}</ul>` : t.for_name ? `<small>Лично: ${esc(t.for_name)}</small>` : ''}
+        <div class="as-f"><span class="as-st">${ic(i)} ${esc(s)}</span>${g.length < 2 && t.status === 'new' ? `<button type="button" class="as-lnk" data-cancel="${t.id}">Отменить</button>` : ''}</div></article>`;
     }
     q('#asRows').innerHTML = h || `<p class="as-no">${failed ? 'Список не загрузился. Проверьте связь.' : hist ? 'Поручений этой службе за две недели не было.' : 'Загрузка…'}</p>`;
   }
@@ -203,11 +223,12 @@ export function initAssign({ sb, me, esc, root, roleName, seeAll, also, toast, a
     let due = null;
     if (tm) { const w = taskDue(tm, q('#asDay [data-d="1"]').classList.contains('on')); if (w.error) return say(w.error, true); due = w.due; }
     sending = true; recUi(); say('Отправляю…');
-    const { error } = await sendTask(sb, me, { room, role: r, text: t, due });
+    const people = picked();
+    const { error } = await sendTask(sb, me, { room, role: r, text: t, due, people });
     sending = false; recUi();
     if (error) return say(error, true); // набранное остаётся
-    text.value = ''; q('#asRoom').value = ''; q('#asTime').value = ''; autoSet.room = autoSet.time = ''; setDay(false); when(); grow(); say(''); drawPre();
-    toast('Поручение отправлено', [name(r), room ? 'Номер ' + room : '', t].filter(Boolean).join(' · '));
+    text.value = ''; q('#asRoom').value = ''; q('#asTime').value = ''; autoSet.room = autoSet.time = ''; setDay(false); when(); grow(); say(''); drawPre(); to.clear(); drawWho();
+    toast('Поручение отправлено', [people.length ? people.map(p => first(p.name)).join(', ') : name(r), room ? 'Номер ' + room : '', t].filter(Boolean).join(' · '));
     loadRows(); onSent();
   }
 
@@ -217,10 +238,11 @@ export function initAssign({ sb, me, esc, root, roleName, seeAll, also, toast, a
     if (b.dataset.s) {
       if (b.dataset.s === role) return;
       if (edit) { if (!addPre()) return; await savePre(); if (edit) return; }
-      role = b.dataset.s; rows = []; hist = 0; say('');
+      role = b.dataset.s; rows = []; hist = 0; to.clear(); say('');
       try { localStorage.setItem('kh-as', role); } catch (x) {}
       drawSvc(); drawPre(); drawRows(); q('#asSvc .on').scrollIntoView({ block: 'nearest', inline: 'center' }); return loadRows();
     }
+    if ('who' in b.dataset) { const l = b.dataset.who; if (!l) to.clear(); else if (!to.delete(l)) to.add(l); return drawWho(); }
     if (b.dataset.p) return pickPre(list(role)[+b.dataset.p]);
     if (b.dataset.del) { edit = edit.filter((_, i) => i !== +b.dataset.del); return drawPre(); }
     if (b.dataset.d) return setDay(b.dataset.d === '1');
@@ -231,7 +253,7 @@ export function initAssign({ sb, me, esc, root, roleName, seeAll, also, toast, a
     if (b.id === 'asSend') return send();
     if (b.dataset.cancel) {
       const t = rows.find(x => x.id === +b.dataset.cancel); if (!t) return;
-      if (!(await ask('Отменить поручение?', t.guest_text_ru || t.guest_text, 'Отменить поручение', 'Оставить'))) return;
+      if (!(await ask(t.for_name ? 'Отменить поручение для ' + t.for_name + '?' : 'Отменить поручение?', t.guest_text_ru || t.guest_text, 'Отменить поручение', 'Оставить'))) return;
       // отменить можно, только пока его никто не принял
       const { data, error } = await sb.from('tickets').update({ status: 'cancelled' }).eq('id', t.id).eq('status', 'new').select('id');
       if (error) toast('Не отменилось', 'Проверьте связь и попробуйте ещё раз'); else if (!data || !data.length) toast('Уже принято', 'Поручение взяли в работу, отменить его нельзя');
@@ -247,7 +269,9 @@ export function initAssign({ sb, me, esc, root, roleName, seeAll, also, toast, a
   return {
     async load() {
       shown = true; if (role) loadRows();
-      const [s, r] = await Promise.all([sb.rpc('task_services'), sb.from('rooms').select('number').eq('active', true).neq('number', 'TEST').order('number'), edit ? null : readPre()]);
+      // людей отдаёт task_people(); функции в базе ещё нет — выбор людей не показываем, поручение идёт службе
+      const [s, r, , pp] = await Promise.all([sb.rpc('task_services'), sb.from('rooms').select('number').eq('active', true).neq('number', 'TEST').order('number'), edit ? null : readPre(), sb.rpc('task_people')]);
+      if (!pp.error && Array.isArray(pp.data)) staff = pp.data;
       if (s.error || !s.data) { if (!svcs) { q('#asSvc').innerHTML = ''; say('Список служб не загрузился. Проверьте связь и откройте раздел ещё раз.', true); } return; }
       // без «Видит заявки всех служб» человек не увидит, приняли ли поручение, поэтому ему доступны только свои подчинённые
       svcs = s.data.filter(x => seeAll() || also().includes(x.role));

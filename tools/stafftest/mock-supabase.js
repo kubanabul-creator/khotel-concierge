@@ -133,7 +133,7 @@ Object.assign(DB.cafe_orders.find(o => o.id === 131), { note: 'no onions please'
 window.__cafeOrder = (room = '205', m = 0, push = 0) => { const t = cafeTk(Date.now(), room, m, 'new', [dish('Овощной салат с курицей', 500), dish('Салат с уткой', 600)]); t.push_sent = push; window.__emit('tickets', 'INSERT', t); return t.id; };
 // настройки, прежние значения которых база складывает в settings_history (30 последних на ключ)
 // Сотрудники для подсказки «@ Кому» в «Ленте смены». Две Айгуль: подпись после «@» у них «Айгуль Т.» и «Айгуль К.»
-for (const [login, name, role] of [['nursultan', 'Нурсултан Ресепшн', 'front'], ['gulnara', 'Гульнара Старшая', 'senior'], ['shirin', 'Ширин Борошова', 'maid'], ['aigul_k', 'Айгуль Кадырова', 'maid'], ['bakyt', 'Бакыт Инженеров', 'eng']])
+for (const [login, name, role] of [['nursultan', 'Нурсултан Ресепшн', 'front'], ['gulnara', 'Гульнара Старшая', 'senior'], ['shirin', 'Ширин Борошова', 'maid'], ['aigul_k', 'Айгуль Кадырова', 'maid'], ['bakyt', 'Бакыт Инженеров', 'eng'], ['taal', 'Таалайбек Тестов', 'bell'], ['samat', 'Самат Тестов', 'bell']])
   if (!DB.staff.some(x => x.login === login)) DB.staff.push({ login, email: login + '@staff.khotel.internal', name, role, owner: false, active: true });
 const HIST_KEYS = ['hotel_info', 'rules', 'guest_card', 'kb_learned'];
 const KEY_OF = { settings: 'key', role_access: 'role' };
@@ -149,7 +149,7 @@ function q(table) {
     }
     if (op === 'insert' || op === 'upsert') {
       const rows = Array.isArray(patch) ? patch : [patch];
-      rows.forEach((x, i) => { if (x.id == null && !KEY_OF[table]) x.id = Date.now() + i; if (!x.created_at) x.created_at = new Date().toISOString(); if (table === 'tickets' && x.demo == null) x.demo = false; if (table === 'feed') Object.assign(x, { by_login: DB.staff[0].login, by_name: DB.staff[0].name, by_role: DB.staff[0].role, media_bucket: 'feed-media', acks: [] }); });
+      rows.forEach((x, i) => { if (x.id == null && !KEY_OF[table]) x.id = Date.now() + i; if (!x.created_at) x.created_at = new Date().toISOString(); if (table === 'tickets' && x.demo == null) x.demo = false; if (table === 'feed') Object.assign(x, { by_login: DB.staff[0].login, by_name: DB.staff[0].name, by_role: DB.staff[0].role, media_bucket: 'feed-media', acks: [], reply_to: x.reply_to || null }); });
       // upsert по ключу таблицы: строка службы в «Доступах» или настройка заменяется, а не добавляется второй раз
       for (const x of rows) { const k = KEY_OF[table], old = op === 'upsert' && k ? all.find(y => y[k] === x[k]) : null; if (old) Object.assign(old, x); else all.push(x); }
       r = rows; window.__LOG.push({ table, op, patch });
@@ -179,9 +179,11 @@ function q(table) {
 }
 // аудит 22.12: отметка «гость открывал консьерж», «доставлено» и число телефонов у заявки
 DB.room_presence = [{ room: '204', seen_at: ago(20) }];
+DB.feed.forEach(x => { x.reply_to = null; }); Object.assign(DB.feed.find(x => x.id === 6), { reply_to: 5 });
 for (const [id, n] of [[101, 3], [104, 0]]) Object.assign(DB.tickets.find(t => t.id === id) || {}, { push_sent: n });
 DB.guest_messages.forEach(m => { if (!m.from_guest && m.room === '204') { m.delivered_at = m.created_at; m.seen_at = m.created_at; } });
 Object.assign(DB.room_state.find(r => r.room === '211') || {}, { hk: 'dirty', mb_check: true });
+Object.assign(DB.room_state.find(r => r.room === '204') || {}, { hk: 'cleaning', by_name: 'Ширин Борошова', updated_at: ago(12) });
 Object.assign(DB.room_state.find(r => r.room === '208') || {}, { flag: 'late_out', flag_note: 'до 15:00', flag_at: ago(40) });
 DB.minibar_items = [['Кола', 120], ['Фанта', 120], ['Спрайт', 120], ['Боржоми', 150], ['Сникерс', 100], ['Чипсы Принглс', 350]].map(([name, price], i) => ({ id: 11 + i, kind: 'bar', name, price, active: true, sort: i + 1 }))
   .concat([['Полотенце', 1000], ['Постельное бельё', 2500], ['Курение в номере', 8700], ['Посуда разбита', 300], ['Ключ от номера', 500]].map(([name, price], i) => ({ id: 31 + i, kind: 'fine', name, price, active: true, sort: i + 1 })));
@@ -262,6 +264,12 @@ const RPC = {
   ticket_resend: ({ p_id }) => { const t = DB.tickets.find(x => x.id === p_id); Object.assign(t, { resent_at: new Date().toISOString(), resent_by: DB.staff[0].name, resent_n: (t.resent_n || 0) + 1, resent_sent: null }); setTimeout(() => { t.resent_sent = window.__resent ?? 0; window.__emit('tickets', 'UPDATE', { ...t }); }, 1000); return { resent_at: t.resent_at, resent_by: t.resent_by, resent_n: t.resent_n, resent_sent: null }; },
   // раздел «Поручения»: службы с людьми и числом телефонов
   // ?phones=1 — уведомления уже включены на другом устройстве сотрудника
+  // кто на смене: Бакыт нажал «Смена закончена», Айгуль К. сегодня не заходила
+  shift_seen: () => null,
+  feed_people: () => DB.staff.filter(x => x.active).map(x => ({ login: x.login, name: x.name, role: x.role, on_shift: !['bakyt', 'aigul_k'].includes(x.login) })),
+  task_people: () => DB.staff.filter(x => x.active).map(x => ({ login: x.login, name: x.name, role: x.role, on_shift: !['bakyt', 'aigul_k'].includes(x.login), phones: x.login === 'aigul_k' ? 0 : 1 })),
+  // отметка «прочитал»: как функция базы, меняет запись и рассылает её всем
+  feed_ack: ({ p_id }) => { const x = DB.feed.find(y => y.id === p_id), w = DB.staff[0]; if (x && !(x.acks || []).some(a => a.login === w.login)) { x.acks = [...(x.acks || []), { login: w.login, name: w.name, at: new Date().toISOString() }]; setTimeout(() => window.__emit('feed', 'UPDATE', { ...x }), 30); } return null; },
   my_phones: () => +new URLSearchParams(location.search).get('phones') || 0,
   task_services: () => [['maid', 7, 2], ['senior', 1, 1], ['front', 5, 2], ['bell', 3, 2], ['eng', 1, 0], ['security', 1, 0], ['kitchen', 2, 0], ['waiter', 2, 1], ['Кафе', 1, new URLSearchParams(location.search).get('cafepush') ? 1 : 0]].map(([role, people, phones]) => ({ role, people, phones })),
   // как функция базы: не даёт затереть чужую правку. window.__menuConflict = 1 — меню «только что изменил другой»
@@ -326,7 +334,9 @@ export function createClient() {
       signInWithPassword: async c => /^banned@/.test(c.email) ? { error: { message: 'User is banned' } } : (window.__noSession = false, { error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
     from: q,
     rpc: async (name, args) => { window.__LOG.push({ rpc: name, args }); return RPC[name] ? { data: RPC[name](args || {}), error: null } : { data: null, error: { message: 'нет такой функции: ' + name } }; },
-    channel(name) { const c = { on(_t, f, cb) { (chans[f.table] ||= []).push(cb); return c; }, subscribe() { return c; } }; return c; },
+    // канал feed-on: кто сейчас в программе (Ширин, Нурсултан, Таалайбек и вошедший)
+    channel(name) { let sync = null; const c = { on(_t, f, cb) { if (_t === 'presence') sync = cb; else (chans[f.table] ||= []).push(cb); return c; }, subscribe() { if (sync) setTimeout(sync, 50); return c; },
+      presenceState: () => Object.fromEntries(DB.staff.filter((x, i) => !i || ['shirin', 'nursultan', 'taal'].includes(x.login)).map(x => [x.login, [{ login: x.login, name: x.name, role: x.role }]])) }; return c; },
     removeChannel() {}, storage: { from: () => ({ upload: async () => ({ error: null }), getPublicUrl: () => ({ data: { publicUrl: '' } }), createSignedUrl: async () => ({ data: null }), createSignedUrls: async paths => ({ data: paths.map(() => ({ signedUrl: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#d9dde8"/><circle cx="190" cy="110" r="26" fill="#b5544f"/></svg>') })) }) }) },
   };
 }

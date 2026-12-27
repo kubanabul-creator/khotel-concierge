@@ -107,7 +107,7 @@ export async function notifyTicket(db: SupabaseClient, t: { id: number; room: st
     await init(db);
     const { staff: all, can, names } = await people(db);
     // вторая служба, которой база показывает эту заявку (завтрак в номер — кухне, tickets.also_role): уведомление получает и она
-    const { data: row } = await db.from("tickets").select("also_role").eq("id", t.id).maybeSingle();
+    const { data: row } = await db.from("tickets").select("*").eq("id", t.id).maybeSingle();
     if (row?.also_role) also = [...also, row.also_role as string];
     // срочное получают все; обычное — только те, кто не нажал «Смена закончена»
     const staff = all.filter((s) => t.urgent || !resting(s));
@@ -124,11 +124,12 @@ export async function notifyTicket(db: SupabaseClient, t: { id: number; room: st
       hkFirst = hk.length > 0 && hk.every((l) => have.has(l));
     }
     const solo = !t.urgent && OWN_ONLY.includes(t.staff_role);
-    const logins = (staff || []).filter((s) => own(s) || (!solo && (t.urgent || s.role === "all" || (!hkFirst && can(s, "tickets_all"))))).map((s) => s.login)
+    // личное поручение (tickets.for_login) — только самому человеку: ни службе, ни ресепшну
+    const logins = row?.for_login ? staff.filter((s) => s.login === row.for_login && !(opt.except || []).includes(s.login)).map((s) => s.login) : (staff || []).filter((s) => own(s) || (!solo && (t.urgent || s.role === "all" || (!hkFirst && can(s, "tickets_all"))))).map((s) => s.login)
       .filter((l) => !(opt.except || []).includes(l));
     const { data: subs } = logins.length ? await db.from("push_subscriptions").select("endpoint,sub,login").in("login", logins) : { data: [] };
     // заявку проверочного номера сотрудник не должен принять за гостевую
-    const test = t.room === "TEST" ? "ТЕСТ · " : "", svc = names[t.staff_role] || t.staff_role;
+    const test = t.room === "TEST" ? "ТЕСТ · " : "", svc = row?.for_login ? "лично вам" : names[t.staff_role] || t.staff_role;
     const body = t.task_ru.replace(/^Номер\s+\S+\s+·\s*/, ""), tag = "ticket-" + t.id, url = "./staff.html#t=" + t.id;
     if (subs?.length) {
       const payload = JSON.stringify({
@@ -189,6 +190,11 @@ export async function loginsByName(db: SupabaseClient, name: string) {
   if (!name) return [];
   const { data } = await db.from("staff").select("login").eq("active", true).eq("name", name);
   return (data || []).map((s) => s.login as string);
+}
+
+// Кто выполняет заявку: названный человек (личное поручение) или вся служба
+export async function doers(db: SupabaseClient, t: { staff_role: string; for_login?: string | null }) {
+  return t.for_login ? [t.for_login] : await loginsWhere(db, t.staff_role);
 }
 
 // Логины по признаку: владельцы или сотрудники службы

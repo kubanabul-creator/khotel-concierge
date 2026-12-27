@@ -152,12 +152,15 @@ export function taskFormReset(box, p) {
 
 // Записать поручение заявкой. room может быть пустым (поручение без номера). Возвращает { error }: null или готовый
 // русский текст для показа. Без .select(): читать заявку чужой службы сотрудник может не иметь права
-export async function sendTask(sb, me, { room, role, text, due }) {
+// people — [{ login, name }]: поручение лично им, у каждого своя заявка (for_login), вместе их держит group_id
+export async function sendTask(sb, me, { room, role, text, due, people = [] }) {
   const r = String(room || '').trim();
-  const { error } = await run(sb.from('tickets').insert({
+  const row = {
     room: r || '—', lang: 'ru', guest_text: text, guest_text_ru: text, staff_role: role,
     task_ru: `${r ? `Номер ${r} · ` : ''}${text} (поручил(а) ${me.name})`, urgent: false, reason: 'staff', status: 'new', due_at: due || null,
-  }));
+  };
+  const group_id = people.length > 1 ? crypto.randomUUID() : null;
+  const { error } = await run(sb.from('tickets').insert(people.length ? people.map(p => ({ ...row, for_login: p.login, for_name: p.name, group_id })) : row));
   return { error: error ? failText(error, 'Поручение не отправлено') : null };
 }
 

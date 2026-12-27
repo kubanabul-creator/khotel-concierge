@@ -69,6 +69,8 @@ h1{font-size:clamp(24px,2.6vw,30px);font-weight:800;letter-spacing:-.02em;line-h
 input,select,textarea{font:inherit;font-size:15px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 select{cursor:pointer;font-weight:600}
+/* закрытый список одинаков во всех браузерах: Safari рисует свой серый */
+#app select{-webkit-appearance:none;appearance:none;padding-right:32px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236a7290' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
 .err{color:var(--red);font-size:14px}
 .orig{font-size:13.5px;color:var(--muted);line-height:1.45}
 .empty{color:var(--muted);padding:48px 16px;text-align:center;background:var(--panel);border:1px dashed var(--line);border-radius:18px}
@@ -462,11 +464,45 @@ label.chk input{width:18px;height:18px;accent-color:var(--blue)}
 .colh small{font-size:12.5px;font-weight:500;color:var(--muted)}
 .colh .n{margin-left:auto;min-width:26px;text-align:center;font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--panel);color:var(--muted);border:1px solid var(--line)}
 .col .card{padding:16px;gap:9px}
+/* свёрнутая карточка: суть, кто ведёт, одно действие; подробности — .more */
+.col .card{gap:7px;padding:12px 14px;border-radius:16px;cursor:pointer}
+.col .card .top{gap:6px}.col .card .room{font-size:15.5px}.col .card .time{font-size:12px}
+.col .card:not(.open) .task{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.cfoot{display:flex;align-items:center;gap:8px;min-height:34px}
+.cmeta{flex:1;min-width:0;font-size:13px;line-height:1.35;color:var(--muted);overflow-wrap:anywhere}.cmeta b{font-weight:600;color:var(--ink)}.cmeta.accepted b{color:#a35c00}.cmeta.done b{color:#1c7c40}
+.cmeta i{display:inline-flex;vertical-align:-2px}.cmeta .up{color:var(--green)}.cmeta .down{color:var(--red)}
+.chev{flex:none;width:34px;height:34px;border:0;border-radius:10px;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer;font-size:17px;padding:0}@media(hover:hover){.chev:hover{background:var(--soft)}}
+.cmore{display:flex;flex-direction:column;gap:8px}
+.chev:last-child{margin-right:-8px}
+@media(max-width:999px){.chev{width:44px;height:44px}}
+.colb{display:flex;flex-direction:column;gap:10px}
+/* компьютер: доска на высоту окна, прокручивается каждая колонка */
+@media(min-width:1000px){
+body[data-tab=tickets] .main{height:max(100vh,600px);padding-top:24px;padding-bottom:0;gap:14px}
+body[data-tab=tickets] .lede,body[data-tab=tickets] #kpis{display:none}
+#tab-tickets{flex:1;min-height:0;gap:14px}
+#tab-tickets .board{flex:1;min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch}
+#tab-tickets .col{min-height:0;padding:12px 0 0;border-radius:20px 20px 0 0;border-bottom:0;gap:8px}
+#tab-tickets .colh{padding:4px 18px 2px}
+#tab-tickets .colb{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:2px 12px 20px}
+#tab-tickets .col[data-s=done] .colb{padding-bottom:92px}
+}
+/* общая карточка поручения нескольким людям */
+.gsum{font-size:14px;color:var(--muted)}.gsum b{color:var(--ink)}
+.gl{list-style:none;margin:0;padding:0}.gl li{display:flex;align-items:center;gap:8px;min-height:46px;padding:4px 0;border-top:1px solid var(--line)}
+.gl span{flex:1;min-width:0;font-size:14px;overflow-wrap:anywhere}.gl small{display:block;font-size:12.5px;color:var(--muted)}.gl .ok small{color:var(--green)}.gl .go small{color:var(--orange)}.gl .no small{color:var(--red)}
+/* архив сделанного под колонкой */
+.arch-b{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 14px;border:1px dashed var(--line);border-radius:14px;background:transparent;color:var(--muted);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.arch-b span{flex:1;text-align:left}.arch-b b{font-weight:700}.arch-b:hover{background:var(--panel)}
+.arch-d{font-size:12.5px;font-weight:700;color:var(--muted);padding:4px 4px 0}
+.arch-r{display:flex;gap:10px;width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:inherit;font-size:14px;line-height:1.35;text-align:left;cursor:pointer}
+.arch-r time{flex:none;color:var(--muted);font-variant-numeric:tabular-nums}
+.arch-r span{min-width:0;overflow-wrap:anywhere}.arch-r small{display:block;font-size:12.5px;color:var(--green);margin-top:1px}
+.arch-r[aria-expanded=true]{border-color:var(--blue)}
 .col .card .task{font-size:15px}
 .col .card .btn{padding:7px 12px;font-size:13.5px}
 .card.dragging{opacity:.45}
 .card[draggable=true]{cursor:grab}
-@media(hover:none){#dndHint{display:none}}
 .colempty{color:var(--muted);font-size:13.5px;text-align:center;padding:22px 12px;border:1px dashed var(--line);border-radius:14px}
 .pushcta{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px;box-shadow:var(--shadow)}
 .pushcta .t{flex:1;font-size:14px;line-height:1.4}.pushcta .t b{display:block;font-size:15px}
@@ -530,7 +566,7 @@ th,td{padding:8px 6px}table{font-size:13px}table.log{font-size:15px}
 .mseg button b{font-weight:800;margin-left:4px}
 .mseg button i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--orange);margin-left:5px;vertical-align:middle}
 @media(max-width:640px){
-body[data-tab=tickets] .lede,body[data-tab=tickets] #kpis,body[data-tab=tickets] #dndHint{display:none}
+body[data-tab=tickets] .lede,body[data-tab=tickets] #kpis{display:none}
 body[data-tab=tickets] .main{padding-top:14px;gap:12px}
 body[data-tab=tickets] h1{margin:0;font-size:22px}
 .mseg{display:flex;position:sticky;top:58px;z-index:30;box-shadow:0 6px 14px rgba(21,27,52,.08)}
@@ -804,7 +840,6 @@ dialog.ask .ab.stack button+button{border-left:0;border-bottom:.5px solid rgba(6
     <div class="duebar work hide" id="workBar"></div>
     <div class="f" id="filters">
       <select id="roleSel"><option value="">Все службы</option></select>
-      <span class="orig" id="dndHint">Перетаскивайте карточки между колонками или жмите кнопки на карточке.</span>
       <button type="button" class="btn ghost" id="taskBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Новое поручение</button>
     </div>
     <div class="seg mseg" id="mSeg" role="tablist"></div>
@@ -980,6 +1015,7 @@ import { initNav } from './nav.js';
 import { initHK, taskFormHtml, taskFormBind, taskFormRead, taskFormReset, sendTask, TASK_ROLES } from './hk.js';
 import { initFeed } from './feed.js';
 import { initAssign } from './assign.js';
+import { keepCols, keepPlace, seen as onScreen } from './keep.js';
 import { initBills, som, listText } from './bills.js';
 import { openCredsList } from './creds-list.js';
 import { pushAsk } from './push-ask.js';
@@ -1199,7 +1235,7 @@ function ringList() {
   if (!me || authLost || !can('tickets') || ownOff()) return [];
   const now = Date.now();
   return tickets.filter(t => {
-    if (t.status !== 'new' || ownTask(t) || aside(t)) return false;
+    if (t.status !== 'new' || ownTask(t) || aside(t) || notMine(t)) return false;
     const age = now - new Date(t.created_at), here = ringFrom.has(t.id) ? now - ringFrom.get(t.id) : age;
     if (t.urgent) return canAct(t) && here < 30 * 60e3;
     if (resting() || !canAct(t)) return false;
@@ -1207,8 +1243,15 @@ function ringList() {
   });
 }
 
+// Личное поручение (tickets.for_login, 27.12.2026): выполняет названный человек, коллеги по службе его не видят.
+// Поручение нескольким — по заявке на каждого с общим group_id: у выбранных своя карточка, у руководства и ресепшна одна общая (groupUp).
+// Те же правила в базе (триггер tickets_personal) и в уведомлениях (notifyTicket, doers в push.ts)
+const notMine = t => !!me && !!t.for_login && t.for_login !== me.login;
+const hidden = t => notMine(t) && !seeAll() && !can('assign');
+// одно поручение нескольким людям в счётчиках — одно
+const uniq = l => { const s = new Set(); return l.filter(t => !t.group_id || (!s.has(t.group_id) && s.add(t.group_id))); };
 // Заявка «моя»: её я вижу на доске и о ней мне нужен звук
-const mine = t => !!me && (me.owner || me.role === 'all' || can('tickets_all') || t.staff_role === me.role || (ALSO_ROLES[me.role] || []).includes(t.staff_role));
+const mine = t => !!me && (me.owner || me.role === 'all' || can('tickets_all') || myRole(t));
 // Заявку ведёт другая служба, но видна она и моей (tickets.also_role, ставит база): завтрак в номер относит официант, готовит кухня
 const alsoMine = t => !!me && !!t.also_role && t.also_role === me.role;
 const isOpen = t => t.status === 'new' || t.status === 'accepted';
@@ -1234,7 +1277,7 @@ const watcher = t => can('tickets_all') && !myRole(t);
 const sentAt = t => Math.max(startAt(t), t.resent_at ? +new Date(t.resent_at) : 0);
 const resendIn = t => Math.max(0, Math.ceil(RESEND_MIN - (Date.now() - sentAt(t)) / 60000));
 function watchLine(t) {
-  const n = t.resent_sent, svc = esc(ROLES[t.staff_role] || t.staff_role);
+  const n = t.resent_sent, svc = esc(t.for_name || ROLES[t.staff_role] || t.staff_role);
   // кухне: что от неё нужно по чужой заявке — и пока её не приняли, и пока завтрак ещё не отнесли
   if (alsoMine(t) && isOpen(t)) return `<div class="watch"><b>Приготовьте${t.due_at ? ' ' + dueText(t) : ' сейчас'}.</b> Отнесёт «${svc}», он и закроет заявку.</div>`;
   if (t.status !== 'new' || myRole(t)) return '';
@@ -1252,7 +1295,7 @@ async function resend(id) {
   const { data, error } = await sb.rpc('ticket_resend', { p_id: id });
   if (error) { await loadTickets(); toast('Не переотправлено', error.message); return; }
   Object.assign(t, data || {}); render();
-  toast('Переотправлено · ' + roomLabel(t), 'Сообщение снова ушло службе «' + (ROLES[t.staff_role] || t.staff_role) + '».');
+  toast('Переотправлено · ' + roomLabel(t), t.for_name ? 'Сообщение снова ушло: ' + t.for_name + '.' : 'Сообщение снова ушло службе «' + (ROLES[t.staff_role] || t.staff_role) + '».');
 }
 // Поручение без номера записано с номером «—»: чата у него нет, в подписи «Без номера»
 const noRoom = t => !t.room || t.room === '—';
@@ -1261,7 +1304,7 @@ const tkLine = t => (noRoom(t) ? '' : 'Номер ' + t.room + ' · ') + taskTex
 // Что стоит на доске. Фильтр службы (у сотрудника без «видит все» он закреплён) срочные заявки не прячет:
 // её видят все, а принимает своя служба. Закрытая срочная остаётся у того, кто её делал
 const past = t => OWN_ONLY.includes(t.staff_role) && t.status === 'done' && new Date(t.done_at || t.created_at) < new Date().setHours(0, 0, 0, 0); // закрытый вчера заказ кафе — уже в «Архиве»
-const onBoard = t => t.status !== 'cancelled' && !past(t) && (!role ? !offBoard(t) : t.staff_role === role || (role === me?.role && ((ALSO_ROLES[role] || []).includes(t.staff_role) || alsoMine(t)))
+const onBoard = t => t.status !== 'cancelled' && !past(t) && !hidden(t) && (!role ? !offBoard(t) : t.staff_role === role || (role === me?.role && ((ALSO_ROLES[role] || []).includes(t.staff_role) || alsoMine(t)))
   || (t.urgent && (isOpen(t) || (!!me && t.accepted_by === me.name))));
 // Кому база отдаёт сводку ресепшна с именами гостей (то же условие, что в «Номерах» и в политике чтения room_today)
 const fullToday = () => can('hk_front') || can('hk_inspect') || can('hk_stay') || can('tickets_all');
@@ -1287,7 +1330,7 @@ function duePill(t) {
 }
 // Заявки «ко времени», которые ещё впереди или просрочены: отдельным списком над доской, чтобы смена их не забыла
 function dueBar() {
-  const list = tickets.filter(t => t.due_at && isOpen(t) && !offBoard(t) && (seeAll() || myRole(t) || alsoMine(t))).sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
+  const list = uniq(tickets.filter(t => t.due_at && isOpen(t) && !offBoard(t) && (seeAll() || myRole(t) || alsoMine(t)))).sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
   const el = $('#dueBar'); el.classList.toggle('hide', !list.length);
   el.innerHTML = list.length ? `<b>${ic('clock')} Ко времени</b>` + list.map(t => {
     const late = new Date(t.due_at) < Date.now();
@@ -1302,9 +1345,10 @@ function pushPill(t) {
 // Непринятые заявки моей службы: повторяем звук и держим полосу на всех вкладках, пока их не примут.
 // Чужие у наблюдающего ресепшна — только когда служба молчит 5 минут (о заказах кафе не напоминаем и ему)
 const waitingMine = () => can('tickets') ? tickets.filter(t => t.status === 'new' && (seeAll() || myRole(t)) && !aside(t) && Date.now() - (canAct(t) || t.urgent ? startAt(t) : sentAt(t)) > (canAct(t) || t.urgent ? 1 : RESEND_MIN) * 60e3) : [];
+const waitingOnce = () => uniq(waitingMine());
 let nagN = 0;
 function nag() {
-  const w = waitingMine(), bar = $('#nagBar');
+  const w = waitingOnce(), bar = $('#nagBar');
   if (!w.length || !me) { bar.classList.add('hide'); nagN = 0; return; }
   const old = w.reduce((a, t) => startAt(t) < startAt(a) ? t : a), m = Math.round((Date.now() - startAt(old)) / 60000);
   const urg = w.some(t => t.urgent);
@@ -1317,7 +1361,7 @@ function nagTick() {
   if (KHRing.on()) return; // уже звонит
   // звук — пока заявка «свежая»: обычная до 2 часов, срочная до 30 минут (столько же напоминает сервер);
   // дальше остаётся только полоса, иначе забытая заявка пищала бы без конца
-  const w = waitingMine().filter(t => Date.now() - startAt(t) < (t.urgent ? 30 : 120) * 60e3); if (!w.length) return;
+  const w = waitingOnce().filter(t => Date.now() - startAt(t) < (t.urgent ? 30 : 120) * 60e3); if (!w.length) return;
   // срочные — каждые 30 секунд, обычные — каждые полторы минуты
   nagN++;
   if (w.some(t => t.urgent) || nagN % 3 === 0) { beep(3); const t = w[0]; toast(`Не принято: ${w.length}`, tkLine(t), { urg: t.urgent, go: () => goTicket(t.id) }); }
@@ -1371,12 +1415,22 @@ function menuBadge() {
   b.textContent = n > 99 ? '99+' : n; b.classList.toggle('hide', !n);
   $('#menuF').classList.toggle('hide', !feedUnread);
 }
-function render() {
+const ARCH_MIN = 30; // через сколько минут сделанное уходит с доски в архив
+const archived = t => t.status === 'done' && Date.now() - new Date(t.done_at || t.created_at) > ARCH_MIN * 60e3;
+let archOpen = false, archCard = 0;
+const openCards = new Set(); // какие карточки развёрнуты
+const chev = open => `<button type="button" class="chev" data-more-card aria-expanded="${open}" aria-label="${open ? 'Свернуть' : 'Подробнее'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${open ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'}"/></svg></button>`;
+const CARDS = '.card,.arch-r';
+// на компьютере каждая колонка прокручивается сама (keepCols), на телефоне и планшете — вся страница
+const colsMode = matchMedia('(min-width:1000px)');
+function render() { (colsMode.matches ? keepCols : keepPlace)($('#list'), CARDS, paintBoard); }
+function paintBoard() {
+  if (feed) feed.team();
   renderChat(); // сначала чаты: по ним считается «Гость ответил» на карточках
   // вход пропал: доска без входа была бы пустой, а пустая доска читается как «заявок нет»
   if (authLost) { $('#kpis').innerHTML = ''; $('#mSeg').innerHTML = ''; $('#dueBar').classList.add('hide'); $('#workBar').classList.add('hide'); $('#nagBar').classList.add('hide'); $('#list').innerHTML = '<div class="empty" style="grid-column:1/-1">Сессия закончилась, войдите заново.</div>'; return; }
-  const list = tickets.filter(onBoard);
-  const counted = t => mine(t) && !aside(t), nBadge = tickets.filter(t => counted(t) && (t.status === 'new' || awaiting(t))).length;
+  const list = groupUp(tickets.filter(onBoard));
+  const counted = t => mine(t) && !aside(t), nBadge = uniq(tickets.filter(t => counted(t) && (t.status === 'new' || awaiting(t)))).length;
   $('#newCnt').textContent = nBadge; $('#newCnt').classList.toggle('hide', !nBadge);
   menuBadge(); nag(); dueBar(); workBar();
   // в заголовке вкладки — новые заявки и чаты с непрочитанным (без повторов)
@@ -1393,43 +1447,43 @@ function render() {
     ['red', 'Срочные', k.u, '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'],
     ['green', 'Сделано сегодня', k.d, '<path d="M20 6 9 17l-5-5"/>'],
   ].map(([c, l, v, ic]) => `<div class="kpi"><span class="ic ${c}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ic}</svg></span><div><div class="l">${l}</div><div class="v">${v}</div></div></div>`).join('');
-  const dayAgo = Date.now() - 24 * 3600e3;
   const COLS = [
     ['new', 'Новые', 'var(--blue)', '', t => t.status === 'new'],
     ['accepted', 'В работе', 'var(--orange)', '', t => t.status === 'accepted'],
-    ['done', 'Сделано', 'var(--green)', 'за сутки', t => t.status === 'done' && new Date(t.done_at || t.created_at) > dayAgo],
+    ['done', 'Сделано', 'var(--green)', `за ${ARCH_MIN} минут`, t => t.status === 'done' && !archived(t)],
   ];
-  const card = t => `
-    <div class="card ${t.urgent ? 'urgent' : ''} ${t.status === 'new' ? 'new' : ''} ${awaiting(t) ? 'answer' : ''}" data-id="${t.id}" draggable="true">
-      <div class="top">
-        <span class="room">${esc(roomLabel(t))}</span>
-        ${t.room === 'TEST' ? '<span class="pill">ТЕСТ</span>' : ''}
-        ${t.urgent ? '<span class="pill red">СРОЧНО</span>' : ''}
-        ${goneGuest(t) ? '<span class="pill wait bad" title="Заявку оставил прежний гость номера">гость выехал</span>' : ''}
-        ${awaiting(t) ? '<span class="pill ans">Гость ответил</span>' : ''}
-        ${duePill(t)}${t.ask_decision && isOpen(t) ? '<span class="pill ask">нужен ответ: да или нет</span>' : ''}
-        ${waitPill(t)}${workPill(t)}${pushPill(t)}
-        <span class="pill">${esc(ROLES[t.staff_role] || t.staff_role)}</span>
-        ${t.reason === 'staff' ? '' : `<span class="pill">${esc(LANGS[t.lang] || t.lang || '?')}</span>`}
-        <span class="time">${ago(t.created_at)} · #${t.id}</span>
-      </div>
-      <div class="task">${esc(String(t.task_ru || '').replace(/^Номер\s+\S+\s+·\s*/, ''))}</div>
-      ${t.reason === 'staff' ? '<div class="reason">Поручение сотрудника: гость об этом не писал</div>'
-        : `<div class="guest"><b>Гость:</b> «${esc(t.guest_text)}»${t.guest_text_ru && t.lang !== 'ru' ? '<br><b>Перевод:</b> «' + esc(t.guest_text_ru) + '»' : ''}</div>
-      ${t.reason ? `<div class="reason">Почему передано: ${esc(t.reason)}</div>` : ''}`}
-      ${t.from_role && t.from_role !== 'duty' && t.from_role !== t.staff_role ? `<div class="fromrole">${esc(ROLES[t.from_role] || t.from_role)} → ресепшн: в службе сейчас никого нет</div>` : ''}
-      ${lastLine(t)}${watchLine(t)}
-      <div><span class="pill dot ${t.status}">${t.status === 'new' ? 'Новая' : t.status === 'accepted' ? 'В работе · ' + esc(t.accepted_by) : t.status === 'done' ? (t.decision === 'yes' ? 'Одобрено · ' : t.decision === 'no' ? 'Отказано · ' : 'Сделано · ') + esc(t.done_by || t.accepted_by) : t.status}</span>${t.guest_rating === 1 ? '<span class="rate-b up" title="Оценка гостя">' + ic('up') + ' гость доволен</span>' : t.guest_rating === -1 ? '<span class="rate-b down" title="Оценка гостя">' + ic('down') + ' гость недоволен</span>' : ''}</div>
-      <div class="btns">
-        ${t.status === 'new' && watcher(t) && !resendIn(t) ? `<button class="btn${canAct(t) ? ' ghost' : ''}" data-a="resend">Переотправить сообщение</button>` : ''}
-        ${t.status === 'new' && canAct(t) ? `<button class="btn" data-a="accept">${isCheck(t) ? 'Принять и проверить' : 'Принять'}</button>` : ''}
-        ${!isOpen(t) || !canAct(t) ? '' : isCheck(t) ? (t.status === 'new' ? '' : `<button class="btn" data-a="check">Проверить номер</button>`) : t.ask_decision ? `<button class="btn okb" data-a="yes">Одобрить</button><button class="btn ghost nob" data-a="no">Отказать</button>` : `<button class="btn okb" data-a="done">Сделано</button>`}
-        ${t.status === 'done' && canAct(t) ? `<button class="btn ghost" data-a="reopen">Вернуть в работу</button>` : ''}
-        ${noRoom(t) || !(canAct(t) || seeAll()) ? '' : `<button class="btn ghost" data-a="reply">${ic('chat')} ${awaiting(t) ? 'Ответить гостю' : 'Написать гостю'}</button>`}
-        ${t.status === 'accepted' && t.accepted_by === me.name ? '<button class="btn ghost" data-a="unaccept">Вернуть в новые</button>' : ''}
-      </div>
-      ${kbOffer(t)}
-    </div>`;
+  // Карточка (27.12.2026): свёрнута — номер, суть, кто ведёт, один тревожный знак и главное действие; остальное по нажатию (openCards).
+  // Срочность, срок, «гость ответил», «нужен ответ», «никому не дошло» видны всегда: их прятать нельзя
+  const card = (t, full = false) => {
+    if (t.group) return groupCard(t, full);
+    const open = full || openCards.has(t.id), hot = h => /warn|bad/.test(h) ? h : '', by = /\s*\(поручил\(а\) ([^()]+)\)\s*$/.exec(t.task_ru || '');
+    const act = t.status === 'new' && canAct(t) ? `<button class="btn" data-a="accept">${isCheck(t) ? 'Принять и проверить' : 'Принять'}</button>` : '';
+    const fin = !isOpen(t) || !canAct(t) ? '' : isCheck(t) ? (t.status === 'new' ? '' : '<button class="btn" data-a="check">Проверить номер</button>') : t.ask_decision ? '<button class="btn okb" data-a="yes">Одобрить</button><button class="btn ghost nob" data-a="no">Отказать</button>' : '<button class="btn okb" data-a="done">Сделано</button>';
+    const again = t.status === 'new' && watcher(t) && !resendIn(t) ? `<button class="btn${canAct(t) ? ' ghost' : ''}" data-a="resend">Переотправить</button>` : '';
+    const reply = noRoom(t) || !(canAct(t) || seeAll()) ? '' : `<button class="btn ghost" data-a="reply">${ic('chat')} ${awaiting(t) ? 'Ответить гостю' : 'Написать гостю'}</button>`;
+    // главное действие свёрнутой карточки: ответить, если гость ждёт; иначе принять, решить, закрыть или переотправить
+    const main = awaiting(t) ? reply : t.ask_decision && fin ? fin : act || fin || again;
+    const who = t.status === 'done' ? (t.decision === 'yes' ? 'Одобрено · ' : t.decision === 'no' ? 'Отказано · ' : 'Сделано · ') + first(t.done_by || t.accepted_by) : t.status === 'accepted' ? first(t.accepted_by) : '';
+    return `
+    <div class="card ${open ? 'open' : ''} ${t.urgent ? 'urgent' : ''} ${t.status === 'new' ? 'new' : ''} ${awaiting(t) ? 'answer' : ''}" data-id="${t.id}" draggable="true">
+      <div class="top"><span class="room">${esc(roomLabel(t))}</span>
+        ${t.room === 'TEST' ? '<span class="pill">ТЕСТ</span>' : ''}${t.urgent ? '<span class="pill red">СРОЧНО</span>' : ''}${awaiting(t) ? '<span class="pill ans">Гость ответил</span>' : ''}
+        ${t.ask_decision && isOpen(t) ? '<span class="pill ask">нужен ответ</span>' : ''}${isOpen(t) && t.due_at ? duePill(t) : hot(waitPill(t)) || hot(workPill(t))}
+        ${goneGuest(t) ? '<span class="pill wait bad" title="Заявку оставил прежний гость номера">гость выехал</span>' : ''}${hot(pushPill(t)) ? '<span class="pill wait bad" title="Ни один телефон не получил уведомление">никому не дошло</span>' : ''}
+        <span class="time">${t.status === 'done' ? ago(t.done_at || t.created_at) : hot(waitPill(t)) && !t.due_at ? '' : ago(t.created_at)}</span></div>
+      <div class="task">${esc(taskText(t).replace(/\s*\(поручил\(а\) [^()]+\)\s*$/, ''))}</div>
+      ${awaiting(t) ? lastLine(t) : ''}
+      ${open ? `<div class="cmore">
+        ${t.reason === 'staff' ? `<div class="reason">Поручение${by ? ' от ' + esc(by[1]) : ''}, гость об этом не писал</div>`
+          : `<div class="guest"><b>Гость:</b> «${esc(t.guest_text)}»${t.guest_text_ru && t.lang !== 'ru' ? '<br><b>Перевод:</b> «' + esc(t.guest_text_ru) + '»' : ''}</div>${t.reason ? `<div class="reason">Почему передано: ${esc(t.reason)}</div>` : ''}`}
+        ${t.from_role && t.from_role !== 'duty' && t.from_role !== t.staff_role ? `<div class="fromrole">${esc(ROLES[t.from_role] || t.from_role)} → ресепшн: в службе сейчас никого нет</div>` : ''}
+        ${mates(t)}${awaiting(t) ? '' : lastLine(t)}${watchLine(t)}
+        <div class="reason">#${t.id} · создана ${ago(t.created_at)}${t.reason === 'staff' ? '' : ' · ' + esc(LANGS[t.lang] || t.lang || '?')}${t.accepted_at && t.status !== 'new' ? ' · принята ' + dt(t.accepted_at) : ''}${t.status === 'new' && t.push_sent ? ` · дошло до ${t.push_sent} тел.` : ''}</div>
+      </div>` : ''}
+      <div class="cfoot"><span class="cmeta ${t.status}">${esc(ROLES[t.staff_role] || t.staff_role)}${t.for_login ? ` · <b>${notMine(t) ? 'лично: ' + esc(first(t.for_name)) : 'лично вам'}</b>` : ''}${who ? ' · <b>' + esc(who) + '</b>' : ''}${t.guest_rating === 1 ? ` <i class="up" title="Гость доволен">${ic('up')}</i>` : t.guest_rating === -1 ? ` <i class="down" title="Гость недоволен">${ic('down')}</i>` : ''}</span>
+        ${full ? '' : chev(open)}${open ? '' : main}</div>
+      ${open ? `<div class="btns">${act}${fin}${again}${reply}${t.status === 'done' && canAct(t) ? '<button class="btn ghost" data-a="reopen">Вернуть в работу</button>' : ''}${t.status === 'accepted' && t.accepted_by === me.name ? '<button class="btn ghost" data-a="unaccept">Вернуть в новые</button>' : ''}${kbOffer(t)}</div>` : ''}
+    </div>`; };
   $('#mSeg').innerHTML = COLS.map(([st, title, , , pick]) => { const it = list.filter(pick); return `<button data-c="${st}" class="${st === mCol ? 'on' : ''}">${title}<b>${it.length}</b>${it.some(awaiting) ? '<i title="гость ответил"></i>' : ''}</button>`; }).join('');
   $('#list').dataset.col = mCol;
   $('#list').innerHTML = COLS.map(([st, title, color, sub, pick]) => {
@@ -1438,9 +1492,55 @@ function render() {
       : (b.urgent - a.urgent) || (awaiting(b) - awaiting(a)) || (b.id - a.id));
     return `<section class="col" data-s="${st}">
       <div class="colh"><i style="background:${color}"></i>${title}${sub ? ' <small>' + sub + '</small>' : ''}<span class="n">${items.length}</span></div>
-      ${items.map(card).join('') || '<div class="colempty">Пусто</div>'}
+      <div class="colb">${items.map(t => card(t)).join('') || '<div class="colempty">Пусто</div>'}
+      ${st === 'done' ? archHtml(list.filter(archived), card) : ''}</div>
     </section>`;
   }).join('');
+}
+// Архив сделанного (решение 27.12.2026): через полчаса после «Сделано» карточка уходит с доски в список под колонкой.
+// Ничего не переносится и не удаляется: это те же заявки за неделю (loadTickets), строка раскрывается в обычную карточку.
+function groupUp(list) {
+  const out = [], seen = new Set();
+  for (const t of list) {
+    if (!t.group_id || !notMine(t)) { out.push(t); continue; }
+    if (seen.has(t.group_id)) continue; seen.add(t.group_id);
+    const g = tickets.filter(x => x.group_id === t.group_id && x.status !== 'cancelled').sort((a, b) => String(a.for_name).localeCompare(String(b.for_name), 'ru'));
+    if (g.some(x => !notMine(x))) continue; // поручение дано и мне: у меня своя карточка, остальные видны в ней
+    if (g.length < 2) { out.push(t); continue; }
+    const all = s => g.every(x => x.status === s), last = f => g.reduce((a, x) => x[f] && x[f] > (a || '') ? x[f] : a, null);
+    out.push({ ...t, id: Math.min(...g.map(x => x.id)), group: g, status: all('done') ? 'done' : all('new') ? 'new' : 'accepted', done_at: all('done') ? last('done_at') : null, done_by: g.map(x => first(x.for_name)).join(', ') });
+  }
+  return out;
+}
+const taskState = x => x.status === 'done' ? ['ok', 'сделано ' + dt(x.done_at || x.created_at)] : x.status === 'accepted' ? ['go', 'в работе с ' + dt(x.accepted_at || x.created_at)] : ['no', 'не принято'];
+// карточка исполнителя: кто ещё получил это поручение и как у них дела
+function mates(t) {
+  const g = t.group_id ? tickets.filter(x => x.group_id === t.group_id && x.id !== t.id && x.status !== 'cancelled') : [];
+  return g.length ? `<div class="reason">Такая же задача у коллег: ${g.map(x => `${esc(first(x.for_name))} — ${taskState(x)[1]}`).join(', ')}</div>` : '';
+}
+// общая карточка для ресепшна и руководства: кто принял, кто сделал, кого ждём
+function groupCard(t, full) {
+  const g = t.group, wait = g.filter(x => x.status !== 'done').map(x => first(x.for_name)), n = g.length - wait.length, open = full || openCards.has(t.id), hot = /warn|bad/.test(waitPill(t)) ? waitPill(t) : '';
+  return `<div class="card ${open ? 'open' : ''} ${t.status === 'new' ? 'new' : ''}" data-id="${t.id}" data-ids="${g.map(x => x.id).join(' ')}">
+    <div class="top"><span class="room">${esc(roomLabel(t))}</span>${isOpen(t) && t.due_at ? duePill(t) : hot}<span class="time">${ago(t.created_at)}</span></div>
+    <div class="task">${esc(taskText(t).replace(/\s*\(поручил\(а\) [^()]+\)\s*$/, ''))}</div>
+    <div class="cfoot"><span class="cmeta">${wait.length ? `Сделали <b>${n} из ${g.length}</b> · ждём: ${esc(wait.join(', '))}` : `Сделали все: <b>${n}</b>`}</span>${full ? '' : chev(open)}</div>
+    ${open ? `<ul class="gl">${g.map(x => { const [c, s] = taskState(x); return `<li class="${c}"><span><b>${esc(x.for_name)}</b><small>${s}${x.status === 'new' && x.push_sent === 0 ? ' · уведомление не дошло' : ''}</small></span>${x.status === 'new' && watcher(x) && !resendIn(x) ? `<button class="btn ghost" data-a="resend" data-g="${x.id}">Напомнить</button>` : ''}${isOpen(x) && canAct(x) ? `<button class="btn ghost" data-a="done" data-g="${x.id}">Сделано</button>` : ''}</li>`; }).join('')}</ul>` : ''}
+  </div>`;
+}
+function archHtml(list, card) {
+  if (!list.length) return '';
+  const at = t => new Date(t.done_at || t.created_at), key = d => d.toLocaleDateString('sv-SE');
+  let h = `<button type="button" class="arch-b" data-arch aria-expanded="${archOpen}">${ic('clipboard')}<span>Архив за неделю</span><b>${list.length}</b><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${archOpen ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'}"/></svg></button>`;
+  if (!archOpen) return h;
+  let last = '';
+  for (const t of [...list].sort((a, b) => at(b) - at(a))) {
+    const d = at(t), k = key(d);
+    if (k !== last) { last = k; h += `<div class="arch-d">${k === key(new Date()) ? 'Сегодня' : k === key(new Date(Date.now() - 864e5)) ? 'Вчера' : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}</div>`; }
+    h += `<button type="button" class="arch-r" data-arow="${t.id}" aria-expanded="${archCard === t.id}"><time>${d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time><span><b>${esc(roomLabel(t))}</b> ${esc(taskText(t))}<small>${t.decision === 'yes' ? 'Одобрено' : t.decision === 'no' ? 'Отказано' : 'Сделано'} · ${esc(t.done_by || t.accepted_by || '')}</small></span></button>`;
+    if (archCard === t.id) h += card(t, true);
+  }
+  return h;
 }
 
 // «Добавить в справку»: заявка-вопрос, на который в справке не было ответа, и сотрудник уже ответил гостю.
@@ -1517,7 +1617,7 @@ async function accept(id) {
   if (t && matchMedia('(max-width:640px)').matches && mCol !== 'accepted') toast('Принято · ' + roomLabel(t), 'Заявка в колонке «В работе». Нажмите, чтобы открыть.', { go: () => goTicket(id) });
 }
 async function unaccept(id) {
-  if (await ask('Вернуть заявку в «Новые»?', 'Её сможет принять другой сотрудник.', 'Вернуть', 'Отмена')) setStatus(id, 'new');
+  if (await ask('Вернуть заявку в «Новые»?', tickets.some(t => t.id === id && t.for_login) ? 'Поручение личное, оно останется за вами.' : 'Её сможет принять другой сотрудник.', 'Вернуть', 'Отмена')) setStatus(id, 'new');
 }
 // Вопрос с двумя своими кнопками (у системного confirm подписи кнопок поменять нельзя). body — разметка полей под текстом.
 // Ответ: само окно — нажали правую кнопку (из него читают поля), false — левую, null — закрыли без ответа (Esc)
@@ -1578,7 +1678,7 @@ const isPhone = () => matchMedia('(max-width:999px)').matches;
 const watching = () => document.visibilityState === 'visible' && document.hasFocus();
 // Все чаты видят владелец и те, кому открыты заявки всех служб (ресепшн); остальные — номера со своими заявками
 const seeAll = () => !!me && (me.owner || me.role === 'all' || can('tickets_all'));
-const myRole = t => t.staff_role === me.role || (ALSO_ROLES[me.role] || []).includes(t.staff_role);
+const myRole = t => t.for_login ? t.for_login === me.login : t.staff_role === me.role || (ALSO_ROLES[me.role] || []).includes(t.staff_role);
 // заявка «моя» для переписки: моей службы или чужая, которую я взял в работу
 // Чат номера сотрудник видит по заявкам своей службы и по заявке, которую он сам принял или закрыл.
 const myTicket = t => myRole(t) || (!!t.accepted_by && t.accepted_by === me.name);
@@ -1763,7 +1863,7 @@ function drawRoom() {
     } else if (x.k === 'ev') h += `<div class="ev">${esc(x.text)} · ${dt(x.at)}</div>`;
     else {
       const fst = prevK !== x.k || prevBy !== (x.by || '');
-      h += `<div class="bw ${x.k} ${fst ? 'first' : ''}"><div class="b">${x.by && fst ? `<span class="who">${esc(x.by)}</span>` : ''}${esc(x.text)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}<span class="meta">${dt(x.at)}${x.k === 's' ? TICK(x.tick) : ''}</span></div></div>`;
+      h += `<div class="bw ${x.k} ${fst ? 'first' : ''}"><div class="b">${x.by && fst ? `<span class="who">${esc(x.by)}</span>` : ''}${esc(x.text)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}<span class="cmeta">${dt(x.at)}${x.k === 's' ? TICK(x.tick) : ''}</span></div></div>`;
     }
     prevK = x.k; prevBy = x.by || '';
   }
@@ -1771,7 +1871,7 @@ function drawRoom() {
   const p = chatPending[room];
   if (p && !c.ms.some(m => !m.from_guest && m.id > p.after && m.text_ru === p.text && m.staff_name === me.name)) {
     if (new Date(prevAt).toDateString() !== new Date().toDateString()) { h += `<div class="cr-t">${dayTitle(Date.now())}</div>`; prevK = ''; }
-    h += `<div class="bw s ${prevK !== 's' || prevBy ? 'first' : ''}"><div class="b">${esc(p.text)}<span class="meta">отправляется…</span></div></div>`;
+    h += `<div class="bw s ${prevK !== 's' || prevBy ? 'first' : ''}"><div class="b">${esc(p.text)}<span class="cmeta">отправляется…</span></div></div>`;
   }
   // ответил по новой заявке чужой службы: она остаётся у своей службы, но её можно взять себе
   const left = chatLeft[room] && tickets.find(t => t.id === chatLeft[room]);
@@ -1809,6 +1909,35 @@ function renderChat() {
 }
 // Страница сама не перезагружается (pwa-refresh.js), пока есть что потерять: недописанное сообщение гостю, несохранённые
 // правки в «Справке», «Доступах» и форме нового сотрудника, открытая карточка в «Номерах», лист «Новое поручение»
+// Страница обновилась (вышла новая версия, потянули вниз, Cmd+R) — возвращаем на то же место в том же разделе.
+// Место — видимые карточки (первую могли уже закрыть, тогда по следующей); нет ни одной — просто прокрутка
+const placeBox = () => $('#tab-' + document.body.dataset.tab) || null;
+addEventListener('pagehide', () => {
+  try {
+    const box = placeBox(); if (!me || !box) return;
+    const c = scrollY > 40 ? onScreen(box, '[data-id]').slice(0, 12).map(x => [x.k.slice(1), Math.round(x.y)]) : [], end = document.body.dataset.tab === 'feed' && innerHeight + scrollY >= document.documentElement.scrollHeight - 160;
+    sessionStorage.setItem('kh-place', JSON.stringify({ tab: document.body.dataset.tab, y: scrollY, c, end, cols: colsMode.matches && document.body.dataset.tab === 'tickets' ? [...document.querySelectorAll('#list .col')].map(x => [x.dataset.s, x.querySelector('.colb').scrollTop]) : null, mcol: mCol, at: Date.now() }));
+  } catch (e) {}
+});
+function backToPlace() {
+  let p = null; try { p = JSON.parse(sessionStorage.getItem('kh-place') || 'null'); sessionStorage.removeItem('kh-place'); } catch (e) {}
+  if (!p || Date.now() - p.at > 60e3 || p.end || (p.y < 40 && !(p.cols || []).some(x => x[1] > 0)) || location.hash) return;
+  if (p.tab === 'tickets' && p.mcol !== mCol) { mCol = p.mcol; render(); }
+  // разделы догружаются: подводим к месту три секунды, но сразу отпускаем, если человек сам взялся за экран
+  let stop = false; const off = () => { stop = true; }, ev = ['wheel', 'touchstart', 'keydown', 'pointerdown']; ev.forEach(x => addEventListener(x, off, { passive: true }));
+  const t0 = Date.now(), go = () => {
+    if (stop || Date.now() - t0 > 3000) return ev.forEach(x => removeEventListener(x, off));
+    if (document.body.dataset.tab !== p.tab) return void setTimeout(go, 120); // прежний раздел ещё открывается
+    if (p.tab === 'feed' && feed) feed.hold();
+    if (p.cols) { for (const [k, y] of p.cols) { const x = document.querySelector(`#list .col[data-s=${k}] .colb`); if (x && Math.abs(x.scrollTop - y) > 1) x.scrollTop = y; } return void setTimeout(go, 120); }
+    let d = null;
+    for (const [k, y] of p.c || []) { const r = placeBox()?.querySelector(`[data-id="${CSS.escape(k)}"]`)?.getBoundingClientRect(); if (r && r.height) { d = r.top - y; break; } }
+    if (d == null) d = p.y - scrollY;
+    if (Math.abs(d) > 1) scrollBy({ top: d, behavior: 'instant' });
+    setTimeout(go, 120);
+  };
+  go();
+}
 window.khCanReload = () => !KHRing.on() && !$('#chatText').value.trim() && !Object.keys(chatPending).length && !infoDirty().length && !userFormDirty() && !accDirtyN()
   && !(hk && hk.busy && hk.busy()) && !(feed && feed.busy && feed.busy()) && !(assign && assign.busy()) && !(bills && bills.busy()) && !(cafe && cafe.busy && cafe.busy()) && $('#tkSheet').classList.contains('hide');
 // Сотрудник открыл чат номера: у гостя галочки под его сообщениями станут синими
@@ -1951,15 +2080,17 @@ function goTicket(id) {
   // сначала проверяем, есть ли что показать: иначе зря закрыли бы чат и увели с раздела
   const why = t.status === 'cancelled' ? 'Гость отменил эту просьбу.'
     : role && $('#roleSel').disabled && !onBoard(t) ? `Это заявка службы «${ROLES[t.staff_role] || t.staff_role}»: на вашей доске её нет.`
-      : t.status === 'done' && new Date(t.done_at || t.created_at) < Date.now() - 24 * 3600e3 ? 'Закрыта больше суток назад: на доске её уже нет.' : '';
+      : past(t) ? 'Это закрытый заказ кафе: он в разделе «Кафе» → «Архив».' : '';
   if (why) { toast('Заявка #' + id, why); return; }
   if (isPhone()) closeRoom();
   $('#tabs button[data-t=tickets]').click();
-  if (['new', 'accepted', 'done'].includes(t.status)) mCol = t.status;
+  const v = groupUp(tickets.filter(onBoard)).find(x => x.id === id || (x.group || []).some(y => y.id === id)) || t;
+  if (['new', 'accepted', 'done'].includes(v.status)) mCol = v.status;
   if (!$('#roleSel').disabled) { if (offBoard(t)) $('#roleSel').value = role = t.staff_role; else if (role && t.staff_role !== role) { role = ''; $('#roleSel').value = ''; } }
+  if (archived(v)) { archOpen = true; archCard = v.id; } else openCards.add(v.id);
   render();
-  const el = document.querySelector(`#list .card[data-id="${id}"]`);
-  if (!el) { toast('Заявка #' + id, 'Её уже нет на доске: закрыта больше суток назад или отменена.'); return; }
+  const el = document.querySelector(`#list .card[data-id="${id}"], #list .card[data-ids~="${id}"]`);
+  if (!el) { toast('Заявка #' + id, 'Её уже нет на доске: она отменена.'); return; }
   el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1700);
 }
 $('#chatQuick').innerHTML = QUICK.map(q => `<button type="button">${q}</button>`).join('');
@@ -2002,8 +2133,15 @@ $('#workBar').onclick = e => {
 };
 $('#mSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; mCol = b.dataset.c; render(); window.scrollTo({ top: 0 }); };
 $('#list').onclick = async e => {
-  const b = e.target.closest('button'); if (!b) return;
-  const card = b.closest('.card'), id = +card.dataset.id, t = tickets.find(x => x.id === id);
+  const b = e.target.closest('button');
+  // нажали на саму карточку или на стрелку — развернуть или свернуть; выделяют текст мышью — не мешаем
+  if (!b || 'moreCard' in b.dataset) {
+    const c = e.target.closest('.card'); if (!c || (!b && String(getSelection()).trim())) return;
+    const k = +c.dataset.id; if (!openCards.delete(k)) openCards.add(k); return render();
+  }
+  if ('arch' in b.dataset) { archOpen = !archOpen; archCard = 0; return render(); }
+  if (b.dataset.arow) { archCard = archCard === +b.dataset.arow ? 0 : +b.dataset.arow; return render(); }
+  const card = b.closest('.card'), id = +(b.dataset.g || card.dataset.id), t = tickets.find(x => x.id === id);
   if (b.dataset.a === 'accept') accept(id);
   if (b.dataset.a === 'check') goRoom(t.room);
   if (b.dataset.a === 'resend') { b.disabled = true; await resend(id); b.disabled = false; }
@@ -2113,7 +2251,7 @@ $('#soundBtn').onclick = () => { sound = !sound; try { localStorage.setItem(soun
 const PAGES = {
   tickets: ['Заявки гостей', 'Новые просьбы появляются здесь сами. Звук слышен, пока панель открыта на экране; чтобы не пропустить заявку с закрытым телефоном, включите уведомления. Срочные — сверху и красным.'],
   chat: ['Сообщения', 'Переписка с гостями по номерам. Пишите по-русски — гость получит сообщение на своём языке.'],
-  assign: ['Поручения', 'Выберите службу и готовое поручение, напишите своё или скажите голосом. Ниже видно, кто принял и кто сделал.'],
+  assign: ['Поручения', 'Выберите службу и готовое поручение, напишите своё или скажите голосом. Здесь же видно, кто принял и кто сделал.'],
   log: ['Журнал диалогов', 'Сообщения гостей: что понял консьерж, что ответил и через сколько минут ответил сотрудник. Выберите дату, чтобы посмотреть прошлые дни.'],
   info: ['Справка отеля', 'Консьерж отвечает гостям только по этой справке. Изменения действуют сразу после сохранения.'],
   feed: ['Лента смены', 'Общая лента хаускипинга и ресепшна вместо группы. Заезды, выезды и уборка попадают сюда сами из «Номеров»; пишите, прикладывайте фото и голосовые, под объявлениями и происшествиями отмечайте «Прочитал(а)».'],
@@ -2349,7 +2487,7 @@ async function loadRooms() {
   const SAY = `<div class="say"><span class="mic">${MIC}</span>Say it in your language<small>Скажите на своём языке · 用您的语言说<br>Kendi dilinizde söyleyin</small></div>`;
   const HEAD = {
     bed: `<div class="qh">Stay in bed.<br>We’ll bring it.</div><div class="tr">Не вставайте — мы принесём<br>不用起床，我们送到 · Yataktan kalkmayın, biz getirelim</div>` };
-  const card = (key, roomHtml) => `<div class="qcard"><div class="band"><div class="top"><span>K Hotel</span><i>24/7 · no app</i></div>${HEAD.bed}</div><div class="qbox"><img src="${qrCards[key].img}" alt="QR"></div>${SAY}${ICONS}<div class="foot"><div>K Hotel · AI concierge</div><div class="rm">${roomHtml}</div></div></div>`;
+  const card = (key, roomHtml) => `<div class="qcard"><div class="band"><div class="top"><span>K Hotel</span><i>24/7 · no app</i></div>${HEAD.bed}</div><div class="qbox"><img src="${qrCards[key].img}" alt="QR"></div>${SAY}${ICONS}<div class="cfoot"><div>K Hotel · AI concierge</div><div class="rm">${roomHtml}</div></div></div>`;
   const block = (key, label, file, link, test) => `<div class="qr${test ? ' noprint' : ''}"><div class="qlab">${label}</div>${qrCards[key].html}<div class="qact"><button class="btn" data-print="${esc(key)}">${ic('printer')} Распечатать</button><button class="btn ghost" data-dl="${esc(key)}">${ic('download')} Скачать</button><button class="btn ghost" data-dlqr="${esc(key)}">Только QR</button><a class="btn ghost" href="${link}" target="_blank">Открыть</a></div></div>`;
   // Общего QR нет: каждый QR привязан к своему номеру (в ссылке номер и его ключ)
   // тестовый номер — последним, без печати и не в архиве: его табличку в номер не вешают
@@ -2808,7 +2946,11 @@ async function start() {
   quietSync();
   try { chatSeen = JSON.parse(localStorage.getItem(seenKey()) || '{}') || {}; } catch (e) { chatSeen = {}; }
   hk = initHK({ sb, me, esc, root: $('#tab-hk'), can, chat: openChat, canChat: () => can('tickets') && seeAll(), askBox: ask, onWait: n => { const b = $('#hkTabN'); b.textContent = n; b.classList.toggle('hide', !n); } });
-  feed = initFeed({ sb, me, esc, root: $('#tab-feed'), ask, onRoom: goRoom, canRoom: () => can('hk'), roleName: k => k === 'all' ? 'Все службы' : ROLES[k] || k, onUnread: (n, mine) => { const b = $('#feedTabN'); b.textContent = (mine ? '@ ' : '') + (n > 99 ? '99+' : n); b.title = mine ? 'Вам написали: ' + mine : ''; b.classList.toggle('hide', !n); feedUnread = can('feed') ? n : 0; menuBadge(); },
+  feed = initFeed({ sb, me, esc, root: $('#tab-feed'), ask, onRoom: goRoom, onTask: goTicket,
+    // панель «На смене»: кто что принял. Заявка «ко времени» до срока человека не занимает (workMin)
+    work: () => tickets.filter(t => t.status === 'accepted' && workMin(t) != null && !hidden(t)).map(t => ({ id: t.id, who: t.accepted_by, room: noRoom(t) ? '' : t.room, text: taskText(t).replace(/\s*\(поручил\(а\) [^()]+\)\s*$/, ''), at: Date.now() - workMin(t) * 6e4 })),
+    sees: r => seeAll() || r === me.role || (ALSO_ROLES[me.role] || []).includes(r),
+    canRoom: () => can('hk'), roleName: k => k === 'all' ? 'Все службы' : ROLES[k] || k, onUnread: (n, mine) => { const b = $('#feedTabN'); b.textContent = (mine ? '@ ' : '') + (n > 99 ? '99+' : n); b.title = mine ? 'Вам написали: ' + mine : ''; b.classList.toggle('hide', !n); feedUnread = can('feed') ? n : 0; menuBadge(); },
     // новое сообщение в ленте, пока она не на экране: звук и плашка, как было в группе (события из «Номеров» — без звука)
     // toMe — в сообщении «@Имя» вошедшего: заголовок «Вам» и звук заметнее
     onNew: (x, toMe) => { if (!can('feed') || x.kind === 'event') return; beep(x.kind === 'incident' ? 4 : toMe ? 3 : 2);
@@ -2837,8 +2979,10 @@ async function start() {
   pushState().then(() => { ownBell(); cafe.who(); pushKnown = true; shiftAsk(cafeMan()); });
   setInterval(shiftAsk, 20000);
   restDraw(); setInterval(restDraw, 60000);
+  shiftMark(true); setInterval(shiftMark, 60000);
   await loadTickets(); tickets.forEach(t => seen.add(t.id));
   // на компьютере возвращаем окно сообщений, если оно было открыто до обновления страницы
+  backToPlace();
   try { const st = JSON.parse(sessionStorage.getItem('kh-chat') || 'null'); chatReady = true; if (st && st.o && !isPhone() && can('tickets')) { if (st.r) openChat(st.r, st.t || null); else { chatOpen = true; render(); } } } catch (e) {}
   chatReady = true;
   navStart();
@@ -3489,7 +3633,7 @@ function restDraw() {
   if (on) bar.innerHTML = `<b>Вы отдыхаете до ${till}</b>Обычные заявки на ваши устройства не приходят, срочные и происшествия придут. <button class="btn" id="restOff">Я на смене</button>`;
 }
 async function restSet(hours) {
-  try { const r = await fn({ action: 'rest_set', hours }); me.rest_until = r.rest_until; restDraw(); if (!hours) shiftAsk(true); }
+  try { const r = await fn({ action: 'rest_set', hours }); me.rest_until = r.rest_until; restDraw(); if (feed) feed.shift(); if (!hours) { shiftMark(true); shiftAsk(true); } }
   catch (e) { alert('Не получилось: ' + e.message); }
 }
 $('#restBtn').onclick = () => {
@@ -3497,6 +3641,15 @@ $('#restBtn').onclick = () => {
   if (confirm(`Смена закончена? Следующие ${REST_H} часов обычные заявки не будут приходить на ваши устройства. Срочные заявки и происшествия придут. Вернуть уведомления раньше можно кнопкой «Я на смене».`)) restSet(REST_H);
 };
 $('#restBar').onclick = e => { if (e.target.closest('#restOff')) restSet(0); };
+// Кто на смене (подсказка «@ Кому» в «Ленте смены»): открытая панель сама отмечает смену функцией базы shift_seen(),
+// «Смена закончена» её снимает. Не чаще раза в 5 минут; функции в базе нет — больше не зовём.
+let shiftMarkAt = 0;
+async function shiftMark(now) {
+  if (!me || authLost || document.hidden || resting() || shiftMarkAt === Infinity || (now !== true && Date.now() - shiftMarkAt < 5 * 60e3)) return;
+  shiftMarkAt = Date.now();
+  try { const { error } = await sb.rpc('shift_seen'); if (error && error.code === 'PGRST202') shiftMarkAt = Infinity; } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => shiftMark());
 let pushOn = false;
 // Владелец выключил уведомления на этом устройстве: не всплывает и «входящий звонок», заявки видны на доске и в плашках
 const ownOff = () => !!me && !!me.owner && !pushOn;

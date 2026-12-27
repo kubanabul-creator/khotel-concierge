@@ -7,7 +7,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { AHEAD_MIN, breakfastChange, breakfastHours, breakfastTask, breakfastWish, decide, decideOne, DECIDE, HK_FIRST, HK_ROLES, hotelHM, INTENT_NAMES, OWN_ONLY, roleNames, roleOk, RULES, STAFF, startMs, type Action } from "./rules.ts";
 import { admin, likeExact } from "./admin.ts";
 import { review as aiReview, stats as analyticsStats } from "./analytics.ts";
-import { guestSubscribe, guestUnsubscribe, loginsByName, loginsCan, loginsWhere, notifyGuest, notifyLogins, notifyRoles, notifyTicket, pushKey, roomTitle, subscribe as pushSubscribe, test as pushTest, unsubscribe as pushUnsubscribe, watchers } from "./push.ts";
+import { doers, guestSubscribe, guestUnsubscribe, loginsByName, loginsCan, loginsWhere, notifyGuest, notifyLogins, notifyRoles, notifyTicket, pushKey, roomTitle, subscribe as pushSubscribe, test as pushTest, unsubscribe as pushUnsubscribe, watchers } from "./push.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const KEY = Deno.env.get("ANTHROPIC_API_KEY");
@@ -1232,7 +1232,7 @@ async function escalate(body: Record<string, unknown>) {
   if (!(await hookOk(body))) return json({ error: "forbidden" }, 403);
   const since = new Date(Date.now() - 24 * 3600e3).toISOString();
   const names = await roleNames(db);
-  const { data: list } = await db.from("tickets").select("id,room,staff_role,task_ru,urgent,created_at,esc_level,reason,nag_at,due_at")
+  const { data: list } = await db.from("tickets").select("*")
     .eq("status", "new").eq("demo", false).or(`created_at.gte."${since}",due_at.gte."${since}"`);
   let sent = 0;
   for (const t of list || []) {
@@ -1241,7 +1241,7 @@ async function escalate(body: Record<string, unknown>) {
     const m = Math.round(age);
     const note = (title: string) => ({
       title: `${t.urgent ? "🔴 " : ""}⏰ ${title} ${m} мин · ${roomTitle(t.room)}`,
-      body: `${names[t.staff_role] || t.staff_role}: ${taskText(t.task_ru)}`.slice(0, 180),
+      body: `${t.for_name || names[t.staff_role] || t.staff_role}: ${taskText(t.task_ru)}`.slice(0, 180),
       tag: `esc-${t.id}`, url: `./staff.html#t=${t.id}`,
     });
     const next = age >= l2 ? 2 : age >= l1 ? 1 : 0;
@@ -1274,7 +1274,7 @@ async function escalate(body: Record<string, unknown>) {
     const { data: took } = await db.from("tickets").update({ nag_at: new Date().toISOString() }).eq("id", t.id).eq("status", "new")
       .or(`nag_at.is.null,nag_at.lt."${cut}"`).select("id");
     if (!took?.length) continue;
-    const who = [...new Set([...await loginsWhere(db, t.staff_role), ...await watchers(db, t.staff_role, !!t.urgent)])];
+    const who = [...new Set([...await doers(db, t), ...await watchers(db, t.staff_role, !!t.urgent)])];
     sent += await notifyLogins(db, who, note("Всё ещё не принято"), true, !!t.urgent);
   }
   // Заявку приняли и забыли нажать «Сделано»: через 40 минут напоминаем принявшему, через 90 — ещё и тем, кто видит все заявки.
@@ -1334,7 +1334,7 @@ async function escalate(body: Record<string, unknown>) {
   // Заявки «ко времени» (побудка, такси на время): за 10 минут до срока, в срок и через 10 минут после, если не закрыта.
   // Какие напоминания уже ушли — tickets.due_level (1, 2, 3).
   const soon = new Date(Date.now() + 11 * 60e3).toISOString(), back = new Date(Date.now() - 3 * 3600e3).toISOString();
-  const { data: due } = await db.from("tickets").select("id,room,staff_role,task_ru,status,accepted_by,due_at,due_level")
+  const { data: due } = await db.from("tickets").select("*")
     .in("status", ["new", "accepted"]).eq("demo", false).not("due_at", "is", null).lte("due_at", soon).gte("due_at", back).lt("due_level", 3);
   for (const t of due || []) {
     const left = (new Date(t.due_at).getTime() - Date.now()) / 60000; // минут до срока
@@ -1344,12 +1344,12 @@ async function escalate(body: Record<string, unknown>) {
     if (!took?.length) continue;
     const hm = new Date(new Date(t.due_at).getTime() + 6 * 3600e3).toISOString().slice(11, 16);
     const who = [...new Set([
-      ...await loginsByName(db, t.accepted_by || ""), ...await loginsWhere(db, t.staff_role), ...await watchers(db, t.staff_role),
+      ...await loginsByName(db, t.accepted_by || ""), ...await doers(db, t), ...await watchers(db, t.staff_role),
       ...(want === 3 && !OWN_ONLY.includes(t.staff_role) ? await loginsWhere(db, "owners") : []),
     ])];
     sent += await notifyLogins(db, who, {
       title: `${want === 1 ? `⏰ Через ${Math.max(1, Math.round(left))} мин` : want === 2 ? "⏰ Пора" : "🔴 Срок прошёл"} · ${hm} · ${roomTitle(t.room)}`,
-      body: `${names[t.staff_role] || t.staff_role}: ${taskText(t.task_ru)}`.slice(0, 180),
+      body: `${t.for_name || names[t.staff_role] || t.staff_role}: ${taskText(t.task_ru)}`.slice(0, 180),
       tag: `due-${t.id}`, url: `./staff.html#t=${t.id}`,
     }, true);
   }
@@ -1534,7 +1534,7 @@ function mentionLogins(text: string, people: { login: string; name?: string | nu
 // Вызов из базы (триггер feed_push_hook): сообщение в «Ленте смены» → пуш всем, кому открыт раздел, кроме автора
 async function feedHook(body: Record<string, unknown>) {
   if (!(await hookOk(body))) return json({ error: "forbidden" }, 403);
-  const { data: f } = await db.from("feed").select("id,kind,room,text,photo,audio,by_name,by_login").eq("id", Number(body.id)).maybeSingle();
+  const { data: f } = await db.from("feed").select("*").eq("id", Number(body.id)).maybeSingle();
   if (!f || f.kind === "event") return json({ ok: false });
   const [{ data: people }, { data: acc }] = await Promise.all([
     db.from("staff").select("login,name,role,owner").eq("active", true),
@@ -1543,6 +1543,12 @@ async function feedHook(body: Record<string, unknown>) {
   const items = new Map((acc || []).map((a) => [a.role as string, (a.items || []) as string[]]));
   // названные через «@» получают своё уведомление «Вам» (и без доступа к ленте: текст виден в самом уведомлении)
   const named = mentionLogins(String(f.text || ""), (people || []) as { login: string; name: string | null }[]).filter((l) => l !== f.by_login);
+  // ответ на сообщение адресован его автору
+  if (f.reply_to) {
+    const { data: src } = await db.from("feed").select("by_login").eq("id", f.reply_to).maybeSingle();
+    const to = src?.by_login;
+    if (to && to !== f.by_login && !named.includes(to) && (people || []).some((p) => p.login === to)) named.push(to);
+  }
   // «Происшествие» и «Объявление всем» получают все действующие сотрудники (охрана, инженер, кухня тоже),
   // обычное сообщение — те, кому открыта лента; своя настройка сотрудника (user:логин) важнее настройки его службы
   const everyone = f.kind === "incident" || f.kind === "announce";
