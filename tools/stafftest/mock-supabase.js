@@ -24,7 +24,8 @@ const DB = window.__DB = {
   ],
   // раздел «Номера»: пара номеров, чтобы открыть карточку номера
   rooms: [{ number: '204', type: 'std', active: true }, { number: '208', type: 'std', active: true }, { number: '211', type: 'std', active: true }],
-  room_state: [{ room: '204', occupied: true, hk: 'inspected', deep: false, wish: null }, { room: '208', occupied: true, hk: 'inspected', deep: false, wish: null }, { room: '211', occupied: false, hk: 'inspected', deep: false, wish: null }],
+  room_state: [{ room: '204', occupied: true, hk: 'inspected', deep: false, wish: null }, { room: '208', occupied: true, hk: 'inspected', deep: false, wish: null }, { room: '211', occupied: false, hk: 'inspected', deep: false, wish: null },
+    ...['203', '207', '210', '212', '301', '302', '303', '304', '305'].map(room => ({ room, occupied: !['207', '304'].includes(room), hk: ['207', '304'].includes(room) ? 'dirty' : 'inspected', deep: false, wish: null, ...(room === '303' ? { ext_on: day(0), ext_to: day(5) } : {}) }))],
   minibar_items: [],
   // «Лента смены»: автособытия из «Номеров» и сообщения сотрудников
   feed: [
@@ -45,17 +46,22 @@ const DB = window.__DB = {
   room_events: [
     { id: 1, room: '204', kind: 'checkout', created_at: ago(60 * 28) }, { id: 2, room: '204', kind: 'checkin', created_at: ago(60 * 26) },
     { id: 3, room: '210', kind: 'checkin', created_at: ago(60 * 50) },
+    // выехали: 207 — только что, сводка ещё держит его «Выезд»; 211 — вчера
+    { id: 4, room: '207', kind: 'checkout', created_at: ago(25) }, { id: 5, room: '211', kind: 'checkout', created_at: ago(60 * 27) }, { id: 6, room: '304', kind: 'checkout', created_at: ago(70) },
   ],
   room_today: [
     { room: '203', status: 'Занят', guest: 'Чен Вэй', check_in: day(-1), check_out: day(1) },
     { room: '204', status: 'Занят', guest: 'Смит Джон', check_in: day(-1), check_out: day(2) },
-    { room: '207', status: 'Занят', guest: 'Мюллер Анна', check_in: day(-2), check_out: day(3) },
+    { room: '207', status: 'Выезд', guest: 'Мюллер Анна', check_in: day(-2), check_out: day(0) },
     { room: '208', status: 'Выезд', guest: 'Йылмаз Мехмет', check_in: day(-3), check_out: day(0) },
     { room: '210', status: 'Занят', guest: 'Браун Эмили', check_in: day(-2), check_out: day(1) },
     { room: '211', status: 'Свободен', guest: null, check_in: null, check_out: null },
     { room: '212', status: 'Занят', guest: 'Иванов Пётр', check_in: day(0), check_out: day(2) },
     { room: '301', status: 'Занят', guest: 'Ли На', check_in: day(-1), check_out: day(4) },
-    { room: '305', status: 'Занят', guest: 'Джонсон Марк', check_in: day(-4), check_out: day(1) },
+    { room: '302', status: 'Выезд', guest: 'Росси Лука', check_in: day(-2), check_out: day(0) },
+    { room: '303', status: 'Выезд', guest: 'Ким Минджи', check_in: day(-2), check_out: day(0) },
+    { room: '304', status: 'Выезд', guest: 'Гарсия Ана', check_in: day(-1), check_out: day(0) },
+    { room: '305', status: 'Выезд', guest: 'Джонсон Марк', check_in: day(-4), check_out: day(-1) },
   ],
   // разговор гостя с консьержем (ИИ): в чате показывается по кнопке
   conversation_log: [
