@@ -1395,6 +1395,7 @@ const ARCH_MIN = 30; // через сколько минут сделанное 
 const archived = t => t.status === 'done' && Date.now() - new Date(t.done_at || t.created_at) > ARCH_MIN * 60e3;
 let archOpen = false, archCard = 0;
 function render() {
+  if (feed) feed.team();
   renderChat(); // сначала чаты: по ним считается «Гость ответил» на карточках
   // вход пропал: доска без входа была бы пустой, а пустая доска читается как «заявок нет»
   if (authLost) { $('#kpis').innerHTML = ''; $('#mSeg').innerHTML = ''; $('#dueBar').classList.add('hide'); $('#workBar').classList.add('hide'); $('#nagBar').classList.add('hide'); $('#list').innerHTML = '<div class="empty" style="grid-column:1/-1">Сессия закончилась, войдите заново.</div>'; return; }
@@ -2881,7 +2882,11 @@ async function start() {
   quietSync();
   try { chatSeen = JSON.parse(localStorage.getItem(seenKey()) || '{}') || {}; } catch (e) { chatSeen = {}; }
   hk = initHK({ sb, me, esc, root: $('#tab-hk'), can, chat: openChat, canChat: () => can('tickets') && seeAll(), askBox: ask, onWait: n => { const b = $('#hkTabN'); b.textContent = n; b.classList.toggle('hide', !n); } });
-  feed = initFeed({ sb, me, esc, root: $('#tab-feed'), ask, onRoom: goRoom, canRoom: () => can('hk'), roleName: k => k === 'all' ? 'Все службы' : ROLES[k] || k, onUnread: (n, mine) => { const b = $('#feedTabN'); b.textContent = (mine ? '@ ' : '') + (n > 99 ? '99+' : n); b.title = mine ? 'Вам написали: ' + mine : ''; b.classList.toggle('hide', !n); feedUnread = can('feed') ? n : 0; menuBadge(); },
+  feed = initFeed({ sb, me, esc, root: $('#tab-feed'), ask, onRoom: goRoom, onTask: goTicket,
+    // панель «На смене»: кто что принял. Заявка «ко времени» до срока человека не занимает (workMin)
+    work: () => tickets.filter(t => t.status === 'accepted' && workMin(t) != null && !hidden(t)).map(t => ({ id: t.id, who: t.accepted_by, room: noRoom(t) ? '' : t.room, text: taskText(t).replace(/\s*\(поручил\(а\) [^()]+\)\s*$/, ''), at: Date.now() - workMin(t) * 6e4 })),
+    sees: r => seeAll() || r === me.role || (ALSO_ROLES[me.role] || []).includes(r),
+    canRoom: () => can('hk'), roleName: k => k === 'all' ? 'Все службы' : ROLES[k] || k, onUnread: (n, mine) => { const b = $('#feedTabN'); b.textContent = (mine ? '@ ' : '') + (n > 99 ? '99+' : n); b.title = mine ? 'Вам написали: ' + mine : ''; b.classList.toggle('hide', !n); feedUnread = can('feed') ? n : 0; menuBadge(); },
     // новое сообщение в ленте, пока она не на экране: звук и плашка, как было в группе (события из «Номеров» — без звука)
     // toMe — в сообщении «@Имя» вошедшего: заголовок «Вам» и звук заметнее
     onNew: (x, toMe) => { if (!can('feed') || x.kind === 'event') return; beep(x.kind === 'incident' ? 4 : toMe ? 3 : 2);

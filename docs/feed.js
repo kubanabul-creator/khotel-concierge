@@ -5,6 +5,8 @@
 // Отдельного поля в базе нет: кому адресовано, читается из текста (так же считает feedHook в функции concierge).
 // Данные: таблица feed, файлы в бакете feed-media.
 
+import { initVoice, meter } from './voice.js';
+
 const EV = {
   checkin: ['user', 'blue'], checkout: ['door', 'orange'], extend: ['checkc', 'green'], cleaning: ['broom', 'grey'],
   cleaned: ['sparkles', 'violet'], ready: ['checkc', 'green'], back: ['undo', 'red'], ooo: ['ban', 'grey'], sale: ['undo', 'grey'],
@@ -16,7 +18,7 @@ const LATE_MIN = 3, PAGE = 150;
 const SURE = { incident: ['Отправить как происшествие?', 'Срочное уведомление получат все сотрудники, включая тех, кто отдыхает.'], announce: ['Отправить объявление всем?', 'Уведомление получат все сотрудники.'] };
 
 // onRoom(номер) — открыть карточку в «Номерах» (canRoom — открыт ли сотруднику этот раздел), ask — окно вопроса панели
-export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom, canRoom, ask }) {
+export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom, canRoom, ask, work, sees, onTask }) {
   let items = [], rooms = [], loaded = false, loading = false, chan = null, pres = null, subbed = false, kind = 'msg', file = null, rec = null, recT = 0, recBusy = false, online = [], busy = false, more = true, moreBusy = false, pinUntil = 0, peekN = 0, peekAt = 0, recCancel = false, voiceUp = 0, staffRows = [], people = [], alias = [], byFn = false, peopleAt = 0, at = null, atSkip = -1;
   // подписанные ссылки на фото и голосовые: выдаются на 6 часов, через 5 берём заново
   const urls = {}, TTL = 5 * 3600e3;
@@ -114,7 +116,7 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
   const textHtml = x => parts(x.text).map(v => v.p ? `<span class="fd-at${v.p.login === me.login ? ' you' : ''}">${esc(v.t)}</span>` : esc(v).replace(/\n/g, '<br>')).join('');
 
   root.innerHTML = `
-    <div class="fd">
+    <div class="fd"><div class="fd-main">
       <div class="fd-on" id="fdOn"></div>
       <div class="fd-list" id="fdList"><p class="orig">Загрузка…</p></div>
       <form class="fd-form" id="fdForm" autocomplete="off">
@@ -129,12 +131,14 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
         <div class="fd-row">
           <label class="fd-ib" title="Фото">${ic('camera')}<input type="file" id="fdFile" accept="image/*" hidden></label>
           <textarea id="fdText" rows="1" placeholder="Сообщение" enterkeyhint="enter"></textarea>
+          <div class="fd-rb hide" id="fdRecBar"><b></b><span id="fdRecT" role="timer">0:00</span><div class="vo-w live" id="fdRecW" aria-hidden="true"></div></div>
           <button type="button" class="fd-ib hide" id="fdRecX" title="Отменить запись" aria-label="Отменить запись">${ic('x')}</button>
           <button type="button" class="fd-ib" id="fdMic" title="Голосовое сообщение">${ic('mic')}</button>
           <button type="submit" class="fd-send" id="fdSend" aria-label="Отправить">${ic('send')}</button>
         </div>
         <p class="err" id="fdErr"></p>
-      </form>
+      </form></div>
+      <aside class="fd-team" id="fdTeam" aria-label="Кто на смене"></aside>
     </div>`;
 
   // ---- данные ----
@@ -159,7 +163,7 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
       }
       loading = false;
     } else { draw(true); catchUp(); }
-    markSeen();
+    markSeen(); team();
   }
   // realtime не досылает пропущенное (телефон был заблокирован, пропала сеть): дочитываем последние записи
   async function catchUp() {
@@ -184,6 +188,7 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
         const i = items.findIndex(y => y.id === x.id);
         // при изменении (отметка «Прочитал(а)») длинный текст в событии не приходит — дополняем тем, что уже есть
         if (i >= 0) items[i] = { ...items[i], ...x }; else { items.push(x); items.sort((a, b) => a.id - b.id); if (staffRows.length < 2) reindex(); }
+        if (i < 0 && x.kind === 'event') team(); // начали или закончили уборку
         const show = visible(), end = show && (nearBottom() || (i < 0 && mine(x)));
         draw(i < 0 && end);
         if (end) markSeen(); else unread();
@@ -202,7 +207,7 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
         const st = pres.presenceState ? pres.presenceState() : {};
         online = Object.values(st).map(a => a[0]).filter(Boolean);
         if (staffRows.length < 2) reindex();
-        drawOnline(); if (at) atSync();
+        drawOnline(); drawTeam(); if (at) atSync();
       });
       pres.subscribe(s => { if (s === 'SUBSCRIBED' && pres.track) track(); });
     } catch (e) {}
@@ -210,6 +215,44 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
 
   // rest — нажал «Смена закончена»: в подсказку «@ Кому» не попадает, даже если панель открыта
   function track() { try { if (pres && pres.track) Promise.resolve(pres.track({ login: me.login, name: me.name, role: me.role, rest: !!me.rest_until && new Date(me.rest_until) > Date.now() })).catch(() => {}); } catch (e) {} }
+
+  // ---- панель справа (только на компьютере): кто на смене, в сети ли он, чем занят хаускипинг и беллбой ----
+  // Занятость отдельно не отмечают: это принятые заявки (work() из staff.html) и начатая в «Номерах» уборка.
+  const HK = ['senior', 'maid', 'laundry'], BUSY = [...HK, 'bell'], wide = matchMedia('(min-width:1100px)');
+  let cleaning = [];
+  async function loadCleaning() {
+    if (!wide.matches) return;
+    try {
+      const { data, error } = await sb.from('room_state').select('room,by_name,updated_at').eq('hk', 'cleaning'); if (error) return;
+      // кто начал уборку, точнее знает событие ленты: строку номера мог потом поменять ресепшн
+      cleaning = (data || []).map(r => { const e = items.filter(x => x.ev === 'cleaning' && x.room === r.room).pop(); return { room: r.room, login: e && e.by_login, name: e ? e.by_name : r.by_name, at: e ? e.created_at : r.updated_at }; });
+    } catch (e) {}
+  }
+  const since = v => { const m = Math.max(0, Math.round((Date.now() - new Date(v)) / 6e4)); return m < 1 ? 'только что' : m < 60 ? m + ' мин' : Math.floor(m / 60) + ' ч' + (m % 60 ? ' ' + m % 60 + ' мин' : ''); };
+  function drawTeam() {
+    const box = q('#fdTeam'); if (!wide.matches || !loaded || !visible()) return;
+    const on = new Set([...online.map(o => o.login), me.login]), tasks = work ? work() : [];
+    const l = people.filter(p => p.login === me.login ? !(me.rest_until && new Date(me.rest_until) > Date.now()) : onShift(p));
+    const groups = new Map();
+    for (const p of l) { const g = HK.includes(p.role) ? 'hk' : p.role; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(p); }
+    const order = ['hk', 'bell', 'front'], at = g => { const i = order.indexOf(g); return i < 0 ? 9 : i; };
+    const busy = p => {
+      if (!BUSY.includes(p.role)) return '';
+      const c = cleaning.filter(r => r.login ? r.login === p.login : r.name === p.name).map(r => `<button type="button" class="fd-job" data-room="${esc(r.room)}"${onRoom && (!canRoom || canRoom()) ? '' : ' disabled'}>Убирает <b>№ ${esc(r.room)}</b> · ${since(r.at)}</button>`);
+      const t = tasks.filter(x => x.who === p.name).map(x => `<button type="button" class="fd-job" data-task="${x.id}">${x.room ? `<b>№ ${esc(x.room)}</b> ` : ''}${esc(x.text)} · ${since(x.at)}</button>`);
+      // чужие заявки сотруднику могут быть не видны: тогда «без задач» не утверждаем
+      return [...c, ...t].join('') || (!sees || sees(p.role) ? '<small class="free">Без задач</small>' : '');
+    };
+    const st = box.scrollTop;
+    box.innerHTML = `<h3>На смене <b>${l.length}</b><small>в сети ${l.filter(p => on.has(p.login)).length}</small></h3>` + [...groups].sort((a, b) => at(a[0]) - at(b[0]) || rname(a[0]).localeCompare(rname(b[0]), 'ru')).map(([g, ps]) =>
+      `<h4>${g === 'hk' ? 'Хаускипинг' : esc(rname(g)) || 'Без службы'}</h4>` + ps.sort((a, b) => on.has(b.login) - on.has(a.login) || a.name.localeCompare(b.name, 'ru')).map(p => `<div class="fd-p${on.has(p.login) ? ' net' : ''}"><span class="fd-ava">${esc(p.name.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase())}</span><div>
+        ${p.login === me.login ? `<span class="fd-pn">${esc(p.name)} <i>вы</i></span>` : `<button type="button" class="fd-pn" data-say="${esc(p.login)}" title="Написать в ленту">${esc(p.name)}</button>`}
+        <small class="st">${on.has(p.login) ? 'в сети' : 'не в сети'}${p.role === 'senior' ? ' · старшая' : ''}</small>${busy(p)}</div></div>`).join('')).join('');
+    box.scrollTop = st;
+  }
+  const team = async () => { await loadCleaning(); drawTeam(); };
+  setInterval(() => { if (loaded && visible() && wide.matches) freshPeople().then(team); }, 60e3);
+  wide.addEventListener('change', () => { if (loaded) team(); });
 
   function drawOnline() {
     const seen = new Set(), list = online.filter(o => o.login && !seen.has(o.login) && seen.add(o.login));
@@ -228,7 +271,7 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
   function media(x) {
     let h = '';
     if (x.photo) h += `<img class="fd-img" data-m="${esc(x.media_bucket + '|' + x.photo)}" alt="фото" loading="lazy">`;
-    if (x.audio) h += `<audio class="fd-au" data-m="${esc(x.media_bucket + '|' + x.audio)}" controls preload="none"></audio>`;
+    if (x.audio) h += `<div data-vo="${esc(x.media_bucket + '|' + x.audio)}"></div>`;
     return h;
   }
   function acksLine(x, extra = '') {
@@ -250,6 +293,7 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     return `<div class="fd-msg ${x.kind}${mine(x) ? ' mine' : ''}${late(x) ? ' late' : ''}${me2 ? ' tome' : ''}" data-id="${x.id}"><div class="fd-b">${head}${you}<div class="fd-who"${x.by_login && !mine(x) ? ` data-who="${esc(x.by_login)}" title="Написать ему (ей)"` : ''}>${who(x)}</div>${room}${x.text ? `<p>${textHtml(x)}</p>` : ''}${media(x)}<small>${hm(x.created_at)}</small>${acksLine(x)}</div></div>`;
   }
   function draw(toBottom) {
+    drawTeam();
     const box = q('#fdList');
     if (!items.length) { box.innerHTML = '<p class="empty">Пока пусто. Отметьте заезд или выезд в «Номерах» — событие появится здесь само. Или напишите сообщение ниже.</p>'; return; }
     let last = '', h = more ? '<button type="button" class="btn ghost fd-more" id="fdMore">Показать раньше</button>' : '';
@@ -257,7 +301,8 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     // уже загруженные фото и голосовые переносим в новый список: иначе перерисовка обрывает воспроизведение
     const old = new Map([...box.querySelectorAll('[data-m]')].filter(e => e.getAttribute('src')).map(e => [e.dataset.m, e]));
     box.innerHTML = h;
-    for (const el of box.querySelectorAll('[data-m]')) { const o = old.get(el.dataset.m); if (o && (url(o.dataset.m) || (o.tagName === 'AUDIO' && !o.paused))) el.replaceWith(o); }
+    for (const el of box.querySelectorAll('[data-m]')) { const o = old.get(el.dataset.m); if (o && url(o.dataset.m)) el.replaceWith(o); }
+    for (const el of box.querySelectorAll('[data-vo]')) el.replaceWith(voice.node(el.dataset.vo));
     sign(box);
     if (toBottom && visible()) { pinUntil = Date.now() + 5000; requestAnimationFrame(toEnd); }
   }
@@ -265,7 +310,7 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
   // подписанные ссылки на файлы (бакеты закрытые)
   async function sign(box) {
     const els = [...box.querySelectorAll('[data-m]')], need = {};
-    const put = el => { const u = url(el.dataset.m); if (u && el.getAttribute('src') !== u && (el.tagName !== 'AUDIO' || el.paused)) el.src = u; };
+    const put = el => { const u = url(el.dataset.m); if (u && el.getAttribute('src') !== u) el.src = u; };
     for (const el of els) { const m = el.dataset.m; if (url(m)) put(el); else { const i = m.indexOf('|'); (need[m.slice(0, i)] ||= new Set()).add(m.slice(i + 1)); } }
     for (const b of Object.keys(need)) {
       const paths = [...need[b]];
@@ -274,6 +319,12 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     }
     for (const el of root.querySelectorAll('[data-m]')) put(el);
   }
+  const voice = initVoice(async m => {
+    if (url(m)) return url(m);
+    const i = m.indexOf('|'), { data } = await sb.storage.from(m.slice(0, i)).createSignedUrls([m.slice(i + 1)], 6 * 3600);
+    const u = data && data[0] && data[0].signedUrl; if (u) urls[m] = { u, at: Date.now() };
+    return u;
+  });
   // подсветка «никто не отметил» появляется со временем
   setInterval(() => { if (loaded && visible() && items.some(x => late(x) && !root.querySelector(`[data-id="${x.id}"]`)?.classList.contains('late'))) draw(false); }, 30000);
 
@@ -373,12 +424,14 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     t.focus(); t.setSelectionRange(c, c); grow(); atSkip = -1; atSync();
   }
 
-  // ---- голосовое: нажал — запись, нажал ещё раз — отправка, крестик — отмена ----
+  // ---- голосовое: пока идёт запись, вместо поля — полоса с временем и громкостью; самолётик отправляет, крестик отменяет ----
+  let stopMeter = () => {};
   function recUi() {
-    const b = q('#fdMic'); b.classList.toggle('rec', !!rec);
-    b.innerHTML = rec ? `<span class="fd-rt">${Math.floor(recT / 60)}:${String(recT % 60).padStart(2, '0')}</span>` : ic('mic');
-    b.title = rec ? 'Остановить и отправить' : 'Голосовое сообщение';
-    q('#fdRecX').classList.toggle('hide', !rec);
+    q('.fd-row').classList.toggle('rec', !!rec); q('#fdRecBar').classList.toggle('hide', !rec); q('#fdRecX').classList.toggle('hide', !rec);
+    q('#fdRecT').textContent = `${Math.floor(recT / 60)}:${String(recT % 60).padStart(2, '0')}`;
+    q('#fdSend').setAttribute('aria-label', rec ? 'Отправить голосовое' : 'Отправить');
+    q('#fdText').placeholder = voiceUp ? 'Отправляю голосовое…' : 'Сообщение';
+    window.khRec = !!rec; // пока идёт запись, «звонок» не играет (ring.js)
   }
   async function toggleRec() {
     if (rec) { rec.stop(); return; }
@@ -393,22 +446,22 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     const chunks = []; const r = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
     r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
     r.onstop = async () => {
-      stream.getTracks().forEach(t => t.stop()); clearInterval(timer); const secs = recT; rec = null; recT = 0; recUi();
+      stream.getTracks().forEach(t => t.stop()); clearInterval(timer); const secs = recT; rec = null; recT = 0; stopMeter(); recUi();
       if (recCancel) { recCancel = false; return; }
       const mime = (r.mimeType || type || 'audio/webm').split(';')[0], ext = mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm';
       const blob = new Blob(chunks, { type: mime });
       if (secs < 1 || !blob.size) { err('Запись слишком короткая.'); return; }
       // вид сообщения запоминаем: пока запись загружается, переключатель могли тронуть
-      const k = kind; voiceUp++;
+      const k = kind; voiceUp++; recUi();
       try { if (await sure(k)) { const path = await upload(blob, ext, mime); while (busy) await new Promise(ok => setTimeout(ok, 150)); await send({ audio: path, kind: k }); } } catch (e) { err('Голосовое не отправилось: ' + e.message); }
-      voiceUp--;
+      voiceUp--; recUi();
     };
-    rec = r; recT = 0; recCancel = false; r.start(); recUi();
+    rec = r; recT = 0; recCancel = false; r.start(); recUi(); stopMeter = meter(stream, q('#fdRecW'));
     timer = setInterval(() => { recT++; recUi(); if (recT >= 120 && r.state !== 'inactive') r.stop(); }, 1000);
   }
 
   // ---- события интерфейса ----
-  q('#fdForm').addEventListener('submit', e => { e.preventDefault(); send(); });
+  q('#fdForm').addEventListener('submit', e => { e.preventDefault(); if (rec) rec.stop(); else send(); });
   q('#fdText').addEventListener('input', () => { grow(); atSync(); });
   // курсор переставили мышью или стрелками влево-вправо
   q('#fdText').addEventListener('click', atSync);
@@ -436,6 +489,8 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     const o = e.target.closest('.fd-ato'); if (o) { if (at) atPick(at.list[Number(o.dataset.at)]); return; }
     if (e.target.closest('#fdTo')) { if (at) { atSkip = at.start; atClose(); q('#fdText').focus(); } else atInsert(null); return; }
     const w = e.target.closest('.fd-who[data-who]'); if (w) { const p = people.find(v => v.login === w.dataset.who); if (p) atInsert(p); return; }
+    const say = e.target.closest('[data-say]'); if (say) { const p = people.find(v => v.login === say.dataset.say); if (p) atInsert(p); return; }
+    const job = e.target.closest('.fd-job'); if (job) { if (job.dataset.task) { if (onTask) onTask(+job.dataset.task); } else onRoom(job.dataset.room); return; }
     if (e.target.closest('#fdRetry')) { load(); return; }
     const go = e.target.closest('.fd-go'); if (go) { onRoom(go.dataset.room); return; }
     const img = e.target.closest('.fd-img'); if (img && img.src) { window.open(img.src, '_blank'); return; }
@@ -485,5 +540,5 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
   }
 
   // busy: пишется или загружается голосовое, выбрано фото, есть недописанный текст — панель не перезагружает страницу сама
-  return { load, peek, shift: () => { track(); peopleAt = 0; }, busy: () => !!rec || recBusy || !!voiceUp || !!file || busy || !!q('#fdText').value.trim(), mentions };
+  return { load, peek, team: drawTeam, shift: () => { track(); peopleAt = 0; drawTeam(); }, busy: () => !!rec || voice.playing() || recBusy || !!voiceUp || !!file || busy || !!q('#fdText').value.trim(), mentions };
 }
