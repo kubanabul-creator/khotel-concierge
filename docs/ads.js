@@ -1,4 +1,4 @@
-// Реклама на главном экране гостя: закреплена под шапкой и видна всегда, в переписке — узкой полосой (решение владельца 27.12.2026).
+// Реклама на главном экране гостя: закреплена под шапкой и видна всегда, раскрыта, пока гость не начал писать, потом узкая полоса (решение владельца 27.12.2026).
 // Сейчас это Dingo — свой сервис владельца. Правила: всегда подписана «Реклама»; никаких всплывающих окон;
 // пока открыта клавиатура на невысоком экране, полоса прячется, чтобы было видно переписку. Выключить целиком: ON = false.
 // Счётчик (функция ads) считает только показы и нажатия по дням и языкам: ни номера, ни гостя в нём нет.
@@ -29,7 +29,7 @@
   .adcard .in{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 12px 6px 7px}
   .adrow{display:flex;align-items:center;gap:12px;min-height:64px;padding:9px 12px}
   .adcard .th{flex:none;width:40px;height:40px;border-radius:13px;background:url(ad-dingo.jpg) 82% 60%/190px}
-  .adcard .big{display:none;background:url(ad-dingo.jpg) 50% 64%/cover}
+  .adcard .big{display:block;background:url(ad-dingo.jpg) 50% 64%/cover}
   .adcard .t,.adrow .t{flex:1;min-width:0}
   .adcard b,.adrow b{display:block;font-size:16px;font-weight:700;line-height:1.25}
   .adcard b{font-size:15px}
@@ -40,16 +40,21 @@
   @media(max-width:400px){html.glass .adpin{left:8px;right:8px}}
   @media(max-width:340px){html.glass .adpin{left:4px;right:4px}}
   @media(max-height:620px){html.kb .adpin{display:none}}
-  /* главный экран: карточка с фотографией */
-  @media(min-height:790px) and (min-width:380px){.adpin.big .big{display:block;height:96px}.adpin.big .th{display:none}.adpin.big .in{min-height:64px;padding:9px 14px}.adpin.big b{font-size:16px}.adpin.big small{font-size:13.5px;line-height:1.35}}
-  @media(min-height:880px) and (min-width:380px){.adpin.big .big{height:150px}.adpin.big .s{display:block}}
+  /* раскрытая карточка с фотографией; на низких экранах главного экрана места под неё нет — там кнопки отеля */
+  .adcard .big{height:0;transition:height .28s cubic-bezier(.2,.9,.25,1)}
+  .adpin.big .th{display:none}.adpin.big .in{min-height:60px;padding:8px 14px}.adpin.big b{font-size:16px}.adpin.big small{font-size:13.5px;line-height:1.35}
+  @media(min-height:560px){.adpin.big:not(.home) .big{height:80px}}
+  @media(min-height:730px){.adpin.big .big{height:72px}}
+  @media(min-height:790px) and (min-width:380px){.adpin.big .big,.adpin.big:not(.home) .big{height:96px}}
+  @media(min-height:880px) and (min-width:380px){.adpin.big .big,.adpin.big:not(.home) .big{height:150px}.adpin.big .s{display:block}}
+  @media(max-height:729px){.adpin.big.home .th{display:block}.adpin.big.home .in{min-height:52px;padding:6px 12px 6px 7px}.adpin.big.home b{font-size:15px}.adpin.big.home small{font-size:12.5px;line-height:1.25}}
   /* кнопки отеля — у нижней панели, ближе к пальцу */
   main.home .tiles{margin-top:auto}
   main.home .hello{padding:6px 8px 4px}main.home .hello b{margin:0}
   @media(max-height:700px),(max-width:380px){main.home .hello b{font-size:18px}}
   /* кыргызские подписи длиннее: уступаем им место, чтобы приветствие не уходило под шапку */
-  @media(max-height:879px){html[lang=ky] .adpin.big .big{height:68px}}
-  @media(max-height:700px){html[lang=ky] main.home .hello{display:none}}
+  @media(min-height:730px) and (max-height:879px){html[lang=ky] .adpin.big.home .big{height:68px}}
+  @media(max-height:789px){html[lang=ky] main.home .hello{display:none}}
   .adhero{flex:none;height:178px;border-radius:22px;background:url(ad-dingo.jpg) 50% 60%/cover}
   .adbar{display:flex;align-items:center;justify-content:space-between}.adbar img{height:30px;display:block}.adbar span{font-size:13px;font-weight:700;color:#565e7c}
   .adlist{flex:none;border-radius:22px;overflow:hidden;background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.9)}
@@ -65,13 +70,22 @@
   }
   // показ считаем один раз за открытие страницы: главный экран перерисовывается часто
   let seen = false;
-  // home — главный экран без переписки: там карточка крупная
-  let pin = null, was = '';
-  window.adPin = home => {
+  // Раскрыта, пока гость не пишет. Сжимается, когда он поставил курсор в поле или отправил просьбу (текстом, кнопкой, голосом).
+  // Убрал клавиатуру, ничего не написав, — раскрывается снова; после отправки остаётся узкой до следующего открытия страницы.
+  let pin = null, was = '', sent = false, mine = null, away = 0;
+  const field = document.querySelector('#text');
+  const size = () => { if (pin) pin.classList.toggle('big', !(sent || (field && (document.activeElement === field || field.value.trim())))); };
+  if (field) for (const t of ['focus', 'blur', 'input']) field.addEventListener(t, () => setTimeout(size, t === 'blur' ? 150 : 0));
+  // приложение с главного экрана не перезагружается: вернулся через 10 минут и позже — карточка снова раскрыта
+  document.addEventListener('visibilitychange', () => { if (document.hidden) away = Date.now(); else if (away && Date.now() - away > 600e3) { sent = false; size(); } });
+  // home — главный экран без переписки; n — сколько сообщений гостя в переписке
+  window.adPin = (home, n) => {
     const head = document.querySelector('body>header');
     if (!ON || !room || !token || !head) return;
     if (!pin) { pin = document.createElement('div'); pin.className = 'adpin'; head.after(pin); }
-    pin.classList.toggle('big', !!home);
+    if (mine !== null && n > mine) sent = true;
+    mine = n;
+    pin.classList.toggle('home', !!home); size();
     // страница перерисовывается часто: разметку меняем, только когда сменился язык или текст
     const html = `<button class="adcard" data-ad="open"><span class="big"></span><span class="in"><span class="th"></span><span class="t"><small>${x().ad} · Dingo</small><b>${title()}</b><small class="s">${x().s}</small></span>${chev}</span></button>`;
     if (html !== was) { was = html; pin.innerHTML = html; }
