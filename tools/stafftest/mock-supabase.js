@@ -1,4 +1,5 @@
 // Подставной Supabase для проверки панели без входа: данные в памяти, запись — в window.__LOG
+import { tabelRpc } from './mock-tabel.js';
 const now = Date.now(), ago = m => new Date(now - m * 60000).toISOString(), day = n => new Date(now + n * 864e5).toISOString().slice(0, 10);
 const DB = window.__DB = {
   staff: [{ login: 'aigul', email: 'aigul@staff.khotel.internal', name: 'Айгуль Тестова', role: 'front', owner: false, active: true }],
@@ -79,7 +80,7 @@ if (new URLSearchParams(location.search).get('as') === 'maid') {
 // ?as=senior — войти старшей горничной: заявки хаускипинга и прачечной, приёмка уборки, «выехал / продлил»
 if (new URLSearchParams(location.search).get('as') === 'senior') {
   Object.assign(DB.staff[0], { login: 'gulnara', email: 'gulnara@staff.khotel.internal', name: 'Гульнара Тестова', role: 'senior' });
-  DB.role_access.push({ role: 'senior', items: ['tickets', 'feed', 'hk', 'log', 'info', 'hk_inspect', 'hk_stay', 'hk_manage', 'assign'], name: null });
+  DB.role_access.push({ role: 'senior', items: ['tickets', 'feed', 'hk', 'log', 'info', 'hk_inspect', 'hk_stay', 'hk_manage', 'assign', 'tabel'], name: null });
 }
 if (['senior', 'maid'].includes(new URLSearchParams(location.search).get('as'))) DB.tickets.push({ id: 107, room: '208', lang: 'en', guest_text: 'Please pick up my clothes from the room for laundry', guest_text_ru: 'Заберите, пожалуйста, вещи в стирку', staff_role: 'laundry', task_ru: 'Номер 208 · забрать вещи в стирку', urgent: false, reason: null, status: 'new', accepted_by: null, created_at: ago(2), demo: false });
 // ?as=waiter — официант отеля, ?as=kitchen — кухня (завтраки видит, принять не может). Завтраки и посуда — при этих входах и с ?bf=1:
@@ -108,6 +109,7 @@ if (new URLSearchParams(location.search).get('as') === 'owner') Object.assign(DB
 if (new URLSearchParams(location.search).get('temp')) DB.staff[0].must_change_pass = true;
 window.__LOG = [];
 // раздел «Поручения»: готовые списки и несколько отправленных
+DB.settings.push({ key: 'stay_hours', value: '{"out":"12:00","in":"14:00","late":"18:00"}' });
 DB.settings.push({ key: 'task_presets', value: '{}', updated_at: '2026-12-25T00:00:00Z' });
 for (const [i, t] of [
   { room: '204', text: 'Сменить бельё и полотенца', staff_role: 'maid', status: 'done', m: 95, accepted_by: 'Гульнара', done_by: 'Гульнара' },
@@ -215,7 +217,7 @@ const upd = ago(600);
 DB.settings.push(
   { key: 'hotel_info', value: 'K Hotel, Бишкек. Заезд с 14:00, выезд до 12:00.\nЗавтрак включён в стоимость, зал на первом этаже.\nТрансфер в аэропорт заказывается на ресепшне.', updated_at: upd },
   { key: 'rules', value: 'Не обещай поздний выезд без согласования с ресепшном.', updated_at: upd },
-  { key: 'guest_card', value: JSON.stringify({ wifi_name: 'KHotel-Guest', wifi_pass: '', phone: '', address_ru: 'Бишкек, тестовый адрес, 1', address_ky: '', review_2gis: '', review_google: '', extra_key: 'сохраняется как есть' }), updated_at: upd },
+  { key: 'guest_card', value: JSON.stringify({ wifi_name: 'KHotel-Guest', wifi_pass: '', phone: '', address_ru: 'Бишкек, тестовый адрес, 1', address_ky: '', review_2gis: 'https://2gis.kg/bishkek/firm/70000001093690604/tab/reviews', review_google: 'https://search.google.com/local/writereview?placeid=ChIJtTdMRTjJnjgRamBdXOZIU44', extra_key: 'сохраняется как есть' }), updated_at: upd },
   { key: 'kb_learned', value: JSON.stringify([{ q: 'Есть ли фен в номере?', a: 'Да, фен лежит в шкафу в ванной.', by: 'Айгуль Тестова', at: ago(3000) }]), updated_at: upd },
   // ответы, предложенные сотрудниками без права править справку
   { key: 'kb_pending', value: JSON.stringify([{ q: 'Можно ли с собакой?', a: 'С небольшими животными можно, доплата 500 сом в сутки.', by: 'Гульнара Тестова', at: ago(90) }, { q: 'Где ближайший банкомат?', a: 'В соседнем здании, вход с улицы, работает круглосуточно.', by: 'Ширин Тестова', at: ago(30) }]), updated_at: upd },
@@ -340,7 +342,7 @@ export function createClient() {
     auth: { getSession: async () => ({ data: { session: window.__noSession ? null : { access_token: 'x', user: { id: 'u-1', email: DB.staff[0].email } } }, error: (window.__noSession && window.__authErr) || null }), signOut: async () => { window.__noSession = true; return {}; },
       signInWithPassword: async c => /^banned@/.test(c.email) ? { error: { message: 'User is banned' } } : (window.__noSession = false, { error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
     from: q,
-    rpc: async (name, args) => { window.__LOG.push({ rpc: name, args }); return RPC[name] ? { data: RPC[name](args || {}), error: null } : { data: null, error: { message: 'нет такой функции: ' + name } }; },
+    rpc: async (name, args) => { window.__LOG.push({ rpc: name, args }); const tb = tabelRpc(name, args, DB); if (tb) return tb; return RPC[name] ? { data: RPC[name](args || {}), error: null } : { data: null, error: { code: 'PGRST202', message: 'нет такой функции: ' + name } }; },
     // канал feed-on: кто сейчас в программе (Ширин, Нурсултан, Таалайбек и вошедший)
     channel(name) { let sync = null; const c = { on(_t, f, cb) { if (_t === 'presence') sync = cb; else (chans[f.table] ||= []).push(cb); return c; }, subscribe() { if (sync) setTimeout(sync, 50); return c; },
       presenceState: () => Object.fromEntries(DB.staff.filter((x, i) => !i || ['shirin', 'nursultan', 'taal'].includes(x.login)).map(x => [x.login, [{ login: x.login, name: x.name, role: x.role }]])) }; return c; },

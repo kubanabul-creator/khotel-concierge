@@ -111,6 +111,24 @@ async function series(id: number | null) {
   }
 }
 
+// «Табель»: раз в минуту база сама решает, кому пора напомнить о смене и о чьих просьбах сказать (shift_tick), здесь только отправка.
+// boss_of — просьба отпустить: тем, кто ведёт табель этой службы; таких нет — владельцам. Функции в базе ещё нет — молча пропускаем
+async function shifts() {
+  const { data, error } = await db.rpc("shift_tick");
+  if (error || !Array.isArray(data) || !data.length) return;
+  for (const m of data as { to?: string[] | null; boss_of?: string; except?: string; title: string; body: string; tag: string }[]) {
+    let to = m.to || [];
+    if (!m.to && m.boss_of) {
+      const [all, own, { data: st }] = await Promise.all([loginsCan(db, "tabel_all"), loginsCan(db, "tabel"), db.from("staff").select("login,role").eq("active", true)]);
+      const near = (st || []).filter((s) => s.role === m.boss_of || s.role === "all" || (s.role === "senior" && ["maid", "laundry"].includes(m.boss_of!))).map((s) => s.login as string);
+      to = [...new Set([...own.filter((l) => near.includes(l)), ...all])].filter((l) => l !== m.except);
+      if (!to.length) to = await loginsWhere(db, "owners");
+    }
+    // force: вчерашняя «Смена закончена» действует 16 часов и заглушила бы напоминание о начале смены
+    await notifyLogins(db, to, { title: m.title, body: m.body, tag: m.tag }, false, !!m.to);
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method" }, 405);
   let body: Record<string, unknown>;
@@ -119,7 +137,7 @@ Deno.serve(async (req) => {
   if (!sec || body.secret !== sec.value) return json({ error: "forbidden" }, 403);
   const id = Number(body.id) || null;
   const billId = Number(body.bill) || 0, leftId = Number(body.left) || 0;
-  const run = billId ? bill(billId) : leftId ? left(leftId) : id && body.resend === true ? resend(id) : id ? series(id) : Promise.all([series(null), late().catch((e) => console.error("late", e))]);
+  const run = billId ? bill(billId) : leftId ? left(leftId) : id && body.resend === true ? resend(id) : id ? series(id) : Promise.all([series(null), late().catch((e) => console.error("late", e)), shifts().catch((e) => console.error("shifts", e))]);
   // deno-lint-ignore no-explicit-any
   (globalThis as any).EdgeRuntime.waitUntil(run);
   return json({ ok: true });

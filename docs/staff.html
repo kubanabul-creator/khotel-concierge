@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="feed.css">
 <link rel="stylesheet" href="assign.css">
 <link rel="stylesheet" href="bills.css">
+<link rel="stylesheet" href="tabel.css">
 <style>
 /* Стиль портала K Hotel: Plus Jakarta Sans, лавандово-серый фон, белые карточки, королевский синий акцент */
 @font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:400 800;font-display:swap;src:url(fonts/jakarta-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
@@ -46,12 +47,23 @@ button{font:inherit;color:inherit}
 .tabs button:hover{background:var(--soft);color:var(--ink)}
 .tabs button.on{background:var(--blue-s);color:var(--blue)}
 .tbadge{margin-left:auto;min-width:22px;padding:1px 7px;border-radius:99px;font-size:12px;font-weight:700;text-align:center;background:var(--red);color:#fff}
-.me{margin-top:auto;display:grid;gap:8px;border-top:1px solid var(--line);padding-top:16px}
-.me .who{display:flex;align-items:center;gap:10px;padding:0 6px 4px}
+.me{position:relative;margin-top:auto;border-top:1px solid var(--line);padding-top:10px}
+/* внизу одна строка с именем, остальное — в меню над ней (27.12.2026) */
+.me .who{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:6px;border:0;border-radius:12px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.me .who:hover,.me .who[aria-expanded=true]{background:var(--soft)}
+.me .wn{flex:1;min-width:0}
+.me .who>.ico{flex:none;color:var(--muted);transition:transform .2s}
+.me .who[aria-expanded=true]>.ico{transform:rotate(180deg)}
+.me-menu{position:absolute;left:0;right:0;bottom:calc(100% - 4px);z-index:5;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 36px rgba(21,27,52,.18)}
+.me-menu .mi{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 10px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:inherit;font-size:14.5px;font-weight:600;line-height:1.25;text-align:left;cursor:pointer}
+.me-menu .mi:hover{background:var(--soft)}
+.me-menu .mi:disabled{opacity:.55;cursor:default}
+.me-menu .ico{flex:none}
+.me-menu #logout{position:relative;margin-top:11px}
+.me-menu #logout::before{content:"";position:absolute;left:4px;right:4px;top:-6px;height:1px;background:var(--line)}
 .av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff;background:var(--violet);flex:none}
 .who b{display:block;font-size:14.5px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .who small{display:block;font-size:12.5px;color:var(--muted)}
-.me .btn{justify-content:flex-start;width:100%}
 .main{padding:32px clamp(16px,3vw,40px) 48px;display:flex;flex-direction:column;gap:24px}
 .head{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
 h1{font-size:clamp(24px,2.6vw,30px);font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:0 0 6px}
@@ -548,9 +560,7 @@ body.menu-on{overflow:hidden}
 .tabs{gap:0}
 .tabs button{padding:0 12px;min-height:44px;font-size:16px}
 .tabsec{padding:8px 12px 2px}
-.me{margin-top:0;padding-top:12px;grid-template-columns:1fr 1fr}
-.me .who,#pushBtn,#restBtn{grid-column:1/-1}
-#soundBtn,#logout{order:1}
+.me-menu .mi{font-size:16px}
 .main{padding-top:22px;gap:20px}
 .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 /* кнопки карточки пальцем: не меньше 44 px и с заметным промежутком */
@@ -660,7 +670,7 @@ dialog.clist{margin:auto;width:min(620px,calc(100vw - 24px));max-height:calc(100
 /* Компьютер: меню прокручивается само, имя и «Выйти» всегда на экране; широкое окно — чат не закрывает доску */
 @media(min-width:1000px){
 .side{height:100vh;min-height:0;overflow-y:auto;padding-bottom:0;scrollbar-width:thin}
-.me{position:sticky;bottom:0;background:var(--panel);padding-bottom:18px;z-index:1}
+.me{position:sticky;bottom:0;background:var(--panel);padding-bottom:12px;z-index:1}
 }
 /* окно «Сообщения» лежит поверх страницы и её не сдвигает (как в Instagram, 27.12.2026) */
 /* Телефон: поля не мельче 16 px (иначе iPhone увеличивает страницу при нажатии), переключатели прокручиваются */
@@ -706,7 +716,6 @@ table.log tbody tr.day td{padding:14px 4px 4px}
 /* ── Аудит 22.12, шаг 5 ── */
 /* «Нет связи»: серая полоса, чтобы не путать с «Не принято» */
 #netBar{position:static;background:#5E5E63;box-shadow:none}
-.me .btn{white-space:normal;text-align:left}
 .ios-bar .sw{min-height:44px}
 table.log details summary{cursor:pointer;padding:12px 0}
 .svc-tr{grid-column:1/-1;font-size:12.5px;line-height:1.45;color:var(--muted);margin:-2px 0 6px;overflow-wrap:anywhere}
@@ -813,6 +822,7 @@ dialog.ask .ab.stack button+button{border-left:0;border-bottom:.5px solid rgba(6
     <button data-t="feed"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/></svg>Лента смены<span class="tbadge hide" id="feedTabN"></span></button>
     <button data-t="hk"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6"/><path d="M3 21h18"/></svg>Номера<span class="tbadge hide" id="hkTabN"></span></button>
     <button data-t="bills" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2v20l2.3-1.4L9.7 22l2.3-1.4 2.3 1.4 2.4-1.4L19 22V2l-2.3 1.4L14.3 2 12 3.4 9.7 2 7.3 3.4z"/><path d="M9 8h6M9 12h6"/></svg>Мини-бар и штрафы<span class="tbadge hide" id="billTabN" title="Ждут оплаты"></span></button>
+    <button data-t="tabel" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="m9 15 2 2 4-4"/></svg>Табель<span class="tbadge hide" id="tabelTabN" title="Просят отпустить"></span></button>
     <button data-t="log"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>Журнал диалогов</button>
     <button data-t="analytics" id="anTab" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Аналитика</button>
     <button data-t="cafe" id="cafeTab" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>Кафе</button>
@@ -823,11 +833,13 @@ dialog.ask .ab.stack button+button{border-left:0;border-bottom:.5px solid rgba(6
     <button data-t="access" id="accessTab" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Доступы</button>
   </nav>
   <div class="me">
-    <div class="who"><span class="av" id="meAv">K</span><div><b id="me"></b><small id="meRole"></small></div></div>
-    <button class="btn ghost" id="pushBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg> Уведомления на телефон</button>
-    <button class="btn ghost" id="soundBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg> Звук вкл.</button>
-    <button class="btn ghost" id="restBtn"></button>
-    <button class="btn ghost" id="logout">Выйти</button>
+    <div class="me-menu hide" id="meMenu">
+      <button type="button" class="mi" id="pushBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg> Уведомления на телефон</button>
+      <button type="button" class="mi" id="soundBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg> Звук вкл.</button>
+      <button type="button" class="mi" id="restBtn"></button>
+      <button type="button" class="mi" id="logout"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg> Выйти</button>
+    </div>
+    <button type="button" class="who" id="meBtn" aria-expanded="false" aria-controls="meMenu"><span class="av" id="meAv">K</span><span class="wn"><b id="me"></b><small id="meRole"></small></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button>
   </div>
   </div>
 </aside>
@@ -838,7 +850,7 @@ dialog.ask .ab.stack button+button{border-left:0;border-bottom:.5px solid rgba(6
   <button type="button" class="nag hide" id="netBar"></button>
   <div class="hint rest hide" id="restBar"></div>
   <div class="head"><div><h1 id="pageTitle">Заявки гостей</h1><p class="lede" id="pageLede">Новые просьбы появляются здесь сами. Звук слышен, пока панель открыта на экране; чтобы не пропустить заявку с закрытым телефоном, включите уведомления. Срочные — сверху и красным.</p></div></div>
-  <div class="hint hide" id="iosHint"><b>Уведомления на iPhone</b>Нажмите «Поделиться» ⎙ внизу Safari → «На экран «Домой»». Откройте приложение «K Персонал» с главного экрана, войдите и нажмите «Уведомления на телефон».</div>
+  <div class="hint hide" id="iosHint"><b>Уведомления на iPhone</b>Нажмите «Поделиться» ⎙ внизу Safari → «На экран «Домой»». Откройте приложение «K Персонал» с главного экрана, войдите, нажмите на своё имя в меню и выберите «Уведомления на телефон».</div>
   <div class="hint hide" id="pushHint"></div>
 
   <div class="wrap" id="tab-tickets">
@@ -860,6 +872,7 @@ dialog.ask .ab.stack button+button{border-left:0;border-bottom:.5px solid rgba(6
   <div class="wrap hide" id="tab-feed"></div>
   <div class="wrap hide" id="tab-assign"></div>
   <div class="wrap hide" id="tab-bills"></div>
+  <div class="wrap hide" id="tab-tabel"></div>
   <div class="wrap hide" id="tab-rooms">
     <div class="f noprint"><button class="btn" onclick="print()"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>Печать всех QR-кодов</button><button class="btn ghost" id="qrZip"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>Скачать все (ZIP)</button></div>
     <div class="rooms" id="rooms"></div>
@@ -892,6 +905,16 @@ dialog.ask .ab.stack button+button{border-left:0;border-bottom:.5px solid rgba(6
       <h2>Ответы из чата</h2>
       <p class="orig">Когда сотрудник отвечает гостю на вопрос, которого нет в справке, на карточке заявки появляется кнопка «Добавить ответ в справку» (у сотрудников без права править справку — «Предложить в справку»). Добавленные ответы консьерж дальше даёт сам. Неудачный ответ можно удалить.</p>
       <ul class="kblist" id="kbList"></ul>
+    </div>
+    <div class="panel hide" id="stayBox">
+      <h2>Заезд и выезд</h2>
+      <p class="orig">По этим часам панель понимает, что гость должен был уже выехать, и что номер ждёт следующий.</p>
+      <div class="links-grid card-grid">
+        <label for="stOut">Выезд до</label><input id="stOut" type="time" data-st="out">
+        <label for="stIn">Заезд с</label><input id="stIn" type="time" data-st="in">
+        <label for="stLate">Поздний выезд, если час не указан</label><input id="stLate" type="time" data-st="late">
+      </div>
+      <span id="stayMsg" class="orig"></span>
     </div>
     <div class="panel">
       <h2>Карточка гостя</h2>
@@ -1025,11 +1048,13 @@ import { initFeed } from './feed.js';
 import { initAssign } from './assign.js';
 import { keepCols, keepPlace, seen as onScreen } from './keep.js';
 import { initBills, som, listText } from './bills.js';
+import { initTabel } from './tabel.js';
 import { openCredsList } from './creds-list.js';
 import { pushAsk } from './push-ask.js';
 import { initCafe } from './cafe-admin.js';
 import { doorSign, doorPng } from './door.js';
-let hk = null, cafe = null, feed = null, assign = null, bills = null;
+let hk = null, cafe = null, feed = null, assign = null, bills = null, tabel = null;
+let tabelOn = false; // «Табель» включён в настройках отеля (владельцу виден всегда, чтобы заполнить и включить)
 import QRCode from 'https://esm.sh/qrcode@1.5.4';
 
 const URL_ = 'https://drbgghnbymqosxeijxhh.supabase.co';
@@ -1730,9 +1755,14 @@ const guestOnline = room => !!guestSeen[room] && inStay(room, guestSeen[room]);
 // Отметка не читается (нет доступа к «Номерам») — решает последнее событие: выезд позже заезда
 const lastEv = (room, kind) => stayEv.reduce((a, e) => e.room === room && (!kind || e.kind === kind) && (!a || new Date(e.created_at) > new Date(a.created_at)) ? e : a, null);
 const leftRoom = room => { const s = roomSt[room]; if (s) return !s.occupied; const e = lastEv(room); return !!e && e.kind === 'checkout'; };
-// Срок выезда прошёл, а «Гость выехал» никто не нажал: до 12:00 в день выезда, при позднем выезде — до отмеченного часа
+// Срок выезда прошёл, а «Гость выехал» никто не нажал: до часа выезда (12:00), при позднем выезде — до отмеченного часа
 // (не указан — до 18:00). «Гость продлил» срок сдвигает
-const OUT_HOUR = 12, LATE_HOUR = 18;
+// Часы отеля — settings.stay_hours, меняют в «Справке отеля»; строки в базе ещё нет — прежние 12:00 и 18:00
+let STAY = { out: '12:00', in: '14:00', late: '18:00' }, stayRow = false;
+async function loadStay() {
+  const { data } = await sb.from('settings').select('value').eq('key', 'stay_hours').maybeSingle();
+  try { if (data) { STAY = { ...STAY, ...JSON.parse(data.value) }; stayRow = true; } } catch (e) {}
+}
 const bishkekNow = () => new Date(Date.now() + 6 * 3600e3).toISOString();
 const extended = s => !!s && !!s.ext_on && bishkekNow().slice(0, 10) <= (s.ext_to || s.ext_on);
 function overdue(room) {
@@ -1740,8 +1770,8 @@ function overdue(room) {
   if (!r || leftRoom(room) || extended(s) || r.status !== 'Выезд' || !out || out < '2000') return false;
   const now = bishkekNow(), day = now.slice(0, 10);
   if (out !== day) return out < day;
-  const h = s && s.flag === 'late_out' ? +((/(\d{1,2})[:.]\d\d/.exec(s.flag_note || '') || [])[1] || LATE_HOUR) : OUT_HOUR;
-  return +now.slice(11, 13) >= h;
+  const m = s && s.flag === 'late_out' ? /(\d{1,2})[:.](\d\d)/.exec(s.flag_note || '') : null;
+  return now.slice(11, 16) >= (m ? m[1].padStart(2, '0') + ':' + m[2] : s && s.flag === 'late_out' ? STAY.late : STAY.out);
 }
 const guestOf = room => { const r = roomToday[room]; return r && !leftRoom(room) && (r.guest || r.has_guest) && /Занят|Выезд/.test(r.status || '') && can('hk') ? r : null; };
 // Язык гостя номера: по его словам в нынешнем проживании (заявки, сообщения); если он ещё не писал — язык, который он выбрал
@@ -1833,7 +1863,7 @@ function chatListHtml() {
     const sec = (title, list, row) => list.length ? `<div class="cl-sec">${title}</div>` + list.map(row).join('') : '';
     const here = rooms.filter(x => lives(x) && hit(x.room)).sort(num);
     h += sec('Гости в отеле', here.filter(x => !overdue(x.room)), x => chatRow({ room: x.room }, 'new', 'Написать гостю' + when(x)));
-    h += sec('Выезд не отмечен', here.filter(x => overdue(x.room)), x => chatRow({ room: x.room }, 'new late', `Срок вышел ${dm(guestOf(x.room)?.check_out || x.r.check_out)} · отметьте выезд`));
+    h += sec('Выезд не отмечен', here.filter(x => overdue(x.room)), x => chatRow({ room: x.room }, 'new late', `Срок вышел ${dm(guestOf(x.room)?.check_out || x.r.check_out)} · ${bishkekNow().slice(11, 16) >= STAY.in ? `заезд уже с ${STAY.in}, ` : ''}отметьте выезд`));
     // Архив: номера, где сейчас никого нет, а гость выехал за последнюю неделю. Имя — только если сводка ещё о нём, а не о новом госте
     const gone = rooms.map(x => ({ ...x, e: leftRoom(x.room) && lastEv(x.room, 'checkout') })).filter(x => x.e && Date.now() - new Date(x.e.created_at) < 7 * 864e5)
       .map(x => ({ ...x, name: can('hk') && /Занят|Выезд/.test(x.r.status || '') && String(x.r.check_in || '').slice(0, 10) < new Date(+new Date(x.e.created_at) + 6 * 3600e3).toISOString().slice(0, 10) ? x.r.guest || '' : '' }))
@@ -2317,6 +2347,7 @@ const PAGES = {
   info: ['Справка отеля', 'Консьерж отвечает гостям только по этой справке. Изменения действуют сразу после сохранения.'],
   feed: ['Лента смены', 'Общая лента хаускипинга и ресепшна вместо группы. Заезды, выезды и уборка попадают сюда сами из «Номеров»; пишите, прикладывайте фото и голосовые, под объявлениями и происшествиями отмечайте «Прочитал(а)».'],
   bills: ['Мини-бар и штрафы', 'Что гость должен оплатить при выезде и суммы, по которым считается счёт. Цены и штрафы меняет владелец в любое время.'],
+  tabel: ['Табель', 'График на месяц, приход и уход, просьбы.'],
   hk: ['Номера', 'Статусы уборки, проверка номера при выезде, мини-бар и штрафы, комментарии и фото по номерам. Нажмите на номер, чтобы открыть его.'],
   rooms: ['QR-коды', 'Таблички с QR-кодами: у каждого номера свой код. Гость сканирует, и консьерж сразу знает его номер, вводить ничего не нужно.'],
   analytics: ['Аналитика', 'Как быстро персонал отвечает гостям, где задержки и что консьерж не понимает. Кнопка «Разбор ИИ» найдёт слабые места и предложит улучшения.'],
@@ -2324,7 +2355,12 @@ const PAGES = {
   access: ['Доступы', 'Что видит каждая служба и каждый сотрудник. Изменения применяются у сотрудников сразу после сохранения.'],
   users: ['Сотрудники', 'Логины и пароли выдаёт владелец. Отключённый сотрудник больше не войдёт в панель.'],
 };
-const menuSet = o => { $('#side').classList.toggle('open', o); $('#menuBtn').setAttribute('aria-expanded', o); document.body.classList.toggle('menu-on', o); if (o) $('.side-menu').scrollTop = 0; };
+// меню под именем: внизу колонки одна строка, кнопки открываются над ней. «Звук» оставляет меню открытым: видно, что переключилось
+const meSet = o => { $('#meMenu').classList.toggle('hide', !o); $('#meBtn').setAttribute('aria-expanded', o); };
+$('#meBtn').onclick = () => meSet($('#meMenu').classList.contains('hide'));
+document.addEventListener('click', e => { if (!$('#meMenu').classList.contains('hide') && !e.target.closest('#meBtn, #soundBtn')) meSet(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#meMenu').classList.contains('hide')) { e.stopImmediatePropagation(); meSet(false); $('#meBtn').focus(); } });
+const menuSet = o => { meSet(false); $('#side').classList.toggle('open', o); $('#menuBtn').setAttribute('aria-expanded', o); document.body.classList.toggle('menu-on', o); if (o) $('.side-menu').scrollTop = 0; };
 $('#menuBtn').onclick = () => menuSet(true);
 $('#menuX').onclick = $('#sideBg').onclick = () => menuSet(false);
 addEventListener('keydown', e => { if (e.key === 'Escape' && $('#side').classList.contains('open')) menuSet(false); });
@@ -2365,13 +2401,14 @@ $('#tabs').onclick = e => {
   const pg = PAGES[b.dataset.t]; $('#pageTitle').textContent = pg[0]; $('#pageLede').textContent = pg[1]; $('#menuCur').textContent = pg[0];
   menuSet(false);
   if (assign && b.dataset.t !== 'assign') assign.leave();
-  for (const t of ['tickets', 'assign', 'chat', 'feed', 'hk', 'bills', 'rooms', 'info', 'log', 'users', 'access', 'analytics', 'cafe']) $('#tab-' + t).classList.toggle('hide', t !== b.dataset.t);
+  for (const t of ['tickets', 'assign', 'chat', 'feed', 'hk', 'bills', 'tabel', 'rooms', 'info', 'log', 'users', 'access', 'analytics', 'cafe']) $('#tab-' + t).classList.toggle('hide', t !== b.dataset.t);
   nag();
   if (b.dataset.t === 'chat') renderChat();
   if (b.dataset.t === 'hk' && hk) hk.load();
   if (b.dataset.t === 'feed' && feed) feed.load();
   if (b.dataset.t === 'assign' && assign) assign.load();
   if (b.dataset.t === 'bills' && bills) bills.load();
+  if (b.dataset.t === 'tabel' && tabel) tabel.load();
   if (b.dataset.t === 'rooms' && can('rooms')) loadRooms();
   if (b.dataset.t === 'info') loadInfo();
   if (b.dataset.t === 'log') loadLog();
@@ -2613,8 +2650,18 @@ async function loadInfo() {
   }
   drawKb(parseKb(s.kb_learned));
   drawPend(parseKb(s.kb_pending));
+  if (s.stay_hours) { try { STAY = { ...STAY, ...JSON.parse(s.stay_hours) }; stayRow = true; } catch (e) {} }
+  $('#stayBox').classList.toggle('hide', !stayRow);
+  document.querySelectorAll('[data-st]').forEach(x => { if (x !== document.activeElement) x.value = STAY[x.dataset.st]; x.disabled = !(me && me.owner); });
   infoMode(); infoWarn(); floatDraw();
 }
+$('#stayBox').addEventListener('change', async e => {
+  const k = e.target.dataset.st, v = e.target.value; if (!k || v === STAY[k]) return;
+  if (!v) { e.target.value = STAY[k]; return; }
+  const next = { ...STAY, [k]: v }, r = await setSetting('stay_hours', JSON.stringify(next));
+  if (r.error) { e.target.value = STAY[k]; $('#stayMsg').textContent = 'Не сохранилось: ' + r.error.message; return; }
+  STAY = next; $('#stayMsg').textContent = 'Сохранено'; renderChat();
+});
 // Кому что можно: без права на справку поля только читаются, кнопок сохранения и истории нет
 function infoMode() {
   const edit = can('info_edit'), own = !!(me && me.owner);
@@ -3036,6 +3083,17 @@ async function start() {
     onNew: (b, all, midStay) => { const sum = som(all.reduce((s, x) => s + x.total, 0));
       if (midStay) return toast(`Номер ${b.room}: записано ${som(b.total)}`, listText(b.items) + '. Гость ещё в номере', { go: () => goRoom(b.room) });
       beep(all.length ? 3 : 2); toast(all.length ? `Номер ${b.room}: к оплате ${sum}` : `Номер ${b.room} проверен`, all.length ? listText(all.flatMap(x => x.items)) : 'Всё в порядке', { go: () => goRoom(b.room) }); } });
+  const roleKeysAll = () => Object.keys(ROLES);
+  tabel = initTabel({ sb, me, esc, root: $('#tab-tabel'), ask, toast, roleName, roleOrder: k => { const i = roleKeysAll().indexOf(k); return i < 0 ? 99 : i; },
+    acts: () => tickets.filter(t => t.accepted_at && t.accepted_by).map(t => ({ name: t.accepted_by, at: t.accepted_at })),
+    // не спрашиваем, пока открыто другое окно, идёт «звонок» или человек пишет
+    idle: () => !authLost && !document.querySelector('dialog[open]') && !KHRing.on() && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || ''),
+    // личное поручение остаётся за адресатом: передать его база не даст (tickets_personal)
+    openOf: name => tickets.filter(t => t.status === 'accepted' && t.accepted_by === name && !t.for_login).map(t => ({ id: t.id, text: (t.room === '—' ? 'Без номера' : 'Номер ' + t.room) + ' · ' + taskText(t) })),
+    giveBack: (id, mine) => setStatus(id, mine ? 'accepted' : 'new', true),
+    onTab: on => { if (tabelOn !== on) { tabelOn = on; applyAccess(); } },
+    onWait: n => { const b = $('#tabelTabN'); b.textContent = n; b.classList.toggle('hide', !n); } });
+  loadStay();
   // Что видит сотрудник, решает владелец во вкладке «Сотрудники» → «Доступы по службам»
   await loadCustomRoles();
   await loadAccess();
@@ -3048,6 +3106,7 @@ async function start() {
   pushState().then(() => { ownBell(); cafe.who(); pushKnown = true; shiftAsk(cafeMan()); });
   setInterval(shiftAsk, 20000);
   restDraw(); setInterval(restDraw, 60000);
+  setTimeout(tabel.tick, 4000); // приход: сразу после входа, не дожидаясь полминуты
   shiftMark(true); setInterval(shiftMark, 60000);
   await loadTickets(); tickets.forEach(t => seen.add(t.id));
   // на компьютере возвращаем окно сообщений, если оно было открыто до обновления страницы
@@ -3282,11 +3341,11 @@ function editRow(tr) {
   tr.querySelector('[data-f=name]').focus();
 }
 // ---- Доступы (как в кассе): службы с разделами + сотрудники со службой или своей настройкой ----
-const ACC_TABS = [['tickets', 'Заявки'], ['assign', 'Поручения службам'], ['feed', 'Лента смены'], ['hk', 'Номера'], ['bills', 'Мини-бар и штрафы'], ['log', 'Журнал диалогов'], ['analytics', 'Аналитика'], ['cafe', 'Кафе: заказы и архив', 'Само меню видят все сотрудники'], ['info', 'Справка отеля'], ['rooms', 'QR-коды']];
-const ACC_ACTS = [['tickets_all', 'Видит заявки всех служб', 'Чужие только наблюдает: принять не может, через 5 минут без ответа может переотправить'], ['info_edit', 'Редактирует справку отеля', 'Справка, правила, карточка гостя, ответы персонала. Без этого только чтение'], ['hk_inspect', 'Принимает уборку номеров', '«Принять уборку», «Вернуть на уборку»'], ['hk_front', 'Отмечает заселение и выезд', '«Гость заселился», «Гость выехал»'], ['hk_stay', 'Уточняет статус гостя', '«Гость выехал», «Гость продлил» — без заселения'], ['hk_manage', 'Снимает номер с продажи, назначает генеральную уборку', 'Иначе только уборка, мини-бар, заметки и поручения'], ['cafe_edit', 'Кафе: меняет меню и фото блюд', 'Добавляет и убирает блюда, ставит фото, меняет цены и «нет в наличии». Гости видят изменения сразу. Без этой галочки меню только для просмотра'], ['cafe_hours', 'Кафе: меняет часы приёма заказов', 'Вне этих часов гость видит меню, но заказать не может']];
+const ACC_TABS = [['tickets', 'Заявки'], ['assign', 'Поручения службам'], ['feed', 'Лента смены'], ['hk', 'Номера'], ['bills', 'Мини-бар и штрафы'], ['tabel', 'Табель своей службы'], ['log', 'Журнал диалогов'], ['analytics', 'Аналитика'], ['cafe', 'Кафе: заказы и архив', 'Само меню видят все сотрудники'], ['info', 'Справка отеля'], ['rooms', 'QR-коды']];
+const ACC_ACTS = [['tickets_all', 'Видит заявки всех служб', 'Чужие только наблюдает: принять не может, через 5 минут без ответа может переотправить'], ['tabel_all', 'Табель всех служб и журнал', 'Для управляющего: ставит смены любому, видит, кто и что изменил'], ['info_edit', 'Редактирует справку отеля', 'Справка, правила, карточка гостя, ответы персонала. Без этого только чтение'], ['hk_inspect', 'Принимает уборку номеров', '«Принять уборку», «Вернуть на уборку»'], ['hk_front', 'Отмечает заселение и выезд', '«Гость заселился», «Гость выехал»'], ['hk_stay', 'Уточняет статус гостя', '«Гость выехал», «Гость продлил» — без заселения'], ['hk_manage', 'Снимает номер с продажи, назначает генеральную уборку', 'Иначе только уборка, мини-бар, заметки и поручения'], ['cafe_edit', 'Кафе: меняет меню и фото блюд', 'Добавляет и убирает блюда, ставит фото, меняет цены и «нет в наличии». Гости видят изменения сразу. Без этой галочки меню только для просмотра'], ['cafe_hours', 'Кафе: меняет часы приёма заказов', 'Вне этих часов гость видит меню, но заказать не может']];
 const ACC_NAME = new Map([...ACC_TABS, ...ACC_ACTS.map(x => [x[0], x[1]])]);
 // подписи галочек в «Доступах», где короткого названия раздела мало: что именно открывает раздел
-const ACC_LABEL = { cafe: 'Заказы, отчёт и архив', cafe_edit: 'Меняет меню и фото блюд', cafe_hours: 'Меняет часы приёма заказов', log: 'Журнал диалогов: переписка всех гостей с консьержем и отзывы', bills: 'Мини-бар и штрафы: счета гостей, «Оплачено» и «Списать» (суммы меняет только владелец)', hk: 'Номера (имена гостей видят только те, кто отмечает заселение и выезд или принимает уборку)' };
+const ACC_LABEL = { tabel: 'Ведёт табель своей службы: смены, замены, отпрашивания (свой график сотрудник видит и без этой галочки)', cafe: 'Заказы, отчёт и архив', cafe_edit: 'Меняет меню и фото блюд', cafe_hours: 'Меняет часы приёма заказов', log: 'Журнал диалогов: переписка всех гостей с консьержем и отзывы', bills: 'Мини-бар и штрафы: счета гостей, «Оплачено» и «Списать» (суммы меняет только владелец)', hk: 'Номера (имена гостей видят только те, кто отмечает заселение и выезд или принимает уборку)' };
 // набор по умолчанию для службы без своей строки в «Доступах» (тот же, что в базе): журнал диалогов в него не входит
 const ACC_BASE = ['tickets', 'hk', 'info'];
 const UKEY = l => 'user:' + l;
@@ -3302,7 +3361,7 @@ async function loadAccess() {
 }
 const roleName = k => ACC_NAMES[k] || (k === 'all' ? 'Все службы' : ROLES[k] || k);
 function applyAccess() {
-  document.querySelectorAll('#tabs button[data-t]').forEach(b => b.classList.toggle('hide', ['users', 'access'].includes(b.dataset.t) ? !me.owner : b.dataset.t === 'cafe' ? false : !can(b.dataset.t === 'chat' ? 'tickets' : b.dataset.t)));
+  document.querySelectorAll('#tabs button[data-t]').forEach(b => b.classList.toggle('hide', ['users', 'access'].includes(b.dataset.t) ? !me.owner : b.dataset.t === 'cafe' ? false : b.dataset.t === 'tabel' ? !tabelOn : !can(b.dataset.t === 'chat' ? 'tickets' : b.dataset.t)));
   // «Демо-неделя» в журнале — только владельцу: сотрудник принял бы выдуманные разговоры за настоящие
   $('#lgDemo').closest('label').classList.toggle('hide', !me.owner); if (!me.owner) $('#lgDemo').checked = false;
   const cur = $('#tabs button.on');
@@ -3705,8 +3764,11 @@ async function restSet(hours) {
   try { const r = await fn({ action: 'rest_set', hours }); me.rest_until = r.rest_until; restDraw(); if (feed) feed.shift(); if (!hours) { shiftMark(true); shiftAsk(true); } }
   catch (e) { alert('Не получилось: ' + e.message); }
 }
-$('#restBtn').onclick = () => {
+$('#restBtn').onclick = async () => {
   if (resting()) return restSet(0);
+  // по табелю смена ещё идёт: раньше времени её не заканчивают, а отпрашиваются; после конца она закроется и сама
+  const sh = tabel && tabel.shift();
+  if (sh && sh.to - sh.now > 15 * 60e3) { if (await ask(`Смена до ${sh.till}`, 'Нужно уйти раньше? Отпроситесь, старший ответит. В конце смены уведомления выключатся сами.', 'Отпроситься', 'Закрыть')) $('#tabs button[data-t=tabel]').click(); return; }
   if (confirm(`Смена закончена? Следующие ${REST_H} часов обычные заявки не будут приходить на ваши устройства. Срочные заявки и происшествия придут. Вернуть уведомления раньше можно кнопкой «Я на смене».`)) restSet(REST_H);
 };
 $('#restBar').onclick = e => { if (e.target.closest('#restOff')) restSet(0); };
@@ -3760,7 +3822,7 @@ async function pushState() {
   if (!isPhoneDev) $('#pushCta .t').innerHTML = '<b>Включите уведомления</b>Новые заявки будут приходить на этот компьютер, пока открыт браузер.';
   const hint = html => { $('#iosHint').innerHTML = html; $('#iosHint').classList.remove('hide'); $('#pushBtn').classList.add('hide'); };
   if (inApp) return hint('<b>Уведомления во встроенном браузере не работают</b>Нажмите «⋯» и выберите «Открыть в Safari» (на Android — «Открыть в Chrome»), войдите там и включите уведомления.');
-  if (isIos && !standalone) return hint(`<b>Уведомления на iPhone и iPad</b>Нажмите «Поделиться» ⎙ ${isIpad ? 'вверху' : 'внизу'} Safari → «На экран «Домой»». Откройте приложение «K Персонал» с главного экрана, войдите и нажмите «Уведомления на телефон».`);
+  if (isIos && !standalone) return hint(`<b>Уведомления на iPhone и iPad</b>Нажмите «Поделиться» ⎙ ${isIpad ? 'вверху' : 'внизу'} Safari → «На экран «Домой»». Откройте приложение «K Персонал» с главного экрана, войдите, нажмите на своё имя в меню и выберите «Уведомления на телефон».`);
   if (!pushOk) { $('#pushBtn').classList.add('hide'); pushHint('Этот браузер не умеет показывать уведомления. Откройте панель в Chrome или Safari.'); return; }
   if (Notification.permission !== 'granted') { $('#pushCta').classList.remove('hide'); ownBell(); }
   try {
