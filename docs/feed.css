@@ -86,6 +86,9 @@
 /* галочки у своих сообщений: одна — отправлено, в круге с числом — сколько прочитали */
 .fd-tk{position:relative;display:inline-flex;align-items:center;gap:3px;margin-left:-6px;padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:12px;font-weight:700}
 .fd-tk.on{color:var(--blue);cursor:pointer}.fd-tk.on::after{content:"";position:absolute;inset:-12px -10px}
+/* окно «Сообщения» открывается поверх правой колонки, а не поля ввода: колонка на широком экране шириной с окно, на среднем окно уже */
+@media (min-width:1500px){.fd{grid-template-columns:minmax(0,1fr) 372px}}
+@media (min-width:1100px) and (max-width:1499px){body[data-tab=feed] .chat-win{width:316px}}
 /* ответ на сообщение: цитата в пузыре, полоса над полем ввода */
 .fd-ft{display:flex;align-items:center;gap:12px;margin-top:2px}.fd-ft>small{margin:0 0 0 auto!important}
 .fd-re{position:relative;display:flex;align-items:center;gap:4px;padding:2px 0;border:0;background:none;color:var(--muted);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
