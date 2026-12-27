@@ -54,16 +54,28 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     for (const p of people) p.h = forms(p).find(v => m.get(norm(v)) === p) || p.login;
     alias = [...m.entries()].sort((a, b) => b[0].length - a[0].length);
   }
-  // Список сотрудников может быть закрыт правами: тогда берём тех, кто писал в ленте и кто сейчас в программе
+  // Полного списка нет (функции feed_people в базе ещё нет, а таблица staff отдаёт сотруднику только его строку):
+  // берём всех, кого видно в ленте — кто писал, кто отмечал события в «Номерах», кто нажимал «Прочитал(а)», кто сейчас в программе.
+  // Записи сводки и PMS (без службы) — не люди.
+  const SYS = ['svodka', 'exely'];
   function reindex() {
-    const known = staffRows.length > 1 ? staffRows : [...staffRows, ...items.filter(x => x.kind !== 'event' && x.by_login).map(x => ({ login: x.by_login, name: x.by_name, role: x.by_role })), ...online];
+    let known = staffRows;
+    if (staffRows.length < 2) {
+      const seen = items.filter(x => x.by_login && x.by_name && !SYS.includes(x.by_login) && (x.kind !== 'event' || x.by_role)).map(x => ({ login: x.by_login, name: x.by_name, role: x.by_role }));
+      const acks = items.flatMap(x => x.acks || []).filter(a => a && a.login && a.name).map(a => ({ login: a.login, name: a.name, role: '' }));
+      // сначала те, у кого известна служба: при повторе логина остаётся первая запись
+      known = [...staffRows, ...online, ...seen, ...acks];
+    }
     index([...known, { login: me.login, name: me.name, role: me.role }]);
   }
   let peopleJob = null;
   function loadPeople() {
     return peopleJob ||= (async () => {
-      try { const { data } = await sb.from('staff').select('login,name,role').eq('active', true).order('name'); staffRows = data || []; } catch (e) { staffRows = []; }
-      reindex();
+      // все действующие сотрудники: функция базы feed_people() (login, name, role); нет её — таблица staff
+      let rows = [];
+      try { const r = await sb.rpc('feed_people'); if (!r.error && Array.isArray(r.data)) rows = r.data; } catch (e) {}
+      if (rows.length < 2) try { const { data } = await sb.from('staff').select('login,name,role').eq('active', true).order('name'); if ((data || []).length > rows.length) rows = data; } catch (e) {}
+      staffRows = rows; reindex();
     })();
   }
   // Текст по кускам: строка или { p: сотрудник, t: как написано }
@@ -312,6 +324,8 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     const on = new Set(online.map(o => o.login)), ini = n => n.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
     box.innerHTML = at.list.length ? at.list.map((p, i) => `<button type="button" role="option" aria-selected="${i === at.i}" class="fd-ato${i === at.i ? ' on' : ''}" data-at="${i}"><span class="fd-ava">${esc(ini(p.name))}</span><span class="fd-atn"><b>${esc(p.name)}</b>${rname(p.role) ? `<i>${esc(rname(p.role))}</i>` : ''}</span>${on.has(p.login) ? '<span class="fd-dot" title="Сейчас в программе"></span>' : ''}</button>`).join('')
       : '<p class="fd-atz">Список сотрудников пуст. Он появится, когда коллеги напишут в ленту или войдут в программу.</p>';
+    // неполный список: честно говорим, кого в нём нет
+    if (at.list.length && staffRows.length < 2 && !at.q) box.insertAdjacentHTML('beforeend', '<p class="fd-atz">Показаны те, кто сейчас в программе или недавно был в ленте.</p>');
     const cur = box.querySelector('.on'); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
   }
   function atClose() { at = null; atDraw(); }
