@@ -1,6 +1,6 @@
-// Реклама на главном экране гостя: одна карточка над кнопками отеля (решение владельца 26.12.2026).
-// Сейчас это Dingo — свой сервис владельца. Правила: всегда подписана «Реклама»; в переписке и рядом с заявками не показывается;
-// никаких всплывающих окон. Выключить целиком: ON = false.
+// Реклама на главном экране гостя: закреплена под шапкой и видна всегда, в переписке — узкой полосой (решение владельца 27.12.2026).
+// Сейчас это Dingo — свой сервис владельца. Правила: всегда подписана «Реклама»; никаких всплывающих окон;
+// пока открыта клавиатура на невысоком экране, полоса прячется, чтобы было видно переписку. Выключить целиком: ON = false.
 // Счётчик (функция ads) считает только показы и нажатия по дням и языкам: ни номера, ни гостя в нём нет.
 (() => {
   const ON = true;
@@ -21,24 +21,34 @@
   const mount = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg>';
 
   document.head.insertAdjacentHTML('beforeend', `<style>
-  .adcard{flex:none;display:block;width:100%;margin:4px 0 6px;padding:0;border-radius:22px;overflow:hidden;border:1px solid rgba(255,255,255,.9);background:rgba(255,255,255,.66);box-shadow:inset 0 1px 1px #fff,0 6px 16px rgba(31,45,110,.13);font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+  .adpin{flex:none;position:relative;z-index:2;margin:8px 12px 0;border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,.8);background:rgba(255,255,255,.82);box-shadow:inset 0 1px 1px #fff,0 6px 18px rgba(31,45,110,.14);transition:transform .45s cubic-bezier(.2,.9,.25,1),filter .45s;transform-origin:50% 0}
+  html.glass .adpin{position:absolute;left:12px;right:12px;top:calc(var(--head,70px) + 6px);margin:0;background:linear-gradient(135deg,rgba(255,255,255,.8),rgba(255,255,255,.62));-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%)}
+  body:has(>.sheetbg:not([style*="none"]))>.adpin{transform:scale(.95);filter:brightness(.92)}
+  .adcard{display:block;width:100%;padding:0;border:0;background:none;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
   .adcard:active,.adrow:active{background:rgba(214,222,246,.8)}
-  .adcard .in,.adrow{display:flex;align-items:center;gap:12px;min-height:64px;padding:9px 12px}
-  .adcard .th{flex:none;width:44px;height:44px;border-radius:13px;background:url(ad-dingo.jpg) 82% 60%/210px}
+  .adcard .in{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 12px 6px 7px}
+  .adrow{display:flex;align-items:center;gap:12px;min-height:64px;padding:9px 12px}
+  .adcard .th{flex:none;width:40px;height:40px;border-radius:13px;background:url(ad-dingo.jpg) 82% 60%/190px}
   .adcard .big{display:none;background:url(ad-dingo.jpg) 50% 64%/cover}
   .adcard .t,.adrow .t{flex:1;min-width:0}
   .adcard b,.adrow b{display:block;font-size:16px;font-weight:700;line-height:1.25}
+  .adcard b{font-size:15px}
   .adcard small,.adrow small{display:block;font-size:13.5px;color:#565e7c;line-height:1.35}
+  .adcard small{font-size:12.5px;line-height:1.25}
   .adcard .s{display:none}
   .adcard svg.c,.adrow svg.c{flex:none;width:17px;height:17px;color:#7b819b}
-  @media(min-height:790px) and (min-width:380px){.adcard .big{display:block;height:96px}.adcard .th{display:none}}
-  @media(min-height:880px) and (min-width:380px){.adcard .big{height:150px}.adcard .s{display:block}}
+  @media(max-width:400px){html.glass .adpin{left:8px;right:8px}}
+  @media(max-width:340px){html.glass .adpin{left:4px;right:4px}}
+  @media(max-height:620px){html.kb .adpin{display:none}}
+  /* главный экран: карточка с фотографией */
+  @media(min-height:790px) and (min-width:380px){.adpin.big .big{display:block;height:96px}.adpin.big .th{display:none}.adpin.big .in{min-height:64px;padding:9px 14px}.adpin.big b{font-size:16px}.adpin.big small{font-size:13.5px;line-height:1.35}}
+  @media(min-height:880px) and (min-width:380px){.adpin.big .big{height:150px}.adpin.big .s{display:block}}
   /* кнопки отеля — у нижней панели, ближе к пальцу */
   main.home .tiles{margin-top:auto}
   main.home .hello{padding:6px 8px 4px}main.home .hello b{margin:0}
   @media(max-height:700px),(max-width:380px){main.home .hello b{font-size:18px}}
   /* кыргызские подписи длиннее: уступаем им место, чтобы приветствие не уходило под шапку */
-  @media(max-height:879px){html[lang=ky] .adcard .big{height:68px}}
+  @media(max-height:879px){html[lang=ky] .adpin.big .big{height:68px}}
   @media(max-height:700px){html[lang=ky] main.home .hello{display:none}}
   .adhero{flex:none;height:178px;border-radius:22px;background:url(ad-dingo.jpg) 50% 60%/cover}
   .adbar{display:flex;align-items:center;justify-content:space-between}.adbar img{height:30px;display:block}.adbar span{font-size:13px;font-weight:700;color:#565e7c}
@@ -55,10 +65,18 @@
   }
   // показ считаем один раз за открытие страницы: главный экран перерисовывается часто
   let seen = false;
-  window.adCard = () => {
-    if (!ON) return '';
-    if (!seen && room && token) { seen = true; hit('view'); }
-    return `<button class="adcard" data-ad="open"><span class="big"></span><span class="in"><span class="th"></span><span class="t"><small>${x().ad} · Dingo</small><b>${title()}</b><small class="s">${x().s}</small></span>${chev}</span></button>`;
+  // home — главный экран без переписки: там карточка крупная
+  let pin = null, was = '';
+  window.adPin = home => {
+    const head = document.querySelector('body>header');
+    if (!ON || !room || !token || !head) return;
+    if (!pin) { pin = document.createElement('div'); pin.className = 'adpin'; head.after(pin); }
+    pin.classList.toggle('big', !!home);
+    // страница перерисовывается часто: разметку меняем, только когда сменился язык или текст
+    const html = `<button class="adcard" data-ad="open"><span class="big"></span><span class="in"><span class="th"></span><span class="t"><small>${x().ad} · Dingo</small><b>${title()}</b><small class="s">${x().s}</small></span>${chev}</span></button>`;
+    if (html !== was) { was = html; pin.innerHTML = html; }
+    if (window.glassFit) glassFit(pin);
+    if (!seen) { seen = true; hit('view'); }
   };
   const row = (ico, c, b, s, p) => `<a class="adrow" data-ad="go" href="${url(p)}" target="_blank" rel="noopener"><span class="e ${c}">${ico}</span><span class="t"><b>${b}</b><small>${s}</small></span>${chev}</a>`;
   function openAd() {

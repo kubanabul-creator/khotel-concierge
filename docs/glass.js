@@ -14,11 +14,15 @@
     if (!foot.isConnected) return; // экран «Отсканируйте QR» заменяет страницу целиком
     const atEnd = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40;
     // offsetTop учитывает вырез экрана: в приложении с главного экрана шапка стоит ниже
-    root.style.setProperty('--top', head.offsetTop + head.offsetHeight + 'px');
+    const h = head.offsetTop + head.offsetHeight, pin = document.querySelector('.adpin');
+    root.style.setProperty('--head', h + 'px');
+    // под шапкой закреплена реклама (ads.js): лента начинается ниже неё
+    root.style.setProperty('--top', (pin && pin.offsetHeight ? pin.offsetTop + pin.offsetHeight : h) + 'px');
     root.style.setProperty('--bot', (foot.offsetHeight ? document.body.clientHeight - foot.offsetTop : 0) + 'px');
     if (atEnd) chat.scrollTop = chat.scrollHeight;
   };
   const ro = new ResizeObserver(fit);
   [head, foot, document.body].forEach(el => ro.observe(el, { box: 'border-box' }));
   addEventListener('load', fit);
+  window.glassFit = el => { ro.observe(el, { box: 'border-box' }); fit(); };
 })();

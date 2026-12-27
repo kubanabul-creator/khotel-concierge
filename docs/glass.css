@@ -2,7 +2,7 @@
    плавающие шапка и низ, ровный голубой фон. Всё под html.glass: класс ставит glass.js.
    Без !important: нажатое состояние объёмных кнопок из press.js должно оставаться сильнее. */
 html.glass{background:#dbe4fb}
-html.glass body{position:relative;background:#dbe4fb}
+html.glass body{background:#dbe4fb}
 
 /* сама плашка «стекла» */
 html.glass header,html.glass footer,html.glass .msg.bot,html.glass .msg.staff,html.glass .typing,html.glass .pushcta,
