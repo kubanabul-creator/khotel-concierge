@@ -283,13 +283,37 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     if (x.audio) h += `<div data-vo="${esc(x.media_bucket + '|' + x.audio)}"></div>`;
     return h;
   }
+  // Кто прочитал. В переписке прочтение отмечается само (autoRead), как в группе Telegram: у своих сообщений — галочки и число,
+  // имена по нажатию. Кнопкой подтверждают только объявления и происшествия: там важно, что человек принял это к сведению
+  const readsOpen = new Set();
+  function ticks(x) {
+    if (!mine(x) || needAck(x)) return '';
+    const n = (x.acks || []).length;
+    return n ? `<button type="button" class="fd-tk on" data-reads="${x.id}" aria-expanded="${readsOpen.has(x.id)}" aria-label="Прочитали: ${n}">${ic('checkc')}${n}</button>` : `<span class="fd-tk" title="Отправлено, ещё никто не прочитал">${ic('check')}</span>`;
+  }
   function acksLine(x, extra = '') {
-    const a = x.acks || [];
-    const names = a.length ? `<span class="fd-acks">${ic('check')} ${a.map(v => `${esc(short(v.name))} ${hm(v.at)}`).join(', ')}</span>` : '';
-    // у событий из «Номеров» отметки нет (прежние показываем); у сообщений людей кнопка мягкая, у объявлений заметная
-    const btn = x.kind !== 'event' && !mine(x) && !acked(x) ? `<button type="button" class="fd-ok${needAck(x) || toMe(x) ? '' : ' soft'}" data-ack="${x.id}">Прочитал(а)</button>` : '';
+    const a = needAck(x) || (mine(x) && readsOpen.has(x.id)) ? x.acks || [] : [];
+    const names = a.length ? `<span class="fd-acks">${needAck(x) ? ic('check') + ' ' : 'Прочитали: '}${a.map(v => `${esc(short(v.name))} ${hm(v.at)}`).join(', ')}</span>` : '';
+    const btn = needAck(x) && !mine(x) && !acked(x) ? `<button type="button" class="fd-ok" data-ack="${x.id}">Прочитал(а)</button>` : '';
     return names || btn || extra ? `<div class="fd-foot">${names}${btn}${extra}</div>` : '';
   }
+  // Сообщение побыло на экране у вошедшего — он его прочитал. Окно должно быть активным: панель, открытая позади других окон, не считается
+  let readT = 0, reading = false;
+  const autoRead = () => { clearTimeout(readT); readT = setTimeout(readNow, 700); };
+  async function readNow() {
+    if (reading || !loaded || !visible() || !document.hasFocus()) return;
+    const low = q('#fdForm').getBoundingClientRect().top + 4;
+    const l = items.filter(x => x.kind === 'msg' && !mine(x) && !acked(x)).filter(x => { const e = q(`#fdList [data-id="${x.id}"]`), r = e && e.getBoundingClientRect(); return r && r.height && r.bottom > 90 && r.bottom <= low; });
+    if (!l.length) return;
+    reading = true;
+    for (const x of l) {
+      const { error } = await sb.rpc('feed_ack', { p_id: x.id });
+      if (error) break; // нет связи — отметим при следующем просмотре
+      if (!acked(x)) { const y = items.find(v => v.id === x.id); if (y && !acked(y)) y.acks = [...(y.acks || []), { login: me.login, name: me.name, at: new Date().toISOString() }]; }
+    }
+    reading = false;
+  }
+  window.addEventListener('focus', autoRead);
   function quote(x) {
     if (!x.reply_to) return '';
     const s = source(x);
@@ -327,12 +351,12 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     }
     const head = x.kind === 'announce' ? `<div class="fd-tag">${ic('megaphone')} Объявление всем</div>` : x.kind === 'incident' ? `<div class="fd-tag">${ic('alert')} Происшествие</div>` : '';
     const me2 = toMe(x), you = me2 ? `<div class="fd-tag you">${ic('user')} ${answersMe(x) ? 'Ответ вам' : 'Вам'}</div>` : '';
-    return `<div class="fd-msg ${x.kind}${mine(x) ? ' mine' : ''}${late(x) ? ' late' : ''}${me2 ? ' tome' : ''}" data-id="${x.id}"><div class="fd-b">${head}${you}<div class="fd-who"${x.by_login && !mine(x) ? ` data-who="${esc(x.by_login)}" title="Написать ему (ей)"` : ''}>${who(x)}</div>${quote(x)}${room}${x.text ? `<p>${textHtml(x)}</p>` : ''}${media(x)}<div class="fd-ft">${canReply() ? `<button type="button" class="fd-re" data-re="${x.id}">${ic('undo')}Ответить</button>` : ''}<small>${hm(x.created_at)}</small></div>${acksLine(x)}</div></div>`;
+    return `<div class="fd-msg ${x.kind}${mine(x) ? ' mine' : ''}${late(x) ? ' late' : ''}${me2 ? ' tome' : ''}" data-id="${x.id}"><div class="fd-b">${head}${you}<div class="fd-who"${x.by_login && !mine(x) ? ` data-who="${esc(x.by_login)}" title="Написать ему (ей)"` : ''}>${who(x)}</div>${quote(x)}${room}${x.text ? `<p>${textHtml(x)}</p>` : ''}${media(x)}<div class="fd-ft">${canReply() ? `<button type="button" class="fd-re" data-re="${x.id}">${ic('undo')}Ответить</button>` : ''}<small>${hm(x.created_at)}</small>${ticks(x)}</div>${acksLine(x)}</div></div>`;
   }
   // Лента стоит там, где её оставили: внизу — внизу и остаётся (у сообщений появляются отметки, и они растут),
   // читают старое — прочитанное не уезжает. mark — где стояли, для фото, которые догружаются позже
   const ROW = '[data-id]'; let mark = [];
-  const setMark = () => { mark = loaded && visible() && !nearBottom() ? seen(q('#fdList'), ROW).slice(0, 3) : []; };
+  const setMark = () => { mark = loaded && visible() && !nearBottom() ? seen(q('#fdList'), ROW).slice(0, 3) : []; autoRead(); };
   function draw(toBottom) {
     if (toBottom || !visible() || !loaded) paint(toBottom);
     else if (nearBottom()) { paint(false); toEnd(); }
@@ -568,6 +592,7 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
   window.addEventListener('scroll', () => { if (loaded && items.length && visible() && items[items.length - 1].id > lastSeen() && nearBottom()) markSeen(); }, { passive: true });
   root.addEventListener('click', async e => {
     const k = e.target.closest('#fdKind button'); if (k) { setKind(k.dataset.k); return; }
+    const rd = e.target.closest('[data-reads]'); if (rd) { const k = +rd.dataset.reads; if (!readsOpen.delete(k)) readsOpen.add(k); draw(false); return; }
     const re = e.target.closest('[data-re]'); if (re) { setReply(items.find(y => y.id === +re.dataset.re)); return; }
     if (e.target.closest('#fdReX')) { setReply(null); q('#fdText').focus(); return; }
     const qt = e.target.closest('[data-q]'); if (qt) { goMsg(+qt.dataset.q); return; }

@@ -268,6 +268,8 @@ const RPC = {
   shift_seen: () => null,
   feed_people: () => DB.staff.filter(x => x.active).map(x => ({ login: x.login, name: x.name, role: x.role, on_shift: !['bakyt', 'aigul_k'].includes(x.login) })),
   task_people: () => DB.staff.filter(x => x.active).map(x => ({ login: x.login, name: x.name, role: x.role, on_shift: !['bakyt', 'aigul_k'].includes(x.login), phones: x.login === 'aigul_k' ? 0 : 1 })),
+  // отметка «прочитал»: как функция базы, меняет запись и рассылает её всем
+  feed_ack: ({ p_id }) => { const x = DB.feed.find(y => y.id === p_id), w = DB.staff[0]; if (x && !(x.acks || []).some(a => a.login === w.login)) { x.acks = [...(x.acks || []), { login: w.login, name: w.name, at: new Date().toISOString() }]; setTimeout(() => window.__emit('feed', 'UPDATE', { ...x }), 30); } return null; },
   my_phones: () => +new URLSearchParams(location.search).get('phones') || 0,
   task_services: () => [['maid', 7, 2], ['senior', 1, 1], ['front', 5, 2], ['bell', 3, 2], ['eng', 1, 0], ['security', 1, 0], ['kitchen', 2, 0], ['waiter', 2, 1], ['Кафе', 1, new URLSearchParams(location.search).get('cafepush') ? 1 : 0]].map(([role, people, phones]) => ({ role, people, phones })),
   // как функция базы: не даёт затереть чужую правку. window.__menuConflict = 1 — меню «только что изменил другой»

@@ -83,6 +83,9 @@
 .fd-atn i{font-style:normal;font-size:12.5px;color:var(--muted)}
 .fd-ato .fd-dot{flex:none;margin:0}
 .fd-atz{margin:0;padding:10px 12px;font-size:14px;line-height:1.4;color:var(--muted)}
+/* галочки у своих сообщений: одна — отправлено, в круге с числом — сколько прочитали */
+.fd-tk{position:relative;display:inline-flex;align-items:center;gap:3px;margin-left:-6px;padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:12px;font-weight:700}
+.fd-tk.on{color:var(--blue);cursor:pointer}.fd-tk.on::after{content:"";position:absolute;inset:-12px -10px}
 /* ответ на сообщение: цитата в пузыре, полоса над полем ввода */
 .fd-ft{display:flex;align-items:center;gap:12px;margin-top:2px}.fd-ft>small{margin:0 0 0 auto!important}
 .fd-re{position:relative;display:flex;align-items:center;gap:4px;padding:2px 0;border:0;background:none;color:var(--muted);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
