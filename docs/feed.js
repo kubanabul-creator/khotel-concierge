@@ -122,8 +122,9 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
       <form class="fd-form" id="fdForm" autocomplete="off">
         <button type="button" class="fd-new hide" id="fdNew">Новые сообщения</button>
         <div class="fd-atl hide" id="fdAtl" role="listbox" aria-label="Кому"></div>
+        <div class="fd-atl fd-rl hide" id="fdRl" role="dialog" aria-label="Номер, о котором сообщение"></div>
         <div class="fd-opts">
-          <select id="fdRoom" aria-label="Номер"><option value="">Без номера</option></select>
+          <button type="button" class="fd-rm" id="fdRoom" aria-haspopup="dialog" aria-expanded="false"></button>
           <button type="button" class="fd-to" id="fdTo" title="Написать сотруднику">@ Кому</button>
           <div class="seg fd-kind" id="fdKind">${KINDS.map(([k, n]) => `<button type="button" data-k="${k}" class="${k === 'msg' ? 'on' : ''}">${n}</button>`).join('')}</div>
         </div>
@@ -155,7 +156,6 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
         if (a.error || b.error) throw new Error((a.error || b.error).message);
         items = (a.data || []).slice().sort((x, y) => x.id - y.id); more = (a.data || []).length >= PAGE;
         rooms = (b.data || []).map(x => x.number); reindex();
-        q('#fdRoom').innerHTML = '<option value="">Без номера</option>' + rooms.map(n => `<option value="${esc(n)}">№ ${esc(n)}</option>`).join('');
         loaded = true; listen(); presence(); draw(true);
       } catch (e) {
         q('#fdList').innerHTML = '<p class="empty">Лента не загрузилась. Проверьте интернет.<br><button type="button" class="btn ghost" id="fdRetry">Повторить</button></p>';
@@ -352,12 +352,12 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     // у голосового спросили ещё до загрузки записи
     if (!extra && !(await sure(kind))) { busy = false; q('#fdSend').disabled = false; return; }
     try {
-      const row = { kind, room: q('#fdRoom').value || null, text: text || null, ...(extra || {}) };
+      const row = { kind, room: roomNo || null, text: text || null, ...(extra || {}) };
       if (file) { const b = await shrink(file); row.photo = await upload(b, 'jpg', 'image/jpeg'); }
       const { data, error } = await sb.from('feed').insert(row).select().maybeSingle();
       if (error) throw new Error(error.message);
       if (data && data.id && !items.some(y => y.id === data.id)) { items.push(data); }
-      q('#fdText').value = ''; q('#fdRoom').value = ''; grow(); setFile(null); setKind('msg'); atClose();
+      q('#fdText').value = ''; setRoom(''); grow(); setFile(null); setKind('msg'); atClose();
       draw(true); markSeen();
     } catch (e) { err('Не отправилось: ' + e.message + '. Проверьте интернет и попробуйте ещё раз.'); }
     busy = false; q('#fdSend').disabled = false;
@@ -370,6 +370,26 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     pv.innerHTML = f ? `${ic('clip')} <span>${esc(f.name || 'Фото')}</span><button type="button" id="fdNoFile" aria-label="Убрать фото">${ic('x')}</button>` : '';
   }
   const grow = () => { const t = q('#fdText'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 132) + 'px'; };
+
+  // ---- номер, о котором сообщение: сетка по этажам над полем ввода вместо системного списка ----
+  let roomNo = '';
+  function setRoom(n) {
+    roomNo = n; const b = q('#fdRoom');
+    b.innerHTML = `${n ? '№ ' + esc(n) : 'Без номера'}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`; b.classList.toggle('on', !!n);
+    roomList(false);
+  }
+  function roomList(open) {
+    const box = q('#fdRl'); box.classList.toggle('hide', !open); q('#fdRoom').setAttribute('aria-expanded', open);
+    if (!open) return;
+    atClose();
+    const fl = new Map(); for (const n of rooms) if (n !== '—') { const f = /^\d{3,4}$/.test(n) ? n.slice(0, -2) + ' этаж' : 'Другие'; if (!fl.has(f)) fl.set(f, []); fl.get(f).push(n); }
+    const btn = (n, t) => `<button type="button" data-rm="${esc(n)}" aria-pressed="${n === roomNo}" class="${n === roomNo ? 'on' : ''}">${t}</button>`;
+    box.innerHTML = `<div class="fd-rg all">${btn('', 'Без номера')}</div>` + [...fl].map(([f, l]) => `<h5>${esc(f)}</h5><div class="fd-rg">${l.map(n => btn(n, esc(n))).join('')}</div>`).join('');
+    const c = box.querySelector('.on'); if (c) { c.focus({ preventScroll: true }); c.scrollIntoView({ block: 'nearest' }); }
+  }
+  setRoom('');
+  document.addEventListener('click', e => { if (q('#fdRoom').getAttribute('aria-expanded') === 'true' && !e.target.closest('#fdRl,#fdRoom')) roomList(false); });
+  q('#fdForm').addEventListener('keydown', e => { if (e.key === 'Escape' && q('#fdRoom').getAttribute('aria-expanded') === 'true') { roomList(false); q('#fdRoom').focus(); } });
 
   // ---- подсказка после «@»: кому написать ----
   // «@запрос» перед курсором; null, если «@» стоит внутри слова или упоминание уже дописано
@@ -487,6 +507,8 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     const k = e.target.closest('#fdKind button'); if (k) { setKind(k.dataset.k); return; }
     if (e.target.closest('#fdNoFile')) { setFile(null); return; }
     const o = e.target.closest('.fd-ato'); if (o) { if (at) atPick(at.list[Number(o.dataset.at)]); return; }
+    if (e.target.closest('#fdRoom')) { roomList(q('#fdRoom').getAttribute('aria-expanded') !== 'true'); return; }
+    const rm = e.target.closest('[data-rm]'); if (rm) { setRoom(rm.dataset.rm); q('#fdText').focus(); return; }
     if (e.target.closest('#fdTo')) { if (at) { atSkip = at.start; atClose(); q('#fdText').focus(); } else atInsert(null); return; }
     const w = e.target.closest('.fd-who[data-who]'); if (w) { const p = people.find(v => v.login === w.dataset.who); if (p) atInsert(p); return; }
     const say = e.target.closest('[data-say]'); if (say) { const p = people.find(v => v.login === say.dataset.say); if (p) atInsert(p); return; }
@@ -540,5 +562,5 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
   }
 
   // busy: пишется или загружается голосовое, выбрано фото, есть недописанный текст — панель не перезагружает страницу сама
-  return { load, peek, team: drawTeam, shift: () => { track(); peopleAt = 0; drawTeam(); }, busy: () => !!rec || voice.playing() || recBusy || !!voiceUp || !!file || busy || !!q('#fdText').value.trim(), mentions };
+  return { load, peek, team: drawTeam, shift: () => { track(); peopleAt = 0; drawTeam(); }, busy: () => !!rec || voice.playing() || recBusy || !!voiceUp || !!file || busy || !!q('#fdText').value.trim() || !!roomNo, mentions };
 }

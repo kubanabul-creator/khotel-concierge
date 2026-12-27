@@ -87,7 +87,15 @@
 .fd-form{position:sticky;bottom:0;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 -4px 20px rgba(21,27,52,.08);padding:10px;margin:0 -2px calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
 .fd-form[data-kind=announce]{border-color:#f3dc9a;background:#fffbee}.fd-form[data-kind=incident]{border-color:#f3b9bb;background:#fff5f5}
 .fd-opts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.fd-opts select{padding:7px 10px;font-size:14px;font-weight:600;background:var(--panel)}
+.fd-rm{flex:none;display:flex;align-items:center;gap:6px;min-height:36px;padding:7px 10px 7px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:inherit;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}
+.fd-rm svg{color:var(--muted)}.fd-rm.on{background:var(--blue-s);border-color:var(--blue);color:var(--blue)}.fd-rm.on svg{color:inherit}
+/* выбор номера: сетка по этажам */
+.fd-rl{padding:10px 12px 12px;max-height:min(380px,56vh)}
+.fd-rl h5{margin:10px 0 6px;font-size:12.5px;font-weight:700;color:var(--muted)}
+.fd-rg{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px}.fd-rg.all{grid-template-columns:1fr}
+.fd-rg button{min-height:44px;border:1px solid transparent;border-radius:12px;background:var(--soft);color:var(--ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.fd-rg button.on{background:var(--blue-s);border-color:var(--blue);color:var(--blue)}
+@media (hover:hover){.fd-rg button:not(.on):hover{border-color:var(--line);background:var(--panel)}}
 .fd-kind{flex:1 1 310px;min-width:0;display:flex;overflow-x:auto;scrollbar-width:none}.fd-kind button{flex:1}.fd-kind::-webkit-scrollbar{display:none}
 .fd-kind button{white-space:nowrap;padding:6px 10px!important;font-size:13px!important}
 .fd-row{display:flex;gap:6px;align-items:flex-end}
@@ -109,6 +117,6 @@
 .fd-new{position:absolute;right:12px;top:-52px;min-height:44px;border:0;border-radius:22px;padding:0 16px;background:var(--blue);color:#fff;font:inherit;font-size:14px;font-weight:700;box-shadow:0 6px 16px rgba(21,27,52,.22);cursor:pointer}
 @media (prefers-reduced-motion:reduce){.fd-rb b{animation:none}}
 /* телефон: переключатель вида сообщения — отдельной строкой во всю ширину, иначе «Происшествие» обрезается */
-@media (max-width:520px){.fd-kind{flex:1 1 100%;order:-1}.fd-kind button{padding:7px 5px!important;font-size:13px!important}.fd-opts select{padding:7px 6px}}
+@media (max-width:520px){.fd-kind{flex:1 1 100%;order:-1}.fd-kind button{padding:7px 5px!important;font-size:13px!important}}
 /* кнопка «Сообщения» справа внизу не должна закрывать поле ввода */
 @media (min-width:1000px) and (max-width:1099px){body[data-tab=feed] .fd-form{margin-right:200px}}
