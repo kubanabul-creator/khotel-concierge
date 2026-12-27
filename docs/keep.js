@@ -35,3 +35,21 @@ export function keepPlace(box, sel, redraw) {
   redraw();
   settle(box, sel, was, hand);
 }
+
+// Доска на компьютере: каждая колонка (.colb) прокручивается сама и сама держит место
+export function keepCols(box, sel, redraw) {
+  if (!box || !box.offsetParent) return redraw();
+  const el = px < 0 ? null : document.elementFromPoint(px, py), card = el && box.contains(el) ? el.closest(sel) : null;
+  const was = [...box.querySelectorAll('.colb')].map(b => {
+    const r = b.getBoundingClientRect(), l = [...b.querySelectorAll(sel)].map(e => ({ e, k: keyOf(e), r: e.getBoundingClientRect() })).filter(x => x.r.bottom > r.top && x.r.top < r.bottom);
+    return { c: colOf(b), st: b.scrollTop, l: (card && b.contains(card) ? [...l.filter(x => x.e === card), ...l] : l).map(x => ({ k: x.k, y: x.r.top - r.top })) };
+  });
+  redraw();
+  for (const w of was) {
+    const b = [...box.querySelectorAll('.colb')].find(x => colOf(x) === w.c); if (!b) continue;
+    if (w.st < 10) continue; // колонка стояла в начале: новое сверху должно быть видно
+    b.scrollTop = w.st;
+    const now = new Map([...b.querySelectorAll(sel)].map(e => [keyOf(e), e])), a = w.l.find(x => now.has(x.k));
+    if (a) b.scrollTop += now.get(a.k).getBoundingClientRect().top - b.getBoundingClientRect().top - a.y;
+  }
+}

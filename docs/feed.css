@@ -93,8 +93,9 @@
 .fd-re-bar div{flex:1;min-width:0}.fd-re-bar b{display:block;color:var(--blue)}.fd-re-bar span{-webkit-line-clamp:1;color:var(--muted)}
 .fd-re-bar button{flex:none;width:44px;height:40px;border:0;background:none;color:var(--muted);font-size:17px;cursor:pointer}
 .fd-msg.hit .fd-b,.fd-ev.hit{animation:fdhit 1.8s ease-out}@keyframes fdhit{0%,40%{box-shadow:0 0 0 3px var(--blue)}100%{box-shadow:0 0 0 3px transparent}}
-/* поле ввода прилипает к низу экрана */
-.fd-form{position:sticky;bottom:0;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 -4px 20px rgba(21,27,52,.08);padding:10px;margin:0 -2px calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+/* поле ввода прилипает к низу экрана и стоит на одном месте: под ним нет отступа страницы, иначе в конце ленты оно приподнималось */
+body[data-tab=feed] .main{padding-bottom:0}
+.fd-form{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom));z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 -4px 20px rgba(21,27,52,.08);padding:10px;margin:0 -2px calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
 .fd-form[data-kind=announce]{border-color:#f3dc9a;background:#fffbee}.fd-form[data-kind=incident]{border-color:#f3b9bb;background:#fff5f5}
 .fd-opts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .fd-rm{flex:none;display:flex;align-items:center;gap:6px;min-height:36px;padding:7px 10px 7px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:inherit;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}

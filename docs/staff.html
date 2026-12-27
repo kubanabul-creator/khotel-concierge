@@ -464,6 +464,28 @@ label.chk input{width:18px;height:18px;accent-color:var(--blue)}
 .colh small{font-size:12.5px;font-weight:500;color:var(--muted)}
 .colh .n{margin-left:auto;min-width:26px;text-align:center;font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--panel);color:var(--muted);border:1px solid var(--line)}
 .col .card{padding:16px;gap:9px}
+/* свёрнутая карточка: суть, кто ведёт, одно действие; подробности — .more */
+.col .card{gap:7px;padding:12px 14px;border-radius:16px;cursor:pointer}
+.col .card .top{gap:6px}.col .card .room{font-size:15.5px}.col .card .time{font-size:12px}
+.col .card:not(.open) .task{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.cfoot{display:flex;align-items:center;gap:8px;min-height:34px}
+.cmeta{flex:1;min-width:0;font-size:13px;line-height:1.35;color:var(--muted);overflow-wrap:anywhere}.cmeta b{font-weight:600;color:var(--ink)}.cmeta.accepted b{color:#a35c00}.cmeta.done b{color:#1c7c40}
+.cmeta i{display:inline-flex;vertical-align:-2px}.cmeta .up{color:var(--green)}.cmeta .down{color:var(--red)}
+.chev{flex:none;order:3;width:34px;height:34px;margin-right:-8px;border:0;border-radius:10px;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer;font-size:17px;padding:0}@media(hover:hover){.chev:hover{background:var(--soft)}}
+.cmore{display:flex;flex-direction:column;gap:8px}
+@media(max-width:999px){.chev{width:44px;height:44px}}
+.colb{display:flex;flex-direction:column;gap:10px}
+/* компьютер: доска на высоту окна, прокручивается каждая колонка */
+@media(min-width:1000px){
+body[data-tab=tickets] .main{height:max(100vh,600px);padding-top:24px;padding-bottom:0;gap:14px}
+body[data-tab=tickets] .lede,body[data-tab=tickets] #kpis{display:none}
+#tab-tickets{flex:1;min-height:0;gap:14px}
+#tab-tickets .board{flex:1;min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch}
+#tab-tickets .col{min-height:0;padding:12px 0 0;border-radius:20px 20px 0 0;border-bottom:0;gap:8px}
+#tab-tickets .colh{padding:4px 18px 2px}
+#tab-tickets .colb{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:2px 12px 20px}
+#tab-tickets .col[data-s=done] .colb{padding-bottom:92px}
+}
 /* общая карточка поручения нескольким людям */
 .gsum{font-size:14px;color:var(--muted)}.gsum b{color:var(--ink)}
 .gl{list-style:none;margin:0;padding:0}.gl li{display:flex;align-items:center;gap:8px;min-height:46px;padding:4px 0;border-top:1px solid var(--line)}
@@ -480,7 +502,6 @@ label.chk input{width:18px;height:18px;accent-color:var(--blue)}
 .col .card .btn{padding:7px 12px;font-size:13.5px}
 .card.dragging{opacity:.45}
 .card[draggable=true]{cursor:grab}
-@media(hover:none){#dndHint{display:none}}
 .colempty{color:var(--muted);font-size:13.5px;text-align:center;padding:22px 12px;border:1px dashed var(--line);border-radius:14px}
 .pushcta{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px;box-shadow:var(--shadow)}
 .pushcta .t{flex:1;font-size:14px;line-height:1.4}.pushcta .t b{display:block;font-size:15px}
@@ -544,7 +565,7 @@ th,td{padding:8px 6px}table{font-size:13px}table.log{font-size:15px}
 .mseg button b{font-weight:800;margin-left:4px}
 .mseg button i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--orange);margin-left:5px;vertical-align:middle}
 @media(max-width:640px){
-body[data-tab=tickets] .lede,body[data-tab=tickets] #kpis,body[data-tab=tickets] #dndHint{display:none}
+body[data-tab=tickets] .lede,body[data-tab=tickets] #kpis{display:none}
 body[data-tab=tickets] .main{padding-top:14px;gap:12px}
 body[data-tab=tickets] h1{margin:0;font-size:22px}
 .mseg{display:flex;position:sticky;top:58px;z-index:30;box-shadow:0 6px 14px rgba(21,27,52,.08)}
@@ -818,7 +839,6 @@ dialog.ask .ab.stack button+button{border-left:0;border-bottom:.5px solid rgba(6
     <div class="duebar work hide" id="workBar"></div>
     <div class="f" id="filters">
       <select id="roleSel"><option value="">Все службы</option></select>
-      <span class="orig" id="dndHint">Перетаскивайте карточки между колонками или жмите кнопки на карточке.</span>
       <button type="button" class="btn ghost" id="taskBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Новое поручение</button>
     </div>
     <div class="seg mseg" id="mSeg" role="tablist"></div>
@@ -994,7 +1014,7 @@ import { initNav } from './nav.js';
 import { initHK, taskFormHtml, taskFormBind, taskFormRead, taskFormReset, sendTask, TASK_ROLES } from './hk.js';
 import { initFeed } from './feed.js';
 import { initAssign } from './assign.js';
-import { keepPlace, seen as onScreen } from './keep.js';
+import { keepCols, keepPlace, seen as onScreen } from './keep.js';
 import { initBills, som, listText } from './bills.js';
 import { openCredsList } from './creds-list.js';
 import { pushAsk } from './push-ask.js';
@@ -1397,8 +1417,12 @@ function menuBadge() {
 const ARCH_MIN = 30; // через сколько минут сделанное уходит с доски в архив
 const archived = t => t.status === 'done' && Date.now() - new Date(t.done_at || t.created_at) > ARCH_MIN * 60e3;
 let archOpen = false, archCard = 0;
+const openCards = new Set(); // какие карточки развёрнуты
+const chev = open => `<button type="button" class="chev" data-more-card aria-expanded="${open}" aria-label="${open ? 'Свернуть' : 'Подробнее'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${open ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'}"/></svg></button>`;
 const CARDS = '.card,.arch-r';
-function render() { keepPlace($('#list'), CARDS, paintBoard); }
+// на компьютере каждая колонка прокручивается сама (keepCols), на телефоне и планшете — вся страница
+const colsMode = matchMedia('(min-width:1000px)');
+function render() { (colsMode.matches ? keepCols : keepPlace)($('#list'), CARDS, paintBoard); }
 function paintBoard() {
   if (feed) feed.team();
   renderChat(); // сначала чаты: по ним считается «Гость ответил» на карточках
@@ -1427,38 +1451,38 @@ function paintBoard() {
     ['accepted', 'В работе', 'var(--orange)', '', t => t.status === 'accepted'],
     ['done', 'Сделано', 'var(--green)', `за ${ARCH_MIN} минут`, t => t.status === 'done' && !archived(t)],
   ];
-  const card = t => t.group ? groupCard(t) : `
-    <div class="card ${t.urgent ? 'urgent' : ''} ${t.status === 'new' ? 'new' : ''} ${awaiting(t) ? 'answer' : ''}" data-id="${t.id}" draggable="true">
-      <div class="top">
-        <span class="room">${esc(roomLabel(t))}</span>
-        ${t.room === 'TEST' ? '<span class="pill">ТЕСТ</span>' : ''}
-        ${t.urgent ? '<span class="pill red">СРОЧНО</span>' : ''}
-        ${goneGuest(t) ? '<span class="pill wait bad" title="Заявку оставил прежний гость номера">гость выехал</span>' : ''}
-        ${awaiting(t) ? '<span class="pill ans">Гость ответил</span>' : ''}
-        ${duePill(t)}${t.ask_decision && isOpen(t) ? '<span class="pill ask">нужен ответ: да или нет</span>' : ''}
-        ${waitPill(t)}${workPill(t)}${pushPill(t)}
-        <span class="pill">${esc(ROLES[t.staff_role] || t.staff_role)}</span>
-        ${t.for_login ? `<span class="pill ask">${notMine(t) ? 'лично: ' + esc(t.for_name) : 'лично вам'}</span>` : ''}
-        ${t.reason === 'staff' ? '' : `<span class="pill">${esc(LANGS[t.lang] || t.lang || '?')}</span>`}
-        <span class="time">${ago(t.created_at)} · #${t.id}</span>
-      </div>
-      <div class="task">${esc(String(t.task_ru || '').replace(/^Номер\s+\S+\s+·\s*/, ''))}</div>
-      ${t.reason === 'staff' ? '<div class="reason">Поручение сотрудника: гость об этом не писал</div>'
-        : `<div class="guest"><b>Гость:</b> «${esc(t.guest_text)}»${t.guest_text_ru && t.lang !== 'ru' ? '<br><b>Перевод:</b> «' + esc(t.guest_text_ru) + '»' : ''}</div>
-      ${t.reason ? `<div class="reason">Почему передано: ${esc(t.reason)}</div>` : ''}`}
-      ${t.from_role && t.from_role !== 'duty' && t.from_role !== t.staff_role ? `<div class="fromrole">${esc(ROLES[t.from_role] || t.from_role)} → ресепшн: в службе сейчас никого нет</div>` : ''}
-      ${mates(t)}${lastLine(t)}${watchLine(t)}
-      <div><span class="pill dot ${t.status}">${t.status === 'new' ? 'Новая' : t.status === 'accepted' ? 'В работе · ' + esc(t.accepted_by) : t.status === 'done' ? (t.decision === 'yes' ? 'Одобрено · ' : t.decision === 'no' ? 'Отказано · ' : 'Сделано · ') + esc(t.done_by || t.accepted_by) : t.status}</span>${t.guest_rating === 1 ? '<span class="rate-b up" title="Оценка гостя">' + ic('up') + ' гость доволен</span>' : t.guest_rating === -1 ? '<span class="rate-b down" title="Оценка гостя">' + ic('down') + ' гость недоволен</span>' : ''}</div>
-      <div class="btns">
-        ${t.status === 'new' && watcher(t) && !resendIn(t) ? `<button class="btn${canAct(t) ? ' ghost' : ''}" data-a="resend">Переотправить сообщение</button>` : ''}
-        ${t.status === 'new' && canAct(t) ? `<button class="btn" data-a="accept">${isCheck(t) ? 'Принять и проверить' : 'Принять'}</button>` : ''}
-        ${!isOpen(t) || !canAct(t) ? '' : isCheck(t) ? (t.status === 'new' ? '' : `<button class="btn" data-a="check">Проверить номер</button>`) : t.ask_decision ? `<button class="btn okb" data-a="yes">Одобрить</button><button class="btn ghost nob" data-a="no">Отказать</button>` : `<button class="btn okb" data-a="done">Сделано</button>`}
-        ${t.status === 'done' && canAct(t) ? `<button class="btn ghost" data-a="reopen">Вернуть в работу</button>` : ''}
-        ${noRoom(t) || !(canAct(t) || seeAll()) ? '' : `<button class="btn ghost" data-a="reply">${ic('chat')} ${awaiting(t) ? 'Ответить гостю' : 'Написать гостю'}</button>`}
-        ${t.status === 'accepted' && t.accepted_by === me.name ? '<button class="btn ghost" data-a="unaccept">Вернуть в новые</button>' : ''}
-      </div>
-      ${kbOffer(t)}
-    </div>`;
+  // Карточка (27.12.2026): свёрнута — номер, суть, кто ведёт, один тревожный знак и главное действие; остальное по нажатию (openCards).
+  // Срочность, срок, «гость ответил», «нужен ответ», «никому не дошло» видны всегда: их прятать нельзя
+  const card = (t, full = false) => {
+    if (t.group) return groupCard(t, full);
+    const open = full || openCards.has(t.id), hot = h => /warn|bad/.test(h) ? h : '', by = /\s*\(поручил\(а\) ([^()]+)\)\s*$/.exec(t.task_ru || '');
+    const act = t.status === 'new' && canAct(t) ? `<button class="btn" data-a="accept">${isCheck(t) ? 'Принять и проверить' : 'Принять'}</button>` : '';
+    const fin = !isOpen(t) || !canAct(t) ? '' : isCheck(t) ? (t.status === 'new' ? '' : '<button class="btn" data-a="check">Проверить номер</button>') : t.ask_decision ? '<button class="btn okb" data-a="yes">Одобрить</button><button class="btn ghost nob" data-a="no">Отказать</button>' : '<button class="btn okb" data-a="done">Сделано</button>';
+    const again = t.status === 'new' && watcher(t) && !resendIn(t) ? `<button class="btn${canAct(t) ? ' ghost' : ''}" data-a="resend">Переотправить</button>` : '';
+    const reply = noRoom(t) || !(canAct(t) || seeAll()) ? '' : `<button class="btn ghost" data-a="reply">${ic('chat')} ${awaiting(t) ? 'Ответить гостю' : 'Написать гостю'}</button>`;
+    // главное действие свёрнутой карточки: ответить, если гость ждёт; иначе принять, решить, закрыть или переотправить
+    const main = awaiting(t) ? reply : t.ask_decision && fin ? fin : act || fin || again;
+    const who = t.status === 'done' ? (t.decision === 'yes' ? 'Одобрено · ' : t.decision === 'no' ? 'Отказано · ' : 'Сделано · ') + first(t.done_by || t.accepted_by) : t.status === 'accepted' ? first(t.accepted_by) : '';
+    return `
+    <div class="card ${open ? 'open' : ''} ${t.urgent ? 'urgent' : ''} ${t.status === 'new' ? 'new' : ''} ${awaiting(t) ? 'answer' : ''}" data-id="${t.id}" draggable="true">
+      <div class="top"><span class="room">${esc(roomLabel(t))}</span>
+        ${t.room === 'TEST' ? '<span class="pill">ТЕСТ</span>' : ''}${t.urgent ? '<span class="pill red">СРОЧНО</span>' : ''}${awaiting(t) ? '<span class="pill ans">Гость ответил</span>' : ''}
+        ${t.ask_decision && isOpen(t) ? '<span class="pill ask">нужен ответ</span>' : ''}${isOpen(t) && t.due_at ? duePill(t) : hot(waitPill(t)) || hot(workPill(t))}
+        ${goneGuest(t) ? '<span class="pill wait bad" title="Заявку оставил прежний гость номера">гость выехал</span>' : ''}${hot(pushPill(t)) ? '<span class="pill wait bad" title="Ни один телефон не получил уведомление">никому не дошло</span>' : ''}
+        <span class="time">${t.status === 'done' ? ago(t.done_at || t.created_at) : hot(waitPill(t)) && !t.due_at ? '' : ago(t.created_at)}</span></div>
+      <div class="task">${esc(taskText(t).replace(/\s*\(поручил\(а\) [^()]+\)\s*$/, ''))}</div>
+      ${awaiting(t) ? lastLine(t) : ''}
+      ${open ? `<div class="cmore">
+        ${t.reason === 'staff' ? `<div class="reason">Поручение${by ? ' от ' + esc(by[1]) : ''}, гость об этом не писал</div>`
+          : `<div class="guest"><b>Гость:</b> «${esc(t.guest_text)}»${t.guest_text_ru && t.lang !== 'ru' ? '<br><b>Перевод:</b> «' + esc(t.guest_text_ru) + '»' : ''}</div>${t.reason ? `<div class="reason">Почему передано: ${esc(t.reason)}</div>` : ''}`}
+        ${t.from_role && t.from_role !== 'duty' && t.from_role !== t.staff_role ? `<div class="fromrole">${esc(ROLES[t.from_role] || t.from_role)} → ресепшн: в службе сейчас никого нет</div>` : ''}
+        ${mates(t)}${awaiting(t) ? '' : lastLine(t)}${watchLine(t)}
+        <div class="reason">#${t.id} · создана ${ago(t.created_at)}${t.reason === 'staff' ? '' : ' · ' + esc(LANGS[t.lang] || t.lang || '?')}${t.accepted_at && t.status !== 'new' ? ' · принята ' + dt(t.accepted_at) : ''}${t.status === 'new' && t.push_sent ? ` · дошло до ${t.push_sent} тел.` : ''}</div>
+      </div>` : ''}
+      <div class="cfoot"><span class="cmeta ${t.status}">${esc(ROLES[t.staff_role] || t.staff_role)}${t.for_login ? ` · <b>${notMine(t) ? 'лично: ' + esc(first(t.for_name)) : 'лично вам'}</b>` : ''}${who ? ' · <b>' + esc(who) + '</b>' : ''}${t.guest_rating === 1 ? ` <i class="up" title="Гость доволен">${ic('up')}</i>` : t.guest_rating === -1 ? ` <i class="down" title="Гость недоволен">${ic('down')}</i>` : ''}</span>
+        ${full ? '' : chev(open)}${open ? '' : main}</div>
+      ${open ? `<div class="btns">${act}${fin}${again}${reply}${t.status === 'done' && canAct(t) ? '<button class="btn ghost" data-a="reopen">Вернуть в работу</button>' : ''}${t.status === 'accepted' && t.accepted_by === me.name ? '<button class="btn ghost" data-a="unaccept">Вернуть в новые</button>' : ''}${kbOffer(t)}</div>` : ''}
+    </div>`; };
   $('#mSeg').innerHTML = COLS.map(([st, title, , , pick]) => { const it = list.filter(pick); return `<button data-c="${st}" class="${st === mCol ? 'on' : ''}">${title}<b>${it.length}</b>${it.some(awaiting) ? '<i title="гость ответил"></i>' : ''}</button>`; }).join('');
   $('#list').dataset.col = mCol;
   $('#list').innerHTML = COLS.map(([st, title, color, sub, pick]) => {
@@ -1467,8 +1491,8 @@ function paintBoard() {
       : (b.urgent - a.urgent) || (awaiting(b) - awaiting(a)) || (b.id - a.id));
     return `<section class="col" data-s="${st}">
       <div class="colh"><i style="background:${color}"></i>${title}${sub ? ' <small>' + sub + '</small>' : ''}<span class="n">${items.length}</span></div>
-      ${items.map(card).join('') || '<div class="colempty">Пусто</div>'}
-      ${st === 'done' ? archHtml(list.filter(archived), card) : ''}
+      <div class="colb">${items.map(t => card(t)).join('') || '<div class="colempty">Пусто</div>'}
+      ${st === 'done' ? archHtml(list.filter(archived), card) : ''}</div>
     </section>`;
   }).join('');
 }
@@ -1494,13 +1518,13 @@ function mates(t) {
   return g.length ? `<div class="reason">Такая же задача у коллег: ${g.map(x => `${esc(first(x.for_name))} — ${taskState(x)[1]}`).join(', ')}</div>` : '';
 }
 // общая карточка для ресепшна и руководства: кто принял, кто сделал, кого ждём
-function groupCard(t) {
-  const g = t.group, wait = g.filter(x => x.status !== 'done').map(x => first(x.for_name)), n = g.length - wait.length;
-  return `<div class="card ${t.status === 'new' ? 'new' : ''}" data-id="${t.id}" data-ids="${g.map(x => x.id).join(' ')}">
-    <div class="top"><span class="room">${esc(roomLabel(t))}</span>${duePill(t)}${waitPill(t)}<span class="pill">${esc(ROLES[t.staff_role] || t.staff_role)}</span><span class="time">${ago(t.created_at)}</span></div>
-    <div class="task">${esc(taskText(t))}</div>
-    <div class="gsum">${wait.length ? `Сделали <b>${n} из ${g.length}</b> · ждём: ${esc(wait.join(', '))}` : `Сделали все: <b>${n}</b>`}</div>
-    <ul class="gl">${g.map(x => { const [c, s] = taskState(x); return `<li class="${c}"><span><b>${esc(x.for_name)}</b><small>${s}${x.status === 'new' && x.push_sent === 0 ? ' · уведомление не дошло' : ''}</small></span>${x.status === 'new' && watcher(x) && !resendIn(x) ? `<button class="btn ghost" data-a="resend" data-g="${x.id}">Напомнить</button>` : ''}${isOpen(x) && canAct(x) ? `<button class="btn ghost" data-a="done" data-g="${x.id}">Сделано</button>` : ''}</li>`; }).join('')}</ul>
+function groupCard(t, full) {
+  const g = t.group, wait = g.filter(x => x.status !== 'done').map(x => first(x.for_name)), n = g.length - wait.length, open = full || openCards.has(t.id), hot = /warn|bad/.test(waitPill(t)) ? waitPill(t) : '';
+  return `<div class="card ${open ? 'open' : ''} ${t.status === 'new' ? 'new' : ''}" data-id="${t.id}" data-ids="${g.map(x => x.id).join(' ')}">
+    <div class="top"><span class="room">${esc(roomLabel(t))}</span>${isOpen(t) && t.due_at ? duePill(t) : hot}<span class="time">${ago(t.created_at)}</span></div>
+    <div class="task">${esc(taskText(t).replace(/\s*\(поручил\(а\) [^()]+\)\s*$/, ''))}</div>
+    <div class="cfoot"><span class="cmeta">${wait.length ? `Сделали <b>${n} из ${g.length}</b> · ждём: ${esc(wait.join(', '))}` : `Сделали все: <b>${n}</b>`}</span>${full ? '' : chev(open)}</div>
+    ${open ? `<ul class="gl">${g.map(x => { const [c, s] = taskState(x); return `<li class="${c}"><span><b>${esc(x.for_name)}</b><small>${s}${x.status === 'new' && x.push_sent === 0 ? ' · уведомление не дошло' : ''}</small></span>${x.status === 'new' && watcher(x) && !resendIn(x) ? `<button class="btn ghost" data-a="resend" data-g="${x.id}">Напомнить</button>` : ''}${isOpen(x) && canAct(x) ? `<button class="btn ghost" data-a="done" data-g="${x.id}">Сделано</button>` : ''}</li>`; }).join('')}</ul>` : ''}
   </div>`;
 }
 function archHtml(list, card) {
@@ -1513,7 +1537,7 @@ function archHtml(list, card) {
     const d = at(t), k = key(d);
     if (k !== last) { last = k; h += `<div class="arch-d">${k === key(new Date()) ? 'Сегодня' : k === key(new Date(Date.now() - 864e5)) ? 'Вчера' : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}</div>`; }
     h += `<button type="button" class="arch-r" data-arow="${t.id}" aria-expanded="${archCard === t.id}"><time>${d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time><span><b>${esc(roomLabel(t))}</b> ${esc(taskText(t))}<small>${t.decision === 'yes' ? 'Одобрено' : t.decision === 'no' ? 'Отказано' : 'Сделано'} · ${esc(t.done_by || t.accepted_by || '')}</small></span></button>`;
-    if (archCard === t.id) h += card(t);
+    if (archCard === t.id) h += card(t, true);
   }
   return h;
 }
@@ -1838,7 +1862,7 @@ function drawRoom() {
     } else if (x.k === 'ev') h += `<div class="ev">${esc(x.text)} · ${dt(x.at)}</div>`;
     else {
       const fst = prevK !== x.k || prevBy !== (x.by || '');
-      h += `<div class="bw ${x.k} ${fst ? 'first' : ''}"><div class="b">${x.by && fst ? `<span class="who">${esc(x.by)}</span>` : ''}${esc(x.text)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}<span class="meta">${dt(x.at)}${x.k === 's' ? TICK(x.tick) : ''}</span></div></div>`;
+      h += `<div class="bw ${x.k} ${fst ? 'first' : ''}"><div class="b">${x.by && fst ? `<span class="who">${esc(x.by)}</span>` : ''}${esc(x.text)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}<span class="cmeta">${dt(x.at)}${x.k === 's' ? TICK(x.tick) : ''}</span></div></div>`;
     }
     prevK = x.k; prevBy = x.by || '';
   }
@@ -1846,7 +1870,7 @@ function drawRoom() {
   const p = chatPending[room];
   if (p && !c.ms.some(m => !m.from_guest && m.id > p.after && m.text_ru === p.text && m.staff_name === me.name)) {
     if (new Date(prevAt).toDateString() !== new Date().toDateString()) { h += `<div class="cr-t">${dayTitle(Date.now())}</div>`; prevK = ''; }
-    h += `<div class="bw s ${prevK !== 's' || prevBy ? 'first' : ''}"><div class="b">${esc(p.text)}<span class="meta">отправляется…</span></div></div>`;
+    h += `<div class="bw s ${prevK !== 's' || prevBy ? 'first' : ''}"><div class="b">${esc(p.text)}<span class="cmeta">отправляется…</span></div></div>`;
   }
   // ответил по новой заявке чужой службы: она остаётся у своей службы, но её можно взять себе
   const left = chatLeft[room] && tickets.find(t => t.id === chatLeft[room]);
@@ -1891,12 +1915,12 @@ addEventListener('pagehide', () => {
   try {
     const box = placeBox(); if (!me || !box) return;
     const c = scrollY > 40 ? onScreen(box, '[data-id]').slice(0, 12).map(x => [x.k.slice(1), Math.round(x.y)]) : [], end = document.body.dataset.tab === 'feed' && innerHeight + scrollY >= document.documentElement.scrollHeight - 160;
-    sessionStorage.setItem('kh-place', JSON.stringify({ tab: document.body.dataset.tab, y: scrollY, c, end, mcol: mCol, at: Date.now() }));
+    sessionStorage.setItem('kh-place', JSON.stringify({ tab: document.body.dataset.tab, y: scrollY, c, end, cols: colsMode.matches && document.body.dataset.tab === 'tickets' ? [...document.querySelectorAll('#list .col')].map(x => [x.dataset.s, x.querySelector('.colb').scrollTop]) : null, mcol: mCol, at: Date.now() }));
   } catch (e) {}
 });
 function backToPlace() {
   let p = null; try { p = JSON.parse(sessionStorage.getItem('kh-place') || 'null'); sessionStorage.removeItem('kh-place'); } catch (e) {}
-  if (!p || Date.now() - p.at > 60e3 || p.end || p.y < 40 || location.hash) return;
+  if (!p || Date.now() - p.at > 60e3 || p.end || (p.y < 40 && !(p.cols || []).some(x => x[1] > 0)) || location.hash) return;
   if (p.tab === 'tickets' && p.mcol !== mCol) { mCol = p.mcol; render(); }
   // разделы догружаются: подводим к месту три секунды, но сразу отпускаем, если человек сам взялся за экран
   let stop = false; const off = () => { stop = true; }, ev = ['wheel', 'touchstart', 'keydown', 'pointerdown']; ev.forEach(x => addEventListener(x, off, { passive: true }));
@@ -1904,6 +1928,7 @@ function backToPlace() {
     if (stop || Date.now() - t0 > 3000) return ev.forEach(x => removeEventListener(x, off));
     if (document.body.dataset.tab !== p.tab) return void setTimeout(go, 120); // прежний раздел ещё открывается
     if (p.tab === 'feed' && feed) feed.hold();
+    if (p.cols) { for (const [k, y] of p.cols) { const x = document.querySelector(`#list .col[data-s=${k}] .colb`); if (x && Math.abs(x.scrollTop - y) > 1) x.scrollTop = y; } return void setTimeout(go, 120); }
     let d = null;
     for (const [k, y] of p.c || []) { const r = placeBox()?.querySelector(`[data-id="${CSS.escape(k)}"]`)?.getBoundingClientRect(); if (r && r.height) { d = r.top - y; break; } }
     if (d == null) d = p.y - scrollY;
@@ -2061,7 +2086,7 @@ function goTicket(id) {
   const v = groupUp(tickets.filter(onBoard)).find(x => x.id === id || (x.group || []).some(y => y.id === id)) || t;
   if (['new', 'accepted', 'done'].includes(v.status)) mCol = v.status;
   if (!$('#roleSel').disabled) { if (offBoard(t)) $('#roleSel').value = role = t.staff_role; else if (role && t.staff_role !== role) { role = ''; $('#roleSel').value = ''; } }
-  if (archived(v)) { archOpen = true; archCard = v.id; }
+  if (archived(v)) { archOpen = true; archCard = v.id; } else openCards.add(v.id);
   render();
   const el = document.querySelector(`#list .card[data-id="${id}"], #list .card[data-ids~="${id}"]`);
   if (!el) { toast('Заявка #' + id, 'Её уже нет на доске: она отменена.'); return; }
@@ -2107,7 +2132,12 @@ $('#workBar').onclick = e => {
 };
 $('#mSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; mCol = b.dataset.c; render(); window.scrollTo({ top: 0 }); };
 $('#list').onclick = async e => {
-  const b = e.target.closest('button'); if (!b) return;
+  const b = e.target.closest('button');
+  // нажали на саму карточку или на стрелку — развернуть или свернуть; выделяют текст мышью — не мешаем
+  if (!b || 'moreCard' in b.dataset) {
+    const c = e.target.closest('.card'); if (!c || (!b && String(getSelection()).trim())) return;
+    const k = +c.dataset.id; if (!openCards.delete(k)) openCards.add(k); return render();
+  }
   if ('arch' in b.dataset) { archOpen = !archOpen; archCard = 0; return render(); }
   if (b.dataset.arow) { archCard = archCard === +b.dataset.arow ? 0 : +b.dataset.arow; return render(); }
   const card = b.closest('.card'), id = +(b.dataset.g || card.dataset.id), t = tickets.find(x => x.id === id);
@@ -2456,7 +2486,7 @@ async function loadRooms() {
   const SAY = `<div class="say"><span class="mic">${MIC}</span>Say it in your language<small>Скажите на своём языке · 用您的语言说<br>Kendi dilinizde söyleyin</small></div>`;
   const HEAD = {
     bed: `<div class="qh">Stay in bed.<br>We’ll bring it.</div><div class="tr">Не вставайте — мы принесём<br>不用起床，我们送到 · Yataktan kalkmayın, biz getirelim</div>` };
-  const card = (key, roomHtml) => `<div class="qcard"><div class="band"><div class="top"><span>K Hotel</span><i>24/7 · no app</i></div>${HEAD.bed}</div><div class="qbox"><img src="${qrCards[key].img}" alt="QR"></div>${SAY}${ICONS}<div class="foot"><div>K Hotel · AI concierge</div><div class="rm">${roomHtml}</div></div></div>`;
+  const card = (key, roomHtml) => `<div class="qcard"><div class="band"><div class="top"><span>K Hotel</span><i>24/7 · no app</i></div>${HEAD.bed}</div><div class="qbox"><img src="${qrCards[key].img}" alt="QR"></div>${SAY}${ICONS}<div class="cfoot"><div>K Hotel · AI concierge</div><div class="rm">${roomHtml}</div></div></div>`;
   const block = (key, label, file, link, test) => `<div class="qr${test ? ' noprint' : ''}"><div class="qlab">${label}</div>${qrCards[key].html}<div class="qact"><button class="btn" data-print="${esc(key)}">${ic('printer')} Распечатать</button><button class="btn ghost" data-dl="${esc(key)}">${ic('download')} Скачать</button><button class="btn ghost" data-dlqr="${esc(key)}">Только QR</button><a class="btn ghost" href="${link}" target="_blank">Открыть</a></div></div>`;
   // Общего QR нет: каждый QR привязан к своему номеру (в ссылке номер и его ключ)
   // тестовый номер — последним, без печати и не в архиве: его табличку в номер не вешают
