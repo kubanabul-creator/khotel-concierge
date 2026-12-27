@@ -462,6 +462,14 @@ label.chk input{width:18px;height:18px;accent-color:var(--blue)}
 .colh small{font-size:12.5px;font-weight:500;color:var(--muted)}
 .colh .n{margin-left:auto;min-width:26px;text-align:center;font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--panel);color:var(--muted);border:1px solid var(--line)}
 .col .card{padding:16px;gap:9px}
+/* архив сделанного под колонкой */
+.arch-b{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 14px;border:1px dashed var(--line);border-radius:14px;background:transparent;color:var(--muted);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.arch-b span{flex:1;text-align:left}.arch-b b{font-weight:700}.arch-b:hover{background:var(--panel)}
+.arch-d{font-size:12.5px;font-weight:700;color:var(--muted);padding:4px 4px 0}
+.arch-r{display:flex;gap:10px;width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:inherit;font-size:14px;line-height:1.35;text-align:left;cursor:pointer}
+.arch-r time{flex:none;color:var(--muted);font-variant-numeric:tabular-nums}
+.arch-r span{min-width:0;overflow-wrap:anywhere}.arch-r small{display:block;font-size:12.5px;color:var(--green);margin-top:1px}
+.arch-r[aria-expanded=true]{border-color:var(--blue)}
 .col .card .task{font-size:15px}
 .col .card .btn{padding:7px 12px;font-size:13.5px}
 .card.dragging{opacity:.45}
@@ -1371,6 +1379,9 @@ function menuBadge() {
   b.textContent = n > 99 ? '99+' : n; b.classList.toggle('hide', !n);
   $('#menuF').classList.toggle('hide', !feedUnread);
 }
+const ARCH_MIN = 30; // через сколько минут сделанное уходит с доски в архив
+const archived = t => t.status === 'done' && Date.now() - new Date(t.done_at || t.created_at) > ARCH_MIN * 60e3;
+let archOpen = false, archCard = 0;
 function render() {
   renderChat(); // сначала чаты: по ним считается «Гость ответил» на карточках
   // вход пропал: доска без входа была бы пустой, а пустая доска читается как «заявок нет»
@@ -1393,11 +1404,10 @@ function render() {
     ['red', 'Срочные', k.u, '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'],
     ['green', 'Сделано сегодня', k.d, '<path d="M20 6 9 17l-5-5"/>'],
   ].map(([c, l, v, ic]) => `<div class="kpi"><span class="ic ${c}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ic}</svg></span><div><div class="l">${l}</div><div class="v">${v}</div></div></div>`).join('');
-  const dayAgo = Date.now() - 24 * 3600e3;
   const COLS = [
     ['new', 'Новые', 'var(--blue)', '', t => t.status === 'new'],
     ['accepted', 'В работе', 'var(--orange)', '', t => t.status === 'accepted'],
-    ['done', 'Сделано', 'var(--green)', 'за сутки', t => t.status === 'done' && new Date(t.done_at || t.created_at) > dayAgo],
+    ['done', 'Сделано', 'var(--green)', `за ${ARCH_MIN} минут`, t => t.status === 'done' && !archived(t)],
   ];
   const card = t => `
     <div class="card ${t.urgent ? 'urgent' : ''} ${t.status === 'new' ? 'new' : ''} ${awaiting(t) ? 'answer' : ''}" data-id="${t.id}" draggable="true">
@@ -1439,8 +1449,25 @@ function render() {
     return `<section class="col" data-s="${st}">
       <div class="colh"><i style="background:${color}"></i>${title}${sub ? ' <small>' + sub + '</small>' : ''}<span class="n">${items.length}</span></div>
       ${items.map(card).join('') || '<div class="colempty">Пусто</div>'}
+      ${st === 'done' ? archHtml(list.filter(archived), card) : ''}
     </section>`;
   }).join('');
+}
+// Архив сделанного (решение 27.12.2026): через полчаса после «Сделано» карточка уходит с доски в список под колонкой.
+// Ничего не переносится и не удаляется: это те же заявки за неделю (loadTickets), строка раскрывается в обычную карточку.
+function archHtml(list, card) {
+  if (!list.length) return '';
+  const at = t => new Date(t.done_at || t.created_at), key = d => d.toLocaleDateString('sv-SE');
+  let h = `<button type="button" class="arch-b" data-arch aria-expanded="${archOpen}">${ic('clipboard')}<span>Архив за неделю</span><b>${list.length}</b><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${archOpen ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'}"/></svg></button>`;
+  if (!archOpen) return h;
+  let last = '';
+  for (const t of [...list].sort((a, b) => at(b) - at(a))) {
+    const d = at(t), k = key(d);
+    if (k !== last) { last = k; h += `<div class="arch-d">${k === key(new Date()) ? 'Сегодня' : k === key(new Date(Date.now() - 864e5)) ? 'Вчера' : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}</div>`; }
+    h += `<button type="button" class="arch-r" data-arow="${t.id}" aria-expanded="${archCard === t.id}"><time>${d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time><span><b>${esc(roomLabel(t))}</b> ${esc(taskText(t))}<small>${t.decision === 'yes' ? 'Одобрено' : t.decision === 'no' ? 'Отказано' : 'Сделано'} · ${esc(t.done_by || t.accepted_by || '')}</small></span></button>`;
+    if (archCard === t.id) h += card(t);
+  }
+  return h;
 }
 
 // «Добавить в справку»: заявка-вопрос, на который в справке не было ответа, и сотрудник уже ответил гостю.
@@ -1951,15 +1978,16 @@ function goTicket(id) {
   // сначала проверяем, есть ли что показать: иначе зря закрыли бы чат и увели с раздела
   const why = t.status === 'cancelled' ? 'Гость отменил эту просьбу.'
     : role && $('#roleSel').disabled && !onBoard(t) ? `Это заявка службы «${ROLES[t.staff_role] || t.staff_role}»: на вашей доске её нет.`
-      : t.status === 'done' && new Date(t.done_at || t.created_at) < Date.now() - 24 * 3600e3 ? 'Закрыта больше суток назад: на доске её уже нет.' : '';
+      : past(t) ? 'Это закрытый заказ кафе: он в разделе «Кафе» → «Архив».' : '';
   if (why) { toast('Заявка #' + id, why); return; }
   if (isPhone()) closeRoom();
   $('#tabs button[data-t=tickets]').click();
   if (['new', 'accepted', 'done'].includes(t.status)) mCol = t.status;
   if (!$('#roleSel').disabled) { if (offBoard(t)) $('#roleSel').value = role = t.staff_role; else if (role && t.staff_role !== role) { role = ''; $('#roleSel').value = ''; } }
+  if (archived(t)) { archOpen = true; archCard = id; }
   render();
   const el = document.querySelector(`#list .card[data-id="${id}"]`);
-  if (!el) { toast('Заявка #' + id, 'Её уже нет на доске: закрыта больше суток назад или отменена.'); return; }
+  if (!el) { toast('Заявка #' + id, 'Её уже нет на доске: она отменена.'); return; }
   el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1700);
 }
 $('#chatQuick').innerHTML = QUICK.map(q => `<button type="button">${q}</button>`).join('');
@@ -2003,6 +2031,8 @@ $('#workBar').onclick = e => {
 $('#mSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; mCol = b.dataset.c; render(); window.scrollTo({ top: 0 }); };
 $('#list').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return;
+  if ('arch' in b.dataset) { archOpen = !archOpen; archCard = 0; return render(); }
+  if (b.dataset.arow) { archCard = archCard === +b.dataset.arow ? 0 : +b.dataset.arow; return render(); }
   const card = b.closest('.card'), id = +card.dataset.id, t = tickets.find(x => x.id === id);
   if (b.dataset.a === 'accept') accept(id);
   if (b.dataset.a === 'check') goRoom(t.room);
@@ -2113,7 +2143,7 @@ $('#soundBtn').onclick = () => { sound = !sound; try { localStorage.setItem(soun
 const PAGES = {
   tickets: ['Заявки гостей', 'Новые просьбы появляются здесь сами. Звук слышен, пока панель открыта на экране; чтобы не пропустить заявку с закрытым телефоном, включите уведомления. Срочные — сверху и красным.'],
   chat: ['Сообщения', 'Переписка с гостями по номерам. Пишите по-русски — гость получит сообщение на своём языке.'],
-  assign: ['Поручения', 'Выберите службу и готовое поручение, напишите своё или скажите голосом. Ниже видно, кто принял и кто сделал.'],
+  assign: ['Поручения', 'Выберите службу и готовое поручение, напишите своё или скажите голосом. Здесь же видно, кто принял и кто сделал.'],
   log: ['Журнал диалогов', 'Сообщения гостей: что понял консьерж, что ответил и через сколько минут ответил сотрудник. Выберите дату, чтобы посмотреть прошлые дни.'],
   info: ['Справка отеля', 'Консьерж отвечает гостям только по этой справке. Изменения действуют сразу после сохранения.'],
   feed: ['Лента смены', 'Общая лента хаускипинга и ресепшна вместо группы. Заезды, выезды и уборка попадают сюда сами из «Номеров»; пишите, прикладывайте фото и голосовые, под объявлениями и происшествиями отмечайте «Прочитал(а)».'],

@@ -38,6 +38,7 @@ export function initAssign({ sb, me, esc, root, roleName, seeAll, also, toast, a
   root.innerHTML = `<div class="as">
     <div class="as-svc" id="asSvc" role="tablist" aria-label="Служба"></div>
     <p class="as-warn hide" id="asWarn"></p>
+    <div class="as-main">
     <section class="as-card">
       <div class="as-h"><h3>Готовые поручения</h3><button type="button" class="as-lnk" id="asEdit">Изменить</button></div>
       <div id="asPre"></div>
@@ -52,6 +53,7 @@ export function initAssign({ sb, me, esc, root, roleName, seeAll, also, toast, a
       <button type="button" class="btn as-send" id="asSend"></button>
       <p class="as-msg" id="asMsg" role="status"></p>
     </section>
+    </div>
     <section class="as-list"><h3 id="asHt">Отправленные</h3><div id="asRows"></div></section></div>`;
   const q = s => root.querySelector(s), text = q('#asText');
   const say = (t, bad) => { const m = q('#asMsg'); m.textContent = t || ''; m.classList.toggle('bad', !!bad); };
