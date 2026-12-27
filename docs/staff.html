@@ -462,6 +462,10 @@ label.chk input{width:18px;height:18px;accent-color:var(--blue)}
 .colh small{font-size:12.5px;font-weight:500;color:var(--muted)}
 .colh .n{margin-left:auto;min-width:26px;text-align:center;font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--panel);color:var(--muted);border:1px solid var(--line)}
 .col .card{padding:16px;gap:9px}
+/* общая карточка поручения нескольким людям */
+.gsum{font-size:14px;color:var(--muted)}.gsum b{color:var(--ink)}
+.gl{list-style:none;margin:0;padding:0}.gl li{display:flex;align-items:center;gap:8px;min-height:46px;padding:4px 0;border-top:1px solid var(--line)}
+.gl span{flex:1;min-width:0;font-size:14px;overflow-wrap:anywhere}.gl small{display:block;font-size:12.5px;color:var(--muted)}.gl .ok small{color:var(--green)}.gl .go small{color:var(--orange)}.gl .no small{color:var(--red)}
 /* архив сделанного под колонкой */
 .arch-b{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 14px;border:1px dashed var(--line);border-radius:14px;background:transparent;color:var(--muted);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .arch-b span{flex:1;text-align:left}.arch-b b{font-weight:700}.arch-b:hover{background:var(--panel)}
@@ -1207,7 +1211,7 @@ function ringList() {
   if (!me || authLost || !can('tickets') || ownOff()) return [];
   const now = Date.now();
   return tickets.filter(t => {
-    if (t.status !== 'new' || ownTask(t) || aside(t)) return false;
+    if (t.status !== 'new' || ownTask(t) || aside(t) || notMine(t)) return false;
     const age = now - new Date(t.created_at), here = ringFrom.has(t.id) ? now - ringFrom.get(t.id) : age;
     if (t.urgent) return canAct(t) && here < 30 * 60e3;
     if (resting() || !canAct(t)) return false;
@@ -1215,8 +1219,15 @@ function ringList() {
   });
 }
 
+// Личное поручение (tickets.for_login, 27.12.2026): выполняет названный человек, коллеги по службе его не видят.
+// Поручение нескольким — по заявке на каждого с общим group_id: у выбранных своя карточка, у руководства и ресепшна одна общая (groupUp).
+// Те же правила в базе (триггер tickets_personal) и в уведомлениях (notifyTicket, doers в push.ts)
+const notMine = t => !!me && !!t.for_login && t.for_login !== me.login;
+const hidden = t => notMine(t) && !seeAll() && !can('assign');
+// одно поручение нескольким людям в счётчиках — одно
+const uniq = l => { const s = new Set(); return l.filter(t => !t.group_id || (!s.has(t.group_id) && s.add(t.group_id))); };
 // Заявка «моя»: её я вижу на доске и о ней мне нужен звук
-const mine = t => !!me && (me.owner || me.role === 'all' || can('tickets_all') || t.staff_role === me.role || (ALSO_ROLES[me.role] || []).includes(t.staff_role));
+const mine = t => !!me && (me.owner || me.role === 'all' || can('tickets_all') || myRole(t));
 // Заявку ведёт другая служба, но видна она и моей (tickets.also_role, ставит база): завтрак в номер относит официант, готовит кухня
 const alsoMine = t => !!me && !!t.also_role && t.also_role === me.role;
 const isOpen = t => t.status === 'new' || t.status === 'accepted';
@@ -1242,7 +1253,7 @@ const watcher = t => can('tickets_all') && !myRole(t);
 const sentAt = t => Math.max(startAt(t), t.resent_at ? +new Date(t.resent_at) : 0);
 const resendIn = t => Math.max(0, Math.ceil(RESEND_MIN - (Date.now() - sentAt(t)) / 60000));
 function watchLine(t) {
-  const n = t.resent_sent, svc = esc(ROLES[t.staff_role] || t.staff_role);
+  const n = t.resent_sent, svc = esc(t.for_name || ROLES[t.staff_role] || t.staff_role);
   // кухне: что от неё нужно по чужой заявке — и пока её не приняли, и пока завтрак ещё не отнесли
   if (alsoMine(t) && isOpen(t)) return `<div class="watch"><b>Приготовьте${t.due_at ? ' ' + dueText(t) : ' сейчас'}.</b> Отнесёт «${svc}», он и закроет заявку.</div>`;
   if (t.status !== 'new' || myRole(t)) return '';
@@ -1260,7 +1271,7 @@ async function resend(id) {
   const { data, error } = await sb.rpc('ticket_resend', { p_id: id });
   if (error) { await loadTickets(); toast('Не переотправлено', error.message); return; }
   Object.assign(t, data || {}); render();
-  toast('Переотправлено · ' + roomLabel(t), 'Сообщение снова ушло службе «' + (ROLES[t.staff_role] || t.staff_role) + '».');
+  toast('Переотправлено · ' + roomLabel(t), t.for_name ? 'Сообщение снова ушло: ' + t.for_name + '.' : 'Сообщение снова ушло службе «' + (ROLES[t.staff_role] || t.staff_role) + '».');
 }
 // Поручение без номера записано с номером «—»: чата у него нет, в подписи «Без номера»
 const noRoom = t => !t.room || t.room === '—';
@@ -1269,7 +1280,7 @@ const tkLine = t => (noRoom(t) ? '' : 'Номер ' + t.room + ' · ') + taskTex
 // Что стоит на доске. Фильтр службы (у сотрудника без «видит все» он закреплён) срочные заявки не прячет:
 // её видят все, а принимает своя служба. Закрытая срочная остаётся у того, кто её делал
 const past = t => OWN_ONLY.includes(t.staff_role) && t.status === 'done' && new Date(t.done_at || t.created_at) < new Date().setHours(0, 0, 0, 0); // закрытый вчера заказ кафе — уже в «Архиве»
-const onBoard = t => t.status !== 'cancelled' && !past(t) && (!role ? !offBoard(t) : t.staff_role === role || (role === me?.role && ((ALSO_ROLES[role] || []).includes(t.staff_role) || alsoMine(t)))
+const onBoard = t => t.status !== 'cancelled' && !past(t) && !hidden(t) && (!role ? !offBoard(t) : t.staff_role === role || (role === me?.role && ((ALSO_ROLES[role] || []).includes(t.staff_role) || alsoMine(t)))
   || (t.urgent && (isOpen(t) || (!!me && t.accepted_by === me.name))));
 // Кому база отдаёт сводку ресепшна с именами гостей (то же условие, что в «Номерах» и в политике чтения room_today)
 const fullToday = () => can('hk_front') || can('hk_inspect') || can('hk_stay') || can('tickets_all');
@@ -1295,7 +1306,7 @@ function duePill(t) {
 }
 // Заявки «ко времени», которые ещё впереди или просрочены: отдельным списком над доской, чтобы смена их не забыла
 function dueBar() {
-  const list = tickets.filter(t => t.due_at && isOpen(t) && !offBoard(t) && (seeAll() || myRole(t) || alsoMine(t))).sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
+  const list = uniq(tickets.filter(t => t.due_at && isOpen(t) && !offBoard(t) && (seeAll() || myRole(t) || alsoMine(t)))).sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
   const el = $('#dueBar'); el.classList.toggle('hide', !list.length);
   el.innerHTML = list.length ? `<b>${ic('clock')} Ко времени</b>` + list.map(t => {
     const late = new Date(t.due_at) < Date.now();
@@ -1310,9 +1321,10 @@ function pushPill(t) {
 // Непринятые заявки моей службы: повторяем звук и держим полосу на всех вкладках, пока их не примут.
 // Чужие у наблюдающего ресепшна — только когда служба молчит 5 минут (о заказах кафе не напоминаем и ему)
 const waitingMine = () => can('tickets') ? tickets.filter(t => t.status === 'new' && (seeAll() || myRole(t)) && !aside(t) && Date.now() - (canAct(t) || t.urgent ? startAt(t) : sentAt(t)) > (canAct(t) || t.urgent ? 1 : RESEND_MIN) * 60e3) : [];
+const waitingOnce = () => uniq(waitingMine());
 let nagN = 0;
 function nag() {
-  const w = waitingMine(), bar = $('#nagBar');
+  const w = waitingOnce(), bar = $('#nagBar');
   if (!w.length || !me) { bar.classList.add('hide'); nagN = 0; return; }
   const old = w.reduce((a, t) => startAt(t) < startAt(a) ? t : a), m = Math.round((Date.now() - startAt(old)) / 60000);
   const urg = w.some(t => t.urgent);
@@ -1325,7 +1337,7 @@ function nagTick() {
   if (KHRing.on()) return; // уже звонит
   // звук — пока заявка «свежая»: обычная до 2 часов, срочная до 30 минут (столько же напоминает сервер);
   // дальше остаётся только полоса, иначе забытая заявка пищала бы без конца
-  const w = waitingMine().filter(t => Date.now() - startAt(t) < (t.urgent ? 30 : 120) * 60e3); if (!w.length) return;
+  const w = waitingOnce().filter(t => Date.now() - startAt(t) < (t.urgent ? 30 : 120) * 60e3); if (!w.length) return;
   // срочные — каждые 30 секунд, обычные — каждые полторы минуты
   nagN++;
   if (w.some(t => t.urgent) || nagN % 3 === 0) { beep(3); const t = w[0]; toast(`Не принято: ${w.length}`, tkLine(t), { urg: t.urgent, go: () => goTicket(t.id) }); }
@@ -1386,8 +1398,8 @@ function render() {
   renderChat(); // сначала чаты: по ним считается «Гость ответил» на карточках
   // вход пропал: доска без входа была бы пустой, а пустая доска читается как «заявок нет»
   if (authLost) { $('#kpis').innerHTML = ''; $('#mSeg').innerHTML = ''; $('#dueBar').classList.add('hide'); $('#workBar').classList.add('hide'); $('#nagBar').classList.add('hide'); $('#list').innerHTML = '<div class="empty" style="grid-column:1/-1">Сессия закончилась, войдите заново.</div>'; return; }
-  const list = tickets.filter(onBoard);
-  const counted = t => mine(t) && !aside(t), nBadge = tickets.filter(t => counted(t) && (t.status === 'new' || awaiting(t))).length;
+  const list = groupUp(tickets.filter(onBoard));
+  const counted = t => mine(t) && !aside(t), nBadge = uniq(tickets.filter(t => counted(t) && (t.status === 'new' || awaiting(t)))).length;
   $('#newCnt').textContent = nBadge; $('#newCnt').classList.toggle('hide', !nBadge);
   menuBadge(); nag(); dueBar(); workBar();
   // в заголовке вкладки — новые заявки и чаты с непрочитанным (без повторов)
@@ -1409,7 +1421,7 @@ function render() {
     ['accepted', 'В работе', 'var(--orange)', '', t => t.status === 'accepted'],
     ['done', 'Сделано', 'var(--green)', `за ${ARCH_MIN} минут`, t => t.status === 'done' && !archived(t)],
   ];
-  const card = t => `
+  const card = t => t.group ? groupCard(t) : `
     <div class="card ${t.urgent ? 'urgent' : ''} ${t.status === 'new' ? 'new' : ''} ${awaiting(t) ? 'answer' : ''}" data-id="${t.id}" draggable="true">
       <div class="top">
         <span class="room">${esc(roomLabel(t))}</span>
@@ -1420,6 +1432,7 @@ function render() {
         ${duePill(t)}${t.ask_decision && isOpen(t) ? '<span class="pill ask">нужен ответ: да или нет</span>' : ''}
         ${waitPill(t)}${workPill(t)}${pushPill(t)}
         <span class="pill">${esc(ROLES[t.staff_role] || t.staff_role)}</span>
+        ${t.for_login ? `<span class="pill ask">${notMine(t) ? 'лично: ' + esc(t.for_name) : 'лично вам'}</span>` : ''}
         ${t.reason === 'staff' ? '' : `<span class="pill">${esc(LANGS[t.lang] || t.lang || '?')}</span>`}
         <span class="time">${ago(t.created_at)} · #${t.id}</span>
       </div>
@@ -1428,7 +1441,7 @@ function render() {
         : `<div class="guest"><b>Гость:</b> «${esc(t.guest_text)}»${t.guest_text_ru && t.lang !== 'ru' ? '<br><b>Перевод:</b> «' + esc(t.guest_text_ru) + '»' : ''}</div>
       ${t.reason ? `<div class="reason">Почему передано: ${esc(t.reason)}</div>` : ''}`}
       ${t.from_role && t.from_role !== 'duty' && t.from_role !== t.staff_role ? `<div class="fromrole">${esc(ROLES[t.from_role] || t.from_role)} → ресепшн: в службе сейчас никого нет</div>` : ''}
-      ${lastLine(t)}${watchLine(t)}
+      ${mates(t)}${lastLine(t)}${watchLine(t)}
       <div><span class="pill dot ${t.status}">${t.status === 'new' ? 'Новая' : t.status === 'accepted' ? 'В работе · ' + esc(t.accepted_by) : t.status === 'done' ? (t.decision === 'yes' ? 'Одобрено · ' : t.decision === 'no' ? 'Отказано · ' : 'Сделано · ') + esc(t.done_by || t.accepted_by) : t.status}</span>${t.guest_rating === 1 ? '<span class="rate-b up" title="Оценка гостя">' + ic('up') + ' гость доволен</span>' : t.guest_rating === -1 ? '<span class="rate-b down" title="Оценка гостя">' + ic('down') + ' гость недоволен</span>' : ''}</div>
       <div class="btns">
         ${t.status === 'new' && watcher(t) && !resendIn(t) ? `<button class="btn${canAct(t) ? ' ghost' : ''}" data-a="resend">Переотправить сообщение</button>` : ''}
@@ -1455,6 +1468,35 @@ function render() {
 }
 // Архив сделанного (решение 27.12.2026): через полчаса после «Сделано» карточка уходит с доски в список под колонкой.
 // Ничего не переносится и не удаляется: это те же заявки за неделю (loadTickets), строка раскрывается в обычную карточку.
+function groupUp(list) {
+  const out = [], seen = new Set();
+  for (const t of list) {
+    if (!t.group_id || !notMine(t)) { out.push(t); continue; }
+    if (seen.has(t.group_id)) continue; seen.add(t.group_id);
+    const g = tickets.filter(x => x.group_id === t.group_id && x.status !== 'cancelled').sort((a, b) => String(a.for_name).localeCompare(String(b.for_name), 'ru'));
+    if (g.some(x => !notMine(x))) continue; // поручение дано и мне: у меня своя карточка, остальные видны в ней
+    if (g.length < 2) { out.push(t); continue; }
+    const all = s => g.every(x => x.status === s), last = f => g.reduce((a, x) => x[f] && x[f] > (a || '') ? x[f] : a, null);
+    out.push({ ...t, id: Math.min(...g.map(x => x.id)), group: g, status: all('done') ? 'done' : all('new') ? 'new' : 'accepted', done_at: all('done') ? last('done_at') : null, done_by: g.map(x => first(x.for_name)).join(', ') });
+  }
+  return out;
+}
+const taskState = x => x.status === 'done' ? ['ok', 'сделано ' + dt(x.done_at || x.created_at)] : x.status === 'accepted' ? ['go', 'в работе с ' + dt(x.accepted_at || x.created_at)] : ['no', 'не принято'];
+// карточка исполнителя: кто ещё получил это поручение и как у них дела
+function mates(t) {
+  const g = t.group_id ? tickets.filter(x => x.group_id === t.group_id && x.id !== t.id && x.status !== 'cancelled') : [];
+  return g.length ? `<div class="reason">Такая же задача у коллег: ${g.map(x => `${esc(first(x.for_name))} — ${taskState(x)[1]}`).join(', ')}</div>` : '';
+}
+// общая карточка для ресепшна и руководства: кто принял, кто сделал, кого ждём
+function groupCard(t) {
+  const g = t.group, wait = g.filter(x => x.status !== 'done').map(x => first(x.for_name)), n = g.length - wait.length;
+  return `<div class="card ${t.status === 'new' ? 'new' : ''}" data-id="${t.id}" data-ids="${g.map(x => x.id).join(' ')}">
+    <div class="top"><span class="room">${esc(roomLabel(t))}</span>${duePill(t)}${waitPill(t)}<span class="pill">${esc(ROLES[t.staff_role] || t.staff_role)}</span><span class="time">${ago(t.created_at)}</span></div>
+    <div class="task">${esc(taskText(t))}</div>
+    <div class="gsum">${wait.length ? `Сделали <b>${n} из ${g.length}</b> · ждём: ${esc(wait.join(', '))}` : `Сделали все: <b>${n}</b>`}</div>
+    <ul class="gl">${g.map(x => { const [c, s] = taskState(x); return `<li class="${c}"><span><b>${esc(x.for_name)}</b><small>${s}${x.status === 'new' && x.push_sent === 0 ? ' · уведомление не дошло' : ''}</small></span>${x.status === 'new' && watcher(x) && !resendIn(x) ? `<button class="btn ghost" data-a="resend" data-g="${x.id}">Напомнить</button>` : ''}${isOpen(x) && canAct(x) ? `<button class="btn ghost" data-a="done" data-g="${x.id}">Сделано</button>` : ''}</li>`; }).join('')}</ul>
+  </div>`;
+}
 function archHtml(list, card) {
   if (!list.length) return '';
   const at = t => new Date(t.done_at || t.created_at), key = d => d.toLocaleDateString('sv-SE');
@@ -1544,7 +1586,7 @@ async function accept(id) {
   if (t && matchMedia('(max-width:640px)').matches && mCol !== 'accepted') toast('Принято · ' + roomLabel(t), 'Заявка в колонке «В работе». Нажмите, чтобы открыть.', { go: () => goTicket(id) });
 }
 async function unaccept(id) {
-  if (await ask('Вернуть заявку в «Новые»?', 'Её сможет принять другой сотрудник.', 'Вернуть', 'Отмена')) setStatus(id, 'new');
+  if (await ask('Вернуть заявку в «Новые»?', tickets.some(t => t.id === id && t.for_login) ? 'Поручение личное, оно останется за вами.' : 'Её сможет принять другой сотрудник.', 'Вернуть', 'Отмена')) setStatus(id, 'new');
 }
 // Вопрос с двумя своими кнопками (у системного confirm подписи кнопок поменять нельзя). body — разметка полей под текстом.
 // Ответ: само окно — нажали правую кнопку (из него читают поля), false — левую, null — закрыли без ответа (Esc)
@@ -1605,7 +1647,7 @@ const isPhone = () => matchMedia('(max-width:999px)').matches;
 const watching = () => document.visibilityState === 'visible' && document.hasFocus();
 // Все чаты видят владелец и те, кому открыты заявки всех служб (ресепшн); остальные — номера со своими заявками
 const seeAll = () => !!me && (me.owner || me.role === 'all' || can('tickets_all'));
-const myRole = t => t.staff_role === me.role || (ALSO_ROLES[me.role] || []).includes(t.staff_role);
+const myRole = t => t.for_login ? t.for_login === me.login : t.staff_role === me.role || (ALSO_ROLES[me.role] || []).includes(t.staff_role);
 // заявка «моя» для переписки: моей службы или чужая, которую я взял в работу
 // Чат номера сотрудник видит по заявкам своей службы и по заявке, которую он сам принял или закрыл.
 const myTicket = t => myRole(t) || (!!t.accepted_by && t.accepted_by === me.name);
@@ -1982,11 +2024,12 @@ function goTicket(id) {
   if (why) { toast('Заявка #' + id, why); return; }
   if (isPhone()) closeRoom();
   $('#tabs button[data-t=tickets]').click();
-  if (['new', 'accepted', 'done'].includes(t.status)) mCol = t.status;
+  const v = groupUp(tickets.filter(onBoard)).find(x => x.id === id || (x.group || []).some(y => y.id === id)) || t;
+  if (['new', 'accepted', 'done'].includes(v.status)) mCol = v.status;
   if (!$('#roleSel').disabled) { if (offBoard(t)) $('#roleSel').value = role = t.staff_role; else if (role && t.staff_role !== role) { role = ''; $('#roleSel').value = ''; } }
-  if (archived(t)) { archOpen = true; archCard = id; }
+  if (archived(v)) { archOpen = true; archCard = v.id; }
   render();
-  const el = document.querySelector(`#list .card[data-id="${id}"]`);
+  const el = document.querySelector(`#list .card[data-id="${id}"], #list .card[data-ids~="${id}"]`);
   if (!el) { toast('Заявка #' + id, 'Её уже нет на доске: она отменена.'); return; }
   el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1700);
 }
@@ -2033,7 +2076,7 @@ $('#list').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return;
   if ('arch' in b.dataset) { archOpen = !archOpen; archCard = 0; return render(); }
   if (b.dataset.arow) { archCard = archCard === +b.dataset.arow ? 0 : +b.dataset.arow; return render(); }
-  const card = b.closest('.card'), id = +card.dataset.id, t = tickets.find(x => x.id === id);
+  const card = b.closest('.card'), id = +(b.dataset.g || card.dataset.id), t = tickets.find(x => x.id === id);
   if (b.dataset.a === 'accept') accept(id);
   if (b.dataset.a === 'check') goRoom(t.room);
   if (b.dataset.a === 'resend') { b.disabled = true; await resend(id); b.disabled = false; }
