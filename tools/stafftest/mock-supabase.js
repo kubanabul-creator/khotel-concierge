@@ -37,6 +37,9 @@ const DB = window.__DB = {
     { id: 7, created_at: ago(12), kind: 'msg', room: '306', text: 'Пятно на полотенце, не выходит', photo: 'demo/towel.jpg', by_name: 'Ширин Борошова', by_login: 'shirin', by_role: 'maid', media_bucket: 'feed-media', acks: [] },
     { id: 8, created_at: ago(6), kind: 'event', ev: 'checkout', room: '208', text: 'Выезд — номер в уборку', by_name: 'Нурсултан Ресепшн', by_login: 'nursultan', by_role: 'front', media_bucket: 'room-photos', acks: [] },
     { id: 9, created_at: ago(1), kind: 'event', ev: 'checkin', room: '212', text: 'Заезд', by_name: 'Нурсултан Ресепшн', by_login: 'nursultan', by_role: 'front', media_bucket: 'room-photos', acks: [] },
+    // «@Имя»: сообщение адресовано вошедшему (отметка «Вам») и другому сотруднику
+    { id: 10, created_at: ago(0.6), kind: 'msg', room: '204', text: '@Айгуль Т. гость 204 ждёт халат, занесите, пожалуйста', by_name: 'Нурсултан Ресепшн', by_login: 'nursultan', by_role: 'front', media_bucket: 'feed-media', acks: [] },
+    { id: 11, created_at: ago(0.4), kind: 'msg', room: '306', text: '@Ширин полотенце из 306 отдайте в прачечную', by_name: 'Гульнара Старшая', by_login: 'gulnara', by_role: 'senior', media_bucket: 'feed-media', acks: [] },
   ],
   // заезды и выезды: с последнего начинается чат нынешнего гостя
   room_events: [
@@ -129,6 +132,9 @@ DB.tickets.push(cafeTk(140, '204', 1500, 'done', [dish('Авторский за�
 Object.assign(DB.cafe_orders.find(o => o.id === 131), { note: 'no onions please', note_ru: 'без лука, пожалуйста', currency: 'USD', total_cur: 8.01 });
 window.__cafeOrder = (room = '205', m = 0, push = 0) => { const t = cafeTk(Date.now(), room, m, 'new', [dish('Овощной салат с курицей', 500), dish('Салат с уткой', 600)]); t.push_sent = push; window.__emit('tickets', 'INSERT', t); return t.id; };
 // настройки, прежние значения которых база складывает в settings_history (30 последних на ключ)
+// Сотрудники для подсказки «@ Кому» в «Ленте смены». Две Айгуль: подпись после «@» у них «Айгуль Т.» и «Айгуль К.»
+for (const [login, name, role] of [['nursultan', 'Нурсултан Ресепшн', 'front'], ['gulnara', 'Гульнара Старшая', 'senior'], ['shirin', 'Ширин Борошова', 'maid'], ['aigul_k', 'Айгуль Кадырова', 'maid'], ['bakyt', 'Бакыт Инженеров', 'eng']])
+  if (!DB.staff.some(x => x.login === login)) DB.staff.push({ login, email: login + '@staff.khotel.internal', name, role, owner: false, active: true });
 const HIST_KEYS = ['hotel_info', 'rules', 'guest_card', 'kb_learned'];
 const KEY_OF = { settings: 'key', role_access: 'role' };
 function q(table) {
