@@ -2837,6 +2837,7 @@ async function start() {
   pushState().then(() => { ownBell(); cafe.who(); pushKnown = true; shiftAsk(cafeMan()); });
   setInterval(shiftAsk, 20000);
   restDraw(); setInterval(restDraw, 60000);
+  shiftMark(true); setInterval(shiftMark, 60000);
   await loadTickets(); tickets.forEach(t => seen.add(t.id));
   // на компьютере возвращаем окно сообщений, если оно было открыто до обновления страницы
   try { const st = JSON.parse(sessionStorage.getItem('kh-chat') || 'null'); chatReady = true; if (st && st.o && !isPhone() && can('tickets')) { if (st.r) openChat(st.r, st.t || null); else { chatOpen = true; render(); } } } catch (e) {}
@@ -3489,7 +3490,7 @@ function restDraw() {
   if (on) bar.innerHTML = `<b>Вы отдыхаете до ${till}</b>Обычные заявки на ваши устройства не приходят, срочные и происшествия придут. <button class="btn" id="restOff">Я на смене</button>`;
 }
 async function restSet(hours) {
-  try { const r = await fn({ action: 'rest_set', hours }); me.rest_until = r.rest_until; restDraw(); if (!hours) shiftAsk(true); }
+  try { const r = await fn({ action: 'rest_set', hours }); me.rest_until = r.rest_until; restDraw(); if (feed) feed.shift(); if (!hours) { shiftMark(true); shiftAsk(true); } }
   catch (e) { alert('Не получилось: ' + e.message); }
 }
 $('#restBtn').onclick = () => {
@@ -3497,6 +3498,15 @@ $('#restBtn').onclick = () => {
   if (confirm(`Смена закончена? Следующие ${REST_H} часов обычные заявки не будут приходить на ваши устройства. Срочные заявки и происшествия придут. Вернуть уведомления раньше можно кнопкой «Я на смене».`)) restSet(REST_H);
 };
 $('#restBar').onclick = e => { if (e.target.closest('#restOff')) restSet(0); };
+// Кто на смене (подсказка «@ Кому» в «Ленте смены»): открытая панель сама отмечает смену функцией базы shift_seen(),
+// «Смена закончена» её снимает. Не чаще раза в 5 минут; функции в базе нет — больше не зовём.
+let shiftMarkAt = 0;
+async function shiftMark(now) {
+  if (!me || authLost || document.hidden || resting() || shiftMarkAt === Infinity || (now !== true && Date.now() - shiftMarkAt < 5 * 60e3)) return;
+  shiftMarkAt = Date.now();
+  try { const { error } = await sb.rpc('shift_seen'); if (error && error.code === 'PGRST202') shiftMarkAt = Infinity; } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => shiftMark());
 let pushOn = false;
 // Владелец выключил уведомления на этом устройстве: не всплывает и «входящий звонок», заявки видны на доске и в плашках
 const ownOff = () => !!me && !!me.owner && !pushOn;

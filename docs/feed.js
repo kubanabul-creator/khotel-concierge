@@ -17,7 +17,7 @@ const SURE = { incident: ['Отправить как происшествие?',
 
 // onRoom(номер) — открыть карточку в «Номерах» (canRoom — открыт ли сотруднику этот раздел), ask — окно вопроса панели
 export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom, canRoom, ask }) {
-  let items = [], rooms = [], loaded = false, loading = false, chan = null, pres = null, subbed = false, kind = 'msg', file = null, rec = null, recT = 0, recBusy = false, online = [], busy = false, more = true, moreBusy = false, pinUntil = 0, peekN = 0, peekAt = 0, recCancel = false, voiceUp = 0, staffRows = [], people = [], alias = [], at = null, atSkip = -1;
+  let items = [], rooms = [], loaded = false, loading = false, chan = null, pres = null, subbed = false, kind = 'msg', file = null, rec = null, recT = 0, recBusy = false, online = [], busy = false, more = true, moreBusy = false, pinUntil = 0, peekN = 0, peekAt = 0, recCancel = false, voiceUp = 0, staffRows = [], people = [], alias = [], byFn = false, peopleAt = 0, at = null, atSkip = -1;
   // подписанные ссылки на фото и голосовые: выдаются на 6 часов, через 5 берём заново
   const urls = {}, TTL = 5 * 3600e3;
   const url = m => urls[m] && Date.now() - urls[m].at < TTL ? urls[m].u : '';
@@ -47,11 +47,12 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
   // что не совпадает ни с кем другим. alias — все варианты, длинные первыми; общий для двоих вариант никого не называет.
   function index(list) {
     const seen = new Map();
-    for (const p of list) if (p && p.login && p.name && !seen.has(p.login)) seen.set(p.login, { login: p.login, name: String(p.name).trim(), role: p.role || '' });
+    for (const p of list) if (p && p.login && p.name && !seen.has(p.login)) seen.set(p.login, { login: p.login, name: String(p.name).trim(), role: p.role || '', on: p.on_shift, rest: p.rest_until });
     people = [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
     const m = new Map(), forms = p => [p.name.split(/\s+/)[0], short(p.name), p.name, p.login];
     for (const p of people) for (const a of new Set(forms(p).map(norm))) if (a) m.set(a, m.has(a) && m.get(a) !== p ? null : p);
-    for (const p of people) p.h = forms(p).find(v => m.get(norm(v)) === p) || p.login;
+    // список неполный — тёзку можем не видеть: подставляем полное имя, сервер по нему не ошибётся
+    for (const p of people) p.h = (staffRows.length < 2 ? [p.name] : forms(p)).find(v => m.get(norm(v)) === p) || p.login;
     alias = [...m.entries()].sort((a, b) => b[0].length - a[0].length);
   }
   // Полного списка нет (функции feed_people в базе ещё нет, а таблица staff отдаёт сотруднику только его строку):
@@ -68,15 +69,31 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     }
     index([...known, { login: me.login, name: me.name, role: me.role }]);
   }
+  // Кто на смене: решает база (on_shift: открывал панель за 12 часов и не нажал «Смена закончена»).
+  // Без функции базы — кто сейчас в программе или что-то делал в ленте и «Номерах» за 12 часов и не отдыхает.
+  const SHIFT = 12 * 3600e3;
+  function onShift(p) {
+    if (typeof p.on === 'boolean') return p.on;
+    const o = online.find(v => v.login === p.login), fresh = v => Date.now() - new Date(v).getTime() < SHIFT;
+    if ((o && o.rest) || (p.rest && new Date(p.rest) > Date.now())) return false;
+    return !!o || items.some(x => (x.by_login === p.login && fresh(x.created_at)) || (x.acks || []).some(a => a.login === p.login && fresh(a.at)));
+  }
   let peopleJob = null;
   function loadPeople() {
     return peopleJob ||= (async () => {
-      // все действующие сотрудники: функция базы feed_people() (login, name, role); нет её — таблица staff
+      // все действующие сотрудники: функция базы feed_people() (login, name, role, on_shift); нет её — таблица staff
       let rows = [];
-      try { const r = await sb.rpc('feed_people'); if (!r.error && Array.isArray(r.data)) rows = r.data; } catch (e) {}
-      if (rows.length < 2) try { const { data } = await sb.from('staff').select('login,name,role').eq('active', true).order('name'); if ((data || []).length > rows.length) rows = data; } catch (e) {}
+      try { const r = await sb.rpc('feed_people'); if (!r.error && Array.isArray(r.data)) { rows = r.data; byFn = rows.length > 1; } } catch (e) {}
+      peopleAt = Date.now();
+      if (rows.length < 2) try { const { data } = await sb.from('staff').select('login,name,role,rest_until').eq('active', true).order('name'); if ((data || []).length > rows.length) rows = data; } catch (e) {}
       staffRows = rows; reindex();
     })();
+  }
+  // смена меняется в течение дня: открыли подсказку, а списку больше минуты — перечитываем
+  async function freshPeople() {
+    if (!byFn || Date.now() - peopleAt < 60e3) return;
+    peopleAt = Date.now();
+    try { const r = await sb.rpc('feed_people'); if (r.error || !Array.isArray(r.data) || r.data.length < 2) return; staffRows = r.data; reindex(); if (at) atSync(); } catch (e) {}
   }
   // Текст по кускам: строка или { p: сотрудник, t: как написано }
   function parts(text) {
@@ -187,9 +204,12 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
         if (staffRows.length < 2) reindex();
         drawOnline(); if (at) atSync();
       });
-      pres.subscribe(s => { if (s === 'SUBSCRIBED' && pres.track) pres.track({ login: me.login, name: me.name, role: me.role }).catch(() => {}); });
+      pres.subscribe(s => { if (s === 'SUBSCRIBED' && pres.track) track(); });
     } catch (e) {}
   }
+
+  // rest — нажал «Смена закончена»: в подсказку «@ Кому» не попадает, даже если панель открыта
+  function track() { try { if (pres && pres.track) Promise.resolve(pres.track({ login: me.login, name: me.name, role: me.role, rest: !!me.rest_until && new Date(me.rest_until) > Date.now() })).catch(() => {}); } catch (e) {} }
 
   function drawOnline() {
     const seen = new Set(), list = online.filter(o => o.login && !seen.has(o.login) && seen.add(o.login));
@@ -312,10 +332,10 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     return { start: i, end: pos, q: norm(raw) };
   }
   // Поиск: сначала имя с этих букв, потом фамилия или другое слово имени, потом логин, потом служба; кто в программе — выше
-  function atList(qn) {
+  function atList(qn, off = false) {
     const on = new Set(online.map(o => o.login));
     const rank = p => { const n = norm(p.name); return !qn ? 1 : n.startsWith(qn) ? 0 : n.split(' ').some(w => w.startsWith(qn)) ? 1 : lc(p.login).startsWith(qn) ? 2 : norm(rname(p.role)).split(' ').some(w => w.startsWith(qn)) ? 3 : -1; };
-    return people.filter(p => p.login !== me.login).map(p => [rank(p), p]).filter(v => v[0] >= 0)
+    return people.filter(p => p.login !== me.login && onShift(p) !== off).map(p => [rank(p), p]).filter(v => v[0] >= 0)
       .sort((a, b) => a[0] - b[0] || on.has(b[1].login) - on.has(a[1].login) || a[1].name.localeCompare(b[1].name, 'ru')).map(v => v[1]);
   }
   function atDraw() {
@@ -323,9 +343,8 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     if (!at) { box.innerHTML = ''; return; }
     const on = new Set(online.map(o => o.login)), ini = n => n.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
     box.innerHTML = at.list.length ? at.list.map((p, i) => `<button type="button" role="option" aria-selected="${i === at.i}" class="fd-ato${i === at.i ? ' on' : ''}" data-at="${i}"><span class="fd-ava">${esc(ini(p.name))}</span><span class="fd-atn"><b>${esc(p.name)}</b>${rname(p.role) ? `<i>${esc(rname(p.role))}</i>` : ''}</span>${on.has(p.login) ? '<span class="fd-dot" title="Сейчас в программе"></span>' : ''}</button>`).join('')
-      : '<p class="fd-atz">Список сотрудников пуст. Он появится, когда коллеги напишут в ленту или войдут в программу.</p>';
-    // неполный список: честно говорим, кого в нём нет
-    if (at.list.length && staffRows.length < 2 && !at.q) box.insertAdjacentHTML('beforeend', '<p class="fd-atz">Показаны те, кто сейчас в программе или недавно был в ленте.</p>');
+      : `<p class="fd-atz">${at.off ? esc(at.off) + ' — сейчас не на смене' : 'Кроме вас, на смене никого нет'}</p>`;
+    if (at.list.length && !at.q) box.insertAdjacentHTML('beforeend', '<p class="fd-atz">Показаны те, кто сейчас на смене</p>');
     const cur = box.querySelector('.on'); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
   }
   function atClose() { at = null; atDraw(); }
@@ -333,11 +352,12 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     const f = atFind();
     if (!f || f.start === atSkip) { if (!f) atSkip = -1; if (at) atClose(); return; }
     atSkip = -1;
-    const list = atList(f.q);
-    // по буквам никого нет — подсказку прячем; пустой запрос («@» или кнопка «Кому») показывает всех
-    if (!list.length && f.q) { if (at) atClose(); return; }
+    if (!at) freshPeople();
+    const list = atList(f.q), off = !list.length && f.q ? atList(f.q, true).slice(0, 3).map(p => p.name).join(', ') : '';
+    // по буквам никого нет — подсказку прячем; пустой запрос («@» или кнопка «Кому») показывает всех, кто на смене
+    if (!list.length && f.q && !off) { if (at) atClose(); return; }
     const keep = at && at.list[at.i] ? list.findIndex(p => p.login === at.list[at.i].login) : -1;
-    at = { ...f, list, i: keep >= 0 && at.q === f.q ? keep : 0 }; atDraw();
+    at = { ...f, list, off, i: keep >= 0 && at.q === f.q ? keep : 0 }; atDraw();
   }
   function atPick(p) {
     const t = q('#fdText'); if (!at || !p) return;
@@ -465,5 +485,5 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
   }
 
   // busy: пишется или загружается голосовое, выбрано фото, есть недописанный текст — панель не перезагружает страницу сама
-  return { load, peek, busy: () => !!rec || recBusy || !!voiceUp || !!file || busy || !!q('#fdText').value.trim(), mentions };
+  return { load, peek, shift: () => { track(); peopleAt = 0; }, busy: () => !!rec || recBusy || !!voiceUp || !!file || busy || !!q('#fdText').value.trim(), mentions };
 }
