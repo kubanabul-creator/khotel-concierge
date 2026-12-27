@@ -1,0 +1,102 @@
+/* Раздел «Табель» (tabel.js) */
+.tb{display:flex;flex-direction:column;gap:12px;min-width:0}
+.tb-seg{display:flex;width:100%;max-width:560px}
+.tb-seg button{flex:1;min-height:40px;white-space:nowrap}
+.tb-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:14px 16px;min-width:0;max-width:640px}
+.tb-card p{margin:4px 0 0;font-size:14.5px;line-height:1.45;color:var(--muted)}
+.tb-t{margin:8px 16px 0;font-size:13px;font-weight:600;color:var(--muted)}
+.tb-foot{margin:0 16px;max-width:640px;font-size:13.5px;line-height:1.45;color:var(--muted)}
+.tb-warn{margin:0;max-width:640px;padding:12px 16px;border-radius:16px;background:#fff4e2;color:#8a4b00;font-size:14.5px;line-height:1.4}
+.tb-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.tb-row .btn,.tb-row select{min-height:44px}
+.tb-row select{max-width:240px}
+.tb-sp{flex:1}
+.tb-mon{display:flex;align-items:center;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.tb-mon b{min-width:132px;text-align:center;font-size:16px}
+.tb-mon button{width:44px;height:42px;border:0;background:none;font-size:24px;line-height:1;color:var(--blue);cursor:pointer}
+.tb-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.tb-act:empty{display:none}
+.tb-act .btn{flex:1 1 130px;min-height:46px}
+.tb-lnk{border:0;background:none;min-height:44px;padding:0 16px;font:inherit;font-size:15px;font-weight:600;color:var(--blue);cursor:pointer;text-align:left}
+.tb-req{border-color:#ff9f0a}
+/* таблица месяца: имя закреплено слева, дни прокручиваются */
+.tb-scroll{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.tb-g{border-collapse:separate;border-spacing:0;font-size:14px;font-variant-numeric:tabular-nums;width:100%}
+.tb-g th,.tb-g td{padding:0;text-align:center;vertical-align:middle;border-bottom:.5px solid var(--line);font-weight:500}
+.tb-g .nm{position:sticky;left:0;z-index:2;background:var(--panel);text-align:left;padding:0 10px 0 14px;width:170px;min-width:170px;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-right:.5px solid var(--line)}
+.tb-g thead th{height:44px;font-size:13.5px;font-weight:600;line-height:1.15}
+.tb-g thead small{display:block;font-size:11px;font-weight:500;color:var(--muted)}
+.tb-g thead .we small{color:#D70015}
+.tb-g thead .td{color:var(--blue)}.tb-g thead .td small{color:var(--blue)}
+.tb-g .d,.tb-g .c{min-width:36px}
+.tb-g .s{min-width:52px;padding:0 6px;font-weight:600}.tb-g .s small{display:block;font-size:11.5px;color:var(--muted)}
+.tb-g .g th,.tb-g .g td{height:30px;background:var(--bg);font-size:12px;color:var(--muted);font-weight:600}
+.tb-g .g .zero{color:#D70015;font-weight:800}
+.tb-g tr:last-child>*{border-bottom:0}
+.tb-g .c button{position:relative;display:block;width:calc(100% - 4px);height:38px;margin:2px;padding:0;border:0;border-radius:8px;background:none;font:inherit;font-size:14px;color:inherit;cursor:pointer}
+.tb-g .c button:disabled{cursor:default}
+.tb-g .c button:focus-visible{outline:2px solid var(--blue)}
+.tb-g .c.td button{box-shadow:inset 0 0 0 1.5px var(--blue)}
+.tb-g .c i{display:block;margin-top:-3px;font-style:normal;font-size:10.5px;font-weight:700;line-height:1}
+@media(hover:hover){.tb-g .c.none button:not(:disabled):hover{background:var(--soft)}}
+/* цвета клеток — общие для таблицы, подписи и личного календаря */
+.tb .work button,.tb .k.work,.tb-cal .work{background:#dff3e4;color:#14612f;font-weight:700}
+.tb .work.plan button,.tb-cal .work.plan{background:#eef7f0;color:#3d7a52;font-weight:600}
+.tb .off button,.tb .k.off,.tb-cal .off{color:#8e8e93}
+.tb .vac button,.tb .k.vac,.tb-cal .vac{background:#e4eefc;color:#1f55a5}
+.tb .sick button,.tb .k.sick,.tb-cal .sick{background:#fdf0db;color:#8a4b00}
+.tb .abs button,.tb .k.abs,.tb-cal .abs{background:#fde9e9;color:#B3261E;font-weight:700}
+.tb .blind button,.tb .k.blind,.tb-cal .blind{background:#f1f3f2;color:#6d7a72;font-weight:600}
+.tb .late button::after,.tb .k.late::after,.tb-cal .late::after{content:"";position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:#ff9f0a}
+.tb-leg{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 4px;font-size:13px;color:var(--muted)}
+.tb-leg span{display:flex;align-items:center;gap:6px}
+.tb-leg .k{position:relative;display:grid;place-items:center;width:28px;height:24px;border-radius:7px;font-style:normal;font-size:12.5px}
+/* мой график */
+.tb-me small{font-size:13.5px;color:var(--muted)}.tb-me b{display:block;font-size:24px;font-weight:700;letter-spacing:-.01em;line-height:1.25}
+.tb-me .tb-wait{color:#8a4b00;font-weight:600}
+.tb-w{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:12px;color:var(--muted)}
+.tb-w+.tb-w{margin-top:6px}
+.tb-cal .c{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px;border-radius:10px}
+.tb-cal .c em{font-style:normal;font-size:11.5px;opacity:.75}.tb-cal .c b{font-size:16px;line-height:1.1}.tb-cal .c i{font-style:normal;font-size:11px;margin-left:2px}
+.tb-cal .c.td{box-shadow:inset 0 0 0 2px var(--blue)}
+.tb-card .tb-sum{margin-top:12px;color:inherit;font-size:15px}
+/* журнал */
+.tb-log{padding:0 16px}
+.tb-log>div{display:flex;align-items:baseline;gap:12px;padding:10px 0;border-bottom:.5px solid var(--line)}
+.tb-log>div:last-child{border-bottom:0}
+.tb-log time{flex:none;width:42px;font-size:13.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tb-log>div>div{flex:1;min-width:0}.tb-log p{margin:1px 0 0;overflow-wrap:anywhere}
+.tb-log span{flex:none;max-width:34%;font-size:13.5px;color:var(--muted);text-align:right}
+/* настройки */
+.tb-set{padding:0 16px}
+.tb-set label{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;border-bottom:.5px solid var(--line);font-size:16px}
+.tb-set label:last-child{border-bottom:0}
+.tb-set small{display:block;font-size:13px;line-height:1.35;color:var(--muted);font-weight:400}
+.tb-set input:not([type=checkbox]){width:148px;min-height:40px;text-align:right}
+.tb-set .tb-lnk{padding:0}
+.tb-set input[role=switch]{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:51px;height:31px;margin:0;border:0;border-radius:99px;background:#d1d1d6;cursor:pointer;transition:background .2s}
+.tb-set input[role=switch]::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.2);transition:transform .2s}
+.tb-set input[role=switch]:checked{background:#34c759}.tb-set input[role=switch]:checked::after{transform:translateX(20px)}
+.tb>.btn{align-self:flex-start;min-height:48px;min-width:180px}
+/* поля в окнах */
+dialog.ask .tb-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+dialog.ask .tb-chips label{margin:0;cursor:pointer}
+dialog.ask .tb-chips input{position:absolute;opacity:0;pointer-events:none}
+dialog.ask .tb-chips span,dialog.ask .tb-chips button{display:block;padding:9px 13px;border:0;border-radius:99px;background:#e9e9ee;color:#000;font:inherit;font-size:14.5px;font-weight:500;cursor:pointer}
+dialog.ask .tb-chips input:checked+span{background:#007aff;color:#fff;font-weight:600}
+dialog.ask .tb-chips input:focus-visible+span{outline:2px solid #007aff;outline-offset:2px}
+dialog.ask .tb-f{display:flex;gap:10px;margin-top:12px}
+dialog.ask .tb-f label,dialog.ask .tb-note{flex:1;min-width:0;margin:0;font-size:13.5px;text-align:left}
+dialog.ask .tb-f input,dialog.ask .tb-note input{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:44px;margin-top:4px;font-size:16px}
+dialog.ask .tb-note{display:block;margin-top:12px}
+dialog.ask .tb-fact{margin-top:16px;padding-top:12px;border-top:.5px solid var(--line);text-align:left}
+dialog.ask .tb-lb{display:block;margin-top:14px;text-align:left}
+dialog.ask .tb-chk{display:flex;align-items:center;gap:10px;min-height:44px;margin:8px 0 0;font-size:15px;font-weight:500;color:#000;text-align:left}
+dialog.ask .tb-chk input,dialog.ask .tb-ppl input{flex:none;width:20px;height:20px;min-height:0;margin:0}
+dialog.ask .tb-ppl{max-height:190px;margin-top:6px;overflow-y:auto;border:1px solid var(--line);border-radius:12px}
+dialog.ask .tb-ppl label{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:0 12px;border-bottom:.5px solid var(--line);font-size:15px;font-weight:500;color:#000;text-align:left}
+dialog.ask .tb-ppl small{margin-left:auto;color:var(--muted)}
+dialog.ask .tb-lf>div{padding:10px 0;border-bottom:.5px solid var(--line);text-align:left}
+dialog.ask .tb small,dialog.ask .tb-fact small{display:block;margin-top:6px;font-size:13px;color:var(--muted)}
+dialog.ask [hidden]{display:none!important}
+@media (max-width:999px){.tb-g .nm{width:112px;min-width:112px;max-width:112px;padding-left:10px;font-size:13.5px}.tb-row>.btn{flex:1 1 140px}.tb-sp{display:none}.tb-mon{flex:1 1 auto;justify-content:space-between}.tb-row select{flex:1 1 140px;max-width:none}}
