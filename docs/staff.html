@@ -2949,6 +2949,8 @@ async function start() {
   feed = initFeed({ sb, me, esc, root: $('#tab-feed'), ask, onRoom: goRoom, onTask: goTicket,
     // панель «На смене»: кто что принял. Заявка «ко времени» до срока человека не занимает (workMin)
     work: () => tickets.filter(t => t.status === 'accepted' && workMin(t) != null && !hidden(t)).map(t => ({ id: t.id, who: t.accepted_by, room: noRoom(t) ? '' : t.room, text: taskText(t).replace(/\s*\(поручил\(а\) [^()]+\)\s*$/, ''), at: Date.now() - workMin(t) * 6e4 })),
+    // следы работы для «На смене»: кто принял и кто закрыл заявку
+    acts: () => tickets.flatMap(t => [t.accepted_at && { name: t.accepted_by, at: t.accepted_at }, t.done_at && { name: t.done_by || t.accepted_by, at: t.done_at }].filter(x => x && x.name)),
     sees: r => seeAll() || r === me.role || (ALSO_ROLES[me.role] || []).includes(r),
     canRoom: () => can('hk'), roleName: k => k === 'all' ? 'Все службы' : ROLES[k] || k, onUnread: (n, mine) => { const b = $('#feedTabN'); b.textContent = (mine ? '@ ' : '') + (n > 99 ? '99+' : n); b.title = mine ? 'Вам написали: ' + mine : ''; b.classList.toggle('hide', !n); feedUnread = can('feed') ? n : 0; menuBadge(); },
     // новое сообщение в ленте, пока она не на экране: звук и плашка, как было в группе (события из «Номеров» — без звука)
@@ -3642,14 +3644,14 @@ $('#restBtn').onclick = () => {
 };
 $('#restBar').onclick = e => { if (e.target.closest('#restOff')) restSet(0); };
 // Кто на смене (подсказка «@ Кому» в «Ленте смены»): открытая панель сама отмечает смену функцией базы shift_seen(),
-// «Смена закончена» её снимает. Не чаще раза в 5 минут; функции в базе нет — больше не зовём.
+// «Смена закончена» её снимает. Не чаще раза в минуту, по этой же отметке видно «в сети N мин назад»; функции в базе нет — больше не зовём.
 let shiftMarkAt = 0;
 async function shiftMark(now) {
-  if (!me || authLost || document.hidden || resting() || shiftMarkAt === Infinity || (now !== true && Date.now() - shiftMarkAt < 5 * 60e3)) return;
+  if (!me || authLost || (document.hidden && now !== true) || resting() || shiftMarkAt === Infinity || (now !== true && Date.now() - shiftMarkAt < 60e3)) return;
   shiftMarkAt = Date.now();
   try { const { error } = await sb.rpc('shift_seen'); if (error && error.code === 'PGRST202') shiftMarkAt = Infinity; } catch (e) {}
 }
-document.addEventListener('visibilitychange', () => shiftMark());
+document.addEventListener('visibilitychange', () => shiftMark(document.hidden || undefined)); // уходит с экрана — запоминаем и этот момент
 let pushOn = false;
 // Владелец выключил уведомления на этом устройстве: не всплывает и «входящий звонок», заявки видны на доске и в плашках
 const ownOff = () => !!me && !!me.owner && !pushOn;

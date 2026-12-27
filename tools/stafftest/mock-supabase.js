@@ -266,7 +266,8 @@ const RPC = {
   // ?phones=1 — уведомления уже включены на другом устройстве сотрудника
   // кто на смене: Бакыт нажал «Смена закончена», Айгуль К. сегодня не заходила
   shift_seen: () => null,
-  feed_people: () => DB.staff.filter(x => x.active).map(x => ({ login: x.login, name: x.name, role: x.role, on_shift: !['bakyt', 'aigul_k'].includes(x.login) })),
+  // ?oldfn=1 — прежняя функция, без времени захода: так на живой базе до 2026-12-27-last-seen.sql
+  feed_people: () => DB.staff.filter(x => x.active).map(x => ({ login: x.login, name: x.name, role: x.role, on_shift: ['aigul', 'gulnara', 'samat'].includes(x.login), ...(new URLSearchParams(location.search).get('oldfn') ? { on_shift: x.login === 'aigul' } : { seen_at: { gulnara: ago(14), samat: ago(95), aigul_k: ago(60 * 20), bakyt: ago(30) }[x.login] || null, rest_until: x.login === 'bakyt' ? new Date(now + 36e5 * 6).toISOString() : null }) })),
   task_people: () => DB.staff.filter(x => x.active).map(x => ({ login: x.login, name: x.name, role: x.role, on_shift: !['bakyt', 'aigul_k'].includes(x.login), phones: x.login === 'aigul_k' ? 0 : 1 })),
   // отметка «прочитал»: как функция базы, меняет запись и рассылает её всем
   feed_ack: ({ p_id }) => { const x = DB.feed.find(y => y.id === p_id), w = DB.staff[0]; if (x && !(x.acks || []).some(a => a.login === w.login)) { x.acks = [...(x.acks || []), { login: w.login, name: w.name, at: new Date().toISOString() }]; setTimeout(() => window.__emit('feed', 'UPDATE', { ...x }), 30); } return null; },
