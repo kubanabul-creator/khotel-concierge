@@ -19,7 +19,7 @@ const LATE_MIN = 3, PAGE = 150;
 const SURE = { incident: ['Отправить как происшествие?', 'Срочное уведомление получат все сотрудники, включая тех, кто отдыхает.'], announce: ['Отправить объявление всем?', 'Уведомление получат все сотрудники.'] };
 
 // onRoom(номер) — открыть карточку в «Номерах» (canRoom — открыт ли сотруднику этот раздел), ask — окно вопроса панели
-export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom, canRoom, ask, work, sees, onTask }) {
+export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom, canRoom, ask, work, acts, sees, onTask }) {
   let items = [], rooms = [], loaded = false, loading = false, chan = null, pres = null, subbed = false, kind = 'msg', file = null, rec = null, recT = 0, recBusy = false, online = [], busy = false, more = true, moreBusy = false, pinUntil = 0, peekN = 0, peekAt = 0, recCancel = false, voiceUp = 0, staffRows = [], people = [], alias = [], byFn = false, peopleAt = 0, at = null, atSkip = -1;
   // подписанные ссылки на фото и голосовые: выдаются на 6 часов, через 5 берём заново
   const urls = {}, TTL = 5 * 3600e3;
@@ -50,7 +50,7 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
   // что не совпадает ни с кем другим. alias — все варианты, длинные первыми; общий для двоих вариант никого не называет.
   function index(list) {
     const seen = new Map();
-    for (const p of list) if (p && p.login && p.name && !seen.has(p.login)) seen.set(p.login, { login: p.login, name: String(p.name).trim(), role: p.role || '', on: p.on_shift, rest: p.rest_until });
+    for (const p of list) if (p && p.login && p.name && !seen.has(p.login)) seen.set(p.login, { login: p.login, name: String(p.name).trim(), role: p.role || '', on: p.on_shift, rest: p.rest_until, seen: p.seen_at });
     people = [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
     const m = new Map(), forms = p => [p.name.split(/\s+/)[0], short(p.name), p.name, p.login];
     for (const p of people) for (const a of new Set(forms(p).map(norm))) if (a) m.set(a, m.has(a) && m.get(a) !== p ? null : p);
@@ -72,15 +72,19 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     }
     index([...known, { login: me.login, name: me.name, role: me.role }]);
   }
-  // Кто на смене: решает база (on_shift: открывал панель за 12 часов и не нажал «Смена закончена»).
-  // Без функции базы — кто сейчас в программе или что-то делал в ленте и «Номерах» за 12 часов и не отдыхает.
+  // Кто на смене: не нажал «Смена закончена» и за последние 12 часов был в программе или работал — отметил номер, написал,
+  // прочитал, принял или закрыл заявку. Одного онлайна мало: телефон в кармане, а человек на смене.
   const SHIFT = 12 * 3600e3;
-  function onShift(p) {
-    if (typeof p.on === 'boolean') return p.on;
-    const o = online.find(v => v.login === p.login), fresh = v => Date.now() - new Date(v).getTime() < SHIFT;
-    if ((o && o.rest) || (p.rest && new Date(p.rest) > Date.now())) return false;
-    return !!o || items.some(x => (x.by_login === p.login && fresh(x.created_at)) || (x.acks || []).some(a => a.login === p.login && fresh(a.at)));
+  const restsNow = p => (p.rest && new Date(p.rest) > Date.now()) || online.some(v => v.login === p.login && v.rest) || (p.login === me.login && !!me.rest_until && new Date(me.rest_until) > Date.now());
+  // когда человека видели последний раз: сейчас в сети — сейчас, иначе заход в панель (база) или последнее его действие
+  function seenBy() {
+    const m = new Map(), put = (k, v) => { const t = +new Date(v); if (k && t && t > (m.get(k) || 0)) m.set(k, t); };
+    for (const x of items) { put(x.by_login, x.created_at); for (const a of x.acks || []) put(a.login, a.at); }
+    for (const a of acts ? acts() : []) put('n:' + a.name, a.at);
+    const on = new Set([...online.map(o => o.login), me.login]);
+    return p => on.has(p.login) ? Date.now() : Math.max(m.get(p.login) || 0, m.get('n:' + p.name) || 0, p.seen ? +new Date(p.seen) : 0);
   }
+  const onShift = (p, at) => !restsNow(p) && (p.on === true || Date.now() - at(p) < SHIFT);
   let peopleJob = null;
   function loadPeople() {
     return peopleJob ||= (async () => {
@@ -241,7 +245,8 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
   function drawTeam() {
     const box = q('#fdTeam'); if (!wide.matches || !loaded || !visible()) return;
     const on = new Set([...online.map(o => o.login), me.login]), tasks = work ? work() : [];
-    const l = people.filter(p => p.login === me.login ? !(me.rest_until && new Date(me.rest_until) > Date.now()) : onShift(p));
+    const seenAt = seenBy(), l = people.filter(p => onShift(p, seenAt));
+    const net = p => { if (on.has(p.login)) return 'в сети'; const t = seenAt(p); return t ? 'в сети ' + (Date.now() - t < 6e4 ? 'только что' : since(t) + ' назад') : 'в сети не был(а)'; };
     const groups = new Map();
     for (const p of l) { const g = HK.includes(p.role) ? 'hk' : p.role; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(p); }
     const order = ['hk', 'bell', 'front'], at = g => { const i = order.indexOf(g); return i < 0 ? 9 : i; };
@@ -254,9 +259,9 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     };
     const st = box.scrollTop;
     box.innerHTML = `<h3>На смене <b>${l.length}</b><small>в сети ${l.filter(p => on.has(p.login)).length}</small></h3>` + [...groups].sort((a, b) => at(a[0]) - at(b[0]) || rname(a[0]).localeCompare(rname(b[0]), 'ru')).map(([g, ps]) =>
-      `<h4>${g === 'hk' ? 'Хаускипинг' : esc(rname(g)) || 'Без службы'}</h4>` + ps.sort((a, b) => on.has(b.login) - on.has(a.login) || a.name.localeCompare(b.name, 'ru')).map(p => `<div class="fd-p${on.has(p.login) ? ' net' : ''}"><span class="fd-ava">${esc(p.name.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase())}</span><div>
+      `<h4>${g === 'hk' ? 'Хаускипинг' : esc(rname(g)) || 'Без службы'}</h4>` + ps.sort((a, b) => on.has(b.login) - on.has(a.login) || seenAt(b) - seenAt(a) || a.name.localeCompare(b.name, 'ru')).map(p => `<div class="fd-p${on.has(p.login) ? ' net' : ''}"><span class="fd-ava">${esc(p.name.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase())}</span><div>
         ${p.login === me.login ? `<span class="fd-pn">${esc(p.name)} <i>вы</i></span>` : `<button type="button" class="fd-pn" data-say="${esc(p.login)}" title="Написать в ленту">${esc(p.name)}</button>`}
-        <small class="st">${on.has(p.login) ? 'в сети' : 'не в сети'}${p.role === 'senior' ? ' · старшая' : ''}</small>${busy(p)}</div></div>`).join('')).join('');
+        <small class="st">${net(p)}${p.role === 'senior' ? ' · старшая' : ''}</small>${busy(p)}</div></div>`).join('')).join('');
     box.scrollTop = st;
   }
   const team = async () => { await loadCleaning(); drawTeam(); };
@@ -492,7 +497,8 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
   function atList(qn, off = false) {
     const on = new Set(online.map(o => o.login));
     const rank = p => { const n = norm(p.name); return !qn ? 1 : n.startsWith(qn) ? 0 : n.split(' ').some(w => w.startsWith(qn)) ? 1 : lc(p.login).startsWith(qn) ? 2 : norm(rname(p.role)).split(' ').some(w => w.startsWith(qn)) ? 3 : -1; };
-    return people.filter(p => p.login !== me.login && onShift(p) !== off).map(p => [rank(p), p]).filter(v => v[0] >= 0)
+    const at = seenBy();
+    return people.filter(p => p.login !== me.login && onShift(p, at) !== off).map(p => [rank(p), p]).filter(v => v[0] >= 0)
       .sort((a, b) => a[0] - b[0] || on.has(b[1].login) - on.has(a[1].login) || a[1].name.localeCompare(b[1].name, 'ru')).map(v => v[1]);
   }
   function atDraw() {
