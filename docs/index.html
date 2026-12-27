@@ -686,10 +686,9 @@ function render() {
   micLbl();
   const c = $('#chat');
   c.innerHTML = `<div class="hello"><b>${T('hi')}</b></div>`;
-  // главный экран: кнопки отеля внизу, у пальца. Реклама закреплена под шапкой всегда (ads.js): раскрыта, пока гость не начал писать
+  // главный экран: кнопки отеля внизу, у пальца. Рекламы в переписке нет — она только в окне меню (ads.js)
   c.classList.toggle('home', !S.msgs.length && !orphans().length);
   if (!S.msgs.length) c.insertAdjacentHTML('beforeend', tilesHtml());
-  if (window.adPin) adPin(c.classList.contains('home'), S.msgs.filter(m => m.k === 'me').length);
   const lastBot = S.msgs.map(m => m.k).lastIndexOf('bot');
   etaNext = 0;
   // заявки с другого телефона встают в переписку по времени создания; prevK — чьё сообщение было выше («хвостик» у первого в группе)
@@ -1506,7 +1505,8 @@ $('#langs').onclick = e => {
 };
 // Кнопка меню: значок «плитки» — все услуги одним экраном
 $('#svc').innerHTML = ic('grid');
-$('#svc').onclick = () => { pk = { kind: 'more' }; sheet(T('more'), tilesHtml(), false); };
+// сверху окна — реклама (ads.js): появляется и закрывается вместе с меню
+$('#svc').onclick = () => { pk = { kind: 'more' }; sheet(T('more'), (window.adMenu ? adMenu() : '') + tilesHtml(), false); };
 
 let started = false;
 function start() {
