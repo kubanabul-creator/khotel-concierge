@@ -78,7 +78,7 @@ export function initBills({ sb, me, esc, root, ask, toast, can, onRoom, onCount,
     const b = L[L.length - 1], total = L.reduce((s, x) => s + x.total, 0), asked = bills.some(x => x.room === b.room && x.status === 'asked') && !b.guest_left;
     const part = !b.guest_left && (asked || !L.some(x => x.asked_at)), notes = L.map(x => x.note).filter(Boolean);
     return `<div class="bl-card bl-b" data-id="${b.id}">
-      <div class="bl-h"><div><h3>Номер ${esc(b.room)}</h3>${b.guest_left ? '<span class="bl-pill bad">гость уже выехал</span>' : part ? '<span class="bl-pill">гость ещё живёт</span>' : ''}</div><div class="bl-tot"><small>${part ? 'Записано' : 'К оплате'}</small><b>${som(total)}</b></div></div>
+      <div class="bl-h"><div><h3>Номер ${esc(b.room)}</h3>${b.guest_left ? '<span class="bl-pill bad">гость уже выехал</span>' : part ? '<span class="bl-pill">гость ещё в номере</span>' : ''}</div><div class="bl-tot"><small>${part ? 'Записано' : 'К оплате'}</small><b>${som(total)}</b></div></div>
       ${linesHtml(L.flatMap(x => x.items), esc)}${notes.map(n => `<p class="bl-note">${esc(n)}</p>`).join('')}${pics({ photos: L.flatMap(x => x.photos || []) })}
       ${part ? `<p class="bl-part">${asked ? 'Это ещё не вся сумма: горничная проверяет номер.' : 'Это может быть не вся сумма: перед выездом номер ещё не проверяли.'}</p>` : ''}
       <p class="bl-m">Проверил(а) ${esc(b.sent_by || '')} · ${ago(b.sent_at)}</p>

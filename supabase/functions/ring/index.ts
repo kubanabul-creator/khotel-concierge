@@ -73,7 +73,7 @@ async function bill(id: number) {
     const total = (all || []).reduce((s, x) => s + (x.total || 0), 0);
     await notifyLogins(db, (await loginsCan(db, "bills")).filter((l) => l !== b.sent_login), {
       title: mid ? `Записано ${som(total)} · Номер ${b.room}` : total || free ? `К оплате ${som(total)} · Номер ${b.room}` : `✅ Номер ${b.room}: всё в порядке`,
-      body: `${items.length ? items.map((i) => i.name + (i.n > 1 ? ` ×${i.n}` : "")).join(", ") + (free ? ` (без цены: ${free})` : "") : "Долгов нет"}${mid ? ". Гость ещё живёт, возьмите при выезде" : ""}${b.note ? `. ${b.note}` : ""} · ${b.sent_by || ""}`.slice(0, 180),
+      body: `${items.length ? items.map((i) => i.name + (i.n > 1 ? ` ×${i.n}` : "")).join(", ") + (free ? ` (без цены: ${free})` : "") : "Долгов нет"}${mid ? ". Гость ещё в номере, возьмите при выезде" : ""}${b.note ? `. ${b.note}` : ""} · ${b.sent_by || ""}`.slice(0, 180),
       tag: `bill-${b.room}`, url: `./staff.html#room=${encodeURIComponent(b.room)}`,
     }, !mid && items.length > 0);
   }
