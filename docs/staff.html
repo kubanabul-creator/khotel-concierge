@@ -2044,7 +2044,7 @@ function closeRoom() {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && chatRoom) render(); });
 window.addEventListener('focus', () => { if (chatRoom) render(); });
 async function loadChatLog(room) {
-  const week = new Date(Date.now() - 7 * 864e5).toISOString(), from = stayFrom[room] && stayFrom[room] > week ? stayFrom[room] : week;
+  const week = new Date(Date.now() - 7 * 864e5).toISOString(), from = !leftRoom(room) && stayFrom[room] && stayFrom[room] > week ? stayFrom[room] : week; // гость выехал — показываем его разговор, а не пустой с момента выезда
   const { data } = await sb.from('conversation_log').select('id,guest_text,ru:ai_json->>guest_text_ru,reply,lang,created_at').eq('room', room).eq('demo', false).gte('created_at', from).order('id', { ascending: false }).limit(200);
   chatLog[room] = (data || []).sort((a, b) => a.id - b.id);
   if (chatRoom === room) renderChat();
@@ -2173,7 +2173,7 @@ $('#nagBar').onclick = () => {
 const chatClick = e => {
   const r = e.target.closest('.cl-r');
   // из архива — сразу с прошлой перепиской: ради неё его и открывают
-  if (r) { const room = r.dataset.room; if (r.classList.contains('gone') && !chatOldOn.has(room)) { chatOldOn.add(room); loadChatOld(room); } return openChat(room); }
+  if (r) { const room = r.dataset.room; if (r.classList.contains('gone')) { chatOldOn.add(room); loadChatOld(room); } return openChat(room); }
   const hr = e.target.closest('[data-hkroom]'); if (hr) return goRoom(hr.dataset.hkroom);
   const tk = e.target.closest('[data-tk]'); if (tk) return goTicket(+tk.dataset.tk);
   const take = e.target.closest('[data-take]'); if (take) return setStatus(+take.dataset.take, 'accepted');
@@ -2969,7 +2969,10 @@ function listen() {
   sb.channel('stays').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'room_events' }, p => {
     const e = p.new; if (!e || !['checkin', 'checkout'].includes(e.kind)) return;
     stayEv.push({ room: e.room, kind: e.kind, created_at: e.created_at }); setStays();
-    if (e.kind === 'checkin') chatOldOn.delete(e.room); // новый гость: чужую переписку, открытую из архива, прячем
+    // новый гость: чат чистый, переписку и разговор прежнего, открытые из архива, прячем
+    if (e.kind === 'checkin') { chatOldOn.delete(e.room); chatAi.delete(e.room); delete chatLog[e.room]; }
+    // выехал, пока его чат открыт: переписка остаётся перед глазами, но уже как прошлая
+    else if (chatRoom === e.room && seeAll()) { chatOldOn.add(e.room); loadChatOld(e.room); }
     render();
   }).on('postgres_changes', { event: '*', schema: 'public', table: 'room_state' }, p => {
     if (p.new && p.new.room) { roomSt[p.new.room] = p.new; renderChat(); }

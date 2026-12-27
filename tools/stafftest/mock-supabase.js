@@ -172,7 +172,7 @@ function q(table) {
     if (k === 'delete') return () => { op = 'delete'; return api; };
     if (k === 'eq') return (c, v) => { filters.push(r => String(r[c]) === String(v)); return api; };
     // даты сравниваем только в заказах кафе: остальные списки в этой копии от дат не зависят
-    if (['gte', 'lt'].includes(k)) return (c, v) => { if (table === 'cafe_orders' || (table === 'tickets' && k === 'lt')) filters.push(r => k === 'lt' ? new Date(r[c]) < new Date(v) : new Date(r[c]) >= new Date(v)); return api; };
+    if (['gte', 'lt'].includes(k)) return (c, v) => { if (table === 'cafe_orders' || table === 'conversation_log' || (table === 'tickets' && k === 'lt')) filters.push(r => k === 'lt' ? new Date(r[c]) < new Date(v) : new Date(r[c]) >= new Date(v)); return api; };
     if (k === 'neq') return (c, v) => { filters.push(r => String(r[c]) !== String(v)); return api; };
     if (k === 'in') return (c, vs) => { filters.push(r => vs.map(String).includes(String(r[c]))); return api; };
     if (k === 'maybeSingle' || k === 'single') return () => { single = true; return api; };
