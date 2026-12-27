@@ -1,5 +1,5 @@
 /* Раздел «Лента смены» (feed.js): общая лента хаускипинга и ресепшна */
-.fd{display:flex;flex-direction:column;gap:10px;max-width:760px}
+.fd{display:flex;flex-direction:column;gap:10px}
 .fd-on{font-size:13.5px;color:var(--muted);line-height:1.5;min-height:0}
 .fd-on b{color:var(--ink);font-weight:600}.fd-on i,.fd-who i,.fd-ev small i{font-style:normal;color:var(--muted);font-weight:500}
 .fd-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:6px}
@@ -16,13 +16,12 @@
 .fd-eb{flex:1;min-width:0}.fd-eb p{margin:0;font-size:15px;line-height:1.4}.fd-eb b{font-weight:600}
 .fd-ev small,.fd-b small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
 /* сообщение сотрудника */
-.fd-msg{display:flex}.fd-msg.me{justify-content:flex-end}
-/* в панели есть свой класс .me (блок сотрудника в меню): его сетку, отступ и черту у своих сообщений снимаем */
-.fd-msg.me{display:flex;gap:0;margin-top:0;padding-top:0;border-top:0}
+.fd-msg{display:flex}.fd-msg.mine{justify-content:flex-end}
+/* своё сообщение — .mine, а не .me: класс .me в панели занят блоком сотрудника в меню */
 .fd-b{max-width:min(86%,520px);background:var(--panel);border:1px solid var(--line);border-radius:18px 18px 18px 6px;padding:8px 12px;box-shadow:var(--shadow)}
-.fd-msg.me .fd-b{background:#e3ecff;border-color:#cfdcff;border-radius:18px 18px 6px 18px}
+.fd-msg.mine .fd-b{background:#e3ecff;border-color:#cfdcff;border-radius:18px 18px 6px 18px}
 .fd-b p{margin:2px 0 0;font-size:15.5px;line-height:1.4;overflow-wrap:anywhere}
-.fd-who{font-size:13px;font-weight:700;color:var(--blue)}.fd-msg.me .fd-who{display:none}
+.fd-who{font-size:13px;font-weight:700;color:var(--blue)}.fd-msg.mine .fd-who{display:none}
 .fd-b small{text-align:right}
 .fd-msg.announce,.fd-msg.incident{justify-content:stretch}
 .fd-msg.announce .fd-b,.fd-msg.incident .fd-b{max-width:none;flex:1;border-radius:16px}
@@ -84,4 +83,4 @@
 /* телефон: переключатель вида сообщения — отдельной строкой во всю ширину, иначе «Происшествие» обрезается */
 @media (max-width:520px){.fd-kind{flex:1 1 100%;order:-1}.fd-kind button{padding:7px 5px!important;font-size:13px!important}.fd-opts select{padding:7px 6px}}
 /* кнопка «Сообщения» справа внизу не должна закрывать поле ввода */
-@media (min-width:1000px) and (max-width:1260px){body[data-tab=feed] .fd{max-width:calc(100% - 190px)}}
+@media (min-width:1000px){body[data-tab=feed] .fd-form{margin-right:200px}}

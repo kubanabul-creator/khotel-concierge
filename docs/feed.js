@@ -247,7 +247,7 @@ export function initFeed({ sb, me, esc, root, roleName, onUnread, onNew, onRoom,
     }
     const head = x.kind === 'announce' ? `<div class="fd-tag">${ic('megaphone')} Объявление всем</div>` : x.kind === 'incident' ? `<div class="fd-tag">${ic('alert')} Происшествие</div>` : '';
     const me2 = toMe(x), you = me2 ? `<div class="fd-tag you">${ic('user')} Вам</div>` : '';
-    return `<div class="fd-msg ${x.kind}${mine(x) ? ' me' : ''}${late(x) ? ' late' : ''}${me2 ? ' tome' : ''}" data-id="${x.id}"><div class="fd-b">${head}${you}<div class="fd-who"${x.by_login && !mine(x) ? ` data-who="${esc(x.by_login)}" title="Написать ему (ей)"` : ''}>${who(x)}</div>${room}${x.text ? `<p>${textHtml(x)}</p>` : ''}${media(x)}<small>${hm(x.created_at)}</small>${acksLine(x)}</div></div>`;
+    return `<div class="fd-msg ${x.kind}${mine(x) ? ' mine' : ''}${late(x) ? ' late' : ''}${me2 ? ' tome' : ''}" data-id="${x.id}"><div class="fd-b">${head}${you}<div class="fd-who"${x.by_login && !mine(x) ? ` data-who="${esc(x.by_login)}" title="Написать ему (ей)"` : ''}>${who(x)}</div>${room}${x.text ? `<p>${textHtml(x)}</p>` : ''}${media(x)}<small>${hm(x.created_at)}</small>${acksLine(x)}</div></div>`;
   }
   function draw(toBottom) {
     const box = q('#fdList');
