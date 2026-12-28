@@ -727,6 +727,8 @@ table.log details summary{cursor:pointer;padding:12px 0}
 /* Чат: подсказка под полем, строка «Заявка осталась у службы», язык перевода в шапке */
 .cr-hint{font-size:13px;line-height:1.35;color:#9A5B00;padding:0 6px}
 .cr-hint.err{color:#D70015}
+.chat-win.past .cr-f{display:none}
+.chat-win.past .cr-s{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
 .ev.keep{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;max-width:92%}
 .ev.keep button{border:0;border-radius:99px;background:#0062CC;color:#fff;font:inherit;font-weight:600;min-height:44px;padding:8px 18px;cursor:pointer}
 #chatTtl small.tl{white-space:normal}
@@ -1707,6 +1709,8 @@ const chatOld = {}, chatOldOn = new Set(), chatPending = {};
 // chatLeft: номер → новая заявка чужой службы, по которой я ответил гостю и которая осталась у своей службы; chatErr — почему сообщение не ушло
 const chatLeft = {};
 let chatErr = '';
+// открыт разговор из архива: время выезда гостя. Показываем только его проживание и только для чтения
+let chatPast = null;
 // Место для решения сотрудника в черновике ИИ: «[во сколько]». С ним сообщение гостю не уходит (то же правило на сервере)
 const GAP = /\[[^\]\n]{0,80}\]/;
 const seenKey = () => 'kh-chat-seen-' + (me ? me.login : '');
@@ -1844,10 +1848,10 @@ function buildChats() {
 function chatRow(c, cls = '', sub = '') {
   const g = guestOf(c.room);
   const tick = !sub && c.lastTick != null ? TICK(c.lastTick) : '';
-  return `<button type="button" class="cl-r ${c.unread ? 'un' : ''} ${cls}" data-room="${esc(c.room)}"><span class="cl-av ${String(c.room).length > 3 ? 'sm' : ''}">${esc(c.room)}</span><span class="cl-m"><span class="cl-t"><b>Номер ${esc(c.room)}</b><span>${esc(shortName(c.name || (g && g.guest)))}</span><time>${c.lastAt ? clock(c.lastAt) : ''}</time></span><span class="cl-pr"><span class="cl-p">${tick}${esc(sub || c.last)}</span>${c.unread ? `<span class="cl-n">${c.unread}</span>` : ''}</span></span></button>`;
+  return `<button type="button" class="cl-r ${c.unread ? 'un' : ''} ${cls}" data-room="${esc(c.room)}"${c.out ? ` data-out="${esc(c.out)}"` : ''}><span class="cl-av ${String(c.room).length > 3 ? 'sm' : ''}">${esc(c.room)}</span><span class="cl-m"><span class="cl-t"><b>Номер ${esc(c.room)}</b><span>${esc(shortName(c.name || (g && g.guest)))}</span><time>${c.lastAt ? clock(c.lastAt) : ''}</time></span><span class="cl-pr"><span class="cl-p">${tick}${esc(sub || c.last)}</span>${c.unread ? `<span class="cl-n">${c.unread}</span>` : ''}</span></span></button>`;
 }
 // «выехал сегодня в 12:40» для архива и чата пустого номера
-const leftText = room => { const e = lastEv(room, 'checkout'); if (!e) return 'гость выехал'; const c = clock(e.created_at); return 'выехал ' + (/^\d\d:/.test(c) ? 'сегодня в ' + c : c === 'Вчера' ? 'вчера в ' + dt(e.created_at) : c); };
+const leftText = (room, at) => { const e = at ? { created_at: at } : lastEv(room, 'checkout'); if (!e) return 'гость выехал'; const c = clock(e.created_at); return 'выехал ' + (/^\d\d:/.test(c) ? 'сегодня в ' + c : c === 'Вчера' ? 'вчера в ' + dt(e.created_at) : c); };
 function chatListHtml() {
   const q = chatQuery.trim().toLowerCase(), all = seeAll(), num = (a, b) => String(a.room).localeCompare(String(b.room), 'ru', { numeric: true });
   const hit = (room, name = (guestOf(room) || {}).guest) => !q || String(room).toLowerCase().includes(q) || String(name || '').toLowerCase().includes(q);
@@ -1864,16 +1868,16 @@ function chatListHtml() {
     const here = rooms.filter(x => lives(x) && hit(x.room)).sort(num);
     h += sec('Гости в отеле', here.filter(x => !overdue(x.room)), x => chatRow({ room: x.room }, 'new', 'Написать гостю' + when(x)));
     h += sec('Выезд не отмечен', here.filter(x => overdue(x.room)), x => chatRow({ room: x.room }, 'new late', `Срок вышел ${dm(guestOf(x.room)?.check_out || x.r.check_out)} · ${bishkekNow().slice(11, 16) >= STAY.in ? `заезд уже с ${STAY.in}, ` : ''}отметьте выезд`));
-    // Архив: номера, где сейчас никого нет, а гость выехал за последнюю неделю. Имя — только если сводка ещё о нём, а не о новом госте
-    const gone = rooms.map(x => ({ ...x, e: leftRoom(x.room) && lastEv(x.room, 'checkout') })).filter(x => x.e && Date.now() - new Date(x.e.created_at) < 7 * 864e5)
+    // Архив: каждый выезд за последнюю неделю — отдельный разговор, даже если в номер уже заселился новый гость. Имя — только если сводка ещё о нём
+    const gone = stayEv.filter(e => e.kind === 'checkout' && e.room !== 'TEST' && Date.now() - new Date(e.created_at) < 7 * 864e5).map(e => ({ room: e.room, r: roomToday[e.room] || {}, e }))
       .map(x => ({ ...x, name: can('hk') && /Занят|Выезд/.test(x.r.status || '') && String(x.r.check_in || '').slice(0, 10) < new Date(+new Date(x.e.created_at) + 6 * 3600e3).toISOString().slice(0, 10) ? x.r.guest || '' : '' }))
       .filter(x => hit(x.room, x.name)).sort((a, b) => new Date(b.e.created_at) - new Date(a.e.created_at));
     if (gone.length) {
       const open = goneOpen || !!q;
       h += `<button type="button" class="cl-arch" data-c="gone" aria-expanded="${open}"${q ? ' disabled' : ''}>${ic('archive')}<span>Архив: выехали</span><i>${gone.length}</i></button>`;
-      if (open) h += gone.map(x => chatRow({ room: x.room, name: x.name }, 'gone', leftText(x.room).replace(/^./, m => m.toUpperCase()))).join('');
+      if (open) h += gone.map(x => chatRow({ room: x.room, name: x.name || ' ', out: x.e.created_at }, 'gone', leftText(x.room, x.e.created_at).replace(/^./, m => m.toUpperCase()))).join('');
     }
-    if (q) { const shown = new Set([...here, ...gone].map(x => x.room)); h += sec('Свободные номера', rooms.filter(x => !shown.has(x.room) && hit(x.room)).sort(num), x => chatRow({ room: x.room }, 'gone', 'Сейчас в номере никто не живёт')); }
+    if (q) { const shown = new Set([...here, ...gone.filter(x => leftRoom(x.room))].map(x => x.room)); h += sec('Свободные номера', rooms.filter(x => !shown.has(x.room) && hit(x.room)).sort(num), x => chatRow({ room: x.room }, 'gone', 'Сейчас в номере никто не живёт')); }
   }
   return h || `<div class="cl-empty">${q ? 'Ничего не найдено' : 'Переписки пока нет. Когда гость ответит сотруднику или вы напишете гостю, чат появится здесь.'}</div>`;
 }
@@ -1886,11 +1890,17 @@ function replyTicket(c) {
   if (g && g.ticket_id) { const t = c.tks.find(x => x.id === g.ticket_id); if (t && isOpen(t)) return t; }
   return null;
 }
+// Разговор одного прежнего гостя: от выезда предыдущего до его собственного
+function pastFrom(room, out) { return stayEv.reduce((a, e) => e.room === room && e.kind === 'checkout' && new Date(e.created_at) < new Date(out) && new Date(e.created_at) > a ? new Date(e.created_at) : a, new Date(0)); }
+function pastChat(room, out) {
+  const from = pastFrom(room, out), to = new Date(out), o = chatOld[room], was = x => new Date(x.created_at) > from && new Date(x.created_at) <= to;
+  return { room, lang: '', tks: o ? o.tks.filter(was) : [], ms: o ? o.ms.filter(was) : [] };
+}
 function chatItems(c) {
   const it = [], log = chatAi.has(c.room) ? (chatLog[c.room] || []) : [];
   // «прошлая переписка»: к нынешней добавляются прежние строки этого номера. Только в ленте: ответы, непрочитанное
   // и язык по-прежнему считаются по нынешнему проживанию (c)
-  const old = chatOldOn.has(c.room) && chatOld[c.room];
+  const old = !chatPast && chatOldOn.has(c.room) && chatOld[c.room];
   const tks = old ? [...c.tks, ...old.tks.filter(o => !c.tks.some(t => t.id === o.id))] : c.tks;
   const ms = old ? [...c.ms, ...old.ms.filter(o => !c.ms.some(m => m.id === o.id))] : c.ms;
   if (old) {
@@ -1923,14 +1933,15 @@ function chatItems(c) {
   return it.sort((a, b) => a.at - b.at);
 }
 function drawRoom() {
-  const room = chatRoom, c = CH[room] || { room, tks: [], ms: [], lang: '' };
-  const g = guestOf(room);
-  const gone = leftRoom(room);
-  const sub = gone ? leftText(room).replace(/^./, m => m.toUpperCase()) : [g ? shortName(g.guest) : '', g && dm(g.check_out) ? 'выезд ' + dm(g.check_out) : ''].filter(Boolean).join(' · ');
+  const room = chatRoom, past = chatPast, c = past ? pastChat(room, past) : CH[room] || { room, tks: [], ms: [], lang: '' };
+  const g = past ? null : guestOf(room);
+  const gone = !!past || leftRoom(room);
+  $('#chatWin').classList.toggle('past', !!past);
+  const sub = gone ? leftText(room, past).replace(/^./, m => m.toUpperCase()) : [g ? shortName(g.guest) : '', g && dm(g.check_out) ? 'выезд ' + dm(g.check_out) : ''].filter(Boolean).join(' · ');
   $('#chatTtl').innerHTML = `<span class="cl-av ${String(room).length > 3 ? 'sm' : ''}">${esc(room)}</span><div style="min-width:0"><b>Номер ${esc(room)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${gone ? '' : `<small class="tl">${esc(langLine(room))}</small>`}</div>`;
   const items = chatItems(c);
   let h = seeAll() && can('log') ? `<button type="button" class="cr-ai" data-c="ai">${ic('sparkles')} ${chatAi.has(room) ? 'Скрыть разговор с консьержем' : 'Показать разговор с консьержем'}</button>` : '';
-  if (seeAll()) h += `<button type="button" class="cr-ai" data-c="old">${ic('clock')} ${!chatOldOn.has(room) ? 'Показать прошлую переписку' : chatOld[room] ? 'Скрыть прошлую переписку' : 'Загружаем прошлую переписку…'}</button>`;
+  if (seeAll() && !past) h += `<button type="button" class="cr-ai" data-c="old">${ic('clock')} ${!chatOldOn.has(room) ? 'Показать прошлую переписку' : chatOld[room] ? 'Скрыть прошлую переписку' : 'Загружаем прошлую переписку…'}</button>`;
   let prevAt = 0, prevK = '', prevBy = '';
   for (const x of items) {
     // как в «Ватсапе»: плашка с днём, время — внутри каждого сообщения
@@ -1948,17 +1959,18 @@ function drawRoom() {
     prevK = x.k; prevBy = x.by || '';
   }
   // отправляемое сообщение видно сразу; пришло по живому каналу раньше ответа сервера — второй раз не рисуем
-  const p = chatPending[room];
+  const p = past ? null : chatPending[room];
   if (p && !c.ms.some(m => !m.from_guest && m.id > p.after && m.text_ru === p.text && m.staff_name === me.name)) {
     if (new Date(prevAt).toDateString() !== new Date().toDateString()) { h += `<div class="cr-t">${dayTitle(Date.now())}</div>`; prevK = ''; }
     h += `<div class="bw s ${prevK !== 's' || prevBy ? 'first' : ''}"><div class="b">${esc(p.text)}<span class="cmeta">отправляется…</span></div></div>`;
   }
   // ответил по новой заявке чужой службы: она остаётся у своей службы, но её можно взять себе
-  const left = chatLeft[room] && tickets.find(t => t.id === chatLeft[room]);
+  const left = !past && chatLeft[room] && tickets.find(t => t.id === chatLeft[room]);
   if (left && left.status === 'new') h += `<div class="ev keep">Заявка осталась у службы «${esc(ROLES[left.staff_role] || left.staff_role)}»${canAct(left) ? ` <button type="button" data-take="${left.id}">Взять себе</button>` : ''}</div>`;
   // сотрудник написал, а телефон гостя сообщение не получил и гость в этом проживании консьерж не открывал
   const lastS = [...c.ms].reverse().find(m => !m.from_guest);
-  if (gone) h += `<div class="ev">В номере сейчас никто не живёт. Новое сообщение увидит следующий гость.</div>`;
+  if (past) h += !chatOld[room] ? '<div class="cr-empty">Загружаем разговор…</div>' : (items.length ? '' : '<div class="cr-empty">Гость не писал, и ему не писали.</div>') + `<div class="ev keep">Гость выехал, разговор закрыт${leftRoom(room) ? '' : ` <button type="button" data-c="now">Чат нынешнего гостя</button>`}</div>`;
+  else if (gone) h += `<div class="ev">В номере сейчас никто не живёт. Новое сообщение увидит следующий гость.</div>`;
   else if (overdue(room)) h += `<div class="ev keep">Срок выезда прошёл, а выезд не отмечен${can('hk') ? ` <button type="button" data-hkroom="${esc(room)}">Открыть номер</button>` : ''}</div>`;
   if (!gone && lastS && !lastS.seen_at && !lastS.delivered_at && !guestOnline(room)) h += `<div class="ev warn">Гость ещё не открывал консьерж в этом проживании и сообщение не получил. Надёжнее позвонить в номер.</div>`;
   if (!gone && !items.length && !p) h += `<div class="cr-empty">Сообщений пока нет. Напишите гостю по-русски — он получит перевод на своём языке, когда откроет консьерж по QR-коду. Если гость ещё не пользовался консьержем, надёжнее позвонить в номер.</div>`;
@@ -1969,11 +1981,11 @@ function drawRoom() {
 function renderChat() {
   if (!me) return;
   // открытый чат считается прочитанным, пока панель на экране
-  if (chatRoom && watching()) {
+  if (chatRoom && !chatPast && watching()) {
     const max = allMsgs.reduce((a, m) => m.room === chatRoom && m.id > a ? m.id : a, 0);
     if (max > (chatSeen[chatRoom] || 0)) { chatSeen[chatRoom] = max; try { localStorage.setItem(seenKey(), JSON.stringify(chatSeen)); } catch (e) {} }
   }
-  if (chatRoom && watching()) markRead(chatRoom);
+  if (chatRoom && !chatPast && watching()) markRead(chatRoom);
   CH = buildChats();
   const n = Object.values(CH).filter(c => c.unread).length, ok = can('tickets');
   for (const id of ['chatFabN', 'chatTopN', 'chatTabN']) { const el = document.getElementById(id); el.textContent = n; el.classList.toggle('hide', !n); }
@@ -1987,7 +1999,7 @@ function renderChat() {
   if (chatRoom) drawRoom(); else chatShown = null;
   fitChat();
   // открытое окно переживает тихое обновление страницы (pwa-refresh.js)
-  if (chatReady) try { sessionStorage.setItem('kh-chat', JSON.stringify({ o: chatOpen, r: chatRoom, t: chatTicket })); } catch (e) {}
+  if (chatReady) try { sessionStorage.setItem('kh-chat', JSON.stringify({ o: chatOpen, r: chatRoom, t: chatTicket, p: chatPast })); } catch (e) {}
 }
 // Страница сама не перезагружается (pwa-refresh.js), пока есть что потерять: недописанное сообщение гостю, несохранённые
 // правки в «Справке», «Доступах» и форме нового сотрудника, открытая карточка в «Номерах», лист «Новое поручение»
@@ -2055,18 +2067,23 @@ function chatHint() {
   el.textContent = text; el.className = 'cr-hint' + (gap ? '' : ' err') + (text ? '' : ' hide');
   return !!gap;
 }
-function openChat(room, ticketId = null) {
+function openChat(room, ticketId = null, out = null) {
   room = String(room);
+  // разговор с консьержем загружен за другое проживание — читаем заново
+  if (out || chatPast) { chatAi.delete(room); delete chatLog[room]; }
+  if (chatPast) { chatPast = null; if (chatRoom) $('#chatText').value = chatDraft[chatRoom] || ''; }
   if (chatRoom && chatRoom !== room) { chatDraft[chatRoom] = $('#chatText').value; delete chatLeft[chatRoom]; }
-  chatRoom = room; chatTicket = ticketId; chatOpen = true; chatShown = null; chatErr = '';
+  chatRoom = room; chatTicket = ticketId; chatOpen = true; chatShown = null; chatErr = ''; chatPast = out;
+  if (out) loadChatOld(room);
   $('#chatText').value = chatDraft[room] || ''; growText();
   render(); if (nav) nav.sync();
-  if (!isPhone()) $('#chatText').focus();
+  if (!isPhone() && !out) $('#chatText').focus();
 }
 // Закрыть чат номера. На телефоне это шаг «назад» в истории (nav.js)
 function closeRoom() {
   if (!chatRoom) return;
-  chatDraft[chatRoom] = $('#chatText').value; delete chatLeft[chatRoom]; chatErr = '';
+  if (!chatPast) chatDraft[chatRoom] = $('#chatText').value;
+  delete chatLeft[chatRoom]; chatErr = ''; chatPast = null;
   chatRoom = null; chatTicket = null; if (isPhone()) chatOpen = false;
   $('#chatText').blur();
   render(); if (nav) nav.sync();
@@ -2075,7 +2092,11 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('focus', () => { if (chatRoom) render(); });
 async function loadChatLog(room) {
   const week = new Date(Date.now() - 7 * 864e5).toISOString(), from = !leftRoom(room) && stayFrom[room] && stayFrom[room] > week ? stayFrom[room] : week; // гость выехал — показываем его разговор, а не пустой с момента выезда
-  const { data } = await sb.from('conversation_log').select('id,guest_text,ru:ai_json->>guest_text_ru,reply,lang,created_at').eq('room', room).eq('demo', false).gte('created_at', from).order('id', { ascending: false }).limit(200);
+  const out = chatPast, was = out && pastFrom(room, out).toISOString();
+  let q = sb.from('conversation_log').select('id,guest_text,ru:ai_json->>guest_text_ru,reply,lang,created_at').eq('room', room).eq('demo', false).gte('created_at', out ? was : from);
+  if (out) q = q.lt('created_at', out);
+  const { data } = await q.order('id', { ascending: false }).limit(200);
+  if (chatRoom === room && chatPast !== out) return; // пока читали, открыли другое проживание
   chatLog[room] = (data || []).sort((a, b) => a.id - b.id);
   if (chatRoom === room) renderChat();
 }
@@ -2203,13 +2224,14 @@ $('#nagBar').onclick = () => {
 const chatClick = e => {
   const r = e.target.closest('.cl-r');
   // из архива — сразу с прошлой перепиской: ради неё его и открывают
-  if (r) { const room = r.dataset.room; if (r.classList.contains('gone')) { chatOldOn.add(room); loadChatOld(room); } return openChat(room); }
+  if (r) { const room = r.dataset.room; if (r.dataset.out) return openChat(room, null, r.dataset.out); if (r.classList.contains('gone')) { chatOldOn.add(room); loadChatOld(room); } return openChat(room); }
   const hr = e.target.closest('[data-hkroom]'); if (hr) return goRoom(hr.dataset.hkroom);
   const tk = e.target.closest('[data-tk]'); if (tk) return goTicket(+tk.dataset.tk);
   const take = e.target.closest('[data-take]'); if (take) return setStatus(+take.dataset.take, 'accepted');
   const b = e.target.closest('[data-c]'); if (!b) return;
   if (b.dataset.c === 'gone') { goneOpen = !goneOpen; renderChat(); }
   if (b.dataset.c === 'back') closeRoom();
+  if (b.dataset.c === 'now') return openChat(chatRoom);
   if (b.dataset.c === 'close') { if (chatRoom) closeRoom(); chatOpen = false; render(); }
   if (b.dataset.c === 'old') { const room = chatRoom; if (chatOldOn.has(room)) chatOldOn.delete(room); else { chatOldOn.add(room); loadChatOld(room); } chatShown = null; render(); }
   if (b.dataset.c === 'ai') { const room = chatRoom; if (chatAi.has(room)) { chatAi.delete(room); render(); } else { chatAi.add(room); chatShown = null; loadChatLog(room); } }
@@ -3017,9 +3039,12 @@ function listen() {
     const e = p.new; if (!e || !['checkin', 'checkout'].includes(e.kind)) return;
     stayEv.push({ room: e.room, kind: e.kind, created_at: e.created_at }); setStays();
     // новый гость: чат чистый, переписку и разговор прежнего, открытые из архива, прячем
-    if (e.kind === 'checkin') { chatOldOn.delete(e.room); chatAi.delete(e.room); delete chatLog[e.room]; }
-    // выехал, пока его чат открыт: переписка остаётся перед глазами, но уже как прошлая
-    else if (chatRoom === e.room && seeAll()) { chatOldOn.add(e.room); loadChatOld(e.room); }
+    if (e.kind === 'checkin') { chatOldOn.delete(e.room); if (!(chatPast && chatRoom === e.room)) { chatAi.delete(e.room); delete chatLog[e.room]; } }
+    else {
+      // выехал: чат ушёл в архив. Недописанное ему следующему гостю не достаётся; открытый чат остаётся перед глазами как закрытый
+      delete chatDraft[e.room];
+      if (chatRoom === e.room && !chatPast) { $('#chatText').value = ''; growText(); if (seeAll()) openChat(e.room, null, e.created_at); }
+    }
     render();
   }).on('postgres_changes', { event: '*', schema: 'public', table: 'room_state' }, p => {
     if (p.new && p.new.room) { roomSt[p.new.room] = p.new; renderChat(); }
@@ -3111,7 +3136,7 @@ async function start() {
   await loadTickets(); tickets.forEach(t => seen.add(t.id));
   // на компьютере возвращаем окно сообщений, если оно было открыто до обновления страницы
   backToPlace();
-  try { const st = JSON.parse(sessionStorage.getItem('kh-chat') || 'null'); chatReady = true; if (st && st.o && !isPhone() && can('tickets')) { if (st.r) openChat(st.r, st.t || null); else { chatOpen = true; render(); } } } catch (e) {}
+  try { const st = JSON.parse(sessionStorage.getItem('kh-chat') || 'null'); chatReady = true; if (st && st.o && !isPhone() && can('tickets')) { if (st.r) openChat(st.r, st.t || null, st.p || null); else { chatOpen = true; render(); } } } catch (e) {}
   chatReady = true;
   navStart();
   // Ссылка staff.html#admin: владелец сразу попадает во вкладку «Сотрудники»
@@ -3342,10 +3367,10 @@ function editRow(tr) {
 }
 // ---- Доступы (как в кассе): службы с разделами + сотрудники со службой или своей настройкой ----
 const ACC_TABS = [['tickets', 'Заявки'], ['assign', 'Поручения службам'], ['feed', 'Лента смены'], ['hk', 'Номера'], ['bills', 'Мини-бар и штрафы'], ['tabel', 'Табель своей службы'], ['log', 'Журнал диалогов'], ['analytics', 'Аналитика'], ['cafe', 'Кафе: заказы и архив', 'Само меню видят все сотрудники'], ['info', 'Справка отеля'], ['rooms', 'QR-коды']];
-const ACC_ACTS = [['tickets_all', 'Видит заявки всех служб', 'Чужие только наблюдает: принять не может, через 5 минут без ответа может переотправить'], ['tabel_all', 'Табель всех служб и журнал', 'Для управляющего: ставит смены любому, видит, кто и что изменил'], ['info_edit', 'Редактирует справку отеля', 'Справка, правила, карточка гостя, ответы персонала. Без этого только чтение'], ['hk_inspect', 'Принимает уборку номеров', '«Принять уборку», «Вернуть на уборку»'], ['hk_front', 'Отмечает заселение и выезд', '«Гость заселился», «Гость выехал»'], ['hk_stay', 'Уточняет статус гостя', '«Гость выехал», «Гость продлил» — без заселения'], ['hk_manage', 'Снимает номер с продажи, назначает генеральную уборку', 'Иначе только уборка, мини-бар, заметки и поручения'], ['cafe_edit', 'Кафе: меняет меню и фото блюд', 'Добавляет и убирает блюда, ставит фото, меняет цены и «нет в наличии». Гости видят изменения сразу. Без этой галочки меню только для просмотра'], ['cafe_hours', 'Кафе: меняет часы приёма заказов', 'Вне этих часов гость видит меню, но заказать не может']];
+const ACC_ACTS = [['tickets_all', 'Видит заявки всех служб', 'Чужие только наблюдает: принять не может, через 5 минут без ответа может переотправить'], ['tabel_all', 'Проверяет табель всех служб', 'Для бухгалтера и управляющего: видит все службы и журнал, отмечает «Проверено», может исправить'], ['info_edit', 'Редактирует справку отеля', 'Справка, правила, карточка гостя, ответы персонала. Без этого только чтение'], ['hk_inspect', 'Принимает уборку номеров', '«Принять уборку», «Вернуть на уборку»'], ['hk_front', 'Отмечает заселение и выезд', '«Гость заселился», «Гость выехал»'], ['hk_stay', 'Уточняет статус гостя', '«Гость выехал», «Гость продлил» — без заселения'], ['hk_manage', 'Снимает номер с продажи, назначает генеральную уборку', 'Иначе только уборка, мини-бар, заметки и поручения'], ['cafe_edit', 'Кафе: меняет меню и фото блюд', 'Добавляет и убирает блюда, ставит фото, меняет цены и «нет в наличии». Гости видят изменения сразу. Без этой галочки меню только для просмотра'], ['cafe_hours', 'Кафе: меняет часы приёма заказов', 'Вне этих часов гость видит меню, но заказать не может']];
 const ACC_NAME = new Map([...ACC_TABS, ...ACC_ACTS.map(x => [x[0], x[1]])]);
 // подписи галочек в «Доступах», где короткого названия раздела мало: что именно открывает раздел
-const ACC_LABEL = { tabel: 'Ведёт табель своей службы: смены, замены, отпрашивания (свой график сотрудник видит и без этой галочки)', cafe: 'Заказы, отчёт и архив', cafe_edit: 'Меняет меню и фото блюд', cafe_hours: 'Меняет часы приёма заказов', log: 'Журнал диалогов: переписка всех гостей с консьержем и отзывы', bills: 'Мини-бар и штрафы: счета гостей, «Оплачено» и «Списать» (суммы меняет только владелец)', hk: 'Номера (имена гостей видят только те, кто отмечает заселение и выезд или принимает уборку)' };
+const ACC_LABEL = { tabel: 'Ведёт табель своей службы: смены, замены, отпрашивания (свой график сотрудник видит и без этой галочки; если в «Настройках» табеля назначен другой, заполняет он)', cafe: 'Заказы, отчёт и архив', cafe_edit: 'Меняет меню и фото блюд', cafe_hours: 'Меняет часы приёма заказов', log: 'Журнал диалогов: переписка всех гостей с консьержем и отзывы', bills: 'Мини-бар и штрафы: счета гостей, «Оплачено» и «Списать» (суммы меняет только владелец)', hk: 'Номера (имена гостей видят только те, кто отмечает заселение и выезд или принимает уборку)' };
 // набор по умолчанию для службы без своей строки в «Доступах» (тот же, что в базе): журнал диалогов в него не входит
 const ACC_BASE = ['tickets', 'hk', 'info'];
 const UKEY = l => 'user:' + l;

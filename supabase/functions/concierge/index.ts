@@ -386,6 +386,13 @@ async function checkRoom(body: Record<string, unknown>) {
   return !!data;
 }
 
+// Последний выезд из номера: страница запоминает его при входе и присылает обратно (out). Появился новый — этот гость уже выехал.
+// Ошибочный выезд отменяют в течение 10 минут (room_event_cancel делает его заметкой), и вход оживает сам. База не ответила — не выгоняем
+async function lastOut(room: string): Promise<{ id: number; at: number } | null> {
+  const { data } = await db.from("room_events").select("id,created_at").eq("room", room).eq("kind", "checkout").order("id", { ascending: false }).limit(1).maybeSingle();
+  return data ? { id: Number(data.id), at: new Date(data.created_at).getTime() } : null;
+}
+
 // С какого момента переписка номера относится к нынешнему гостю: с последнего выезда прежнего.
 // Отметка «заселился» границей не служит: сводка ставит её с опозданием до суток, и она отрезала бы
 // просьбы и сообщения уже живущего гостя. Если выездов в журнале нет — с последнего заезда.
@@ -1615,7 +1622,9 @@ Deno.serve(async (req) => {
   if (["setup_owner", "users_list", "user_create", "users_bulk", "user_update"].includes(String(body.action))) {
     try { return await admin(db, req, body, json); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
   }
-  if (!(await checkRoom(body))) return json({ error: "room" }, 403);
+  const [okRoom, left] = await Promise.all([checkRoom(body), typeof body.room === "string" && ROOM_RE.test(body.room) ? lastOut(body.room) : null]);
+  if (!okRoom) return json({ error: "room" }, 403);
+  if (typeof body.out === "number" && left && left.id > body.out) return json({ error: "left", final: Date.now() - left.at > 11 * 60e3 }, 410);
   try {
     if (body.action === "ask") return await ask(body);
     if (body.action === "confirm" || body.action === "cancel") return await confirmDraft(body);
@@ -1657,7 +1666,7 @@ Deno.serve(async (req) => {
       let card = {};
       try { card = JSON.parse(s.guest_card || "{}"); } catch { /* пустая карточка */ }
       const services = parseServices(s.services).map((x) => ({ id: x.id, ru: x.ru, price: x.price, names: x.names || {}, prices: x.prices || {} }));
-      return json({ ok: true, room: body.room, hotel: s.hotel_name || "K Hotel", card, services, breakfast: breakfastHours(s.hotel_info) });
+      return json({ ok: true, room: body.room, out: left ? left.id : 0, hotel: s.hotel_name || "K Hotel", card, services, breakfast: breakfastHours(s.hotel_info) });
     }
     if (body.action === "service_order") return await serviceOrder(body);
     if (body.action === "breakfast") return await roomBreakfast(body);

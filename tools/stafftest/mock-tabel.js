@@ -18,9 +18,9 @@ async function open(DB) {
     create function auth.jwt() returns jsonb language sql stable as $$ select nullif(current_setting('app.jwt', true), '')::jsonb $$;
     create table settings(key text primary key, value text, updated_at timestamptz default now());
     create table staff(login text primary key, email text, name text, role text, owner boolean, active boolean default true, rest_until timestamptz, shift_at timestamptz);
-    create table role_access(role text primary key, items text[]); create table push_subscriptions(login text);
+    create table role_access(role text primary key, items text[], name text); create table push_subscriptions(login text);
     create function has_access(i text) returns boolean language sql stable security definer as $$ select coalesce((select s.owner or i = any(coalesce((select items from role_access where role = 'user:' || s.login), (select items from role_access where role = s.role), '{}')) from staff s where lower(email) = auth.jwt() ->> 'email'), false) $$;`);
-  await pg.exec((await (await fetch('./tabel.sql')).text()));
+  for (const f of ['tabel.sql', 'tabel-keepers.sql', 'khotel-keepers.sql']) await pg.exec(await (await fetch('./' + f)).text());
   for (const s of DB.staff) await pg.query('insert into staff(login,email,name,role,owner,active) values ($1,$2,$3,$4,$5,$6) on conflict do nothing', [s.login, s.email || s.login + '@staff.khotel.internal', s.name, s.role, !!s.owner, s.active !== false]);
   for (const a of DB.role_access) await pg.query('insert into role_access values ($1,$2) on conflict do nothing', [a.role, a.items]);
   await pg.query(`update settings set value = (value::jsonb || $1::jsonb)::text where key = 'shift_cfg'`, [JSON.stringify({ on: MODE === 'on', lat: HOTEL[0], lng: HOTEL[1] })]);
@@ -28,7 +28,7 @@ async function open(DB) {
   await pg.exec(`insert into shift_days (login, day, plan, ps, pe)
       select s.login, d::date, case when (extract(day from d)::int + s.n) % 4 < 2 then 'work' else 'off' end, '08:00', '20:00'
         from (select login, row_number() over (order by login)::int n from staff where not coalesce(owner, false) and role <> 'eng') s,
-             generate_series(date_trunc('month', now() at time zone 'Asia/Bishkek'), date_trunc('month', now() at time zone 'Asia/Bishkek') + interval '1 month - 1 day', interval '1 day') d;
+             generate_series(date_trunc('month', now() at time zone 'Asia/Bishkek') - interval '1 month', date_trunc('month', now() at time zone 'Asia/Bishkek') + interval '1 month - 1 day', interval '1 day') d;
     update shift_days set ps = null, pe = null where plan = 'off';
     update shift_days d set came = shift_from(d) + case when extract(day from day)::int % 9 = 0 then interval '40 minutes' else interval '0' end, came_at = shift_from(d), came_by = 'geo', seen_at = shift_from(d),
            left_t = case extract(day from day)::int % 11 when 3 then shift_to(d) + interval '2 hours' when 7 then shift_to(d) - interval '3 hours' end
@@ -43,7 +43,7 @@ async function open(DB) {
 window.__sql = async (q, p) => (await (await db).query(q, p)).rows;
 let line = Promise.resolve();
 export function tabelRpc(name, args, DB) {
-  if (!TABEL || !/^shift_(my|here|say|ask|answer|month|plan|fix|logs|cfg_save)$/.test(name)) return null;
+  if (!TABEL || !/^shift_(my|here|say|ask|answer|month|plan|fix|logs|cfg_save|check)$/.test(name)) return null;
   db ||= open(DB);
   return line = line.catch(() => {}).then(async () => {
     const pg = await db, k = Object.keys(args || {}), v = k.map(x => args[x] && typeof args[x] === 'object' ? JSON.stringify(args[x]) : args[x]), sig = k.map((x, i) => `${x} => $${i + 1}`).join(', ');

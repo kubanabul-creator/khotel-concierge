@@ -503,6 +503,15 @@ const LDND = {
   ky: { dndQ: 'Саат канчага чейин?', dndH: 'Саат', dndM: 'Мүнөт', dndGo: t => `${t} болгуча тынчымды албаңыз`, dndReq: (t, tm) => `${tm ? 'Эртең саат' : 'Саат'} ${t} болгуча тынчымды албаңызчы` },
 };
 for (const k in LDND) Object.assign(L[k], LDND[k]);
+// Гость выехал: телефон вышел из номера
+const LLEFT = {
+  en: { leftT: 'Your stay has ended', leftB: 'Thank you for staying with us! This chat is closed. Still at the hotel? Scan the QR code in your room.' },
+  zh: { leftT: '您已退房', leftB: '感谢您的入住！此聊天已关闭。如果您仍住在酒店，请扫描房间内的二维码。' },
+  tr: { leftT: 'Konaklamanız sona erdi', leftB: 'Bizi tercih ettiğiniz için teşekkürler! Bu sohbet kapatıldı. Hâlâ otelde misiniz? Odanızdaki QR kodu okutun.' },
+  ru: { leftT: 'Проживание завершено', leftB: 'Спасибо, что были у нас! Этот чат закрыт. Если вы ещё в отеле, отсканируйте QR-код в своём номере.' },
+  ky: { leftT: 'Сиздин жашооңуз аяктады', leftB: 'Бизде болгонуңуз үчүн рахмат! Бул чат жабылды. Эгер дагы эле мейманканада болсоңуз, бөлмөңүздөгү QR-кодду сканерлеңиз.' },
+};
+for (const k in LLEFT) Object.assign(L[k], LLEFT[k]);
 // Срочная заявка (без срока), заявку не приняли за 10 минут, голос дважды не разобрал просьбу, кнопка меню кафе под ответом о еде, строка после 👎
 const L8 = {
   en: { sentUrgent: 'Sent to staff as urgent', late: 'Not accepted yet. We have reminded the staff', vUnclear: 'I could not catch your request. Please type it or tap the microphone again.', cafeOpen: 'Open café menu', ratedBad: 'Thank you. We have told the reception — they will get in touch with you.' },
@@ -521,8 +530,22 @@ let room = qs.get('r'), token = qs.get('t');
 const store = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
 // входа по общему ключу отеля больше нет: номер знаем только вместе с его личным ключом (из адреса или из памяти телефона)
-if (room && token) store('kh-auth', { room, token });
-else { const a = load('kh-auth', null); room = a && a.token ? a.room : null; token = a && a.token ? a.token : null; }
+// После выезда телефон из номера выходит. auth.out — последний выезд из номера на момент входа (присылает hello): появился новый —
+// сервер отвечает 410. Ключ в QR постоянный, поэтому закрытые номера помним в kh-left, иначе иконка с адресом ?r=&t= вошла бы снова.
+let auth = load('kh-auth', null), ended = null;
+if (!auth || !auth.token) auth = null;
+{
+  const left = load('kh-left', {}), nt = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0] || {}).type;
+  const icon = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (room && token && left[room]) {
+    // адрес открыли заново, а не обновили и не с иконки, — это QR снова отсканировали камерой
+    if (!icon && nt === 'navigate') { delete left[room]; store('kh-left', left); auth = null; }
+    else room = token = null;
+  }
+  if (room && token) { if (!auth || auth.room !== room || auth.token !== token) { auth = { room, token }; store('kh-auth', auth); } }
+  else if (auth) { room = auth.room; token = auth.token; if (left[room]) ended = room; }
+  else if (Object.keys(left).length) ended = Object.keys(left).pop();
+}
 // Иконка «На экран Домой»: в манифесте нет start_url, поэтому iPhone и Android запоминают адрес страницы,
 // с которой её добавили, вместе с ?r=номер&t=ключ. У иконки на iPhone своя пустая память, номер берётся из адреса.
 
@@ -739,8 +762,9 @@ function render() {
 async function call(body) {
   const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 45000);
   let r;
-  try { r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, token, ...body }), signal: ac.signal }); }
+  try { r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, token, ...(auth && auth.out != null ? { out: auth.out } : {}), ...body }), signal: ac.signal }); }
   finally { clearTimeout(tm); }
+  if (r.status === 410) { const j = await r.json().catch(() => ({})); goodbye(j.final); throw new Error('room'); }
   if (r.status === 403) { if (!token) noRoom(); else blocked(); throw new Error('room'); }
   if (!r.ok) throw new Error('http ' + r.status);
   return r.json();
@@ -754,8 +778,31 @@ let gateOn = '';
 function gate(kind) {
   if (gateOn === kind || document.querySelector('.scan')) return;
   gateOn = kind;
-  document.body.innerHTML = `<div class="blocked"><div><b>${T(kind === 'bad' ? 'badT' : 'scanT')}</b>${T('bad')}${scanBtn()}</div></div>`;
+  document.body.innerHTML = `<div class="blocked"><div><b>${T(kind === 'left' ? 'leftT' : kind === 'bad' ? 'badT' : 'scanT')}</b>${T(kind === 'left' ? 'leftB' : 'bad')}${scanBtn()}</div></div>`;
   $('#scanGo').onclick = scanQR;
+}
+// Гость выехал. Первые 10 минут выезд ещё могут отменить (ошиблись номером): переписку держим и спрашиваем сервер,
+// отменили — чат возвращается сам. Потом стираем с телефона и переписку, и ключ номера
+let byeT = null;
+function goodbye(final) {
+  const r = room || ended, left = load('kh-left', {});
+  left[r] = 1; store('kh-left', left);
+  if (final) { store('kh-auth', undefined); store('kh-chat-' + r, undefined); S = { ts: Date.now(), msgs: [], lastMsg: 0 }; auth = null; }
+  sayId++; try { player.pause(); speechSynthesis.cancel(); } catch (e) {}
+  try { const u = new URL(location.href); u.searchParams.delete('r'); u.searchParams.delete('t'); history.replaceState(history.state, '', u); } catch (e) {}
+  room = token = null; ended = r;
+  if (gateOn !== 'left') { gateOn = ''; document.querySelectorAll('.scan').forEach(x => x.querySelector('.close').click()); gate('left'); }
+  clearTimeout(byeT);
+  if (!final) byeT = setTimeout(byeCheck, 15e3);
+}
+async function byeCheck() {
+  if (!auth) return;
+  if (document.hidden || document.querySelector('.scan')) { byeT = setTimeout(byeCheck, 15e3); return; }
+  room = auth.room; token = auth.token;
+  try {
+    await call({ action: 'status', since: S.lastMsg || 0 });
+    const left = load('kh-left', {}); delete left[room]; store('kh-left', left); location.reload();
+  } catch (e) { if (e.message !== 'room') { room = token = null; byeT = setTimeout(byeCheck, 15e3); } }
 }
 function blocked() { gate('bad'); }
 // Открыли без личного QR номера: номер вручную не спрашиваем, просим отсканировать QR в номере
@@ -788,6 +835,8 @@ async function scanQR() {
       if (code && code.data) {
         let u = null; try { u = new URL(code.data, location.href); } catch (e) {}
         if (u && u.origin === base.origin && u.pathname.startsWith(base.pathname) && u.searchParams.get('r') && u.searchParams.get('t')) {
+          // QR отсканировали заново: выезд, после которого телефон вышел из номера, больше не мешает
+          const nr = u.searchParams.get('r'), left = load('kh-left', {}); if (left[nr]) { delete left[nr]; store('kh-left', left); } store('kh-auth', undefined);
           stop(); location.replace(u.pathname + '?r=' + encodeURIComponent(u.searchParams.get('r')) + '&t=' + encodeURIComponent(u.searchParams.get('t')));
           return;
         }
@@ -1517,7 +1566,7 @@ function start() {
   render();
   poll(); // статусы заявок — сразу, не дожидаясь hello: до ответа сервера «ещё не приняли» не показываем
   // lang — язык интерфейса: сервер запоминает его по номеру и переводит на него сообщения сотрудников
-  call({ action: 'hello', lang: ui }).then(h => { card = (h && h.card) || {}; services = (h && h.services) || []; breakfast = (h && h.breakfast) || null; render(); poll(); }).catch(() => {});
+  call({ action: 'hello', lang: ui }).then(h => { if (auth && auth.out == null && h && h.out != null) { auth.out = h.out; store('kh-auth', auth); } card = (h && h.card) || {}; services = (h && h.services) || []; breakfast = (h && h.breakfast) || null; render(); poll(); }).catch(() => {});
   if (pushOk() && Notification.permission === 'granted') guestPush(false).catch(() => {});
   if (!started) { started = true; setInterval(poll, 5000); document.addEventListener('visibilitychange', poll); }
 }
@@ -1673,7 +1722,8 @@ function chooseLang() {
 
 function proceed() {
   // Каждый QR привязан к своему номеру (r = номер, t = ключ номера); без него номер не спрашиваем
-  if (room && token) start();
+  if (ended) goodbye(!auth);
+  else if (room && token) start();
   else noRoom();
 }
 if (!langSet) chooseLang(); else proceed();

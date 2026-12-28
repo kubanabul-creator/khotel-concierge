@@ -12,7 +12,7 @@
   if (!sessionStorage.getItem('g-seeded')) {
     sessionStorage.setItem('g-seeded', '1');
     var set = function (k, v) { localStorage.setItem(k, JSON.stringify(v)); };
-    set('kh-auth', { room: room, token: 'test' }); set('kh-ui', 'en'); set('kh-guide', true); set('kh-lang', true);
+    set('kh-auth', { room: room, token: 'test', out: 0 }); set('kh-ui', 'en'); set('kh-guide', true); set('kh-lang', true);
     set('kh-chat-' + room, { ts: now, lastMsg: 1, readUpto: 1, seen: true, msgs: [
       { k: 'me', text: 'What time is breakfast?', at: m(40), tk: 'read' },
       { k: 'bot', text: 'Breakfast is served from 7:00 to 10:30 on the first floor.', at: m(40) },
@@ -48,7 +48,10 @@
         var cst = co.__status || 200; delete co.__status;
         return new Promise(function (res) { setTimeout(function () { res(new Response(JSON.stringify(co), { status: cst, headers: { 'Content-Type': 'application/json' } })); }, 80); });
       }
-      var out = b.action === 'hello' ? { card: window.__card || { phone: '+996 555 000 000', wifi_name: 'KHotel', wifi_pass: 'te<st>&"1234' }, services: [], breakfast: window.__bf === undefined ? { from: '07:00', to: '10:00', floor: 1 } : window.__bf }
+      // sessionStorage 'mock-left' = 'new' | 'final' — гость выехал только что или больше 10 минут назад (сервер отвечает 410)
+      var gl = sessionStorage.getItem('mock-left');
+      if (gl && b.out === 0) return Promise.resolve(new Response(JSON.stringify({ error: 'left', final: gl === 'final' }), { status: 410, headers: { 'Content-Type': 'application/json' } }));
+      var out = b.action === 'hello' ? { out: gl ? 9 : 0, card: window.__card || { phone: '+996 555 000 000', wifi_name: 'KHotel', wifi_pass: 'te<st>&"1234' }, services: [], breakfast: window.__bf === undefined ? { from: '07:00', to: '10:00', floor: 1 } : window.__bf }
         // завтрак в номер: window.__bfFail = 409 | 429 | 500 — просьба не проходит
         : b.action === 'breakfast' ? (window.__bfFail ? { __status: window.__bfFail, error: 'time' } : (window.__tk = (window.__tk || []).concat({ id: 800, status: 'new', staff_role: 'waiter', due_at: b.at, created_at: new Date().toISOString() }), { ok: true, ticket: 800, parts: [{ id: 800, staff_role: 'waiter', due_at: b.at }] }))
         : b.action === 'status' ? { tickets: [{ id: 101, status: window.__done ? 'done' : 'accepted', accepted_by: 'Айгуль', guest_rating: null }].concat(window.__tk || []).map(function (t) { return rated[t.id] ? Object.assign({}, t, { guest_rating: rated[t.id] }) : t; }), messages: window.__newMsgs, read: window.__read, stay: window.__stay === undefined ? new Date(Date.now() - 3 * 86400e3).toISOString() : window.__stay }

@@ -1,12 +1,13 @@
-// Раздел «Табель» (27.12.2026): план смен на месяц, приход и уход, просьбы, журнал. База — supabase/sql/2026-12-27-tabel.sql.
+// Раздел «Табель» (27.12.2026): план смен на месяц, приход и уход, просьбы, журнал. База — supabase/sql/2026-12-27-tabel.sql
+// и 2026-12-28-tabel-keepers.sql (кто заполняет, проверка месяца, отдача в «Кассу»).
 // Главное правило: план — основа, люди отмечают только исключения. Приход отмечается сам, когда панель открыли в отеле около начала
 // смены; забыл открыть — смена идёт по плану. Опоздание ставит только человек, прогул программа не ставит никогда.
 // Место телефона берём только за buf минут до и после начала и конца смены; координаты никуда не отправляем, считаем расстояние здесь.
 import { errText } from './bills.js';
 
 const H = 36e5, MIN = 6e4, DAY = 864e5;
-const PLAN = { work: 'Работает', off: 'Выходной', vac: 'Отпуск', sick: 'Больничный', none: 'Не заполнено' };
-const SHORT = { off: 'В', vac: 'О', sick: 'Б' };
+const PLAN = { work: 'Работает', off: 'Выходной', vac: 'Отпуск', sick: 'Больничный', train: 'Стажировка', none: 'Не заполнено' };
+const SHORT = { off: 'В', vac: 'О', sick: 'Б', train: 'С' };
 const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 const WD = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -49,9 +50,11 @@ export function initTabel({ sb, me, esc, root, ask, toast, roleName, roleOrder, 
   // ── месяц ──
   const span = () => { const [y, m] = mon.split('-').map(Number), n = new Date(Date.UTC(y, m, 0)).getUTCDate(); return { from: mon + '-01', to: mon + '-' + n, n }; };
   const list = () => (M ? M.people : []).filter(p => !roleF || p.role === roleF);
-  const editable = () => !!M && M.people.some(p => p.edit);
+  const editable = () => !!M && M.fills;
   const cellOf = (login, day) => M.map.get(login + day);
-  function setM(d) { M = d; M.map = new Map(d.days.map(x => [x.login + x.day, x])); }
+  function setM(d) { M = d; M.map = new Map(d.days.map(x => [x.login + x.day, x]));
+    // проверенный месяц заполняющий только смотрит (в базе то же правило, shift_days_lock)
+    M.checks ||= []; M.fills = d.people.some(p => p.edit); if (!M.check) d.people.forEach(p => { p.edit = p.edit && !M.checks.some(k => k.role === p.role && k.month === mon); }); }
 
   // клетка: текст, класс и подсказка
   function cell(d) {
@@ -91,7 +94,7 @@ export function initTabel({ sb, me, esc, root, ask, toast, roleName, roleOrder, 
     }
     return h + '</tbody></table>';
   }
-  const legend = `<p class="tb-leg"><span><i class="k work">12</i>смена</span><span><i class="k off">В</i>выходной</span><span><i class="k vac">О</i>отпуск</span><span><i class="k sick">Б</i>больничный</span><span><i class="k abs">Н</i>не вышел</span><span><i class="k work late">12</i>опоздал</span><span><i class="k work blind">12</i>в отеле не замечен</span></p>`;
+  const legend = `<p class="tb-leg"><span><i class="k work">12</i>смена</span><span><i class="k off">В</i>выходной</span><span><i class="k vac">О</i>отпуск</span><span><i class="k sick">Б</i>больничный</span><span><i class="k train">С</i>стажировка</span><span><i class="k abs">Н</i>не вышел</span><span><i class="k work late">12</i>опоздал</span><span><i class="k work blind">12</i>в отеле не замечен</span></p>`;
 
   // кто сегодня работает: спокойная сводка, не тревога
   function todayHtml() {
@@ -102,6 +105,22 @@ export function initTabel({ sb, me, esc, root, ask, toast, roleName, roleOrder, 
     return `<div class="tb-card tb-now"><b>Сейчас по плану на смене: ${L.length}</b>${no.length ? `<p>Пока не отметились: ${no.map(d => name(d.login)).join(', ')}. Если они в отеле, делать ничего не нужно.</p>` : '<p>Все отметились.</p>'}</div>`;
   }
   const reqHtml = () => (M.reqs || []).filter(r => r.kind === 'leave' && r.login !== me.login && (M.people.find(p => p.login === r.login) || {}).edit).map(r => `<div class="tb-card tb-req"><div><b>${esc(r.name)} просит отпустить в ${hm(r.till)}</b>${r.note ? `<p>${esc(r.note)}</p>` : ''}</div><div class="tb-act"><button type="button" class="btn" data-yes="${r.id}">Отпустить</button><button type="button" class="btn ghost" data-no="${r.id}">Отказать</button></div></div>`).join('');
+
+  // проверка закончившегося месяца: по службам, у бухгалтера и владельца своя отметка
+  function checkHtml() {
+    if (mon >= today().slice(0, 7) || !M.days.length) return '';
+    const { n } = span(), days = Array.from({ length: n }, (_, i) => mon + '-' + String(i + 1).padStart(2, '0'));
+    // служба без назначенного и без единой смены (например, кафе арендатора) — табель ей не ведут
+    const kept = r => (cfg().keep || {})[r] || M.days.some(d => (M.people.find(p => p.login === d.login) || {}).role === r);
+    const rs = roles().filter(r => (!roleF || r === roleF) && kept(r) && (M.check || M.people.some(p => p.role === r && p.edit) || M.checks.some(k => k.role === r))), rows = rs.map(r => {
+      const K = M.checks.filter(k => k.role === r), L = M.people.filter(p => p.role === r && p.active), gaps = L.reduce((s, p) => s + days.filter(d => !(cellOf(p.login, d) || {}).plan).length, 0);
+      const st = K.length ? `<small class="ok">Проверили: ${K.map(k => esc(k.name || k.login)).join(', ')}</small>` : `<small>${gaps ? `Не проверено, пустых дней: ${gaps}` : 'Не проверено'}</small>`;
+      const b = !M.check ? '' : (K.some(k => k.login === me.login) ? '' : `<button type="button" class="btn ghost" data-chk="${esc(r)}">Проверено</button>`) + (K.length ? `<button type="button" class="btn ghost" data-unchk="${esc(r)}">Вернуть</button>` : '');
+      return `<div><div><b>${esc(roleName(r))}</b>${st}</div>${b}</div>`;
+    });
+    const done = rs.filter(r => M.checks.some(k => k.role === r)).length;
+    return rows.length ? `<details class="tb-card tb-chk-l"${chkOpen ? ' open' : ''}><summary><b>Проверка месяца</b><span class="${done === rs.length ? 'ok' : ''}">${done === rs.length ? 'всё проверено' : `${done} из ${rs.length}`}</span></summary>${rows.join('')}${!M.check && done ? '<p>Проверенную службу исправляет тот, кто проверяет табель.</p>' : ''}</details>` : '';
+  }
 
   // ── мой день ──
   function mineHtml() {
@@ -141,6 +160,7 @@ export function initTabel({ sb, me, esc, root, ask, toast, roleName, roleOrder, 
       ask_leave: () => `${d}: просит отпустить в ${l.now}`, leave_yes: () => `${d}: отпустили в ${l.now}`, leave_no: () => `${d}: отпустить отказали`,
       ask_stay: () => `${d}: просят задержаться до ${l.now}`, stay_yes: () => `${d}: согласился остаться до ${l.now}`, stay_no: () => `${d}: остаться не может`,
       fix: () => `${d}: исправлено, было ${fx(l.was)}, стало ${fx(l.now)}`, shut: () => `${d}: смена закрыта сама в ${l.now}`, cfg: () => `Настройки: ${l.note}, смена ${l.now}`,
+      check: () => `Табель проверен: ${roleName(l.now)}, ${MONTHS[+l.day.slice(5, 7) - 1].toLowerCase()}`, uncheck: () => `Табель возвращён на исправление: ${roleName(l.now)}, ${MONTHS[+l.day.slice(5, 7) - 1].toLowerCase()}`,
     }[l.act] || (() => l.act))() + (l.note && !['cfg'].includes(l.act) && l.now !== 'fill' ? ` · ${l.note}` : '') + (l.act === 'came' && self && !l.note ? ' · сам указал' : '');
   }
   function logHtml() {
@@ -154,6 +174,10 @@ export function initTabel({ sb, me, esc, root, ask, toast, roleName, roleOrder, 
   }
 
   // ── настройки ──
+  function keepOpts(role) {
+    const v = (cfg().keep || {})[role] || '', P = M.people.filter(p => p.active || p.login === v), rs = roles(), o = (k, t) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`;
+    return o('', 'Не назначен') + (v[0] === '@' && !rs.includes(v.slice(1)) ? o(v, roleName(v.slice(1))) : '') + `<optgroup label="Вся служба">${rs.map(r => o('@' + r, roleName(r))).join('')}</optgroup><optgroup label="Один человек">${P.map(p => o(p.login, p.name)).join('')}</optgroup>`;
+  }
   function cfgHtml() {
     const c = cfg();
     return `<div class="tb-card tb-set">
@@ -161,12 +185,17 @@ export function initTabel({ sb, me, esc, root, ask, toast, roleName, roleOrder, 
       <label><span>Начало смены</span><input type="time" data-k="start" value="${esc(c.start || '')}"></label>
       <label><span>Конец смены</span><input type="time" data-k="end" value="${esc(c.end || '')}"></label>
       <label><span>Запас до и после, минут<small>Только в это время панель смотрит, в отеле ли человек</small></span><input type="number" inputmode="numeric" min="5" max="120" data-k="buf" value="${+c.buf || 30}"></label></div>
+      <h3 class="tb-t">Кто заполняет</h3>
+      <div class="tb-card tb-set">${roles().map(r => `<label><span>${esc(roleName(r))}</span><select data-keep="${esc(r)}">${keepOpts(r)}</select></label>`).join('')}</div>
+      <p class="tb-foot">Проверяют владелец и те, у кого в «Доступах» отмечено «Проверяет табель всех служб».</p>
+      <h3 class="tb-t">Для «Кассы»</h3>
+      <div class="tb-card tb-set"><label><span>Какие часы передавать<small>По графику: опоздания и задержки видны рядом, на оплату сами не влияют</small></span><select data-k="pay"><option value="plan">По графику</option><option value="fact"${c.pay === 'fact' ? ' selected' : ''}>Отработанные</option></select></label></div>
       <h3 class="tb-t">Где находится отель</h3>
       <div class="tb-card tb-set"><label><span>Широта</span><input inputmode="decimal" data-k="lat" placeholder="не задана" value="${c.lat ?? ''}"></label><label><span>Долгота</span><input inputmode="decimal" data-k="lng" placeholder="не задана" value="${c.lng ?? ''}"></label>
       <label><span>Радиус, метров<small>В здании GPS ошибается: меньше 150 лучше не ставить</small></span><input type="number" inputmode="numeric" min="50" max="2000" data-k="r" value="${+c.r || 200}"></label>
       <button type="button" class="tb-lnk" data-do="here">Я сейчас в отеле: взять моё место</button></div>
       <button type="button" class="btn" data-do="cfg">Сохранить</button>
-      <p class="tb-foot">Кто ведёт табель своей службы и кто видит все службы с журналом, отмечается в «Доступах». Новые часы действуют для смен, которые поставят после сохранения. Координаты сотрудников не хранятся: только «в отеле» и время.</p>`;
+      <p class="tb-foot">Новые часы действуют для смен, которые поставят после сохранения. Координаты сотрудников не хранятся: только «в отеле» и время.</p>`;
   }
 
   // ── экран ──
@@ -178,15 +207,15 @@ export function initTabel({ sb, me, esc, root, ask, toast, roleName, roleOrder, 
     const monNav = `<div class="tb-mon"><button type="button" data-mon="-1" aria-label="Предыдущий месяц">‹</button><b>${MONTHS[m - 1]} ${y}</b><button type="button" data-mon="1" aria-label="Следующий месяц">›</button></div>`;
     const rs = roles();
     root.innerHTML = `<div class="tb">${tabs.length > 1 ? `<div class="seg tb-seg">${tabs.map(([k, t]) => `<button type="button" data-seg="${k}" class="${k === seg ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}
-      ${fail ? `<p class="tb-warn">${esc(fail)}</p>` : ''}${me.owner && !cfg().on && seg !== 'cfg' ? '<div class="tb-warn"><span>Табель пока выключен: сотрудники его не видят. Заполните месяц и включите в «Настройках».</span></div>' : ''}
-      ${seg === 'grid' ? `${reqHtml()}${todayHtml()}<div class="tb-row">${monNav}${rs.length > 1 ? `<select data-role aria-label="Служба"><option value="">Все службы</option>${rs.map(r => `<option value="${esc(r)}"${r === roleF ? ' selected' : ''}>${esc(roleName(r))}</option>`).join('')}</select>` : ''}<span class="tb-sp"></span><button type="button" class="btn" data-do="fill">Заполнить по графику</button><button type="button" class="btn ghost" data-do="xls">Скачать для Excel</button></div>
+      ${fail ? `<p class="tb-warn">${esc(fail)}</p>` : ''}${ed && !cfg().on && seg !== 'cfg' ? `<div class="tb-warn"><span>Табель пока выключен: сотрудники его не видят. ${me.owner ? 'Заполните месяц и включите в «Настройках».' : 'Заполнять уже можно.'}</span></div>` : ''}
+      ${seg === 'grid' ? `${reqHtml()}${todayHtml()}${checkHtml()}<div class="tb-row">${monNav}${rs.length > 1 ? `<select data-role aria-label="Служба"><option value="">Все службы</option>${rs.map(r => `<option value="${esc(r)}"${r === roleF ? ' selected' : ''}>${esc(roleName(r))}</option>`).join('')}</select>` : ''}<span class="tb-sp"></span>${list().some(p => p.edit && p.active) ? '<button type="button" class="btn" data-do="fill">Заполнить по графику</button>' : ''}<button type="button" class="btn ghost" data-do="xls">Скачать для Excel</button></div>
         <div class="tb-scroll" data-m="${mon}">${gridHtml()}</div>${legend}` : seg === 'mine' ? `${mineHtml()}<div class="tb-row">${monNav}</div>${calHtml()}` : seg === 'log' ? logHtml() : cfgHtml()}</div>`;
     const n = q('.tb-scroll'); if (!n) return;
     if (sx && sx[1] === mon) n.scrollLeft = sx[0];
     else { const c = n.querySelector('th.td'); if (c) n.scrollLeft = Math.max(0, c.offsetLeft - n.clientWidth / 2); } // сегодняшний день — посередине
   }
 
-  let lastSig = '';
+  let lastSig = '', chkOpen = false;
   // quiet — ежеминутное обновление: если ничего не изменилось, экран не перерисовываем
   async function load(quiet) {
     if (!mon) mon = today().slice(0, 7);
@@ -218,7 +247,7 @@ export function initTabel({ sb, me, esc, root, ask, toast, roleName, roleOrder, 
     const p = M.people.find(x => x.login === login), c = cellOf(login, day), was = (c && c.plan) || 'none';
     if (!p.edit) { const x = cell(c); return void toast(`${first(p.name)}, ${nice(day)}`, x.s); }
     const live = c && c.plan === 'work' && t0(c) - 3 * H < now(), cur = live && !c.absent && now() < end(c) && now() > t0(c) - H;
-    const body = `${radios('tbP', [['work', 'Работает'], ['off', 'Выходной'], ['vac', 'Отпуск'], ['sick', 'Больничный'], ['none', 'Пусто']], was)}
+    const body = `${radios('tbP', [['work', 'Работает'], ['off', 'Выходной'], ['vac', 'Отпуск'], ['sick', 'Больничный'], ['train', 'Стажировка'], ['none', 'Пусто']], was)}
       <div class="tb-f" data-for="work"><label>С<input type="time" name="tbS" value="${c && c.ps ? c.ps.slice(0, 5) : cfg().start}"></label><label>До<input type="time" name="tbE" value="${c && c.pe ? c.pe.slice(0, 5) : cfg().end}"></label></div>
       ${live ? `<div class="tb-fact" data-for="work"><b>Как было на самом деле</b><div class="tb-f"><label>Пришёл<input type="time" name="tbC" value="${c.came ? hm(c.came) : hm(c.t0)}"></label><label>Ушёл<input type="time" name="tbL" value="${hm(end(c))}"></label></div>
         <label class="tb-chk"><input type="checkbox" name="tbA"${c.absent ? ' checked' : ''}>Не вышел на смену</label>${c.came_at ? `<small>Отмечено в ${hm(c.came_at)}: ${{ geo: 'само, в отеле', work: 'само, по работе в панели', self: 'указал сам', boss: 'указал старший' }[c.came_by] || ''}</small>` : ''}</div>` : ''}
@@ -358,7 +387,8 @@ export function initTabel({ sb, me, esc, root, ask, toast, roleName, roleOrder, 
     const r = await rpc('shift_my', {}, true);
     if (r.error) { if (r.error.code === 'PGRST202') { missing = true; onTab(false); } return; }
     my = r.data; myAt = Date.now(); if (!my) return onTab(false);
-    sync(my); onTab(!!my.cfg.on || !!me.owner); onWait(my.cfg.on ? +my.wait || 0 : 0);
+    sync(my); onTab(!!my.cfg.on || !!me.owner || !!my.boss); // кто заполняет, готовит месяц до включения
+    onWait(my.cfg.on ? +my.wait || 0 : 0);
   }
   const shown = () => root.offsetParent && !document.hidden;
   async function tick() {
@@ -407,6 +437,12 @@ export function initTabel({ sb, me, esc, root, ask, toast, roleName, roleOrder, 
     if (D.c) { const [l, d] = D.c.split('|'); return edit(l, d); }
     if (D.ld) { logDays = +D.ld; logs = null; draw(); return loadLog(); }
     if (D.yes || D.no) { b.disabled = true; return answer(+(D.yes || D.no), !!D.yes); }
+    if (D.chk || D.unchk) {
+      const role = D.chk || D.unchk, m = MONTHS[+mon.slice(5) - 1].toLowerCase();
+      if (D.unchk && !(await ask('Вернуть на исправление?', `${roleName(role)}, ${m}: отметки «Проверено» снимутся у всех, и табель снова можно будет менять.`, 'Вернуть', 'Отмена'))) return;
+      b.disabled = true; const r = await rpc('shift_check', { p_month: mon + '-01', p_role: role, p_yes: !!D.chk }); b.disabled = false;
+      if (r.error) return; b.blur(); toast(D.chk ? 'Проверено' : 'Возвращено', `${roleName(role)}, ${m}`); return reload();
+    }
     if (D.my) return mine(D.my);
     if (D.do === 'fill') return fill();
     if (D.do === 'xls') return xls();
@@ -422,11 +458,12 @@ export function initTabel({ sb, me, esc, root, ask, toast, roleName, roleOrder, 
       if (!v('start') || !v('end')) return toast('Не сохранено', 'Укажите начало и конец смены');
       if ((lat == null) !== (lng == null) || Number.isNaN(lat) || Number.isNaN(lng) || Math.abs(lat || 0) > 90 || Math.abs(lng || 0) > 180) return toast('Не сохранено', 'Проверьте широту и долготу');
       b.disabled = true;
-      const r = await rpc('shift_cfg_save', { p: { on: q('[data-k=on]').checked, start: v('start'), end: v('end'), buf: Math.round(f('buf')) || 30, r: Math.round(f('r')) || 200, lat, lng } });
+      const r = await rpc('shift_cfg_save', { p: { on: q('[data-k=on]').checked, start: v('start'), end: v('end'), buf: Math.round(f('buf')) || 30, r: Math.round(f('r')) || 200, lat, lng, pay: v('pay'), keep: { ...cfg().keep, ...Object.fromEntries([...root.querySelectorAll('[data-keep]')].map(x => [x.dataset.keep, x.value])) } } });
       b.disabled = false; if (r.error) return;
       b.blur(); toast('Сохранено', r.data.on ? 'Табель включён' : 'Табель выключен'); return reload();
     }
   });
+  root.addEventListener('toggle', e => { if (e.target.matches('.tb-chk-l')) chkOpen = e.target.open; }, true);
   root.addEventListener('change', e => {
     if (e.target.matches('[data-role]')) { roleF = e.target.value; e.target.blur(); draw(); }
     if (e.target.matches('[data-lw]')) { logWho = e.target.value; e.target.blur(); logs = null; draw(); loadLog(); }
