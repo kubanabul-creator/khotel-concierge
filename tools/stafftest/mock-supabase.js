@@ -16,6 +16,10 @@ const DB = window.__DB = {
   guest_messages: [
     { id: 1, room: '204', ticket_id: 101, staff_name: 'Айгуль Тестова', text_ru: 'Большие или маленькие полотенца вам нужны?', text_guest: 'Do you need large or small towels?', lang: 'en', from_guest: false, created_at: ago(11), seen_at: ago(10), demo: false },
     { id: 2, room: '204', ticket_id: 101, staff_name: null, text_ru: 'Большие, пожалуйста', text_guest: 'Large ones please', lang: 'en', from_guest: true, created_at: ago(9), demo: false },
+    // прежние гости: 207 выехал недавно, 204 — вчера (сейчас там уже новый)
+    { id: -4, room: '204', ticket_id: null, staff_name: null, text_ru: 'Спасибо, номер отличный', text_guest: 'Danke, das Zimmer ist toll', lang: 'de', from_guest: true, created_at: ago(60 * 30), demo: false },
+    { id: -3, room: '207', ticket_id: null, staff_name: null, text_ru: 'Можно оставить чемодан?', text_guest: 'Kann ich meinen Koffer hier lassen?', lang: 'de', from_guest: true, created_at: ago(90), demo: false },
+    { id: -2, room: '207', ticket_id: null, staff_name: 'Айгуль Тестова', text_ru: 'Да, на ресепшне', text_guest: 'Ja, an der Rezeption', lang: 'de', from_guest: false, created_at: ago(80), demo: false },
     { id: 3, room: '305', ticket_id: 105, staff_name: 'Айгуль Тестова', text_ru: 'Да, круглосуточная аптека в 300 метрах, на углу.', text_guest: 'Yes, there is a 24-hour pharmacy 300 m away, on the corner.', lang: 'en', from_guest: false, created_at: ago(47), demo: false },
     // чат без заявки: ресепшн написал гостю первым, гость ответил
     { id: 4, room: '210', ticket_id: null, staff_name: 'Нурлан Ночной', text_ru: 'Добрый вечер! Ваше такси в аэропорт заказано на 05:30.', text_guest: 'Good evening! Your airport taxi is booked for 05:30.', lang: 'en', from_guest: false, created_at: ago(95), seen_at: ago(20), demo: false },
