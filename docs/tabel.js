@@ -1,5 +1,5 @@
 // Раздел «Табель» (27.12.2026): план смен на месяц, приход и уход, просьбы, журнал. База — supabase/sql/2026-12-27-tabel.sql
-// и 2026-12-28-tabel-keepers.sql (кто заполняет, проверка месяца, отдача в «Кассу»), 2026-12-28-tabel-plan.sql (график).
+// и 2026-12-28-tabel-keepers.sql (кто заполняет, проверка месяца, отдача в «Кассу»), 2026-12-28-tabel-plan.sql (график), 2026-12-28-tabel-skip.sql (общие входы).
 // «График» — план на месяц вперёд: черновик, на утверждении, утверждён (поля gp, gs, ge). Утверждённый сам становится табелем (plan, ps, pe),
 // дальше в «Табеле» отмечают, как было на деле; график при этом остаётся прежним, отличия видны в клетке.
 // Главное правило табеля: план — основа, люди отмечают только исключения. Приход отмечается сам, когда панель открыли в отеле около начала
@@ -56,6 +56,9 @@ export function initTabel({ sb, me, esc, root, ask, toast, roleName, roleOrder, 
   const cellOf = (login, day) => M.map.get(login + day);
   function setM(d) { M = d; M.map = new Map(d.days.map(x => [x.login + x.day, x]));
     // проверенный месяц заполняющий только смотрит (в базе то же правило, shift_days_lock)
+    // общие входы (cfg.skip) — не люди: в таблицах их нет, вести табель других они могут. Уже поставленные смены не прячем
+    M.all = d.people; const skip = (d.cfg && d.cfg.skip) || [];
+    if (skip.length) M.people = d.people.filter(p => !skip.includes(p.login) || d.days.some(x => x.login === p.login && (x.plan || x.gp)));
     M.checks ||= []; M.plans ||= []; M.fills = d.people.some(p => p.edit);
     // can — веду этого человека, draft — его график ещё можно менять, edit — можно менять табель
     d.people.forEach(p => { p.can = p.edit; p.draft = p.can && !planned(p.role); p.edit = p.can && (M.check || !M.checks.some(k => k.role === p.role && k.month === mon)); }); }
@@ -257,7 +260,7 @@ export function initTabel({ sb, me, esc, root, ask, toast, roleName, roleOrder, 
 
   // ── настройки ──
   function keepOpts(role) {
-    const v = (cfg().keep || {})[role] || '', P = M.people.filter(p => p.active || p.login === v), rs = roles(), o = (k, t) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`;
+    const v = (cfg().keep || {})[role] || '', P = M.all.filter(p => p.active || p.login === v), rs = roles(), o = (k, t) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`;
     return o('', 'Не назначен') + (v[0] === '@' && !rs.includes(v.slice(1)) ? o(v, roleName(v.slice(1))) : '') + `<optgroup label="Вся служба">${rs.map(r => o('@' + r, roleName(r))).join('')}</optgroup><optgroup label="Один человек">${P.map(p => o(p.login, p.name)).join('')}</optgroup>`;
   }
   function cfgHtml() {
@@ -270,6 +273,7 @@ export function initTabel({ sb, me, esc, root, ask, toast, roleName, roleOrder, 
       <h3 class="tb-t">Кто заполняет</h3>
       <div class="tb-card tb-set">${roles().map(r => `<label><span>${esc(roleName(r))}</span><select data-keep="${esc(r)}">${keepOpts(r)}</select></label>`).join('')}</div>
       <p class="tb-foot">Проверяют владелец и те, у кого в «Доступах» отмечено «Проверяет табель всех служб». Они же утверждают график.</p>
+      <details class="tb-card tb-set tb-skip"><summary><span>Кого нет в табеле<small>Общие входы: за ними работают разные люди</small></span><b>${(c.skip || []).length || 'нет'}</b></summary>${M.all.filter(p => p.active).map(p => `<label><span>${esc(p.name)}<small>${esc(roleName(p.role))}</small></span><input type="checkbox" data-skip="${esc(p.login)}"${(c.skip || []).includes(p.login) ? ' checked' : ''}></label>`).join('')}</details>
       <h3 class="tb-t">Для «Кассы»</h3>
       <div class="tb-card tb-set"><label><span>Какие часы передавать<small>По графику: опоздания и задержки видны рядом, на оплату сами не влияют</small></span><select data-k="pay"><option value="plan">По графику</option><option value="fact"${c.pay === 'fact' ? ' selected' : ''}>Отработанные</option></select></label></div>
       <h3 class="tb-t">Где находится отель</h3>
@@ -305,7 +309,7 @@ export function initTabel({ sb, me, esc, root, ask, toast, roleName, roleOrder, 
   const blank = () => mon < today().slice(0, 7) ? [] : list().filter(p => p.edit && p.active && planned(p.role) && !M.days.some(d => d.login === p.login && d.plan && inMon(d)));
   // у «Графика» свой месяц: по умолчанию следующий
   async function go(to, m) {
-    if (seg === 'plan') monP = mon; else monT = mon;
+    if (seg === 'plan') monP = mon; else if (['grid', 'mine'].includes(seg)) monT = mon; // «Журнал» и «Настройки» своего месяца не имеют
     seg = to; const want = m || (to === 'plan' ? monP || nextMon(today().slice(0, 7)) : ['grid', 'mine'].includes(to) ? monT || today().slice(0, 7) : mon);
     if (want !== mon) { mon = want; await load(); } else draw();
     if (to === 'log') loadLog();
@@ -581,7 +585,7 @@ export function initTabel({ sb, me, esc, root, ask, toast, roleName, roleOrder, 
       if (!v('start') || !v('end')) return toast('Не сохранено', 'Укажите начало и конец смены');
       if ((lat == null) !== (lng == null) || Number.isNaN(lat) || Number.isNaN(lng) || Math.abs(lat || 0) > 90 || Math.abs(lng || 0) > 180) return toast('Не сохранено', 'Проверьте широту и долготу');
       b.disabled = true;
-      const r = await rpc('shift_cfg_save', { p: { on: q('[data-k=on]').checked, start: v('start'), end: v('end'), buf: Math.round(f('buf')) || 30, r: Math.round(f('r')) || 200, lat, lng, pay: v('pay'), keep: { ...cfg().keep, ...Object.fromEntries([...root.querySelectorAll('[data-keep]')].map(x => [x.dataset.keep, x.value])) } } });
+      const r = await rpc('shift_cfg_save', { p: { on: q('[data-k=on]').checked, start: v('start'), end: v('end'), buf: Math.round(f('buf')) || 30, r: Math.round(f('r')) || 200, lat, lng, pay: v('pay'), skip: [...root.querySelectorAll('[data-skip]:checked')].map(x => x.dataset.skip), keep: { ...cfg().keep, ...Object.fromEntries([...root.querySelectorAll('[data-keep]')].map(x => [x.dataset.keep, x.value])) } } });
       b.disabled = false; if (r.error) return;
       b.blur(); toast('Сохранено', r.data.on ? 'Табель включён' : 'Табель выключен'); return reload();
     }

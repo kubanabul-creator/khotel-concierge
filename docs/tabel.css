@@ -85,6 +85,11 @@
 .tb-set input[role=switch]:checked{background:#34c759}.tb-set input[role=switch]:checked::after{transform:translateX(20px)}
 .tb>.btn{align-self:flex-start;min-height:48px;min-width:180px}
 .tb-set select{flex:none;width:50%;max-width:260px;min-height:40px}
+.tb-skip summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;font-size:16px;cursor:pointer;list-style:none}
+.tb-skip summary::-webkit-details-marker{display:none}.tb-skip summary span{flex:1}.tb-skip summary b{font-weight:500;color:var(--muted)}
+.tb-skip summary::after{content:"";flex:none;width:8px;height:8px;margin:-4px 4px 0 0;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.tb-skip[open] summary{border-bottom:.5px solid var(--line)}.tb-skip[open] summary::after{margin-top:4px;transform:rotate(225deg)}
+.tb-skip input{flex:none;width:22px;height:22px;accent-color:var(--blue)}
 /* проверка месяца */
 .tb-chk-l{padding:0 16px}
 .tb-chk-l>div{display:flex;align-items:center;gap:8px;min-height:60px;padding:6px 0;border-bottom:.5px solid var(--line)}

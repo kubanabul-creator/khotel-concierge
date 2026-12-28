@@ -20,7 +20,7 @@ async function open(DB) {
     create table staff(login text primary key, email text, name text, role text, owner boolean, active boolean default true, rest_until timestamptz, shift_at timestamptz);
     create table role_access(role text primary key, items text[], name text); create table push_subscriptions(login text);
     create function has_access(i text) returns boolean language sql stable security definer as $$ select coalesce((select s.owner or i = any(coalesce((select items from role_access where role = 'user:' || s.login), (select items from role_access where role = s.role), '{}')) from staff s where lower(email) = auth.jwt() ->> 'email'), false) $$;`);
-  for (const f of ['tabel.sql', 'tabel-keepers.sql', 'khotel-keepers.sql', 'tabel-plan.sql']) await pg.exec(await (await fetch('./' + f)).text());
+  for (const f of ['tabel.sql', 'tabel-keepers.sql', 'khotel-keepers.sql', 'tabel-plan.sql', 'tabel-skip.sql']) await pg.exec(await (await fetch('./' + f)).text());
   for (const s of DB.staff) await pg.query('insert into staff(login,email,name,role,owner,active) values ($1,$2,$3,$4,$5,$6) on conflict do nothing', [s.login, s.email || s.login + '@staff.khotel.internal', s.name, s.role, !!s.owner, s.active !== false]);
   for (const a of DB.role_access) await pg.query('insert into role_access values ($1,$2) on conflict do nothing', [a.role, a.items]);
   await pg.query(`update settings set value = (value::jsonb || $1::jsonb)::text where key = 'shift_cfg'`, [JSON.stringify({ on: MODE === 'on', lat: HOTEL[0], lng: HOTEL[1] })]);
