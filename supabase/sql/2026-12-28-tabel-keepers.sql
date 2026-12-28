@@ -85,16 +85,18 @@ create or replace function public.shift_export(p_month date) returns jsonb langu
           when absent then 'н' when pay = 'plan' then trim_scale(round(base::numeric, 1))::text
           when x > 0 then trim_scale((round((base - late / 60.0) * 2) / 2)::numeric)::text || '+' || trim_scale(x::numeric)::text
           else trim_scale((round((base + x - late / 60.0) * 2) / 2)::numeric)::text end cell from h),
-  p as (select c.login, jsonb_object_agg(n::text, cell) days,
+  -- norm: обычная длина плановой смены человека (чаще всего встречается за месяц, при равенстве — длинная). «Касса» делит на неё часы
+  p as (select c.login, jsonb_object_agg(n::text, cell) days, trim_scale(round((mode() within group (order by base desc) filter (where plan = 'work'))::numeric, 1)) norm,
           coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('day', n, 'late', nullif(late, 0), 'hours', nullif(x, 0), 'absent', nullif(absent, false), 'note', note)) order by n)
             filter (where plan = 'work' and (absent or x <> 0 or late > 0)), '[]') diff from c group by c.login)
-  select jsonb_build_object('month', to_char(m.a, 'YYYY-MM'), 'ndays', m.b - m.a, 'pay', m.pay, 'at', now(),
-    'norm', (select round((extract(epoch from (e - s)) / 3600 + case when e <= s then 24 else 0 end)::numeric, 1) from (select (shift_cfg() ->> 'start')::time s, (shift_cfg() ->> 'end')::time e) t),
-    'rows', (select coalesce(jsonb_agg(jsonb_build_object('id', s.login, 'name', s.name, 'role', s.role, 'active', s.active, 'days', p.days, 'diff', p.diff,
+  select jsonb_build_object('month', to_char(m.a, 'YYYY-MM'), 'ndays', m.b - m.a, 'pay', m.pay, 'at', now(), 'norm', g.norm,
+    'rows', (select coalesce(jsonb_agg(jsonb_build_object('id', s.login, 'name', s.name, 'role', s.role, 'active', s.active, 'days', p.days, 'diff', p.diff, 'norm', coalesce(p.norm, g.norm),
         'position', coalesce((select a.name from role_access a where a.role = s.role), jsonb_build_object('front', 'Ресепшн', 'senior', 'Старшая горничная', 'maid', 'Горничная', 'laundry', 'Прачечная', 'kitchen', 'Повар',
           'waiter', 'Официант', 'bell', 'Беллбой', 'eng', 'Инженер', 'security', 'Охрана', 'driver', 'Водитель', 'tours', 'Менеджер услуг') ->> s.role, s.role),
         'checked', (select coalesce(jsonb_agg(k.name order by k.at), '[]') from shift_checks k where k.month = m.a and k.role = s.role)) order by s.role, s.name), '[]')
-      from p join staff s on s.login = p.login)) from m $$;
+      from p join staff s on s.login = p.login))
+  from m, (select round((extract(epoch from (e - s)) / 3600 + case when e <= s then 24 else 0 end)::numeric, 1) norm
+    from (select (shift_cfg() ->> 'start')::time s, (shift_cfg() ->> 'end')::time e) t) g $$;
 
 -- ── прежние функции с добавлениями ──
 create or replace function public.shift_my() returns jsonb language plpgsql stable security definer set search_path = public as $$
