@@ -1170,7 +1170,7 @@ function wheelInit() {
         el.style.transform = `perspective(500px) rotateX(${-d * 22}deg) scale(${Math.max(.74, 1 - Math.abs(d) * .2)})`; el.style.opacity = Math.max(.18, 1 - Math.abs(d) * .34);
         el.className = i === at ? 'on' : ''; shown.push(el);
       }
-      if (!items[at]) return;
+      if (!items[at] || !pk.time) return; // окно уже закрыли, а барабан ещё докручивается
       col.setAttribute('aria-valuetext', items[at].textContent);
       const v = two(at % n * step), [h, m] = pk.time.split(':');
       pk.time = k === 'h' ? `${v}:${m}` : `${h}:${v}`;
