@@ -23,12 +23,13 @@
 .hk-tile .ic{position:absolute;top:8px;right:10px;font-size:14px}
 .hk-tile.red{border-left-color:var(--red)}.hk-tile.red .st{color:var(--red)}
 .hk-tile.orange{border-left-color:var(--orange)}.hk-tile.orange .st{color:var(--orange)}
-.hk-tile.violet{border-left-color:var(--violet)}.hk-tile.violet .st{color:var(--violet)}
+/* гость живёт: вся плитка фиолетовая */
+.hk-tile.violet{border-color:#d9cffc;border-left-color:var(--violet);background:#f3efff}.hk-tile.violet .st{color:#5b3fc4}
 .hk-tile.green{border-left-color:var(--green)}.hk-tile.green .st{color:var(--green)}
 .hk-tile.blue{border-left-color:var(--blue)}.hk-tile.blue .st{color:var(--blue)}
 .hk-tile.grey{border-left-color:#8e8e93;background:#f6f6f8}.hk-tile.grey .st{color:#636366}
 .hk-st{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--soft)}
-.hk-st.red{color:var(--red);background:#fdecec}.hk-st.orange{color:var(--orange);background:#fef2e4}.hk-st.violet{color:var(--violet);background:#f0ecfe}
+.hk-st.red{color:var(--red);background:#fdecec}.hk-st.orange{color:var(--orange);background:#fef2e4}.hk-st.violet{color:#5b3fc4;background:#e9e2ff}
 .hk-st.green{color:var(--green);background:#e5f6ee}.hk-st.blue{color:var(--blue);background:var(--blue-s)}.hk-st.grey{color:#636366;background:#eeeef0}
 
 .hk-sheet{position:fixed;inset:0;z-index:50;background:rgba(21,27,52,.35);display:flex;align-items:flex-end;justify-content:center}

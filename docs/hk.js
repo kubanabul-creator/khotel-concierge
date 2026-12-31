@@ -16,7 +16,7 @@ const NOTE_IC = { damage: 'wrench', harm: 'alert', lost: 'luggage', other: 'note
 // Отметки номера (room_state.flag): поздний выезд, «выехал, вещи в номере», «не беспокоить» (до времени гостя, без него сутки)
 const FLAG = { late_out: ['Поздний выезд', 'out'], luggage: ['Вещи в номере · не убирать', 'late'], dnd: ['Не беспокоить', 'dnd'] };
 // «Уборка» — грязные и убираемые вместе (на плитке их различают цвет и подпись); «Сегодня» — выезды и заезды дня
-const FILTERS = [['all', 'Все'], ['today', 'Сегодня'], ['left', 'Выехали'], ['dirty', 'Уборка'], ['ready', 'Готовы'], ['occ', 'Заняты'], ['ooo', 'Не продаются']];
+const FILTERS = [['all', 'Все'], ['today', 'Сегодня'], ['left', 'Выехали'], ['dirty', 'Уборка'], ['ready', 'Готовы'], ['occ', 'Гость живёт'], ['ooo', 'Не продаются']];
 // отметки о генеральной пишутся событием «статус»: уборкой «Убрано» они не считаются
 const UNDONE = 'Отмена: «Убрано»'; // «Убрано» нажали по ошибке и отменили: уборкой не считается
 const DEEP_TEXT = ['нужна генеральная уборка', 'генеральная уборка снята'];
@@ -244,13 +244,17 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
     if (a) { const n = el.querySelector(`[data-a="${a}"]`); if (n) n.focus({ preventScroll: true }); }
     return true;
   };
-  // Уборка у живущего гостя: статусы её не показывают (убранный номер просто «Занят»), поэтому смотрим на «Убрано»
-  // за сегодня. Если уборку начали заново или вернули, прежнее «убран» не показываем. [класс, на плитке, в карточке]
+  // Уборка у живущего гостя: статус номера — «Гость живёт» (решение владельца 31.12.2026), поэтому уборка пишется отдельной
+  // строкой под ним, а «убран» и «не убирали» берём из «Убрано» за сегодня. Если уборку начали заново или вернули, прежнее
+  // «убран» не показываем. [класс строки на плитке, текст, цвет метки в карточке]
   const cleanMark = s => {
-    if (!s.occupied || s.hk === 'ooo') return null;
+    if (!s.occupied) return null;
+    if (s.hk === 'ooo') return ['', 'не продаётся', 'grey'];
+    if (s.hk === 'cleaning') return ['todo', 'идёт уборка', 'orange'];
+    if (s.hk === 'dirty') return ['late', 'нужна уборка', 'red'];
     const at = doneAt[s.room];
-    if (at && dayOf(at) === bishkek()) return s.hk === 'cleaned' || s.hk === 'inspected' ? ['ext', 'убран в ' + clock(at), 'Сегодня убран в ' + clock(at)] : null;
-    return s.hk !== 'cleaning' && flagOf(s) !== 'dnd' ? ['todo', 'сегодня не убирали', 'Сегодня не убирали'] : null;
+    if (at && dayOf(at) === bishkek()) return ['ext', 'убран в ' + clock(at), 'green'];
+    return flagOf(s) !== 'dnd' ? ['todo', 'сегодня не убирали', 'orange'] : null;
   };
   // Сообщение рядом с формой: ошибка остаётся, пока не повторят; подтверждение само гаснет
   const say = (sel, text, kind) => {
@@ -362,7 +366,8 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
     return true;
   }
 
-  const label = s => s.occupied ? (s.hk === 'inspected' ? ['Занят', 'blue'] : s.hk === 'cleaning' ? ['Занят · уборка', 'orange'] : ['Занят · ' + HK[s.hk][0].toLowerCase(), HK[s.hk][1]]) : HK[s.hk];
+  // номер с гостем всегда фиолетовый, что бы ни было с уборкой: про неё отдельная строка (cleanMark)
+  const label = s => s.occupied ? ['Гость живёт', 'violet'] : HK[s.hk];
   const is = (v, s) => {
     if (v === 'today') { const td = today[s.room] || {}; return td.status === 'Выезд' || hasArr(td); }
     if (v === 'left') return !!leftOf(s) && (s.hk === 'dirty' || s.hk === 'cleaning');
@@ -425,7 +430,7 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
     // генеральную и «вещи в номере» отмечают по одному: там есть о чём спросить
     clean: { name: 'Убрано', title: 'Отметить «Убрано»', text: 'Номера станут «Готов к заселению».', fit: s => !s.deep && s.flag !== 'luggage' && toClean(s), may: canClean,
       patch: { hk: 'inspected' }, ev: { kind: 'status', hk: 'cleaned' } },
-    checkin: { name: 'Гость заселился', title: 'Заезд', text: 'Номера станут «Занят».', fit: s => !s.occupied && s.hk !== 'ooo', may: canFront,
+    checkin: { name: 'Гость заселился', title: 'Заезд', text: 'Номера станут фиолетовыми: «Гость живёт».', fit: s => !s.occupied && s.hk !== 'ooo', may: canFront,
       patch: { occupied: true, ext_on: null, ext_to: null }, ev: { kind: 'checkin' } },
   };
   function pickBar() {
@@ -579,9 +584,8 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
     const about = [showType ? TYPES[rm.type] || '' : '', s.by_name ? `обновил(а) ${esc(s.by_name)}, ${t(s.updated_at)}` : ''].filter(Boolean).join(' · ');
     const solid = outFirst ? (toAsk ? ['check_ask'] : askedOf(room) || dueOf(room).length ? [] : ['checkout']) : [s.hk === 'cleaning' ? 'clean_done' : 'clean_start'];
     const head = `
-      <div class="hk-hd"><div><h2>Номер ${esc(room)}</h2><span class="hk-st ${c}">${l}</span>${s.deep ? ' <span class="hk-st orange">генеральная</span>' : ''}</div><button class="hk-x" data-a="close" aria-label="Закрыть">${ic('x')}</button></div>
+      <div class="hk-hd"><div><h2>Номер ${esc(room)}</h2><span class="hk-st ${c}">${l}</span>${cm ? ` <span class="hk-st ${cm[2]}">${cm[1]}</span>` : ''}${s.deep ? ' <span class="hk-st orange">генеральная</span>' : ''}</div><button class="hk-x" data-a="close" aria-label="Закрыть">${ic('x')}</button></div>
       ${about ? `<p class="orig">${about}</p>` : ''}
-      ${cm ? `<p class="orig">${cm[2]}</p>` : ''}
       ${leftOf(s) && s.flag !== 'luggage' && (s.hk === 'dirty' || s.hk === 'cleaning') ? `<div class="hk-flag out">${ic('door')} ${leftText(leftOf(s)).replace('г', 'Г')}: можно убирать</div>` : ''}
       ${manualNote(s, td)}
       ${s.wish ? `<div class="hk-flag">${ic('star')} Пожелание гостя: ${esc(s.wish)}</div>` : ''}
@@ -858,7 +862,7 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
       return setState(room, { hk: 'dirty' }, { kind: 'inspect', ok: false, text: why });
     }
     if (a === 'checkin') {
-      if (!(await ask({ title: `Заезд в ${room}?`, text: 'Номер станет «Занят».', ok: 'Гость заселился' }))) return;
+      if (!(await ask({ title: `Заезд в ${room}?`, text: 'Номер станет фиолетовым: «Гость живёт».', ok: 'Гость заселился' }))) return;
       return stay({ occupied: true, ext_on: null, ext_to: null }, { kind: 'checkin' });
     }
     if (a === 'extend') {
@@ -1080,7 +1084,7 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
     const passed = rh.error ? hand : rh.data || [], since = shiftStart();
     card.innerHTML = `${hd}
       ${passed.length ? `<div class="hk-grp"><h4>Передано следующей смене · за сутки</h4>${li(passed.map(e => `<li>${t(e.created_at)} · <b>${esc(e.by_name || '')}</b>: ${esc(e.text || '')}${new Date(e.created_at) < since ? ' <span class="orig">от прошлой смены</span>' : ''}</li>`))}</div>` : ''}
-      <div class="hk-grp"><h4>Сейчас</h4><p>Готовы: <b>${st.filter(s => s.hk === 'inspected' && !s.occupied).length}</b> · Заняты: <b>${st.filter(s => s.occupied).length}</b> · Грязные: <b>${cnt('dirty')}</b> · Убираются: <b>${cnt('cleaning')}</b> · Не продаются: <b>${cnt('ooo')}</b></p></div>
+      <div class="hk-grp"><h4>Сейчас</h4><p>Готовы: <b>${st.filter(s => s.hk === 'inspected' && !s.occupied).length}</b> · Гость живёт: <b>${st.filter(s => s.occupied).length}</b> · Грязные: <b>${cnt('dirty')}</b> · Убираются: <b>${cnt('cleaning')}</b> · Не продаются: <b>${cnt('ooo')}</b></p></div>
       <div class="hk-grp"><h4>Убрано</h4>${li(Object.entries(cleaned).map(([w, r]) => `<li><b>${esc(w)}</b>: ${r.length} — ${r.map(esc).join(', ')}</li>`))}
         ${inspBack.length ? `<p>Вернули на уборку: <b>${inspBack.length}</b></p>` : ''}${!inspBack.length ? '' : li(inspBack.map(e => `<li>${esc(e.room)}: ${esc(e.text || '')}</li>`))}</div>
       <div class="hk-grp"><h4>Мини-бар и штрафы</h4>${li(mb.map(e => `<li>${esc(e.room)}: ${(e.items || []).length ? esc(listText(e.items)) + (e.total ? ` = <b>${som(e.total)}</b>` : '') : 'норма'}</li>`))}</div>
