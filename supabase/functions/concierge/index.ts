@@ -851,7 +851,7 @@ async function createTicket(room: string, lang: string, text: string, textRu: st
 // Фраза перед «Подтвердить» не должна звучать как уже сделанное («已为您预订», «alınmıştır»): гость решит, что подтверждать нечего,
 // и просьба не уйдёт. Такую фразу, английскую у турецкого гостя и слово «администратор» заменяют слова самого гостя.
 function summaryOk(s: string, lang: string): string {
-  const claims = /已经?(?:为您|帮您|安排|预订|确认|收到|通知)|(?:mıştır|miştir|muştur|müştür)|\b(?:has been|have been|we have|is booked|is confirmed)\b|заказан[оа]?\b|забронирован|подтвержд[её]н|администра|administra/i;
+  const claims = /已经?(?:为您|帮您|安排|预订|确认|收到|通知)|(?:mıştır|miştir|muştur|müştür)|\b(?:has been|have been|we have|is booked|is confirmed)\b|заказан[оаы]?(?![а-яё])|забронирован|подтвержд[её]н|администра|administra/i;
   return !s || claims.test(s) || lang === "tr" && /\b(?:the|at|to|tomorrow|call|check-?out)\b/i.test(s) ? "" : s;
 }
 
