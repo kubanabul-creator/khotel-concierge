@@ -108,8 +108,8 @@ export async function notifyTicket(db: SupabaseClient, t: { id: number; room: st
     const { staff: all, can, names } = await people(db);
     // вторая служба, которой база показывает эту заявку (завтрак в номер — кухне, tickets.also_role): уведомление получает и она
     const { data: row } = await db.from("tickets").select("*").eq("id", t.id).maybeSingle();
-    // у заявки техника also_role = 'bell' — беллбой, который её оставил, только видит её: уведомлений о ней ему не шлём
-    if (row?.also_role && t.staff_role !== "eng") also = [...also, row.also_role as string];
+    // also_role = 'bell' — беллбой, который передал заявку технику или охране, только видит её: уведомлений о ней ему не шлём
+    if (row?.also_role && row.also_role !== "bell") also = [...also, row.also_role as string];
     // срочное получают все; обычное — только те, кто не нажал «Смена закончена»
     const staff = all.filter((s) => t.urgent || !resting(s));
     // заявка ждёт начала смены техника (tickets.hold_until): самому технику до этого времени не пишем

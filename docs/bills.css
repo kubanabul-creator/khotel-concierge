@@ -93,7 +93,7 @@ dialog.ask .bl-how input:focus-visible+span{outline:2px solid #007aff}
 .hk-mbfoot{display:flex;flex-direction:column;gap:8px;background:#fff}
 .checking .hk-mbfoot,.has .hk-mbfoot{position:sticky;bottom:-28px;z-index:2;margin:0 -14px -14px;padding:8px 14px calc(env(safe-area-inset-bottom) + 14px);border-radius:0 0 14px 14px;box-shadow:0 -8px 16px -10px rgba(21,27,52,.25)}
 /* горничную попросили проверить номер: список отметок сразу под шапкой, остальное ниже */
-.hk-card.checking>*{order:2}.hk-card.checking>#hkTop,.hk-card.checking>#hkBill{order:0}.hk-card.checking>#hkMbGrp{order:1}
+.hk-card.checking>*{order:2}.hk-card.checking>#hkTop,.hk-card.checking>#hkBill{order:0}.hk-card.checking>#hkMbGrp{order:1}.hk-card.checking.vacant>#hkActs{order:0}
 .hk-tile .td.due{color:#D70015;font-weight:700}
 @media (max-width:999px){body[data-tab=bills] .head{display:none}body[data-tab=bills] .main{padding-top:14px;gap:12px}}
 @media (min-width:1000px) and (max-width:1260px){body[data-tab=bills] .bl{max-width:calc(100% - 190px)}}

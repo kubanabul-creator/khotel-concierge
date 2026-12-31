@@ -247,8 +247,9 @@ export function breakfastChange(t: { task_ru: string; due_at: string | null }, a
 // С какого момента официант должен ответить. Завтрак к утру просят с вечера: пока до срока больше часа, никого не торопим.
 // То же правило в панели (startAt в staff.html) и в функции ring
 export const AHEAD_MIN = 60;
-// Заявка, оставленная технику до его смены (tickets.hold_until), до этого времени никого не торопит
-export function startMs(t: { staff_role: string; created_at: string; due_at?: string | null; hold_until?: string | null }) {
-  const made = Math.max(Date.parse(t.created_at), Date.parse(t.hold_until || '') || 0);
+// Заявка, оставленная технику до его смены (tickets.hold_until), до этого времени никого не торопит.
+// Беллбой передал заявку технику или охране (tickets.held_at) — время ответа новой службы считаем с передачи
+export function startMs(t: { staff_role: string; created_at: string; due_at?: string | null; hold_until?: string | null; held_at?: string | null }) {
+  const made = Math.max(Date.parse(t.created_at), Date.parse(t.hold_until || '') || 0, Date.parse(t.held_at || '') || 0);
   return t.staff_role === 'waiter' && t.due_at ? Math.max(made, Date.parse(t.due_at) - AHEAD_MIN * 60e3) : made;
 }

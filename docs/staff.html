@@ -824,7 +824,7 @@ dialog.ask .ab.stack button+button{border-left:0;border-bottom:.5px solid rgba(6
     <button data-t="assign" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>Поручения</button>
     <button data-t="chat"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>Сообщения<span class="tbadge hide" id="chatTabN"></span></button>
     <button data-t="feed"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/></svg>Лента смены<span class="tbadge hide" id="feedTabN"></span></button>
-    <button data-t="hk"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6"/><path d="M3 21h18"/></svg>Номера<span class="tbadge hide" id="hkTabN"></span></button>
+    <button data-t="hk"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6"/><path d="M3 21h18"/></svg>Номера</button>
     <button data-t="bills" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2v20l2.3-1.4L9.7 22l2.3-1.4 2.3 1.4 2.4-1.4L19 22V2l-2.3 1.4L14.3 2 12 3.4 9.7 2 7.3 3.4z"/><path d="M9 8h6M9 12h6"/></svg>Мини-бар и штрафы<span class="tbadge hide" id="billTabN" title="Ждут оплаты"></span></button>
     <button data-t="tabel" class="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="m9 15 2 2 4-4"/></svg>Табель<span class="tbadge hide" id="tabelTabN" title="Просят отпустить"></span></button>
     <button data-t="log"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>Журнал диалогов</button>
@@ -1191,7 +1191,7 @@ function banner(title, body) {
 }
 function notify(t) {
   // своя служба, «видит все» или срочная (о ней знают все, но принимает её своя служба), и не мои же поручения
-  if (!can('tickets') || !(mine(t) || (alsoMine(t) && t.staff_role !== 'eng') || t.urgent) || ownTask(t) || aside(t) || held(t)) return;
+  if (!can('tickets') || !(mine(t) || (alsoMine(t) && !passed(t)) || t.urgent) || ownTask(t) || aside(t) || held(t)) return;
   // звонит экран «входящий звонок»; если эта заявка мне не звонит (чужая служба, «Смена закончена») — короткий сигнал
   ringFrom.set(t.id, Date.now()); KHRing.sync();
   // чужую заявку ресепшн только наблюдает: плашка без звука (о срочной — короткий сигнал)
@@ -1223,7 +1223,7 @@ async function loadTickets() {
   if (authLost) { authLost = false; $('#authBar').classList.add('hide'); } // вход вернулся сам (продлился после обрыва связи)
   lastOk = Date.now(); netDown = false; netDraw();
   // заявки, которые принёс не живой канал, а эта проверка (канал отвалился, телефон спал): один сигнал на всю пачку
-  const fresh = seenReady ? data.filter(t => !seen.has(t.id) && t.status === 'new' && (mine(t) || (alsoMine(t) && t.staff_role !== 'eng')) && !ownTask(t) && !aside(t) && !held(t)) : [];
+  const fresh = seenReady ? data.filter(t => !seen.has(t.id) && t.status === 'new' && (mine(t) || (alsoMine(t) && !passed(t))) && !ownTask(t) && !aside(t) && !held(t)) : [];
   data.forEach(t => seen.add(t.id)); seenReady = true;
   tickets = data;
   const full = fullToday();
@@ -1294,6 +1294,8 @@ const uniq = l => { const s = new Set(); return l.filter(t => !t.group_id || (!s
 const mine = t => !!me && (me.owner || me.role === 'all' || can('tickets_all') || myRole(t));
 // Заявку ведёт другая служба, но видна она и моей (tickets.also_role, ставит база): завтрак в номер относит официант, готовит кухня
 const alsoMine = t => !!me && !!t.also_role && t.also_role === me.role;
+// Беллбой передал заявку технику или охране: он её видит, но она ему не звонит
+const passed = t => t.also_role === 'bell';
 const isOpen = t => t.status === 'new' || t.status === 'accepted';
 // Заказ кафе — дело службы «Кафе» (решение владельца 26.12.2026): другим он не звонит, не всплывает и в счётчики не входит.
 // Ресепшн просто видит его на доске: ни звука, ни полосы «Не принято». Владельцу и «Всем службам» его нет и на доске:
@@ -1306,17 +1308,19 @@ const offBoard = t => aside(t) && (me.owner || me.role === 'all');
 // (то же правило на сервере: startMs в rules.ts)
 // Заявка, оставленная технику до его смены (hold_until), до этого времени никого не торопит и не звонит
 const held = t => t.status === 'new' && !!t.hold_until && new Date(t.hold_until) > Date.now();
-const startAt = t => Math.max(+new Date(t.created_at), t.hold_until ? +new Date(t.hold_until) : 0, t.staff_role === 'waiter' && t.due_at ? new Date(t.due_at) - 3600e3 : 0);
+const startAt = t => Math.max(+new Date(t.created_at), t.hold_until ? +new Date(t.hold_until) : 0, t.held_at ? +new Date(t.held_at) : 0, t.staff_role === 'waiter' && t.due_at ? new Date(t.due_at) - 3600e3 : 0);
 const ahead = t => startAt(t) > Date.now();
 // Принимает и закрывает заявку, в том числе срочную, только служба, которой она адресована (и владелец).
 // Начатое доводит тот, кто принял. То же правило в базе: триггер tickets_act_guard
-// Аварию вне часов техника получает беллбой, но принять может и техник, если приехал (from_role = 'eng')
-const canAct = t => !!me && (me.owner || me.role === 'all' || myRole(t) || (t.from_role === 'eng' && me.role === 'eng') || (t.status !== 'new' && t.accepted_by === me.name));
-// Часы техника (31.12.2026): пн–сб 9–18 или его строка в «Табеле». Вне их технические заявки база сразу отдаёт беллбою
-// (tickets_route_empty, eng_tick). Беллбой делает сам или жмёт «Оставить технику» (ticket_to_eng): гостю уходит автоответ
+// Беллбой первым (31.12.2026): заявки технику и охране база сначала отдаёт беллбою (from_role — для кого заявка).
+// Срочную видят и могут принять обе службы
+const BELL_FIRST = ['eng', 'security'], viaBell = t => t.staff_role === 'bell' && BELL_FIRST.includes(t.from_role);
+const canAct = t => !!me && (me.owner || me.role === 'all' || myRole(t) || (viaBell(t) && t.from_role === me.role) || (t.status !== 'new' && t.accepted_by === me.name));
+// Беллбой делает сам или передаёт дальше (ticket_to_eng): охране — сразу, технику — сразу в его часы (пн–сб 9–18 или строка в «Табеле»),
+// а вне их «Оставить технику»: заявка ждёт его смены. О технике гостю уходит автоответ
 let engSt = null;
 async function loadEng() { const { data } = await sb.rpc('eng_state'); if (data) { const was = engSt; engSt = data; if (!was || was.on !== data.on) render(); } }
-const toEngOk = t => t.staff_role === 'bell' && t.from_role === 'eng' && isOpen(t) && !!me && (me.owner || me.role === 'all' || me.role === 'bell');
+const toEngOk = t => viaBell(t) && isOpen(t) && !!me && (me.owner || me.role === 'all' || me.role === 'bell');
 // «сегодня с 9:00», «завтра с 9:00», «в понедельник с 9:00», «11 января с 9:00»
 const DAYS = ['в воскресенье', 'в понедельник', 'во вторник', 'в среду', 'в четверг', 'в пятницу', 'в субботу'];
 function fromText(at) {
@@ -1324,15 +1328,24 @@ function fromText(at) {
   return (n <= 0 ? 'сегодня' : n === 1 ? 'завтра' : n < 7 ? DAYS[d.getDay()] : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })) + ' с ' + d.getHours() + ':' + pad(d.getMinutes());
 }
 const holdPill = t => held(t) ? `<span class="pill hold">${ic('clock')} техник ${fromText(t.hold_until)}</span>` : '';
-const heldLine = t => !t.held_by ? '' : `<div class="heldby"><b>${esc(first(t.held_by))}</b>: нужен техник${t.held_note ? `. ${esc(t.held_note)}` : ''}</div>`;
+const heldLine = t => !t.held_by ? '' : `<div class="heldby"><b>${esc(first(t.held_by))}</b>${t.staff_role === 'security' ? ': нужна охрана' : ': нужен техник'}${t.held_note ? `. ${esc(t.held_note)}` : ''}</div>`;
+const NOTE_IN = ph => `<label>Что увидели на месте (необязательно)</label><textarea data-note rows="2" maxlength="300" placeholder="${ph}"></textarea>`;
+async function toGuard(t) {
+  const d = await ask('Передать охране?', 'Охрана получит заявку сразу.', 'Передать', 'Отмена', NOTE_IN('Например: постучал, не открывают'));
+  if (!d) return;
+  const { error } = await sb.rpc('ticket_to_eng', { p_id: t.id, p_note: d.querySelector('[data-note]').value.trim() || null });
+  await loadTickets();
+  if (error) toast('Не получилось', error.message); else toast('Передано охране', 'Охрана получает уведомление');
+}
 async function toEng(id) {
   const t = tickets.find(x => x.id === id); if (!t) return;
+  if (t.from_role === 'security') return toGuard(t);
   await loadEng();
   const on = !!(engSt && engSt.on), when = engSt && engSt.next ? fromText(engSt.next) : 'в начале его смены', guest = t.reason !== 'staff' && !noRoom(t);
   const d = await ask(on ? 'Передать технику?' : 'Оставить технику?',
     (t.urgent ? 'Это срочная заявка. Оставляйте, только если опасности уже нет: вода перекрыта, ток отключён.\n\n' : '')
     + (on ? 'Техник сейчас на работе и получит заявку сразу.' : `Техник получит заявку ${when}.`) + (guest ? ' Гостю программа сама напишет об этом на его языке.' : ''),
-    on ? 'Передать' : 'Оставить', 'Отмена', '<label>Что увидели на месте (необязательно)</label><textarea data-note rows="2" maxlength="300" placeholder="Например: течёт кран, воду перекрыл"></textarea>');
+    on ? 'Передать' : 'Оставить', 'Отмена', NOTE_IN('Например: течёт кран, воду перекрыл'));
   if (!d) return;
   const { error } = await sb.rpc('ticket_to_eng', { p_id: id, p_note: d.querySelector('[data-note]').value.trim() || null });
   if (error) { await loadTickets(); toast('Не получилось', error.message); return; }
@@ -1350,7 +1363,7 @@ function watchLine(t) {
   const n = t.resent_sent, svc = esc(t.for_name || ROLES[t.staff_role] || t.staff_role);
   // кухне: что от неё нужно по чужой заявке — и пока её не приняли, и пока завтрак ещё не отнесли
   if (held(t)) return `<div class="watch">Заявка ждёт техника, он придёт ${fromText(t.hold_until)}. Сейчас торопить не нужно.</div>`;
-  if (alsoMine(t) && isOpen(t) && t.staff_role !== 'eng') return `<div class="watch"><b>Приготовьте${t.due_at ? ' ' + dueText(t) : ' сейчас'}.</b> Отнесёт «${svc}», он и закроет заявку.</div>`;
+  if (alsoMine(t) && isOpen(t) && !passed(t)) return `<div class="watch"><b>Приготовьте${t.due_at ? ' ' + dueText(t) : ' сейчас'}.</b> Отнесёт «${svc}», он и закроет заявку.</div>`;
   if (t.status !== 'new' || myRole(t)) return '';
   if (watcher(t) && ahead(t)) return `<div class="watch">Отвечает «${svc}», срок ${dueText(t)}. Сейчас торопить не нужно.</div>`;
   // срочную видят все службы, но принимает её своя
@@ -1530,7 +1543,7 @@ function paintBoard() {
     const open = full || openCards.has(t.id), hot = h => /warn|bad/.test(h) ? h : '', by = /\s*\(поручил\(а\) ([^()]+)\)\s*$/.exec(t.task_ru || '');
     const act = t.status === 'new' && canAct(t) ? `<button class="btn" data-a="accept">${isCheck(t) ? 'Принять и проверить' : 'Принять'}</button>` : '';
     const fin = !isOpen(t) || !canAct(t) ? '' : isCheck(t) ? (t.status === 'new' ? '' : '<button class="btn" data-a="check">Проверить номер</button>') : t.ask_decision ? '<button class="btn okb" data-a="yes">Одобрить</button><button class="btn ghost nob" data-a="no">Отказать</button>' : '<button class="btn okb" data-a="done">Сделано</button>';
-    const eng = toEngOk(t) ? `<button class="btn ghost" data-a="toeng">${engSt && engSt.on ? 'Передать технику' : 'Оставить технику'}</button>` : '';
+    const eng = toEngOk(t) ? `<button class="btn ghost" data-a="toeng">${t.from_role === 'security' ? 'Передать охране' : engSt && engSt.on ? 'Передать технику' : 'Оставить технику'}</button>` : '';
     const again = t.status === 'new' && watcher(t) && !held(t) && !resendIn(t) ? `<button class="btn${canAct(t) ? ' ghost' : ''}" data-a="resend">Переотправить</button>` : '';
     const reply = noRoom(t) || !(canAct(t) || seeAll() || mineNow(t)) ? '' : `<button class="btn ghost" data-a="reply">${ic('chat')} ${awaiting(t) ? 'Ответить гостю' : 'Написать гостю'}</button>`;
     // главное действие свёрнутой карточки: ответить, если гость ждёт; иначе принять, решить, закрыть или переотправить
@@ -1548,7 +1561,7 @@ function paintBoard() {
       ${open ? `<div class="cmore">
         ${t.reason === 'staff' ? `<div class="reason">Поручение${by ? ' от ' + esc(by[1]) : ''}, гость об этом не писал</div>`
           : `<div class="guest"><b>Гость:</b> «${esc(t.guest_text)}»${t.guest_text_ru && t.lang !== 'ru' ? '<br><b>Перевод:</b> «' + esc(t.guest_text_ru) + '»' : ''}</div>${t.reason ? `<div class="reason">Почему передано: ${esc(t.reason)}</div>` : ''}`}
-        ${t.from_role && t.from_role !== 'duty' && t.from_role !== t.staff_role ? `<div class="fromrole">${t.from_role === 'eng' && t.staff_role === 'bell' ? 'Техник сейчас не работает, заявку получил беллбой' : `${esc(ROLES[t.from_role] || t.from_role)} → ресепшн: в службе сейчас никого нет`}</div>` : ''}
+        ${t.from_role && t.from_role !== 'duty' && t.from_role !== t.staff_role ? `<div class="fromrole">${viaBell(t) ? `${esc(ROLES[t.from_role])}: первым идёт беллбой` : `${esc(ROLES[t.from_role] || t.from_role)} → ресепшн: в службе сейчас никого нет`}</div>` : ''}
         ${mates(t)}${awaiting(t) || held(t) ? '' : lastLine(t)}${watchLine(t)}
         <div class="reason">#${t.id} · создана ${ago(t.created_at)}${t.reason === 'staff' ? '' : ' · ' + esc(LANGS[t.lang] || t.lang || '?')}${t.accepted_at && t.status !== 'new' ? ' · принята ' + dt(t.accepted_at) : ''}${t.status === 'new' && t.push_sent ? ` · дошло до ${t.push_sent} тел.` : ''}</div>
       </div>` : ''}
@@ -1758,7 +1771,7 @@ const myRole = t => t.for_login ? t.for_login === me.login : t.staff_role === me
 // Чат номера сотрудник видит по заявкам своей службы и по заявке, которую он сам принял или закрыл.
 // заявка ждёт техника: до его смены гостю отвечает беллбой, который её оставил
 const mineNow = t => held(t) && alsoMine(t);
-const myTicket = t => myRole(t) || (alsoMine(t) && t.staff_role === 'eng') || (!!t.accepted_by && t.accepted_by === me.name);
+const myTicket = t => myRole(t) || (alsoMine(t) && passed(t)) || (!!t.accepted_by && t.accepted_by === me.name);
 // Звук и «непрочитанное» по ответу гостя — уже: срочную заявку чужой службы, которую принял коллега, ведёт он
 const myLoud = t => (myRole(t) && !held(t)) || mineNow(t) || (!!t.accepted_by && t.accepted_by === me.name);
 const first = n => String(n || '').trim().split(/\s+/)[0] || '';
@@ -2317,7 +2330,7 @@ async function openTask() {
       <div class="hk-grp">${taskFormHtml(esc, 'tk')}
         <button type="button" class="btn hk-task-send" id="tkSend">Отправить поручение</button>
         <p class="hk-msg" id="tkMsg" role="status"></p>
-        <p class="orig">Попадёт во вкладку «Заявки» выбранной службе. Когда техник не работает, поручение инженеру получает беллбой.</p></div>`;
+        <p class="orig">Попадёт во вкладку «Заявки» выбранной службе. Поручение инженеру сначала получает беллбой.</p></div>`;
     taskFormBind(card, 'tk');
   }
   $('#tkMsg').textContent = '';
@@ -3129,7 +3142,7 @@ async function start() {
   }
   quietSync();
   try { chatSeen = JSON.parse(localStorage.getItem(seenKey()) || '{}') || {}; } catch (e) { chatSeen = {}; }
-  hk = initHK({ sb, me, esc, root: $('#tab-hk'), can, chat: openChat, canChat: () => can('tickets') && seeAll(), askBox: ask, onWait: n => { const b = $('#hkTabN'); b.textContent = n; b.classList.toggle('hide', !n); } });
+  hk = initHK({ sb, me, esc, root: $('#tab-hk'), can, chat: openChat, canChat: () => can('tickets') && seeAll(), askBox: ask });
   feed = initFeed({ sb, me, esc, root: $('#tab-feed'), ask, onRoom: goRoom, onTask: goTicket,
     // панель «На смене»: кто что принял. Заявка «ко времени» до срока человека не занимает (workMin)
     work: () => tickets.filter(t => t.status === 'accepted' && workMin(t) != null && !hidden(t)).map(t => ({ id: t.id, who: t.accepted_by, room: noRoom(t) ? '' : t.room, text: taskText(t).replace(/\s*\(поручил\(а\) [^()]+\)\s*$/, ''), at: Date.now() - workMin(t) * 6e4 })),
@@ -3170,7 +3183,6 @@ async function start() {
   loadKbTickets();
   meDraw();
   applyAccess();
-  if (can('hk_inspect')) hk.load(); // счётчик «ждут проверки» на кнопке «Номера», пока раздел не открыт
   $('#loginBox').classList.add('hide'); $('#authWrap').classList.add('hide'); $('#app').classList.remove('hide');
   // заказы кафе не получает никто, кроме него самого: пока уведомлений нет, при каждом входе просим их включить
   pushState().then(() => { ownBell(); cafe.who(); pushKnown = true; shiftAsk(cafeMan()); });
@@ -3413,7 +3425,7 @@ function editRow(tr) {
 }
 // ---- Доступы (как в кассе): службы с разделами + сотрудники со службой или своей настройкой ----
 const ACC_TABS = [['tickets', 'Заявки'], ['assign', 'Поручения службам'], ['feed', 'Лента смены'], ['hk', 'Номера'], ['bills', 'Мини-бар и штрафы'], ['tabel', 'Табель своей службы'], ['log', 'Журнал диалогов'], ['analytics', 'Аналитика'], ['cafe', 'Кафе: заказы и архив', 'Само меню видят все сотрудники'], ['info', 'Справка отеля'], ['rooms', 'QR-коды']];
-const ACC_ACTS = [['tickets_all', 'Видит заявки всех служб', 'Чужие только наблюдает: принять не может, через 5 минут без ответа может переотправить'], ['tabel_all', 'Проверяет табель всех служб', 'Для бухгалтера и управляющего: видит все службы и журнал, утверждает график, отмечает «Проверено», может исправить'], ['info_edit', 'Редактирует справку отеля', 'Справка, правила, карточка гостя, ответы персонала. Без этого только чтение'], ['hk_inspect', 'Принимает уборку номеров', '«Принять уборку», «Вернуть на уборку»'], ['hk_front', 'Отмечает заселение и выезд', '«Гость заселился», «Гость выехал»'], ['hk_stay', 'Уточняет статус гостя', '«Гость выехал», «Гость продлил» — без заселения'], ['hk_manage', 'Снимает номер с продажи, назначает генеральную уборку', 'Иначе только уборка, мини-бар, заметки и поручения'], ['cafe_edit', 'Кафе: меняет меню и фото блюд', 'Добавляет и убирает блюда, ставит фото, меняет цены и «нет в наличии». Гости видят изменения сразу. Без этой галочки меню только для просмотра'], ['cafe_hours', 'Кафе: меняет часы приёма заказов', 'Вне этих часов гость видит меню, но заказать не может']];
+const ACC_ACTS = [['tickets_all', 'Видит заявки всех служб', 'Чужие только наблюдает: принять не может, через 5 минут без ответа может переотправить'], ['tabel_all', 'Проверяет табель всех служб', 'Для бухгалтера и управляющего: видит все службы и журнал, утверждает график, отмечает «Проверено», может исправить'], ['info_edit', 'Редактирует справку отеля', 'Справка, правила, карточка гостя, ответы персонала. Без этого только чтение'], ['hk_inspect', 'Следит за уборкой номеров', 'Узнаёт об убранных номерах, может «Вернуть на уборку»'], ['hk_front', 'Отмечает заселение и выезд', '«Гость заселился», «Гость выехал»'], ['hk_stay', 'Уточняет статус гостя', '«Гость выехал», «Гость продлил» — без заселения'], ['hk_manage', 'Снимает номер с продажи, назначает генеральную уборку', 'Иначе только уборка, мини-бар, заметки и поручения'], ['cafe_edit', 'Кафе: меняет меню и фото блюд', 'Добавляет и убирает блюда, ставит фото, меняет цены и «нет в наличии». Гости видят изменения сразу. Без этой галочки меню только для просмотра'], ['cafe_hours', 'Кафе: меняет часы приёма заказов', 'Вне этих часов гость видит меню, но заказать не может']];
 const ACC_NAME = new Map([...ACC_TABS, ...ACC_ACTS.map(x => [x[0], x[1]])]);
 // подписи галочек в «Доступах», где короткого названия раздела мало: что именно открывает раздел
 const ACC_LABEL = { tabel: 'Ведёт табель своей службы: смены, замены, отпрашивания (свой график сотрудник видит и без этой галочки; если в «Настройках» табеля назначен другой, заполняет он)', cafe: 'Заказы, отчёт и архив', cafe_edit: 'Меняет меню и фото блюд', cafe_hours: 'Меняет часы приёма заказов', log: 'Журнал диалогов: переписка всех гостей с консьержем и отзывы', bills: 'Мини-бар и штрафы: счета гостей, «Оплачено» и «Списать» (суммы меняет только владелец)', hk: 'Номера (имена гостей видят только те, кто отмечает заселение и выезд или принимает уборку)' };

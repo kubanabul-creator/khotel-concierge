@@ -640,7 +640,7 @@ function ticketRows(d, m, ids) {
     // беллбой оставил заявку технику до его смены (автоответ об этом уже в переписке): «ещё не приняли» не пишем
     else if (st === 'new' && Date.parse(info.hold_until) > Date.now()) { label = T('tech')(bkDue(info.hold_until)); etaNext = Math.min(etaNext || Infinity, Date.parse(info.hold_until)); }
     else {
-      const born = Math.max(bornAt(id, m), Date.parse(info.hold_until) || 0), age = born ? Date.now() - born : DAY_MS;
+      const born = Math.max(bornAt(id, m), Date.parse(info.hold_until) || 0, Date.parse(info.held_at) || 0), age = born ? Date.now() - born : DAY_MS;
       // завтрак ещё нужно приготовить: официанту «до 10 минут» не обещаем
       if (age < ETA_MS) { label = info.staff_role === 'waiter' ? T('sent') : `${T('sent')} · ${T('eta')}`; etaNext = Math.min(etaNext || Infinity, born + ETA_MS); }
       // «ещё не приняли» и кнопку звонка показываем только по свежему ответу сервера: статус из памяти телефона мог устареть
@@ -1019,7 +1019,7 @@ async function poll() {
       // Заявка появилась уже при открытой странице: возможно, её только что создал этот телефон, а ответ сервера ещё в пути.
       // Пару опросов придерживаем, чтобы она не мелькнула отдельной строкой «Ваша просьба» до своего сообщения.
       if (polled && !tickets[t.id]) hold[t.id] = Date.now();
-      if (tickets[t.id] !== t.status || o.accepted_by !== t.accepted_by || o.guest_rating !== t.guest_rating || o.decision !== t.decision || o.due_at !== t.due_at || o.hold_until !== t.hold_until || o.staff_role !== t.staff_role || !o.urgent !== !t.urgent) changed = true;
+      if (tickets[t.id] !== t.status || o.accepted_by !== t.accepted_by || o.guest_rating !== t.guest_rating || o.decision !== t.decision || o.due_at !== t.due_at || o.hold_until !== t.hold_until || o.held_at !== t.held_at || o.staff_role !== t.staff_role || !o.urgent !== !t.urgent) changed = true;
       tickets[t.id] = t.status; tinfo[t.id] = t;
     }
     const own = ownTickets();
@@ -1170,7 +1170,7 @@ function wheelInit() {
         el.style.transform = `perspective(500px) rotateX(${-d * 22}deg) scale(${Math.max(.74, 1 - Math.abs(d) * .2)})`; el.style.opacity = Math.max(.18, 1 - Math.abs(d) * .34);
         el.className = i === at ? 'on' : ''; shown.push(el);
       }
-      if (!items[at]) return;
+      if (!items[at] || !pk.time) return; // окно уже закрыли, а барабан ещё докручивается
       col.setAttribute('aria-valuetext', items[at].textContent);
       const v = two(at % n * step), [h, m] = pk.time.split(':');
       pk.time = k === 'h' ? `${v}:${m}` : `${h}:${v}`;

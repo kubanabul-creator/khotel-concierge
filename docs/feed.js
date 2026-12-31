@@ -9,8 +9,8 @@ import { initVoice, meter } from './voice.js';
 import { keepPlace, seen, settle } from './keep.js';
 
 const EV = {
-  checkin: ['user', 'blue'], checkout: ['door', 'orange'], extend: ['checkc', 'green'], cleaning: ['broom', 'grey'],
-  cleaned: ['sparkles', 'violet'], ready: ['checkc', 'green'], back: ['undo', 'red'], ooo: ['ban', 'grey'], sale: ['undo', 'grey'],
+  checkin: ['user', 'violet'], checkout: ['door', 'orange'], extend: ['checkc', 'green'], cleaning: ['broom', 'grey'],
+  cleaned: ['checkc', 'green'], ready: ['checkc', 'green'], back: ['undo', 'red'], ooo: ['ban', 'grey'], sale: ['undo', 'grey'],
   minibar: ['candy', 'grey'], note: ['note', 'grey'], handover: ['clipboard', 'grey'],
 };
 const KINDS = [['msg', 'Сообщение'], ['announce', 'Объявление'], ['incident', 'Происшествие']];

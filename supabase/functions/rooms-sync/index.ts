@@ -5,7 +5,7 @@
 // Правила раздела «Номера» (согласованы с ним):
 //  - Занят / Выезд (гость ещё в номере в день выезда) → если occupied = false: occupied=true, событие 'checkin';
 //  - Свободен → если occupied = true: occupied=false, hk='dirty', событие 'checkout' (пуш горничным), отписка гостевых пушей;
-//    номер, убранный в день выезда, не становится снова «Грязным»: hk='cleaned' («Ждёт проверки»), идущая уборка не прерывается;
+//    номер, убранный в день выезда, не становится снова «Грязным»: hk='inspected' («Готов к заселению»), идущая уборка не прерывается;
 //  - Ремонт → hk='ooo', событие 'status'; «Ремонт» убран из сводки → назад в продажу только то, что сняла сама сводка;
 //    «Вернуть в продажу» вручную действует, пока строка сводки по номеру не изменится;
 // Сводка не читается дольше 30 минут — днём один раз пишем в «Ленту смены» (settings.rooms_sync_fail).
@@ -127,9 +127,13 @@ async function sync(secret: string) {
   const leaving = mine.filter((x) => st[x.room]?.occupied && norm(x.status) === "свободен").map((x) => x.room);
   const cleanedAt: Record<string, number> = {};
   if (leaving.length) {
-    const { data } = await db.from("room_events").select("room,text,created_at").eq("kind", "status").eq("hk", "cleaned").in("room", leaving)
+    const { data } = await db.from("room_events").select("room,kind,hk,text,created_at").in("kind", ["status", "note"]).in("room", leaving)
       .gte("created_at", new Date(Date.now() - 48 * 3600e3).toISOString()).order("created_at", { ascending: false }).limit(500);
-    for (const e of data || []) if (!DEEP.includes(e.text) && !cleanedAt[e.room]) cleanedAt[e.room] = new Date(e.created_at).getTime();
+    // «Убрано», которое нажали по ошибке и отменили, уборкой не считается
+    for (const e of (data || []).reverse()) {
+      if (e.kind === "note") { if (String(e.text || "").startsWith("Отмена: «Убрано»")) delete cleanedAt[e.room]; }
+      else if (e.hk === "cleaned" && !DEEP.includes(e.text)) cleanedAt[e.room] = new Date(e.created_at).getTime();
+    }
   }
 
   for (const x of mine) {
@@ -160,17 +164,17 @@ async function sync(secret: string) {
       await db.from("room_events").insert({ room: x.room, kind: "checkin", by_name: BY, by_login: "svodka" });
       log.push(`${x.room}: занят`);
     } else if (status === "свободен" && s.occupied) {
-      // день выезда берём из прежней строки сводки; убранный в этот день номер не делаем снова «Грязным», а просим проверить
+      // день выезда берём из прежней строки сводки; убранный в этот день номер не делаем снова «Грязным», он готов к заселению
       const o = old[x.room];
       const left = o?.check_out && o.check_out >= "2000" && o.check_out <= today ? o.check_out : today; // досрочный выезд — сегодня
       const c = cleanedAt[x.room];
       const done = (s.hk === "cleaned" || s.hk === "inspected") && !!c && c >= Date.parse(`${left}T00:00:00+06:00`);
-      const hk = s.hk === "cleaning" ? {} : { hk: done ? "cleaned" : "dirty" };
+      const hk = s.hk === "cleaning" ? {} : { hk: done ? "inspected" : "dirty" };
       // отметки прежнего гостя очищаем, как при ручном выезде
       const { data } = await db.from("room_state").update({ occupied: false, ...hk, wish: null, flag: null, flag_note: null, flag_at: null, ext_on: null, ext_to: null, by_name: BY, updated_at: now })
         .eq("room", x.room).eq("occupied", true).select("room");
       if (!data?.length) continue;
-      await db.from("room_events").insert({ room: x.room, kind: "checkout", text: done ? `по сводке; убирали в ${hhmm(c)} — проверьте` : null, by_name: BY, by_login: "svodka" });
+      await db.from("room_events").insert({ room: x.room, kind: "checkout", text: done ? `по сводке; номер уже убран в ${hhmm(c)}` : null, by_name: BY, by_login: "svodka" });
       await db.from("guest_push_subscriptions").delete().eq("room", x.room);
       log.push(`${x.room}: выехал`);
     } else if (status === "ремонт" && s.hk !== "ooo") {

@@ -35,7 +35,7 @@ const DB = window.__DB = {
   // «Лента смены»: автособытия из «Номеров» и сообщения сотрудников
   feed: [
     { id: 1, created_at: ago(190), kind: 'event', ev: 'checkout', room: '211', text: 'Выезд — номер в уборку', by_name: 'Нурсултан Ресепшн', by_login: 'nursultan', by_role: 'front', media_bucket: 'room-photos', acks: [{ login: 'shirin', name: 'Ширин Борошова', at: ago(189) }] },
-    { id: 2, created_at: ago(150), kind: 'event', ev: 'cleaned', room: '211', text: 'Убрано, ждёт проверки', by_name: 'Ширин Борошова', by_login: 'shirin', by_role: 'maid', media_bucket: 'room-photos', acks: [] },
+    { id: 2, created_at: ago(150), kind: 'event', ev: 'cleaned', room: '211', text: 'Убрано, номер готов к заселению', by_name: 'Ширин Борошова', by_login: 'shirin', by_role: 'maid', media_bucket: 'room-photos', acks: [] },
     { id: 3, created_at: ago(140), kind: 'event', ev: 'ready', room: '211', text: 'Готов к заселению', by_name: 'Гульнара Старшая', by_login: 'gulnara', by_role: 'senior', media_bucket: 'room-photos', acks: [] },
     { id: 4, created_at: ago(60), kind: 'announce', room: '309', text: 'К 18:00 подготовьте 309 и доп. кровать: приедет важный гость.', by_name: 'Нурсултан Ресепшн', by_login: 'nursultan', by_role: 'front', media_bucket: 'feed-media', acks: [{ login: 'gulnara', name: 'Гульнара Старшая', at: ago(58) }] },
     { id: 5, created_at: ago(31), kind: 'msg', room: '204', text: '204 просят ещё один халат и два полотенца', by_name: 'Нурсултан Ресепшн', by_login: 'nursultan', by_role: 'front', media_bucket: 'feed-media', acks: [] },
@@ -100,6 +100,7 @@ if (['senior', 'maid'].includes(new URLSearchParams(location.search).get('as')))
     window.__ENG = { on: Q.get('eng') === 'on', next, any: true, bell: true };
     const T = (id, room, m, ru, x = {}) => ({ id, room, lang: 'en', guest_text: 'Request ' + id, guest_text_ru: ru, staff_role: 'bell', from_role: 'eng', task_ru: `Номер ${room} · ${ru}`, urgent: false, reason: null, status: 'new', accepted_by: null, created_at: ago(m), push_sent: 2, demo: false, ...x });
     DB.tickets.push(T(150, '305', 2, 'не работает телевизор'), T(151, '210', 1, 'из-под раковины течёт вода', { urgent: true }),
+      T(153, '407', 3, 'шумят соседи', { from_role: 'security' }),
       T(152, '212', 30, 'не греет кондиционер', { staff_role: 'eng', from_role: null, also_role: 'bell', held_by: 'Эрмек Тестов', held_note: 'Не включается наружный блок', held_at: ago(20), hold_until: next, push_sent: null, lang: 'zh' }));
     DB.guest_messages.push({ id: 60, room: '212', ticket_id: 152, staff_name: 'Программа', text_ru: 'Для этого нужен техник. Он придёт завтра после 9:00. Если ждать нельзя, напишите нам здесь или позвоните на ресепшн.', text_guest: '这个问题需要维修技师处理。技师将在明天9:00之后过来。如果不能等，请在这里留言或致电前台。', lang: 'zh', from_guest: false, created_at: ago(20), demo: false });
   }
@@ -296,6 +297,7 @@ const RPC = {
   eng_state: () => window.__ENG || { on: true, next: null, any: true, bell: true },
   ticket_to_eng: ({ p_id, p_note }) => {
     const t = DB.tickets.find(x => x.id === p_id), on = window.__ENG.on, at = new Date().toISOString();
+    if (t.from_role === 'security') { Object.assign(t, { staff_role: 'security', from_role: null, also_role: 'bell', status: 'new', accepted_by: null, accepted_at: null, held_by: DB.staff[0].name, held_note: p_note, held_at: at, push_sent: null }); return { hold_until: null, held_by: t.held_by }; }
     Object.assign(t, { staff_role: 'eng', from_role: null, also_role: 'bell', status: 'new', accepted_by: null, accepted_at: null, urgent: false, hold_until: on ? null : window.__ENG.next, held_by: DB.staff[0].name, held_note: p_note, held_at: at, push_sent: null });
     setTimeout(() => window.__emit('guest_messages', 'INSERT', { id: Date.now(), room: t.room, ticket_id: t.id, staff_name: 'Программа', text_ru: on ? 'Для этого нужен техник. Мы уже передали ему вашу просьбу, он скоро придёт.' : 'Для этого нужен техник. Он придёт завтра после 9:00.', text_guest: 'This needs our technician.', lang: 'en', from_guest: false, created_at: at, demo: false }), 300);
     return { hold_until: t.hold_until, held_by: t.held_by };
