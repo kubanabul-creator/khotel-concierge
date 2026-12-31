@@ -35,7 +35,7 @@ const DB = window.__DB = {
   // «Лента смены»: автособытия из «Номеров» и сообщения сотрудников
   feed: [
     { id: 1, created_at: ago(190), kind: 'event', ev: 'checkout', room: '211', text: 'Выезд — номер в уборку', by_name: 'Нурсултан Ресепшн', by_login: 'nursultan', by_role: 'front', media_bucket: 'room-photos', acks: [{ login: 'shirin', name: 'Ширин Борошова', at: ago(189) }] },
-    { id: 2, created_at: ago(150), kind: 'event', ev: 'cleaned', room: '211', text: 'Убрано, ждёт проверки', by_name: 'Ширин Борошова', by_login: 'shirin', by_role: 'maid', media_bucket: 'room-photos', acks: [] },
+    { id: 2, created_at: ago(150), kind: 'event', ev: 'cleaned', room: '211', text: 'Убрано, номер готов к заселению', by_name: 'Ширин Борошова', by_login: 'shirin', by_role: 'maid', media_bucket: 'room-photos', acks: [] },
     { id: 3, created_at: ago(140), kind: 'event', ev: 'ready', room: '211', text: 'Готов к заселению', by_name: 'Гульнара Старшая', by_login: 'gulnara', by_role: 'senior', media_bucket: 'room-photos', acks: [] },
     { id: 4, created_at: ago(60), kind: 'announce', room: '309', text: 'К 18:00 подготовьте 309 и доп. кровать: приедет важный гость.', by_name: 'Нурсултан Ресепшн', by_login: 'nursultan', by_role: 'front', media_bucket: 'feed-media', acks: [{ login: 'gulnara', name: 'Гульнара Старшая', at: ago(58) }] },
     { id: 5, created_at: ago(31), kind: 'msg', room: '204', text: '204 просят ещё один халат и два полотенца', by_name: 'Нурсултан Ресепшн', by_login: 'nursultan', by_role: 'front', media_bucket: 'feed-media', acks: [] },

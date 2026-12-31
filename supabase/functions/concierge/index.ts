@@ -1313,29 +1313,6 @@ async function escalate(body: Record<string, unknown>) {
       tag: `work-${t.id}`, url: `./staff.html#t=${t.id}`,
     });
   }
-  // Убранный номер не приняли: через 30 минут напоминаем принимающим уборку, через 60 — ещё и ресепшну (room_state.insp_nag).
-  // Свой try: сбой здесь не должен остановить напоминания по заявкам.
-  try {
-    const { data: wait } = await db.from("room_state").select("room,insp_nag").eq("hk", "cleaned").lt("insp_nag", 2);
-    if (wait?.length) {
-      const { data: ev } = await db.from("room_events").select("room,kind,text,by_name,created_at").in("room", wait.map((w) => w.room))
-        .or("and(kind.eq.status,hk.eq.cleaned),kind.eq.checkout").gte("created_at", since).order("created_at", { ascending: false }).limit(500);
-      for (const w of wait) {
-        const mine = (ev || []).filter((e) => e.room === w.room && !/генеральная уборка/.test(e.text || "")), cleaned = mine.find((e) => e.kind === "status");
-        if (!cleaned) continue;
-        // сводка отметила выезд уже убранного номера и вернула его на проверку: ждёт с этой отметки, а не с уборки
-        const m = Math.round(minsSince(mine[0].created_at)), want = m >= 60 ? 2 : m >= 30 ? 1 : 0;
-        if (want <= w.insp_nag) continue;
-        const { data: took } = await db.from("room_state").update({ insp_nag: want }).eq("room", w.room).eq("insp_nag", w.insp_nag).eq("hk", "cleaned").select("room");
-        if (!took?.length) continue;
-        sent += await notifyRoles(db, [], {
-          title: `⏳ ${roomTitle(w.room)} ждёт проверки ${m} мин`,
-          body: want === 1 ? `Убрал(а): ${cleaned.by_name || "сотрудник"}. Примите уборку или верните` : "Уборку не приняли. Проверьте номер или напомните старшей горничной",
-          tag: `hk-${w.room}-wait`, url: "./staff.html#room=" + encodeURIComponent(w.room),
-        }, "", want === 1 ? ["hk_inspect"] : ["hk_inspect", "hk_front"]);
-      }
-    }
-  } catch (e) { console.error("insp nag", e); }
   // Вызовы из базы (уведомления о ленте, номерах, статусе заявки), которые функция не выполнила: сбой или выкладка в тот момент.
   // Повторяем начиная со 2-й минуты, не больше 4 раз, не старше 30 минут.
   const { data: pend } = await db.from("hook_queue").select("id,body,tries").is("done_at", null).lt("tries", 4)
@@ -1494,21 +1471,26 @@ async function hkHook(body: Record<string, unknown>) {
   if (!e) return json({ ok: false });
   const who = e.by_name || "сотрудник", r = e.room;
   // roles — службы-получатели; items — права из «Доступов»: уведомление получает каждый, кому право выдано
-  // (hk_inspect «Принимает уборку», hk_front «Отмечает заселение и выезд»), а не только встроенный «Ресепшн»
+  // (hk_inspect «Следит за уборкой», hk_front «Отмечает заселение и выезд»), а не только встроенный «Ресепшн»
   let roles: string[] = [], items: string[] = [], title = "", text = "";
   // передача смены идёт без номера: у каждой своя метка, чтобы новая не заменяла прежнюю на телефоне
   let tag = e.room ? `hk-${r}-${e.kind}` : `hk-${e.kind}-${e.id}`;
-  if (e.kind === "status" && e.hk === "cleaned") { items = ["hk_inspect"]; title = `🧹 Номер ${r} убран, проверьте`; text = `Убрал(а): ${who}`; }
+  const { data: rs } = e.room ? await db.from("room_state").select("occupied,mb_check").eq("room", r).maybeSingle() : { data: null };
+  // «Убрано» сразу делает номер готовым (решение владельца 31.12.2026): узнаёт ресепшн; у живущего гостя — только тот, кто следит за уборкой
+  if (e.kind === "status" && e.hk === "cleaned") {
+    items = rs?.occupied ? ["hk_inspect"] : ["hk_front", "hk_inspect"];
+    title = rs?.occupied ? `🧹 Номер ${r} убран` : `✅ Номер ${r} готов к заселению`;
+    text = `Убрал(а): ${who}${rs?.mb_check && !rs.occupied ? ". Мини-бар не отмечен" : ""}`;
+  }
   else if (e.kind === "inspect" && e.ok === false) { roles = ["maid"]; title = `↩️ Номер ${r}: вернули на уборку`; text = e.text || `Вернул(а): ${who}`; }
   else if (e.kind === "inspect" && e.ok) { items = ["hk_front"]; title = `✅ Номер ${r} готов к заселению`; text = `Проверил(а): ${who}`; }
   else if (e.kind === "checkout") {
     // выезд отметил хаускипинг (уточнение старшей горничной) — сообщаем и ресепшну
     const { data: au } = await db.from("staff").select("role").eq("login", e.by_login || "").maybeSingle();
     const byHk = HK_ROLES.includes(au?.role || "");
-    const lug = /вещи в номере/.test(e.text || ""), redo = /убирали в/.test(e.text || ""); // сводка: номер уже убирали, он ждёт проверки
+    const lug = /вещи в номере/.test(e.text || ""), redo = /уже убран/.test(e.text || ""); // убрали до отметки о выезде: номер готов
     roles = ["maid"]; if (byHk) items = ["hk_front"]; title = `🚪 Номер ${r}: гость выехал${e.text ? " · " + e.text : ""}`;
-    text = (byHk ? `Уточнил(а): ${who}. ` : "") + (lug ? "Не убирать, пока не заберут вещи. Проверьте мини-бар" : redo ? "Проверьте мини-бар. Номер уже убирали: нужна проверка" : "Проверьте мини-бар, затем уборка");
-    if (redo) items = [...items, "hk_inspect"];
+    text = (byHk ? `Уточнил(а): ${who}. ` : "") + (lug ? "Не убирать, пока не заберут вещи. Проверьте мини-бар" : redo ? `${rs?.mb_check ? "Проверьте мини-бар. " : ""}Уборка не нужна, номер готов к заселению` : "Проверьте мини-бар, затем уборка");
   }
   else if (e.kind === "minibar") {
     // результат проверки мини-бара (после выезда или при текущей уборке) — сразу ресепшну, чтобы внести в счёт

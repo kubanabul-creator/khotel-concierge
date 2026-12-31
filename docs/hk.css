@@ -153,3 +153,4 @@
 .hk-askbtns .btn{flex:1;min-height:48px;font-size:16px;white-space:normal}
 .hk-askbtns .btn.danger{background-color:var(--red);border-color:var(--red)}
 @media (min-width:700px){.hk-ask{align-items:center}.hk-askbox{border-radius:20px}}
+.hk-tile .td.left{color:#7A4700;background:#FFF1D6;border-radius:8px;padding:3px 7px;margin-top:4px}
