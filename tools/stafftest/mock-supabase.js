@@ -87,6 +87,23 @@ if (new URLSearchParams(location.search).get('as') === 'senior') {
   DB.role_access.push({ role: 'senior', items: ['tickets', 'feed', 'hk', 'log', 'info', 'hk_inspect', 'hk_stay', 'hk_manage', 'assign', 'tabel'], name: null });
 }
 if (['senior', 'maid'].includes(new URLSearchParams(location.search).get('as'))) DB.tickets.push({ id: 107, room: '208', lang: 'en', guest_text: 'Please pick up my clothes from the room for laundry', guest_text_ru: 'Заберите, пожалуйста, вещи в стирку', staff_role: 'laundry', task_ru: 'Номер 208 · забрать вещи в стирку', urgent: false, reason: null, status: 'new', accepted_by: null, created_at: ago(2), demo: false });
+// Часы техника: ?as=bell — беллбой, ?as=eng — техник; ?eng=off — техник не на смене (при этих входах и с ?eng=): 150 — обычная у беллбоя,
+// 151 — авария у беллбоя, 152 — беллбой оставил технику, гостю ушёл автоответ. ?eng=on — техник на работе
+{
+  const Q = new URLSearchParams(location.search), as = Q.get('as');
+  if (as === 'bell' || as === 'eng') {
+    Object.assign(DB.staff[0], as === 'bell' ? { login: 'bell1', email: 'bell1@staff.khotel.internal', name: 'Эрмек Тестов', role: 'bell' } : { login: 'eng1', email: 'eng1@staff.khotel.internal', name: 'Марат Тестов', role: 'eng' });
+    DB.role_access.push({ role: as, items: ['tickets', 'hk', 'info'], name: null });
+  }
+  if (Q.get('eng') || ['bell', 'eng'].includes(as)) {
+    const b = new Date(now + 6 * 3600e3), nine = Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate(), 3) + (b.getUTCHours() >= 9 ? 864e5 : 0), next = new Date(nine).toISOString();
+    window.__ENG = { on: Q.get('eng') === 'on', next, any: true, bell: true };
+    const T = (id, room, m, ru, x = {}) => ({ id, room, lang: 'en', guest_text: 'Request ' + id, guest_text_ru: ru, staff_role: 'bell', from_role: 'eng', task_ru: `Номер ${room} · ${ru}`, urgent: false, reason: null, status: 'new', accepted_by: null, created_at: ago(m), push_sent: 2, demo: false, ...x });
+    DB.tickets.push(T(150, '305', 2, 'не работает телевизор'), T(151, '210', 1, 'из-под раковины течёт вода', { urgent: true }),
+      T(152, '212', 30, 'не греет кондиционер', { staff_role: 'eng', from_role: null, also_role: 'bell', held_by: 'Эрмек Тестов', held_note: 'Не включается наружный блок', held_at: ago(20), hold_until: next, push_sent: null, lang: 'zh' }));
+    DB.guest_messages.push({ id: 60, room: '212', ticket_id: 152, staff_name: 'Программа', text_ru: 'Для этого нужен техник. Он придёт завтра после 9:00. Если ждать нельзя, напишите нам здесь или позвоните на ресепшн.', text_guest: '这个问题需要维修技师处理。技师将在明天9:00之后过来。如果不能等，请在这里留言或致电前台。', lang: 'zh', from_guest: false, created_at: ago(20), demo: false });
+  }
+}
 // ?as=waiter — официант отеля, ?as=kitchen — кухня (завтраки видит, принять не может). Завтраки и посуда — при этих входах и с ?bf=1:
 // 120 — завтрак к утру, который попросили с вечера; 121 — завтрак сейчас; 122 — посуда (кухне не видна)
 {
@@ -275,6 +292,14 @@ const RPC = {
   // «Переотправить сообщение»; через секунду «функция ring» пишет, до скольких телефонов дошло (window.__resent, по умолчанию 0)
   ticket_resend: ({ p_id }) => { const t = DB.tickets.find(x => x.id === p_id); Object.assign(t, { resent_at: new Date().toISOString(), resent_by: DB.staff[0].name, resent_n: (t.resent_n || 0) + 1, resent_sent: null }); setTimeout(() => { t.resent_sent = window.__resent ?? 0; window.__emit('tickets', 'UPDATE', { ...t }); }, 1000); return { resent_at: t.resent_at, resent_by: t.resent_by, resent_n: t.resent_n, resent_sent: null }; },
   // раздел «Поручения»: службы с людьми и числом телефонов
+  // как функции базы eng_state и ticket_to_eng; автоответ гостю — как holdHook в concierge
+  eng_state: () => window.__ENG || { on: true, next: null, any: true, bell: true },
+  ticket_to_eng: ({ p_id, p_note }) => {
+    const t = DB.tickets.find(x => x.id === p_id), on = window.__ENG.on, at = new Date().toISOString();
+    Object.assign(t, { staff_role: 'eng', from_role: null, also_role: 'bell', status: 'new', accepted_by: null, accepted_at: null, urgent: false, hold_until: on ? null : window.__ENG.next, held_by: DB.staff[0].name, held_note: p_note, held_at: at, push_sent: null });
+    setTimeout(() => window.__emit('guest_messages', 'INSERT', { id: Date.now(), room: t.room, ticket_id: t.id, staff_name: 'Программа', text_ru: on ? 'Для этого нужен техник. Мы уже передали ему вашу просьбу, он скоро придёт.' : 'Для этого нужен техник. Он придёт завтра после 9:00.', text_guest: 'This needs our technician.', lang: 'en', from_guest: false, created_at: at, demo: false }), 300);
+    return { hold_until: t.hold_until, held_by: t.held_by };
+  },
   // ?phones=1 — уведомления уже включены на другом устройстве сотрудника
   // кто на смене: Бакыт нажал «Смена закончена», Айгуль К. сегодня не заходила
   shift_seen: () => null,

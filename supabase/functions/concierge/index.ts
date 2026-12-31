@@ -4,7 +4,7 @@
 // Без ключа консьерж всё равно работает: просьба уходит ресепшну как есть.
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { AHEAD_MIN, breakfastChange, breakfastHours, breakfastTask, breakfastWish, decide, decideOne, DECIDE, HK_FIRST, HK_ROLES, hotelHM, INTENT_NAMES, OWN_ONLY, roleNames, roleOk, RULES, STAFF, startMs, type Action } from "./rules.ts";
+import { AHEAD_MIN, breakfastChange, breakfastHours, breakfastTask, breakfastWish, decide, decideOne, DECIDE, HK_FIRST, HK_ROLES, HOLD_BY, holdText, hotelHM, INTENT_NAMES, OWN_ONLY, roleNames, roleOk, RULES, STAFF, startMs, type Action } from "./rules.ts";
 import { admin, likeExact } from "./admin.ts";
 import { review as aiReview, stats as analyticsStats } from "./analytics.ts";
 import { doers, guestSubscribe, guestUnsubscribe, loginsByName, loginsCan, loginsWhere, notifyGuest, notifyLogins, notifyRoles, notifyTicket, pushKey, roomTitle, subscribe as pushSubscribe, test as pushTest, unsubscribe as pushUnsubscribe, watchers } from "./push.ts";
@@ -426,6 +426,8 @@ function touchRoom(room: string, lang = "") {
 
 // Переписка с номером: сотрудник недавно писал гостю — по ещё открытой заявке или просто в чат номера (без заявки).
 // fresh — гость пишет первым сообщением сразу после сотрудника (в течение 30 минут): почти наверняка это ответ ему.
+// Кому сейчас писать по заявке: пока она ждёт смены техника (hold_until), гостю отвечает беллбой
+const nowRole = (t: { staff_role: string; hold_until?: string | null }) => t.staff_role === "eng" && t.hold_until && Date.parse(t.hold_until) > Date.now() ? "bell" : t.staff_role;
 async function openThread(room: string) {
   const since = new Date(Date.now() - 3 * 3600e3).toISOString();
   const { data: m } = await db.from("guest_messages").select("id,ticket_id,staff_name,created_at").eq("room", room).eq("demo", false).eq("from_guest", false)
@@ -433,9 +435,9 @@ async function openThread(room: string) {
   if (!m) return null;
   let ticket: number | null = null, role = "front";
   if (m.ticket_id) {
-    const { data: t } = await db.from("tickets").select("id,status,staff_role").eq("id", m.ticket_id).maybeSingle();
+    const { data: t } = await db.from("tickets").select("id,status,staff_role,hold_until").eq("id", m.ticket_id).maybeSingle();
     if (!t || !["new", "accepted"].includes(t.status)) return null;
-    ticket = t.id as number; role = t.staff_role as string;
+    ticket = t.id as number; role = nowRole(t);
   }
   // после сообщения сотрудника прежний гость выехал — новому гостю чужая переписка не нужна
   if (await stayStart(room) > new Date(m.created_at).getTime()) return null;
@@ -473,7 +475,7 @@ const ASKS_RE = /[?？]|几人|几位|多少人|how many|kaç kişi|скольк
 // Срочные не берём: дописанное к тревоге («дым усилился») должно остаться срочным, а не уйти обычным сообщением в переписку.
 async function openTickets(room: string) {
   const from = new Date(Math.max(await stayStart(room), Date.now() - 24 * 3600e3)).toISOString();
-  const { data } = await db.from("tickets").select("id,status,staff_role,also_role,accepted_by,task_ru,created_at,accepted_at,due_at").eq("room", room).eq("demo", false)
+  const { data } = await db.from("tickets").select("id,status,staff_role,also_role,accepted_by,task_ru,created_at,accepted_at,due_at,hold_until").eq("room", room).eq("demo", false)
     .in("status", ["new", "accepted"]).eq("urgent", false).or('reason.is.null,reason.not.in.("staff","лимит сообщений")')
     .gte("created_at", from).order("id", { ascending: false }).limit(5);
   return data || [];
@@ -543,7 +545,7 @@ async function ask(body: Record<string, unknown>) {
       // какая заявка: названная ИИ по номеру, иначе та, по которой идёт переписка, иначе самая свежая
       const f = actions.find((a) => a.i === "followup");
       if (f) fu = open[(Number(f.n) || 0) - 1] || open.find((t) => t.id === thread?.ticket) || open[0];
-      if (f?.task && fu?.also_role && !answer) change = breakfastChange(fu, f.task, atMs(f, Date.now()), breakfastHours(s.hotel_info), Date.now());
+      if (f?.task && fu?.also_role && fu.staff_role !== "eng" && !answer) change = breakfastChange(fu, f.task, atMs(f, Date.now()), breakfastHours(s.hotel_info), Date.now());
     }
     const fuOnly = !!fu && actions.every((a) => a.i === "followup");
     // побудка: ИИ назвал время (at или hour), но не посчитал h — считаем сами, иначе правила переспросят «во сколько?»
@@ -731,7 +733,7 @@ async function ask(body: Record<string, unknown>) {
   const viaFu = !!fu && !answer && thread?.ticket !== fu.id; // вопрос о другой заявке, чем недавняя переписка
   if (relay && thread && !viaFu) msgId = await relayToStaff(room, lang, text, u?.guest_text_ru || null, thread);
   // гость спросил об открытой заявке или дополнил её: сообщение — в её переписку, уведомление — исполнителю (или службе)
-  else if (fu) msgId = await relayToStaff(room, lang, text, u?.guest_text_ru || null, { ticket: fu.id, role: fu.staff_role, staff: fu.accepted_by || "" });
+  else if (fu) msgId = await relayToStaff(room, lang, text, u?.guest_text_ru || null, { ticket: fu.id, role: nowRole(fu), staff: fu.accepted_by || "" });
   if (change) {
     // срок сдвинулся — напоминания («за час», «пора») отсчитываем заново
     const c = change, { data: ch } = await db.from("tickets").update({ ...c, ...(c.due_at !== fu.due_at ? { due_level: 0, prep_at: null } : {}) }).eq("id", fu.id).in("status", ["new", "accepted"]).select("id");
@@ -901,7 +903,7 @@ async function status(room: string, sinceMsg: number, seenUpto = 0, own = true) 
   // Поручения сотрудников по номеру (reason = staff: «Поручение по номеру», заявка инженеру из заметки «Поломка») и служебную
   // заявку «лимит сообщений» гостю не отдаём: страница показывает и заявки, которых нет в переписке телефона,
   // и внутреннее поручение выглядело бы как «ваша просьба».
-  let tq = db.from("tickets").select("id,status,created_at,done_at,accepted_by,guest_rating,staff_role,due_at,ask_decision,decision,urgent").eq("room", room)
+  let tq = db.from("tickets").select("id,status,created_at,done_at,accepted_by,guest_rating,staff_role,due_at,ask_decision,decision,urgent,hold_until").eq("room", room)
     .or('reason.is.null,reason.not.in.("staff","лимит сообщений")').eq("demo", false);
   // Граница проживания известна — только заявки, созданные после неё: заявка «ко времени» прежнего гостя новому не нужна.
   // Не известна — последние сутки и заявки «ко времени» со сроком не старше суток.
@@ -924,7 +926,7 @@ async function status(room: string, sinceMsg: number, seenUpto = 0, own = true) 
   const fresh = own ? (msgs || []).filter((m) => !m.delivered_at).map((m) => m.id) : [];
   if (fresh.length) await db.from("guest_messages").update({ delivered_at: new Date().toISOString() }).in("id", fresh).is("delivered_at", null);
   // lang — язык текста, который гость видит (для озвучки): сообщение, ушедшее без перевода, — русское
-  const messages = (msgs || []).map(({ staff_name, delivered_at: _d, ...m }) => ({ ...m, lang: m.text_guest === m.text_ru ? "ru" : m.lang, by: staff_name ? String(staff_name).trim().split(/\s+/)[0] : null }));
+  const messages = (msgs || []).map(({ staff_name, delivered_at: _d, ...m }) => ({ ...m, lang: m.text_guest === m.text_ru ? "ru" : m.lang, by: staff_name && staff_name !== HOLD_BY ? String(staff_name).trim().split(/\s+/)[0] : null }));
   // какие сообщения гостя сотрудники уже прочитали (синие галочки у гостя)
   const { data: rd } = await db.from("guest_messages").select("id").eq("room", room).eq("from_guest", true).eq("demo", false)
     .gte("created_at", since).not("seen_at", "is", null);
@@ -1239,8 +1241,16 @@ async function escalate(body: Record<string, unknown>) {
   if (!(await hookOk(body))) return json({ error: "forbidden" }, 403);
   const since = new Date(Date.now() - 24 * 3600e3).toISOString();
   const names = await roleNames(db);
+  // Часы техника (eng_tick в базе): ушёл — непринятые заявки беллбою, пришёл — заявки, которые его ждали
+  try {
+    const { data: moved } = await db.rpc("eng_tick");
+    for (const m of (moved || []) as { id: number; to: string }[]) {
+      const { data: t } = await db.from("tickets").select("id,room,staff_role,task_ru,urgent").eq("id", m.id).eq("status", "new").maybeSingle();
+      if (t) await notifyTicket(db, t, m.to === "eng" ? "Ждёт вас" : "Техник ушёл");
+    }
+  } catch (e) { console.error("eng_tick", e); }
   const { data: list } = await db.from("tickets").select("*")
-    .eq("status", "new").eq("demo", false).or(`created_at.gte."${since}",due_at.gte."${since}"`);
+    .eq("status", "new").eq("demo", false).or(`created_at.gte."${since}",due_at.gte."${since}",hold_until.gte."${since}"`);
   let sent = 0;
   for (const t of list || []) {
     // завтрак, который попросили с вечера: ждём с «часа до срока», а не с вечера (startMs)
@@ -1363,7 +1373,7 @@ async function escalate(body: Record<string, unknown>) {
   // Завтрак в номер, который попросили заранее: за час до срока напоминаем кухне и официанту, один раз (tickets.prep_at).
   // Уведомление никому не дошло (выключены или смена не началась) — ресепшну: пусть позвонит.
   const { data: bk } = await db.from("tickets").select("id,room,staff_role,also_role,task_ru,created_at,due_at")
-    .in("status", ["new", "accepted"]).eq("demo", false).not("also_role", "is", null).is("prep_at", null)
+    .in("status", ["new", "accepted"]).eq("demo", false).not("also_role", "is", null).neq("staff_role", "eng").is("prep_at", null)
     .gt("due_at", new Date().toISOString()).lte("due_at", new Date(Date.now() + (AHEAD_MIN + 1) * 60e3).toISOString());
   for (const t of bk || []) {
     const { data: took } = await db.from("tickets").update({ prep_at: new Date().toISOString() }).eq("id", t.id).is("prep_at", null).select("id");
@@ -1424,10 +1434,34 @@ async function digest(body: Record<string, unknown>) {
 // Вызовы из базы идут через очередь hook_queue (функция базы hook_send): строка помечается выполненной, когда вызов отработал.
 // Невыполненные (функция не отвечала) повторяет ежеминутная проверка escalate.
 async function runHook(body: Record<string, unknown>) {
-  const r = body.action === "ticket_hook" ? await ticketHook(body) : body.action === "hk_hook" ? await hkHook(body) : await feedHook(body);
+  const r = body.action === "ticket_hook" ? await ticketHook(body) : body.action === "hk_hook" ? await hkHook(body) : body.action === "hold_hook" ? await holdHook(body) : await feedHook(body);
   const q = Number(body.q) || 0;
   if (q && r.status === 200) await db.from("hook_queue").update({ done_at: new Date().toISOString() }).eq("id", q).is("done_at", null);
   return r;
+}
+
+// Вызов из базы (ticket_to_eng): беллбой оставил заявку технику → автоответ гостю на его языке; техник на работе — уведомление ему.
+// Автоответ лежит в переписке заявки: его видят беллбой, техник, ресепшн и владелец
+async function holdHook(body: Record<string, unknown>) {
+  if (!(await hookOk(body))) return json({ error: "forbidden" }, 403);
+  const { data: t } = await db.from("tickets").select("id,room,status,staff_role,task_ru,urgent,reason,lang,hold_until,held_at,hold_sent_at").eq("id", Number(body.id)).maybeSingle();
+  if (!t || t.staff_role !== "eng" || !t.held_at) return json({ ok: true, sent: 0 });
+  // уведомление технику — один раз: повтор вызова из очереди второго не шлёт
+  const ahead = !!t.hold_until && Date.parse(t.hold_until) > Date.now();
+  if (!t.hold_until && t.status === "new" && Date.now() - Date.parse(t.held_at) < 60e3) await notifyTicket(db, t, "Беллбой передал");
+  // поручение сотрудника гость не писал, а без номера писать некому
+  if (t.reason === "staff" || !ROOM_RE.test(t.room)) return json({ ok: true, sent: 0 });
+  const { count } = await db.from("guest_messages").select("id", { count: "exact", head: true }).eq("ticket_id", t.id).eq("staff_name", HOLD_BY).gte("created_at", t.held_at);
+  if (count) return json({ ok: true, sent: 0 });
+  // гость уже выехал: новому жильцу чужое сообщение не нужно
+  const { data: born } = await db.from("tickets").select("created_at").eq("id", t.id).single();
+  if (await stayStart(t.room) > Date.parse(born?.created_at || "")) return json({ ok: true, sent: 0 });
+  const until = ahead ? t.hold_until as string : null, lang = String(t.lang || "") || await guestLang(t.room), ru = holdText(until, "ru")!;
+  let text = holdText(until, lang);
+  if (!text) { try { text = await translate(ru, lang); } catch { text = holdText(until, "en")!; } }
+  const { data: m, error } = await db.from("guest_messages").insert({ room: t.room, ticket_id: t.id, staff_name: HOLD_BY, text_ru: ru, text_guest: text, lang }).select("id").single();
+  if (error) return json({ error: error.message }, 500);
+  return json({ ok: true, sent: await notifyGuest(db, t.room, "msg", text, "msg-" + m.id, m.id as number) });
 }
 
 // Вызов из базы (триггер tickets_status_hook): заявку приняли или выполнили → пуш гостю
@@ -1576,7 +1610,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method" }, 405);
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: "bad json" }, 400); }
-  if (["ticket_hook", "hk_hook", "feed_hook"].includes(String(body.action))) {
+  if (["ticket_hook", "hk_hook", "feed_hook", "hold_hook"].includes(String(body.action))) {
     try { return await runHook(body); } catch (e) { console.error(e); return json({ error: "server" }, 500); }
   }
   if (body.action === "escalate") {

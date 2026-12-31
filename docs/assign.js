@@ -69,6 +69,8 @@ export function initAssign({ sb, me, esc, root, roleName, seeAll, also, toast, a
     const s = svc(), w = q('#asWarn');
     w.classList.toggle('hide', !s || s.phones > 0);
     if (s && !s.phones) w.textContent = `В службе «${name(role)}» ни у кого не включены уведомления на телефон. Поручение увидят, только когда откроют панель.`;
+    // техник не на смене (eng_state в базе): поручение службе получит беллбой, личное — дождётся техника
+    if (role === 'eng') sb.rpc('eng_state').then(({ data: e }) => { if (role !== 'eng' || !e || e.on || !e.bell) return; w.classList.remove('hide'); w.textContent = 'Техник сейчас не работает: поручение всей службе получит беллбой. Чтобы оно дождалось техника, выберите его по имени.'; });
     drawWho();
     q('#asHt').textContent = role ? 'Отправленные · ' + name(role) : 'Отправленные';
   }
@@ -145,7 +147,7 @@ export function initAssign({ sb, me, esc, root, roleName, seeAll, also, toast, a
       const live = g.filter(x => x.status !== 'cancelled'), ok = live.filter(x => x.status === 'done').length;
       const [c, i, s] = g.length < 2 ? state(t) : !live.length ? ['off', 'ban', 'Отменено'] : ok === live.length ? ['done', 'checkc', `Сделали все: ${ok}`] : [live.every(x => x.status === 'new') ? 'wait' : 'work', 'clock', `Сделали ${ok} из ${live.length}`];
       h += `<article class="as-t ${c}"><p>${t.room && t.room !== '—' ? `<b>№ ${esc(t.room)}</b> ` : ''}${esc(t.guest_text_ru || t.guest_text)}</p>
-        <small>${esc(by(t))}${by(t) ? ' · ' : ''}${clock(t.created_at)}${t.due_at ? ` · сделать к ${clock(t.due_at)}${day(t.due_at) === day(t.created_at) ? '' : ', ' + dayT(t.due_at).toLowerCase()}` : ''}${t.from_role && t.from_role !== 'duty' && t.from_role !== t.staff_role ? ' · ушло на ресепшн: в службе никого нет' : ''}</small>
+        <small>${esc(by(t))}${by(t) ? ' · ' : ''}${clock(t.created_at)}${t.due_at ? ` · сделать к ${clock(t.due_at)}${day(t.due_at) === day(t.created_at) ? '' : ', ' + dayT(t.due_at).toLowerCase()}` : ''}${t.from_role && t.from_role !== 'duty' && t.from_role !== t.staff_role ? (t.staff_role === 'bell' ? ' · у беллбоя: техник не работает' : ' · ушло на ресепшн: в службе никого нет') : ''}</small>
         ${g.length > 1 ? `<ul class="as-g">${[...g].sort((x, y) => String(x.for_name).localeCompare(y.for_name, 'ru')).map(x => `<li class="${state(x)[0]}"><b>${esc(x.for_name)}</b><span>${esc(state(x)[2].replace(/ · (?!\d).*$/, ''))}</span>${x.status === 'new' ? `<button type="button" class="as-lnk" data-cancel="${x.id}">Отменить</button>` : ''}</li>`).join('')}</ul>` : t.for_name ? `<small>Лично: ${esc(t.for_name)}</small>` : ''}
         <div class="as-f"><span class="as-st">${ic(i)} ${esc(s)}</span>${g.length < 2 && t.status === 'new' ? `<button type="button" class="as-lnk" data-cancel="${t.id}">Отменить</button>` : ''}</div></article>`;
     }

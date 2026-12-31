@@ -22,11 +22,11 @@ export async function stats(db: SupabaseClient, days: number, src = "real") {
   const day0 = Date.parse(new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10) + "T00:00:00+06:00");
   const since = new Date(days === 1 ? Date.now() - 86400e3 : day0 - (days - 1) * 86400e3).toISOString();
   const [{ data: tk }, { data: log }, { data: fb }, { data: wt }, { data: st }, names] = await Promise.all([
-    db.from("tickets").select("id,room,staff_role,task_ru,urgent,status,accepted_by,created_at,accepted_at,done_at,guest_rating,reason,first_accepted_at,first_accepted_by,first_accepted_login,done_by,due_at").gte("created_at", since).neq("room", skip).eq("demo", demo).order("id"),
+    db.from("tickets").select("id,room,staff_role,task_ru,urgent,status,accepted_by,created_at,accepted_at,done_at,guest_rating,reason,first_accepted_at,first_accepted_by,first_accepted_login,done_by,due_at,hold_until").gte("created_at", since).neq("room", skip).eq("demo", demo).order("id"),
     db.from("conversation_log").select("id,room,lang,guest_text,ai_json,verdict,error,created_at").gte("created_at", since).neq("room", skip).eq("demo", demo).order("id"),
     db.from("guest_feedback").select("room,stars,comment,created_at").gte("created_at", since).neq("room", skip).eq("demo", demo),
     // ждут принятия сейчас — без границы периода, как на доске «Заявки»
-    db.from("tickets").select("id,room,task_ru,created_at,staff_role,due_at").eq("status", "new").neq("room", skip).eq("demo", demo).order("created_at").limit(200),
+    db.from("tickets").select("id,room,task_ru,created_at,staff_role,due_at,hold_until").eq("status", "new").neq("room", skip).eq("demo", demo).order("created_at").limit(200),
     db.from("staff").select("login,name"),
     roleNames(db),
   ]);

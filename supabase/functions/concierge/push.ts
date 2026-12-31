@@ -108,10 +108,13 @@ export async function notifyTicket(db: SupabaseClient, t: { id: number; room: st
     const { staff: all, can, names } = await people(db);
     // вторая служба, которой база показывает эту заявку (завтрак в номер — кухне, tickets.also_role): уведомление получает и она
     const { data: row } = await db.from("tickets").select("*").eq("id", t.id).maybeSingle();
-    if (row?.also_role) also = [...also, row.also_role as string];
+    // у заявки техника also_role = 'bell' — беллбой, который её оставил, только видит её: уведомлений о ней ему не шлём
+    if (row?.also_role && t.staff_role !== "eng") also = [...also, row.also_role as string];
     // срочное получают все; обычное — только те, кто не нажал «Смена закончена»
     const staff = all.filter((s) => t.urgent || !resting(s));
-    const own = (s: { role: string }) => s.role === t.staff_role || (ALSO[s.role] || []).includes(t.staff_role) || also.includes(s.role);
+    // заявка ждёт начала смены техника (tickets.hold_until): самому технику до этого времени не пишем
+    const held = !t.urgent && !!row?.hold_until && Date.parse(row.hold_until as string) > Date.now();
+    const own = (s: { role: string }) => held ? also.includes(s.role) : s.role === t.staff_role || (ALSO[s.role] || []).includes(t.staff_role) || also.includes(s.role);
     // Заявки хаускипинга (горничные, прачечная) сначала идут только хаускипингу, ресепшн узнаёт, если их не приняли.
     // Но только когда уведомления включены у ВСЕХ горничных и старших, которые сейчас не отдыхают: иначе дежурная без подписки
     // заявку не получит, а ресепшн узнает о ней лишь через 10 минут — поэтому до тех пор шлём и ресепшну сразу.

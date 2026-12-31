@@ -17,9 +17,10 @@ const STEP = 20_000, URGENT_MIN = 30;
 
 const mins = (n: number) => new Date(Date.now() - n * 60e3).toISOString();
 // все, кто не из службы заявки: им повторы не шлём
-async function others(role: string) {
+// вторая служба (from) — техник у аварии вне его часов: её принимает беллбой, но звоним обоим
+async function others(role: string, from = "") {
   const { data } = await db.from("staff").select("login,role").eq("active", true);
-  return (data || []).filter((s) => s.role !== role && !(ALSO[s.role] || []).includes(role)).map((s) => s.login as string);
+  return (data || []).filter((s) => s.role !== role && s.role !== from && !(ALSO[s.role] || []).includes(role)).map((s) => s.login as string);
 }
 
 // «Переотправить»: сразу и ещё два раза, только своей службе. В заявку пишем, до скольких телефонов дошло
@@ -37,6 +38,7 @@ async function resend(id: number) {
 // Завтрак к утру, который попросили с вечера, не ждёт ответа сейчас: о нём позже напомнит escalate
 async function late() {
   const { data: list } = await db.from("tickets").update({ late_at: new Date().toISOString() }).eq("status", "new").eq("demo", false).eq("urgent", false)
+    .or(`hold_until.is.null,hold_until.lte."${mins(0)}"`)
     .is("late_at", null).neq("staff_role", "front").lte("created_at", mins(5)).gte("created_at", mins(10))
     .or(`staff_role.neq.waiter,due_at.is.null,due_at.lte."${mins(-AHEAD_MIN)}"`).select("*");
   if (!list?.length) return;
@@ -92,13 +94,13 @@ async function pass(id: number | null) {
   for (const { id: tid } of list || []) {
     const cut = new Date(Date.now() - STEP + 5000).toISOString();
     const { data: took } = await db.from("tickets").update({ ring_at: new Date().toISOString() }).eq("id", tid).eq("status", "new")
-      .or(`ring_at.is.null,ring_at.lt."${cut}"`).select("id,room,staff_role,task_ru,urgent,reason,created_at,due_at");
+      .or(`ring_at.is.null,ring_at.lt."${cut}"`).select("id,room,staff_role,task_ru,urgent,reason,created_at,due_at,hold_until,from_role");
     const t = took?.[0];
     // завтрак к утру просят и ночью: первого уведомления достаточно, звонить не нужно
     if (!t || startMs(t) > Date.now()) continue;
     // автору поручения о его же поручении не звоним (имя — в хвосте текста, как в concierge)
     const by = t.reason === "staff" ? /\(поручил\(а\) ([^()]+)\)\s*$|· записал\(а\) ([^·]+?)\s*$/.exec(String(t.task_ru || "")) : null;
-    const except = [...await loginsByName(db, (by?.[1] || by?.[2] || "").trim()), ...await others(t.staff_role)];
+    const except = [...await loginsByName(db, (by?.[1] || by?.[2] || "").trim()), ...await others(t.staff_role, t.urgent && t.from_role === "eng" ? "eng" : "")];
     await notifyTicket(db, t, t.urgent ? "🔴 СРОЧНО, примите" : "Ждёт ответа", [], { except });
   }
 }

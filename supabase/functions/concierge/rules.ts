@@ -153,6 +153,36 @@ export function breakfastHours(info: string | null | undefined): Breakfast | nul
 // Время в отеле (UTC+6 круглый год): «ЧЧ:ММ» и «ДД.ММ»
 const hotel = (ms: number) => new Date(ms + 6 * 3600e3).toISOString();
 export const hotelHM = (ms: number) => hotel(ms).slice(11, 16);
+
+// Автоответ гостю: беллбой оставил заявку технику (31.12.2026). Имя автора в переписке — HOLD_BY: панель пишет «Программа»
+export const HOLD_BY = 'Программа';
+type HoldWords = { today: string; tomorrow: string; days: string[]; date: (d: string) => string; at: (when: string, hm: string) => string; now: string };
+const HOLD: Record<string, HoldWords> = {
+  ru: { today: 'сегодня', tomorrow: 'завтра', days: ['в воскресенье', 'в понедельник', 'во вторник', 'в среду', 'в четверг', 'в пятницу', 'в субботу'], date: (d) => d,
+    at: (w, hm) => `Для этого нужен техник. Он придёт ${w} после ${hm}. Если ждать нельзя, напишите нам здесь или позвоните на ресепшн.`,
+    now: 'Для этого нужен техник. Мы уже передали ему вашу просьбу, он скоро придёт.' },
+  en: { today: 'today', tomorrow: 'tomorrow', days: ['on Sunday', 'on Monday', 'on Tuesday', 'on Wednesday', 'on Thursday', 'on Friday', 'on Saturday'], date: (d) => `on ${d}`,
+    at: (w, hm) => `This needs our technician, who will come ${w} after ${hm}. If it cannot wait, please write to us here or call the reception.`,
+    now: 'This needs our technician. We have passed your request on, and the technician will come soon.' },
+  zh: { today: '今天', tomorrow: '明天', days: ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'], date: (d) => `${d} `,
+    at: (w, hm) => `这个问题需要维修技师处理。技师将在${w}${hm}之后过来。如果不能等，请在这里留言或致电前台。`,
+    now: '这个问题需要维修技师处理。我们已通知技师，他很快就会过来。' },
+  tr: { today: 'bugün', tomorrow: 'yarın', days: ['pazar günü', 'pazartesi günü', 'salı günü', 'çarşamba günü', 'perşembe günü', 'cuma günü', 'cumartesi günü'], date: (d) => `${d} tarihinde`,
+    at: (w, hm) => `Bunun için teknisyenimiz gerekiyor. Teknisyen ${w} saat ${hm} sonrasında gelecek. Bekleyemeyecek bir durumsa lütfen buradan yazın veya resepsiyonu arayın.`,
+    now: 'Bunun için teknisyenimiz gerekiyor. Talebinizi kendisine ilettik, kısa süre içinde gelecek.' },
+  ky: { today: 'бүгүн', tomorrow: 'эртең', days: ['жекшемби күнү', 'дүйшөмбү күнү', 'шейшемби күнү', 'шаршемби күнү', 'бейшемби күнү', 'жума күнү', 'ишемби күнү'], date: (d) => `${d} күнү`,
+    at: (w, hm) => `Бул үчүн техник керек. Ал ${w} саат ${hm}дан кийин келет. Күтүүгө болбосо, ушул жерге жазыңыз же ресепшнге чалыңыз.`,
+    now: 'Бул үчүн техник керек. Өтүнүчүңүздү ага жеткирдик, ал жакында келет.' },
+};
+// until — начало смены техника (null — он уже на работе); null в ответе — такого языка нет, текст переводит ИИ
+export function holdText(until: string | null, lang: string, now = Date.now()): string | null {
+  const w = HOLD[lang.slice(0, 2)];
+  if (!w) return null;
+  if (!until) return w.now;
+  const ms = Date.parse(until), day = (x: number) => Math.floor((x + 6 * 3600e3) / 86400e3), n = day(ms) - day(now);
+  const when = n <= 0 ? w.today : n === 1 ? w.tomorrow : n < 7 ? w.days[new Date(ms + 6 * 3600e3).getUTCDay()] : w.date(hotel(ms).slice(5, 10).split('-').reverse().join('.'));
+  return w.at(when, hotelHM(ms).replace(/^0/, ''));
+}
 const portions = (n: number) => n % 10 === 1 && n % 100 !== 11 ? 'порция' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'порции' : 'порций';
 // Текст заявки. По словам «завтрак в номер» база показывает её и кухне (tickets.also_role, триггер tickets_route_empty):
 // меняете фразу — меняйте и там. Дата нужна: просят с вечера, а читают утром
@@ -217,7 +247,8 @@ export function breakfastChange(t: { task_ru: string; due_at: string | null }, a
 // С какого момента официант должен ответить. Завтрак к утру просят с вечера: пока до срока больше часа, никого не торопим.
 // То же правило в панели (startAt в staff.html) и в функции ring
 export const AHEAD_MIN = 60;
-export function startMs(t: { staff_role: string; created_at: string; due_at?: string | null }) {
-  const made = Date.parse(t.created_at);
+// Заявка, оставленная технику до его смены (tickets.hold_until), до этого времени никого не торопит
+export function startMs(t: { staff_role: string; created_at: string; due_at?: string | null; hold_until?: string | null }) {
+  const made = Math.max(Date.parse(t.created_at), Date.parse(t.hold_until || '') || 0);
   return t.staff_role === 'waiter' && t.due_at ? Math.max(made, Date.parse(t.due_at) - AHEAD_MIN * 60e3) : made;
 }

@@ -467,11 +467,11 @@ const LOLD = {
 for (const k in LOLD) L[k].draftOld = LOLD[k];
 // Заявки «ко времени», согласования и названия служб (когда из одной просьбы получилось несколько заявок)
 const LS3 = {
-  en: { sched: t => `Scheduled for ${t}`, approved: 'Approved', notOk: 'Unfortunately, not possible this time', svc: { front: 'Reception', maid: 'Housekeeping', senior: 'Housekeeping', laundry: 'Laundry', eng: 'Maintenance', kitchen: 'Kitchen', waiter: 'Waiter', security: 'Security', bell: 'Bellboy', driver: 'Driver', tours: 'Tours' } },
-  zh: { sched: t => `已安排在 ${t}`, approved: '已批准', notOk: '很抱歉，这次无法安排', svc: { front: '前台', maid: '客房服务', senior: '客房服务', laundry: '洗衣服务', eng: '维修', kitchen: '厨房', waiter: '服务员', security: '保安', bell: '行李员', driver: '司机', tours: '旅游服务' } },
-  tr: { sched: t => `${t} için planlandı`, approved: 'Onaylandı', notOk: 'Maalesef bu kez mümkün değil', svc: { front: 'Resepsiyon', maid: 'Kat hizmetleri', senior: 'Kat hizmetleri', laundry: 'Çamaşırhane', eng: 'Teknik servis', kitchen: 'Mutfak', waiter: 'Garson', security: 'Güvenlik', bell: 'Bellboy', driver: 'Şoför', tours: 'Turlar' } },
-  ru: { sched: t => `Запланировано на ${t}`, approved: 'Одобрено', notOk: 'К сожалению, не получится', svc: { front: 'Ресепшн', maid: 'Горничная', senior: 'Горничная', laundry: 'Прачечная', eng: 'Инженер', kitchen: 'Кухня', waiter: 'Официант', security: 'Охрана', bell: 'Беллбой', driver: 'Водитель', tours: 'Экскурсии' } },
-  ky: { sched: t => `${t} убакытына пландалды`, approved: 'Макулдашылды', notOk: 'Тилекке каршы, мүмкүн эмес', svc: { front: 'Ресепшн', maid: 'Тазалык кызматы', senior: 'Тазалык кызматы', laundry: 'Кир жуу', eng: 'Инженер', kitchen: 'Ашкана', waiter: 'Официант', security: 'Күзөт', bell: 'Беллбой', driver: 'Айдоочу', tours: 'Экскурсиялар' } },
+  en: { tech: t => `Technician: ${t}`, sched: t => `Scheduled for ${t}`, approved: 'Approved', notOk: 'Unfortunately, not possible this time', svc: { front: 'Reception', maid: 'Housekeeping', senior: 'Housekeeping', laundry: 'Laundry', eng: 'Maintenance', kitchen: 'Kitchen', waiter: 'Waiter', security: 'Security', bell: 'Bellboy', driver: 'Driver', tours: 'Tours' } },
+  zh: { tech: t => `维修技师：${t}`, sched: t => `已安排在 ${t}`, approved: '已批准', notOk: '很抱歉，这次无法安排', svc: { front: '前台', maid: '客房服务', senior: '客房服务', laundry: '洗衣服务', eng: '维修', kitchen: '厨房', waiter: '服务员', security: '保安', bell: '行李员', driver: '司机', tours: '旅游服务' } },
+  tr: { tech: t => `Teknisyen: ${t}`, sched: t => `${t} için planlandı`, approved: 'Onaylandı', notOk: 'Maalesef bu kez mümkün değil', svc: { front: 'Resepsiyon', maid: 'Kat hizmetleri', senior: 'Kat hizmetleri', laundry: 'Çamaşırhane', eng: 'Teknik servis', kitchen: 'Mutfak', waiter: 'Garson', security: 'Güvenlik', bell: 'Bellboy', driver: 'Şoför', tours: 'Turlar' } },
+  ru: { tech: t => `Техник придёт: ${t}`, sched: t => `Запланировано на ${t}`, approved: 'Одобрено', notOk: 'К сожалению, не получится', svc: { front: 'Ресепшн', maid: 'Горничная', senior: 'Горничная', laundry: 'Прачечная', eng: 'Инженер', kitchen: 'Кухня', waiter: 'Официант', security: 'Охрана', bell: 'Беллбой', driver: 'Водитель', tours: 'Экскурсии' } },
+  ky: { tech: t => `Техник келет: ${t}`, sched: t => `${t} убакытына пландалды`, approved: 'Макулдашылды', notOk: 'Тилекке каршы, мүмкүн эмес', svc: { front: 'Ресепшн', maid: 'Тазалык кызматы', senior: 'Тазалык кызматы', laundry: 'Кир жуу', eng: 'Инженер', kitchen: 'Ашкана', waiter: 'Официант', security: 'Күзөт', bell: 'Беллбой', driver: 'Айдоочу', tours: 'Экскурсиялар' } },
 };
 for (const k in LS3) Object.assign(L[k], LS3[k]);
 // Завтрак отеля: где и во сколько, и «принести в номер» (заявка официанту). w — { day, t }: к какому времени, null — сейчас.
@@ -637,8 +637,10 @@ function ticketRows(d, m, ids) {
     else if (st === 'accepted') label = due ? T('sched')(due) : info.accepted_by ? T('acc')(guestName(info.accepted_by)) : T('accepted');
     else if (info.urgent || (m && m.call === 'sos')) label = T('sentUrgent'); // срочная: срока нет, рядом кнопки звонка
     else if (due) label = `${T('sent')} · ${due}`;
+    // беллбой оставил заявку технику до его смены (автоответ об этом уже в переписке): «ещё не приняли» не пишем
+    else if (st === 'new' && Date.parse(info.hold_until) > Date.now()) { label = T('tech')(bkDue(info.hold_until)); etaNext = Math.min(etaNext || Infinity, Date.parse(info.hold_until)); }
     else {
-      const born = bornAt(id, m), age = born ? Date.now() - born : DAY_MS;
+      const born = Math.max(bornAt(id, m), Date.parse(info.hold_until) || 0), age = born ? Date.now() - born : DAY_MS;
       // завтрак ещё нужно приготовить: официанту «до 10 минут» не обещаем
       if (age < ETA_MS) { label = info.staff_role === 'waiter' ? T('sent') : `${T('sent')} · ${T('eta')}`; etaNext = Math.min(etaNext || Infinity, born + ETA_MS); }
       // «ещё не приняли» и кнопку звонка показываем только по свежему ответу сервера: статус из памяти телефона мог устареть
@@ -1017,7 +1019,7 @@ async function poll() {
       // Заявка появилась уже при открытой странице: возможно, её только что создал этот телефон, а ответ сервера ещё в пути.
       // Пару опросов придерживаем, чтобы она не мелькнула отдельной строкой «Ваша просьба» до своего сообщения.
       if (polled && !tickets[t.id]) hold[t.id] = Date.now();
-      if (tickets[t.id] !== t.status || o.accepted_by !== t.accepted_by || o.guest_rating !== t.guest_rating || o.decision !== t.decision || o.due_at !== t.due_at || o.staff_role !== t.staff_role || !o.urgent !== !t.urgent) changed = true;
+      if (tickets[t.id] !== t.status || o.accepted_by !== t.accepted_by || o.guest_rating !== t.guest_rating || o.decision !== t.decision || o.due_at !== t.due_at || o.hold_until !== t.hold_until || o.staff_role !== t.staff_role || !o.urgent !== !t.urgent) changed = true;
       tickets[t.id] = t.status; tinfo[t.id] = t;
     }
     const own = ownTickets();
