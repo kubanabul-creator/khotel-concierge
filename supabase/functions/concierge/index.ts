@@ -545,7 +545,7 @@ async function ask(body: Record<string, unknown>) {
       // какая заявка: названная ИИ по номеру, иначе та, по которой идёт переписка, иначе самая свежая
       const f = actions.find((a) => a.i === "followup");
       if (f) fu = open[(Number(f.n) || 0) - 1] || open.find((t) => t.id === thread?.ticket) || open[0];
-      if (f?.task && fu?.also_role && fu.staff_role !== "eng" && !answer) change = breakfastChange(fu, f.task, atMs(f, Date.now()), breakfastHours(s.hotel_info), Date.now());
+      if (f?.task && fu?.also_role && fu.also_role !== "bell" && !answer) change = breakfastChange(fu, f.task, atMs(f, Date.now()), breakfastHours(s.hotel_info), Date.now());
     }
     const fuOnly = !!fu && actions.every((a) => a.i === "followup");
     // побудка: ИИ назвал время (at или hour), но не посчитал h — считаем сами, иначе правила переспросят «во сколько?»
@@ -914,7 +914,7 @@ async function status(room: string, sinceMsg: number, seenUpto = 0, own = true) 
   // Поручения сотрудников по номеру (reason = staff: «Поручение по номеру», заявка инженеру из заметки «Поломка») и служебную
   // заявку «лимит сообщений» гостю не отдаём: страница показывает и заявки, которых нет в переписке телефона,
   // и внутреннее поручение выглядело бы как «ваша просьба».
-  let tq = db.from("tickets").select("id,status,created_at,done_at,accepted_by,guest_rating,staff_role,due_at,ask_decision,decision,urgent,hold_until").eq("room", room)
+  let tq = db.from("tickets").select("id,status,created_at,done_at,accepted_by,guest_rating,staff_role,due_at,ask_decision,decision,urgent,hold_until,held_at").eq("room", room)
     .or('reason.is.null,reason.not.in.("staff","лимит сообщений")').eq("demo", false);
   // Граница проживания известна — только заявки, созданные после неё: заявка «ко времени» прежнего гостя новому не нужна.
   // Не известна — последние сутки и заявки «ко времени» со сроком не старше суток.
@@ -1361,7 +1361,7 @@ async function escalate(body: Record<string, unknown>) {
   // Завтрак в номер, который попросили заранее: за час до срока напоминаем кухне и официанту, один раз (tickets.prep_at).
   // Уведомление никому не дошло (выключены или смена не началась) — ресепшну: пусть позвонит.
   const { data: bk } = await db.from("tickets").select("id,room,staff_role,also_role,task_ru,created_at,due_at")
-    .in("status", ["new", "accepted"]).eq("demo", false).not("also_role", "is", null).neq("staff_role", "eng").is("prep_at", null)
+    .in("status", ["new", "accepted"]).eq("demo", false).not("also_role", "is", null).neq("also_role", "bell").is("prep_at", null)
     .gt("due_at", new Date().toISOString()).lte("due_at", new Date(Date.now() + (AHEAD_MIN + 1) * 60e3).toISOString());
   for (const t of bk || []) {
     const { data: took } = await db.from("tickets").update({ prep_at: new Date().toISOString() }).eq("id", t.id).is("prep_at", null).select("id");
@@ -1428,15 +1428,22 @@ async function runHook(body: Record<string, unknown>) {
   return r;
 }
 
-// Вызов из базы (ticket_to_eng): беллбой оставил заявку технику → автоответ гостю на его языке; техник на работе — уведомление ему.
+// Вызов из базы (ticket_to_eng): беллбой передал заявку охране → уведомление охране; оставил технику → автоответ гостю на его языке,
+// техник на работе — ещё и уведомление ему.
 // Автоответ лежит в переписке заявки: его видят беллбой, техник, ресепшн и владелец
 async function holdHook(body: Record<string, unknown>) {
   if (!(await hookOk(body))) return json({ error: "forbidden" }, 403);
   const { data: t } = await db.from("tickets").select("id,room,status,staff_role,task_ru,urgent,reason,lang,hold_until,held_at,hold_sent_at").eq("id", Number(body.id)).maybeSingle();
-  if (!t || t.staff_role !== "eng" || !t.held_at) return json({ ok: true, sent: 0 });
+  if (!t || !["eng", "security"].includes(t.staff_role) || !t.held_at) return json({ ok: true, sent: 0 });
   // уведомление технику — один раз: повтор вызова из очереди второго не шлёт
   const ahead = !!t.hold_until && Date.parse(t.hold_until) > Date.now();
-  if (!t.hold_until && t.status === "new" && Date.now() - Date.parse(t.held_at) < 60e3) await notifyTicket(db, t, "Беллбой передал");
+  if (!t.hold_until && t.status === "new" && Date.now() - Date.parse(t.held_at) < 60e3) {
+    // срочное notifyTicket шлёт всем, а о передаче должна узнать только новая служба (все остальные о заявке уже знают)
+    const { data: st } = t.urgent ? await db.from("staff").select("login,role").eq("active", true) : { data: [] };
+    await notifyTicket(db, t, t.urgent ? "🔴 СРОЧНО, беллбой передал" : "Беллбой передал", [], { except: (st || []).filter((s) => s.role !== t.staff_role).map((s) => s.login as string) });
+  }
+  // автоответ «нужен техник» — только о технике
+  if (t.staff_role !== "eng") return json({ ok: true, sent: 0 });
   // поручение сотрудника гость не писал, а без номера писать некому
   if (t.reason === "staff" || !ROOM_RE.test(t.room)) return json({ ok: true, sent: 0 });
   const { count } = await db.from("guest_messages").select("id", { count: "exact", head: true }).eq("ticket_id", t.id).eq("staff_name", HOLD_BY).gte("created_at", t.held_at);
