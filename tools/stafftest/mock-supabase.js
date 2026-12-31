@@ -100,6 +100,7 @@ if (['senior', 'maid'].includes(new URLSearchParams(location.search).get('as')))
     window.__ENG = { on: Q.get('eng') === 'on', next, any: true, bell: true };
     const T = (id, room, m, ru, x = {}) => ({ id, room, lang: 'en', guest_text: 'Request ' + id, guest_text_ru: ru, staff_role: 'bell', from_role: 'eng', task_ru: `Номер ${room} · ${ru}`, urgent: false, reason: null, status: 'new', accepted_by: null, created_at: ago(m), push_sent: 2, demo: false, ...x });
     DB.tickets.push(T(150, '305', 2, 'не работает телевизор'), T(151, '210', 1, 'из-под раковины течёт вода', { urgent: true }),
+      T(153, '407', 3, 'шумят соседи', { from_role: 'security' }),
       T(152, '212', 30, 'не греет кондиционер', { staff_role: 'eng', from_role: null, also_role: 'bell', held_by: 'Эрмек Тестов', held_note: 'Не включается наружный блок', held_at: ago(20), hold_until: next, push_sent: null, lang: 'zh' }));
     DB.guest_messages.push({ id: 60, room: '212', ticket_id: 152, staff_name: 'Программа', text_ru: 'Для этого нужен техник. Он придёт завтра после 9:00. Если ждать нельзя, напишите нам здесь или позвоните на ресепшн.', text_guest: '这个问题需要维修技师处理。技师将在明天9:00之后过来。如果不能等，请在这里留言或致电前台。', lang: 'zh', from_guest: false, created_at: ago(20), demo: false });
   }
@@ -296,6 +297,7 @@ const RPC = {
   eng_state: () => window.__ENG || { on: true, next: null, any: true, bell: true },
   ticket_to_eng: ({ p_id, p_note }) => {
     const t = DB.tickets.find(x => x.id === p_id), on = window.__ENG.on, at = new Date().toISOString();
+    if (t.from_role === 'security') { Object.assign(t, { staff_role: 'security', from_role: null, also_role: 'bell', status: 'new', accepted_by: null, accepted_at: null, held_by: DB.staff[0].name, held_note: p_note, held_at: at, push_sent: null }); return { hold_until: null, held_by: t.held_by }; }
     Object.assign(t, { staff_role: 'eng', from_role: null, also_role: 'bell', status: 'new', accepted_by: null, accepted_at: null, urgent: false, hold_until: on ? null : window.__ENG.next, held_by: DB.staff[0].name, held_note: p_note, held_at: at, push_sent: null });
     setTimeout(() => window.__emit('guest_messages', 'INSERT', { id: Date.now(), room: t.room, ticket_id: t.id, staff_name: 'Программа', text_ru: on ? 'Для этого нужен техник. Мы уже передали ему вашу просьбу, он скоро придёт.' : 'Для этого нужен техник. Он придёт завтра после 9:00.', text_guest: 'This needs our technician.', lang: 'en', from_guest: false, created_at: at, demo: false }), 300);
     return { hold_until: t.hold_until, held_by: t.held_by };
