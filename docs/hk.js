@@ -642,7 +642,7 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
         <input id="hkMbNote" maxlength="300" autocomplete="off" placeholder="Комментарий ресепшну (необязательно)" aria-label="Комментарий ресепшну">
         <div class="hk-mbfoot"><div class="hk-total"><span>Итого</span><b id="hkMbSum">0 сом</b></div>
         <button class="btn hk-task-send" data-a="minibar" id="hkMbSend">Отправить ресепшну</button>
-        <button class="btn ghost hk-task-send" data-a="mb_ok" id="hkMbOk">${ic('checkc')} Всё в порядке</button>
+        <button class="btn ghost hk-task-send" data-a="mb_ok" id="hkMbOk">${ic('checkc')} Ничего не взято, всё цело</button>
         <p class="hk-msg" id="hkMbMsg" role="status"></p></div></div>
 
       <div class="hk-grp"><h4>Комментарий или фото</h4>
@@ -726,6 +726,8 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
     const mark = q('#hkWishGrp'), y0 = mark.getBoundingClientRect().top, sc = card.scrollTop;
     // просят проверить номер: горничной список отметок показываем сразу под шапкой
     card.classList.toggle('checking', !canFront() && !!(askedOf(room) || (s.mb_check && !s.occupied)));
+    // гость уже выехал: «Убрано» стоит над мини-баром. Раньше оно пряталось под списком, и «Всё в порядке» принимали за «Убрано»
+    card.classList.toggle('vacant', !askedOf(room) && !s.occupied);
     const [head, acts] = topHtml(room);
     put(q('#hkTop'), head); if (put(q('#hkBill'), billTop(room))) photos(q('#hkBill'));
     if (put(q('#hkActs'), acts) && !fresh) guard();
@@ -759,7 +761,7 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
   function dropUndo() { clearTimeout(undoT); undo = null; repaintCard(); }
   function closeSheet() {
     const card = q('#hkSheet .hk-card');
-    q('#hkSheet').classList.add('hide'); openRoom = null; mbClear(); tok++; card.classList.remove('checking');
+    q('#hkSheet').classList.add('hide'); openRoom = null; mbClear(); tok++; card.classList.remove('checking', 'vacant');
     card.dataset.kind = ''; card.dataset.room = ''; card.innerHTML = '';
   }
   // набранное и не записанное в карточке номера или в сводке смены
