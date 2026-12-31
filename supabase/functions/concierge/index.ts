@@ -714,9 +714,11 @@ async function ask(body: Record<string, unknown>) {
   } else if (tks.length) {
     // обычный заказ — сначала черновик, гость подтверждает
     // при частичном отказе подтверждать нужно только выполнимую часть, а не всю просьбу
-    summary = declined || cafe ? tks.map((t) => taskText(String(t.task_ru))).join("; ") : summaryOk((u?.order_summary || "").trim(), lang) || text;
+    summary = declined || cafe ? tks.map((t) => taskText(String(t.task_ru))).join("; ") : (u?.order_summary || "").trim() || text;
     // страховка: строку подтверждения гость читает сам — если она не на языке гостя, переводим
-    if (ai && u && !scriptOk(summary, lang)) { try { summary = await translate(summary, lang, true); } catch { /* оставляем как есть */ } }
+    const own = !(declined || cafe);
+    if (ai && u && (!scriptOk(summary, lang) || own && english(summary, lang))) { try { summary = await translate(summary, lang, true, own ? LABEL : undefined); } catch { /* оставляем как есть */ } }
+    if (own) summary = summaryOk(summary, lang) || text;
     const { data, error: e } = await db.from("ticket_drafts").insert({
       room, lang, guest_text: text, guest_text_ru: u?.guest_text_ru || null, ticket: tks.length === 1 ? tks[0] : tks, reply: declined || cafe ? tr("sent", lang) : reply, summary,
     }).select("id").single();
@@ -849,10 +851,12 @@ async function createTicket(room: string, lang: string, text: string, textRu: st
 }
 
 // Фраза перед «Подтвердить» не должна звучать как уже сделанное («已为您预订», «alınmıştır»): гость решит, что подтверждать нечего,
-// и просьба не уйдёт. Такую фразу, английскую у турецкого гостя и слово «администратор» заменяют слова самого гостя.
+// и просьба не уйдёт. Вежливое «уже сделано» добавлял перевод, поэтому у фразы своя подсказка (LABEL); не помогло — показываем слова самого гостя.
+const LABEL = "You translate the short label of a hotel guest's request, which the guest must confirm before it is sent. Nothing has been done yet: no greeting, no promises, do not say it is booked, accepted, arranged or confirmed. Translate only the label, equally short. Output only the translation.";
+const english = (s: string, lang: string) => lang === "tr" && /\b(?:the|at|to|tomorrow|call|check-?out|please)\b/i.test(s);
 function summaryOk(s: string, lang: string): string {
-  const claims = /已经?(?:为您|帮您|安排|预订|确认|收到|通知)|(?:mıştır|miştir|muştur|müştür)|\b(?:has been|have been|we have|is booked|is confirmed)\b|заказан[оаы]?(?![а-яё])|забронирован|подтвержд[её]н|администра|administra/i;
-  return !s || claims.test(s) || lang === "tr" && /\b(?:the|at|to|tomorrow|call|check-?out)\b/i.test(s) ? "" : s;
+  const claims = /^您好|已经?(?:为您|帮您|安排|预订|确认|收到|通知)|(?:mıştır|miştir|muştur|müştür)|\b(?:has been|have been|we have|is booked|is confirmed)\b|заказан[оаы]?(?![а-яё])|забронирован|подтвержд[её]н|администра|administra/i;
+  return !s || claims.test(s) || english(s, lang) ? "" : s;
 }
 
 // Гость подтвердил или отменил черновик заявки
@@ -961,7 +965,7 @@ function scriptOk(t: string, lang: string) {
 
 // Перевод не получился (ИИ не подключён, отказал или вернул пустое) — ошибка: молча отдать гостю русский текст нельзя.
 // Ждём не дольше 12 секунд: кнопка «Отправить» у сотрудника и ответ гостю не должны висеть.
-async function translate(textRu: string, lang: string, force = false) {
+async function translate(textRu: string, lang: string, force = false, system = "You translate messages from hotel staff to a hotel guest. Translate the text into the requested language, keep it polite and natural. Output only the translation.") {
   if (lang === "ru" && !force) return textRu;
   if (!ai) throw new Error("no_api_key");
   // deno-lint-ignore no-explicit-any
@@ -969,7 +973,7 @@ async function translate(textRu: string, lang: string, force = false) {
     model: MODEL, max_tokens: 2000,
     ...FAST(MODEL),
     output_config: { effort: "low" },
-    system: "You translate messages from hotel staff to a hotel guest. Translate the text into the requested language, keep it polite and natural. Output only the translation.",
+    system,
     messages: [{ role: "user", content: `Language: ${LANG_NAMES[lang] || lang}\n\n${textRu}` }],
   }, { timeout: 12000, maxRetries: 1 });
   if (msg.stop_reason === "refusal") throw new Error("refusal");
