@@ -342,7 +342,7 @@ ${INTENT_HELP}
 - reply_declined — вежливый отказ на языке гостя на случай, если правила отеля это запрещают (коротко, с причиной).
 - clarify_question — уточняющий вопрос на языке гостя, если не хватает данных (например, во сколько разбудить, на сколько человек и к какому времени принести завтрак); иначе пустая строка.
 - staff_task_ru — заявка сотруднику по-русски, коротко: «Номер ${room} · что сделать». Пусто, если сотрудник не нужен.
-- order_summary — что именно сделают сотрудники, на языке гостя, одной короткой фразой без «я передал» (например, гостю по-английски: «Bring 2 towels and a bottle of water to the room», по-китайски: «送2条毛巾和一瓶水到房间»). Гость подтвердит её перед отправкой: назови только саму просьбу (что и когда) целиком на языке lang. Ещё ничего не сделано, поэтому не пиши, что просьба принята, заказана, забронирована, подтверждена или будет подтверждена. Не здоровайся, не пиши номер комнаты и указания сотруднику. Пусто, если сотрудник не нужен.
+- order_summary — что именно сделают сотрудники, на языке гостя, одной короткой фразой без «я передал» (например, гостю по-английски: «Bring 2 towels and a bottle of water to the room», по-китайски: «送2条毛巾和一瓶水到房间»). Гость подтвердит её перед отправкой: это ещё только просьба, не пиши, что она уже принята, заказана или подтверждена. Пусто, если сотрудник не нужен.
 
 ВАЖНО: reply, reply_declined, clarify_question и order_summary гость читает сам — пиши их только на языке гостя (поле lang), никогда не по-русски, если гость пишет не по-русски. По-русски — только guest_text_ru и staff_task_ru. Ни одного русского слова в китайском, турецком или английском ответе; названия и адрес пиши латиницей целиком (Аалы Токомбаева — Aaly Tokombaev). Ресепшн на языке гостя называй: en — reception, zh — 前台, tr — resepsiyon; слово administrator не используй. О себе по-русски пиши без рода: «передано», «понятно», а не «передал» или «поняла».`;
 
@@ -714,7 +714,7 @@ async function ask(body: Record<string, unknown>) {
   } else if (tks.length) {
     // обычный заказ — сначала черновик, гость подтверждает
     // при частичном отказе подтверждать нужно только выполнимую часть, а не всю просьбу
-    summary = declined || cafe ? tks.map((t) => taskText(String(t.task_ru))).join("; ") : (u?.order_summary || "").trim() || text;
+    summary = declined || cafe ? tks.map((t) => taskText(String(t.task_ru))).join("; ") : summaryOk((u?.order_summary || "").trim(), lang) || text;
     // страховка: строку подтверждения гость читает сам — если она не на языке гостя, переводим
     if (ai && u && !scriptOk(summary, lang)) { try { summary = await translate(summary, lang, true); } catch { /* оставляем как есть */ } }
     const { data, error: e } = await db.from("ticket_drafts").insert({
@@ -846,6 +846,13 @@ async function createTicket(room: string, lang: string, text: string, textRu: st
     if (mark === "dnd") await db.from("room_state").update({ flag: "dnd", flag_note: (mark_note as string) || null, flag_at: new Date().toISOString() }).eq("room", room).or("flag.is.null,flag.eq.dnd");
   }
   return { id, error: e?.message || null };
+}
+
+// Фраза перед «Подтвердить» не должна звучать как уже сделанное («已为您预订», «alınmıştır»): гость решит, что подтверждать нечего,
+// и просьба не уйдёт. Такую фразу, английскую у турецкого гостя и слово «администратор» заменяют слова самого гостя.
+function summaryOk(s: string, lang: string): string {
+  const claims = /已经?(?:为您|帮您|安排|预订|确认|收到|通知)|(?:mıştır|miştir|muştur|müştür)|\b(?:has been|have been|we have|is booked|is confirmed)\b|заказан[оа]?\b|забронирован|подтвержд[её]н|администра|administra/i;
+  return !s || claims.test(s) || lang === "tr" && /\b(?:the|at|to|tomorrow|call|check-?out)\b/i.test(s) ? "" : s;
 }
 
 // Гость подтвердил или отменил черновик заявки
