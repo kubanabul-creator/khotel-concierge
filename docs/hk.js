@@ -10,7 +10,7 @@ const HK = {
   dirty: ['Грязный', 'red'], cleaning: ['Убирается', 'orange'], cleaned: ['Готов к заселению', 'green'],
   inspected: ['Готов к заселению', 'green'], ooo: ['Не продаётся', 'grey'],
 };
-const TYPES = { std: 'Стандарт', sup: 'Улучшенный', lux: 'Люкс', fam: 'Семейный' };
+const TYPES = { std: 'Стандарт', sup: 'Улучшенный', lux: 'Делюкс', fam: 'Семейный' };
 const NOTE_CAT = { damage: 'Поломка', harm: 'Порча имущества', lost: 'Забытые вещи', other: 'Другое' };
 const NOTE_IC = { damage: 'wrench', harm: 'alert', lost: 'luggage', other: 'note' };
 // Отметки номера (room_state.flag): поздний выезд, «выехал, вещи в номере», «не беспокоить» (до времени гостя, без него сутки)
