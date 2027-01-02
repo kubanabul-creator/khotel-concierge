@@ -4,7 +4,7 @@
 // Сводка ресепшна (room_today) с именами гостей и заметками видна только тем, у кого право hk_front, hk_inspect, hk_stay
 // или tickets_all; остальным — функция rooms_today_lite() без имён и заметок (и без событий realtime).
 
-import { som, linesHtml, listText, noPrice, closeBills, errText } from './bills.js';
+import { som, daysHtml, whenText, listText, noPrice, closeBills, errText } from './bills.js';
 
 const HK = {
   dirty: ['Грязный', 'red'], cleaning: ['Убирается', 'orange'], cleaned: ['Готов к заселению', 'green'],
@@ -175,6 +175,8 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
   let tok = 0, evs = [], evsFail = false, stays = [], wishBase = '', flying = 0, repaint = false, seq = 0, noteUp = null, shiftH = 0;
   // bills — открытые счета и просьбы проверить номер плюс недавние; mbPics — фото порчи, ещё не отправленные
   let bills = [], mbPics = [];
+  // barAsk — номер, где нажали «Убрано» и сначала отмечают мини-бар живущего гостя
+  let barAsk = '';
   const touched = {}, touchedT = {}, tried = new Set(), signed = {};
   // undo — что можно отменить одним нажатием; doneAt — когда в номере последний раз нажали «Убрано»;
   // pick — номера, отмеченные в режиме «Выбрать несколько» (null — режим выключен); askQ — очередь листов вопроса
@@ -194,6 +196,13 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
   // room_checked в базе). Записанное при обычной уборке проверкой не считается: гость ещё живёт. После выезда годится любая.
   const checksOf = room => { const c = stays.find(e => e.kind === 'checkin'); return bills.filter(b => b.room === room && ['ok', 'sent', 'paid', 'waived'].includes(b.status) && (b.asked_at || b.guest_left || !state[room].occupied) && Date.now() - new Date(b.sent_at) < 6 * 3600e3 && !(c && new Date(c.created_at) > new Date(b.sent_at))).sort((a, b) => b.id - a.id); };
   const checkOf = room => checksOf(room).find(b => b.status !== 'sent');
+  // Мини-бар живущего гостя (решение 02.01.2027): сколько не хватает до полного набора, столько записывают в счёт и столько же
+  // докладывают. mb_short — чего в номере сейчас не хватает и что уже записано: прибавляет база, снимает «Убрано» или «Мини-бар пополнен».
+  const shortOf = s => Object.entries((s && s.mb_short) || {}).map(([id, n]) => ({ i: items.find(x => String(x.id) === id), n: +n })).filter(x => x.i && x.n > 0);
+  const shortText = L => L.map(x => x.i.name + (x.n > 1 ? ' ×' + x.n : '')).join(', ');
+  const todayBills = room => bills.filter(b => b.room === room && ['ok', 'sent', 'paid', 'waived'].includes(b.status) && b.sent_at && dayOf(b.sent_at) === bishkek() && !!b.guest_left === !state[room].occupied);
+  // «Убрано» у живущего: спросить про мини-бар, если сегодня его ещё не отмечали
+  const needBar = s => !!s.occupied && items.some(i => (i.kind || 'bar') === 'bar') && !todayBills(s.room).length;
   const putBill = b => { const i = bills.findIndex(x => x.id === b.id); if (i < 0) bills.unshift(b); else bills[i] = b; };
   // кому база отдаёт сводку с именами гостей (то же условие, что в политике чтения room_today)
   const fullToday = () => canFront() || canInspect() || canStay() || !!(can && can('tickets_all'));
@@ -414,6 +423,7 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
         + (flagOf(s) ? `<span class="td ${FLAG[s.flag][1]}">${ic(s.flag === 'luggage' ? 'luggage' : s.flag === 'dnd' ? 'moon' : 'clock')} ${esc(flagText(s))}</span>` : '')
         + (due.length ? `<span class="td due">к оплате ${som(due.reduce((a, b) => a + b.total, 0))}</span>` : '')
         + (askedOf(rm.number) ? `<span class="td mb">${ic('candy')} гость уходит: проверить</span>` : s.mb_check && !s.occupied ? `<span class="td mb">${ic('candy')} ${s.hk === 'inspected' ? 'мини-бар не отмечен' : 'проверить номер'}</span>` : '')
+        + (shortOf(s).length && s.hk !== 'ooo' ? `<span class="td mb">${ic('candy')} доложить: ${esc(shortText(shortOf(s)))}</span>` : '')
         + (cm ? `<span class="td ${cm[0]}">${cm[1]}</span>` : '')
         + (s.deep ? '<span class="td deep">генеральная уборка</span>' : '')
         + (s.wish ? `<span class="td wish"><span>${ic('star')} ${esc(s.wish)}</span></span>` : '');
@@ -428,7 +438,7 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
   // ---- Несколько номеров сразу: кнопка в панели есть, только когда действие подходит всем выбранным ----
   const PICK = {
     // генеральную и «вещи в номере» отмечают по одному: там есть о чём спросить
-    clean: { name: 'Убрано', title: 'Отметить «Убрано»', text: 'Номера станут «Готов к заселению».', fit: s => !s.deep && s.flag !== 'luggage' && toClean(s), may: canClean,
+    clean: { name: 'Убрано', title: 'Отметить «Убрано»', text: 'Номера станут «Готов к заселению».', fit: s => !s.deep && s.flag !== 'luggage' && toClean(s) && !needBar(s) && !shortOf(s).length, may: canClean,
       patch: { hk: 'inspected' }, ev: { kind: 'status', hk: 'cleaned' } },
     checkin: { name: 'Гость заселился', title: 'Заезд', text: 'Номера станут фиолетовыми: «Гость живёт».', fit: s => !s.occupied && s.hk !== 'ooo', may: canFront,
       patch: { occupied: true, ext_on: null, ext_to: null }, ev: { kind: 'checkin' } },
@@ -441,6 +451,7 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
     const list = [...pick].map(n => state[n]).filter(Boolean);
     const acts = Object.entries(PICK).filter(([, a]) => list.length && a.may() && list.every(a.fit));
     const hint = !list.length ? 'Коснитесь плиток нужных номеров' : acts.length ? ''
+      : canClean() && list.every(toClean) && list.some(s => needBar(s) || shortOf(s).length) ? 'Откройте эти номера по одному: нужно отметить мини-бар'
       : new Set(list.map(s => s.hk + !!s.occupied)).size > 1 ? 'Выберите номера с одним статусом' : 'Для этих номеров общего действия нет';
     put(bar, `<div class="hk-pick-in"><b>Выбрано: ${list.length}</b>${hint ? `<span class="orig">${hint}</span>` : ''}
       <div class="hk-pick-btns">${acts.map(([k, a]) => `<button class="btn" data-p="${k}"${picking ? ' disabled' : ''}>${a.name}</button>`).join('')}<button class="btn ghost" data-p="done"${picking ? ' disabled' : ''}>Готово</button></div></div>`);
@@ -563,6 +574,7 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
     if (s.hk === 'dirty' || s.hk === 'inspected' && s.occupied) acts.push(['clean_start', ic('broom') + ' Начать уборку']);
     // «Убрано» можно нажать и без «Начать уборку»: про первую кнопку забывают, и убранный номер оставался «Грязным»
     if (toClean(s)) acts.push(['clean_done', ic('sparkles') + ' Убрано']);
+    if (shortOf(s).length && !toClean(s) && s.hk !== 'ooo' && canClean()) acts.push(['bar_full', ic('candy') + ' Мини-бар пополнен']);
     if (s.hk === 'inspected' && !s.occupied && (canInspect() || canFront())) acts.push(['back', ic('undo') + ' Вернуть на уборку']);
     // выезд по сводке ещё стоит, а номер уже отмечен выехавшим (последнее событие проживания — выезд): кнопки статуса гостя не нужны
     const lastStay = stays[0];
@@ -590,6 +602,7 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
       ${manualNote(s, td)}
       ${s.wish ? `<div class="hk-flag">${ic('star')} Пожелание гостя: ${esc(s.wish)}</div>` : ''}
       ${flagOf(s) ? `<div class="hk-flag ${FLAG[s.flag][1]}">${ic(s.flag === 'luggage' ? 'luggage' : s.flag === 'dnd' ? 'moon' : 'clock')} ${esc(flagText(s))}</div>` : ''}
+      ${shortOf(s).length ? `<div class="hk-flag bar">${ic('candy')} Доложить в мини-бар: ${esc(shortText(shortOf(s)))}</div>` : ''}
       ${u ? `<div class="hk-undo"><span>${u.label}</span><button class="btn ghost" data-a="undo">Отменить</button></div>` : ''}`;
     return [head, `<div class="hk-acts">${acts.map(([a, txt]) => `<button class="btn ${solid.includes(a) ? '' : 'ghost'}" data-a="${a}" ${a ? '' : 'disabled'}>${txt}</button>`).join('')}</div>`];
   }
@@ -606,9 +619,9 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
       const total = due.reduce((x, b) => x + b.total, 0), all = due.flatMap(b => b.items), free = noPrice(all), b = due[due.length - 1];
       const notes = due.map(x => x.note).filter(Boolean), pics = due.flatMap(x => x.photos || []);
       h += `<div class="hk-bill due"><div class="bl-tot"><small>${part ? 'Записано за время проживания' : canBill() ? (s.occupied ? 'Гость должен оплатить' : 'Гость выехал, не оплачено') : 'Отправлено ресепшну'}</small><b>${som(total)}</b></div>
-        ${linesHtml(all, esc)}${free.length ? `<p class="bl-m bad">Без цены: ${esc(listText(free))}. В сумму не вошло.</p>` : ''}
+        ${daysHtml(due, esc)}${free.length ? `<p class="bl-m bad">Без цены: ${esc(listText(free))}. В сумму не вошло.</p>` : ''}
         ${notes.map(n => `<p class="bl-note">${esc(n)}</p>`).join('')}${pics.length ? `<div class="bl-pics">${pics.map(p => `<img data-photo="${esc(p)}" alt="Фото из номера">`).join('')}</div>` : ''}
-        <p class="bl-m">Проверил(а) ${esc(b.sent_by || '')} · ${clock(b.sent_at)}</p>
+        ${due.length > 1 ? '' : `<p class="bl-m">Проверил(а) ${esc(b.sent_by || '')} · ${whenText(b.sent_at)}</p>`}
         ${part && canBill() ? `<p class="bl-part">${a ? 'Это ещё не вся сумма: горничная проверяет номер.' : 'Это может быть не вся сумма: перед выездом номер ещё не проверяли.'}</p>` : ''}
         ${canBill() && !a ? `<div class="bl-act"><button class="btn${part ? ' ghost' : ''}" data-a="bill_paid">Оплачено</button><button class="btn ghost" data-a="bill_waived">Списать…</button></div>` : ''}
         ${canBill() || b.sent_login === login ? '<button class="bl-lnk" data-a="bill_fix">Исправить отметки</button>' : ''}</div>`;
@@ -619,6 +632,8 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
         : `<div class="hk-bill ask"><h3>Гость уходит: проверьте номер</h3><p class="bl-m">Отметьте, что взяли из мини-бара и что испорчено, и нажмите «Отправить ресепшну». Гость ждёт на ресепшне.</p></div>`;
     } else if (s.mb_check && !s.occupied && !due.length) h += `<div class="hk-bill ask"><h3>${s.hk === 'inspected' ? 'Мини-бар не отмечен' : 'Гость выехал: проверьте номер'}</h3><p class="bl-m">${front ? 'Горничная ещё не прислала результат.' : 'Отметьте, что взяли из мини-бара и что испорчено, и отправьте ресепшну.'}</p></div>`;
     else if (last && !due.length) h += `<div class="hk-bill fine"><h3>${last.status === 'ok' ? 'Номер проверен: всё в порядке' : last.status === 'paid' ? `Оплачено ${som(closed)}${last.how ? ' · ' + esc(last.how) : ''}` : `Списано ${som(closed)}`}</h3><p class="bl-m">Проверил(а) ${esc(last.sent_by || '')} в ${clock(last.sent_at)}${s.occupied && front ? '. Можно отмечать «Гость выехал».' : ''}</p>${!s.occupied && ['dirty', 'cleaning'].includes(s.hk) ? '<p class="bl-m"><b>Уборка ещё не отмечена.</b> Когда уберёте, нажмите «Убрано».</p>' : ''}</div>`;
+    // отмечают мини-бар перед «Убрано»: прежние записи не показываем, список нужен сразу
+    if (barAsk === room) return `<div class="hk-bill ask"><h3>Что взяли из мини-бара?</h3><p class="bl-m">Отметьте, чего не хватает: это попадёт в счёт гостя.${shortOf(s).length ? ` <b>${esc(shortText(shortOf(s)))}</b> не доложили раньше, уже в счёте: не отмечайте.` : ''}</p><button class="bl-lnk" data-a="bar_back">Отмена</button></div>`;
     return ask + h;
   }
 
@@ -640,6 +655,7 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
         <p class="hk-msg" id="hkWishMsg" role="status"></p></div>
 
       <div class="hk-grp" id="hkMbGrp"><h4>Мини-бар и штрафы</h4>
+        <p class="bl-part" id="hkMbToday"></p>
         ${mbList('bar', 'Взято из мини-бара')}${mbList('fine', 'Испорчено или пропало')}
         <div class="bl-pics" id="hkMbPics"></div>
         <div class="hk-row"><label class="btn ghost hk-file">${ic('camera')} Фото порчи<input type="file" id="hkMbPhoto" accept="image/*" multiple hidden></label></div>
@@ -670,18 +686,29 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
   // Список позиций со счётчиками; сумму внизу считает mbDraw, окончательную — база по своим ценам
   function mbList(kind, title) {
     const L = items.filter(i => (i.kind || 'bar') === kind); if (!L.length) return '';
-    return `<p class="hk-sub">${title}</p><div class="hk-mb">${L.map(i => `<div class="hk-mbi${minibar[i.id] ? ' on' : ''}"><span>${esc(i.name)}<small>${money(i.price)}</small></span><span class="hk-cnt"><button data-mb="${i.id}" data-d="-1" aria-label="Меньше">−</button><b>${minibar[i.id] || 0}</b><button data-mb="${i.id}" data-d="1" aria-label="Больше">+</button></span></div>`).join('')}</div>`;
+    return `<p class="hk-sub">${title}</p><div class="hk-mb">${L.map(i => `<div class="hk-mbi${minibar[i.id] ? ' on' : ''}"><span>${esc(i.name)}<small>${money(i.price)}</small><small class="hk-must"></small></span><span class="hk-cnt"><button data-mb="${i.id}" data-d="-1" aria-label="Меньше">−</button><b>${minibar[i.id] || 0}</b><button data-mb="${i.id}" data-d="1" aria-label="Больше">+</button></span></div>`).join('')}</div>`;
   }
   const mbPicked = () => items.filter(i => minibar[i.id] > 0).map(i => ({ id: i.id, kind: i.kind || 'bar', name: i.name, n: minibar[i.id], price: i.price }));
   function mbDraw() {
     if (!q('#hkMbGrp')) return;
     const L = mbPicked(), free = noPrice(L);
     root.querySelectorAll('.hk-mbi').forEach(r => { const n = minibar[r.querySelector('[data-mb]').dataset.mb] || 0; r.classList.toggle('on', n > 0); r.querySelector('b').textContent = n; });
+    // сколько должно стоять сейчас: норма минус то, что не доложили (оно уже в счёте гостя)
+    const s = state[openRoom] || {}, lack = shortOf(s), now = openRoom && state[openRoom] ? todayBills(openRoom).filter(b => b.items.length) : [], bar = barAsk === openRoom;
+    root.querySelectorAll('.hk-mbi').forEach(r => {
+      const i = items.find(x => String(x.id) === r.querySelector('[data-mb]').dataset.mb), miss = (lack.find(x => x.i === i) || {}).n || 0, el = r.querySelector('.hk-must');
+      el.textContent = i && i.par ? `должно быть ${Math.max(0, i.par - miss)}` + (miss ? `, ${miss} не доложили` : '') : miss ? `${miss} не доложили, уже в счёте` : '';
+      el.classList.toggle('miss', miss > 0);
+    });
+    q('#hkMbToday').classList.toggle('hide', !now.length);
+    q('#hkMbToday').textContent = now.length ? `Сегодня уже записано: ${now.map(b => `${listText(b.items)} (${b.sent_by || 'сотрудник'}, ${clock(b.sent_at)})`).join('; ')}. Отмечайте только новое.` : '';
+    q('#hkMbSend').textContent = bar ? 'Записать и отметить «Убрано»' : 'Отправить ресепшну';
+    put(q('#hkMbOk'), ic('checkc') + (bar ? ' Ничего не взято, убрано' : ' Ничего не взято, всё цело'));
     q('#hkMbSum').innerHTML = som(L.reduce((a, i) => a + i.n * i.price, 0)) + (free.length ? `<small>и без цены: ${free.length}</small>` : '');
     q('#hkMbSend').classList.toggle('hide', !L.length);
     q('#hkMbOk').classList.toggle('hide', L.length > 0);
     q('#hkMbGrp').classList.toggle('has', L.length > 0);
-    q('#hkMbOk').classList.toggle('ghost', !(askedOf(openRoom) || (state[openRoom] || {}).mb_check));
+    q('#hkMbOk').classList.toggle('ghost', !(bar || askedOf(openRoom) || s.mb_check));
     put(q('#hkMbPics'), mbPics.map((p, i) => `<span><img src="${p.url}" alt="Фото порчи"><button type="button" data-pic="${i}" aria-label="Убрать фото">×</button></span>`).join(''));
   }
   const mbClear = () => { minibar = {}; mbPics.forEach(p => p.blob && URL.revokeObjectURL(p.url)); mbPics = []; };
@@ -694,7 +721,7 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
     const sheet = q('#hkSheet .hk-card');
     if (sheet.dataset.kind !== 'room' || sheet.dataset.room !== room) {
       const [l, c] = label(state[room]);
-      tok++; mbClear(); histN = 40; sheet.dataset.kind = 'wait'; sheet.dataset.room = '';
+      tok++; mbClear(); barAsk = ''; histN = 40; sheet.dataset.kind = 'wait'; sheet.dataset.room = '';
       sheet.innerHTML = `<div class="hk-hd"><div><h2>Номер ${esc(room)}</h2><span class="hk-st ${c}">${l}</span></div><button class="hk-x" data-a="close" aria-label="Закрыть">${ic('x')}</button></div><p class="orig">Загрузка…</p>`;
       q('#hkSheet').classList.remove('hide');
     }
@@ -729,7 +756,9 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
     // если верх карточки стал выше или ниже, формы под ним не должны уехать из-под пальца: возвращаем их на прежнее место
     const mark = q('#hkWishGrp'), y0 = mark.getBoundingClientRect().top, sc = card.scrollTop;
     // просят проверить номер: горничной список отметок показываем сразу под шапкой
-    card.classList.toggle('checking', !canFront() && !!(askedOf(room) || (s.mb_check && !s.occupied)));
+    if (barAsk === room && (!toClean(s) || !s.occupied)) barAsk = ''; // пока отмечали, номер убрал другой или гость выехал
+    card.classList.toggle('checking', barAsk === room || !canFront() && !!(askedOf(room) || (s.mb_check && !s.occupied)));
+    card.classList.toggle('bar', barAsk === room);
     // гость уже выехал: «Убрано» стоит над мини-баром. Раньше оно пряталось под списком, и «Всё в порядке» принимали за «Убрано»
     card.classList.toggle('vacant', !askedOf(room) && !s.occupied);
     const [head, acts] = topHtml(room);
@@ -765,7 +794,7 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
   function dropUndo() { clearTimeout(undoT); undo = null; repaintCard(); }
   function closeSheet() {
     const card = q('#hkSheet .hk-card');
-    q('#hkSheet').classList.add('hide'); openRoom = null; mbClear(); tok++; card.classList.remove('checking', 'vacant');
+    q('#hkSheet').classList.add('hide'); openRoom = null; mbClear(); barAsk = ''; tok++; card.classList.remove('checking', 'vacant', 'bar');
     card.dataset.kind = ''; card.dataset.room = ''; card.innerHTML = '';
   }
   // набранное и не записанное в карточке номера или в сводке смены
@@ -823,6 +852,27 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
         label: `Отмечено: гость ${came ? 'заселился' : 'выехал'}.`, text: came ? '«Гость заселился»' : '«Гость выехал»' }, 10 * 60e3);
       return r;
     };
+    // Записать «Убрано». bar — что взяли из мини-бара (список, пустой — ничего), null — сегодня уже отмечено или гость выехал.
+    // Порядок важен: сначала вопросы, потом счёт, потом статус. Сорвётся статус — счёт уже есть, второй раз он не спросится.
+    const cleaned = async bar => {
+      const luggage = s.flag === 'luggage' ? { flag: null, flag_note: null, flag_at: null } : {}, patch = { hk: 'inspected', ...luggage }, text = [];
+      if (s.deep) {
+        const kind = await ask({ title: `Номер ${room}: какая уборка?`, text: 'Номеру назначена генеральная.', ok: 'Убрано', input: { options: ['Генеральная сделана', 'Обычная уборка'], single: true, required: true, need: 'Выберите, какая уборка сделана' } });
+        if (!kind) return;
+        if (kind === 'Генеральная сделана') patch.deep = false;
+        text.push(kind === 'Генеральная сделана' ? 'генеральная сделана' : 'обычная, генеральная ещё нужна');
+      }
+      const miss = shortOf(s).map(x => ({ ...x }));
+      (bar || []).filter(x => x.kind === 'bar').forEach(x => { const m = miss.find(y => y.i.id === x.id); if (m) m.n += x.n; else miss.push({ i: items.find(y => y.id === x.id), n: x.n }); });
+      if (bar && !bar.length) text.push('из мини-бара ничего не взято');
+      if (miss.length && 'mb_short' in s) {
+        const left = await askRefill(room, miss); if (!left) return;
+        patch.mb_short = left.short; if (left.text) text.push('не доложено: ' + left.text);
+      }
+      if (bar && bar.length && !(await mbSend(room, bar, mine, tell))) return;
+      if (barAsk === room) barAsk = '';
+      return step(patch, { kind: 'status', hk: 'cleaned', ...(text.length ? { text: text.join('; ') } : {}) }, '«Убрано»');
+    };
     if (a === 'chat') { closeSheet(); return chat(room); }
     if (a === 'undo') {
       const u = undo;
@@ -849,12 +899,14 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
     // «Убрано» сразу делает номер готовым (решение владельца 31.12.2026): приёмки старшей горничной больше нет, вернуть на уборку можно
     if (a === 'clean_done') {
       if (s.flag === 'luggage' && !(await ask({ title: `Номер ${room}: вещи гостя забрали?`, text: 'Стоит отметка «не убирать»: в номере оставались вещи.', ok: 'Забрали, номер убран' }))) return;
-      const luggage = s.flag === 'luggage' ? { flag: null, flag_note: null, flag_at: null } : {};
-      if (!s.deep) return step({ hk: 'inspected', ...luggage }, { kind: 'status', hk: 'cleaned' }, '«Убрано»');
-      const kind = await ask({ title: `Номер ${room}: какая уборка?`, text: 'Номеру назначена генеральная.', ok: 'Убрано', input: { options: ['Генеральная сделана', 'Обычная уборка'], single: true, required: true, need: 'Выберите, какая уборка сделана' } });
-      if (!kind) return;
-      const full = kind === 'Генеральная сделана';
-      return step({ hk: 'inspected', ...luggage, ...(full ? { deep: false } : {}) }, { kind: 'status', hk: 'cleaned', text: full ? 'генеральная сделана' : 'обычная, генеральная ещё нужна' }, '«Убрано»');
+      // гость живёт, а мини-бар сегодня не отмечали: сначала он, «Убрано» поставит кнопка под списком
+      if (needBar(s)) { barAsk = room; repaint = true; q('#hkSheet .hk-card').scrollTo({ top: 0 }); return; }
+      return cleaned(null);
+    }
+    if (a === 'bar_back') { barAsk = ''; mbClear(); repaint = true; return; }
+    if (a === 'bar_full') {
+      const left = await askRefill(room, shortOf(s)); if (!left) return;
+      await setState(room, { mb_short: left.short }, null); return;
     }
     if (a === 'back') {
       const why = await ask({ title: `Номер ${room}: что переделать?`, text: 'Горничная увидит это в истории', ok: 'Вернуть на уборку', input: { type: 'text', options: WHY_BACK, placeholder: 'Своими словами', required: true } });
@@ -919,13 +971,18 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
       // пока выбирали, номер могли занять
       if (!state[n] || state[n].occupied) return inform('Переселить не получилось', `Номер ${n} уже заняли.`);
       if (state[n].hk !== 'inspected' && !(await ask({ title: `Переселить в ${n}?`, text: `Номер ${n} сейчас «${HK[state[n].hk][0]}», не «Готов к заселению».`, ok: 'Переселить' }))) return;
+      const debt = dueOf(room).map(b => b.id);
       const { error } = await run(sb.rpc('move_guest', { p_from: room, p_to: n }));
       if (error) return inform('Переселить не получилось', failText(error, 'Переселить не получилось'));
       inform(`Гость переселён в ${n}`, 'Открытые заявки переехали вместе с ним. Попросите гостя отсканировать QR-код в новом номере: чат консьержа привязан к номеру.');
       if (mine()) drawRoom(n); // карточка нового номера открывается сразу, кнопки прежнего не остаются под пальцем
-      await load(); return;
+      await load();
+      // счёт за мини-бар должен уйти с гостем; если база оставила его в старом номере, ресепшн об этом узнаёт сразу
+      const stuck = bills.filter(b => debt.includes(b.id) && b.room === room && b.status === 'sent');
+      if (stuck.length) inform('Счёт остался в прежнем номере', `Не оплачено ${som(stuck.reduce((x, b) => x + b.total, 0))} за мини-бар и штрафы. Счёт записан на номер ${room}: при выезде из ${n} возьмите и эту сумму.`);
+      return;
     }
-    if (a === 'mb_ok') return mbSend(room, [], mine, tell);
+    if (a === 'mb_ok') return barAsk === room ? cleaned([]) : mbSend(room, [], mine, tell);
     if (a === 'check_ask') {
       const { data, error } = await run(sb.rpc('room_check_ask', { p_room: room }));
       if (error) { await load(); return inform('Не отправлено', errText(error)); }
@@ -979,7 +1036,8 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
       const list = mbPicked();
       if (!list.length) return say('#hkMbMsg', 'Отметьте, что взято или испорчено (кнопка +)', 'err');
       if (list.some(i => i.kind === 'fine') && !mbPics.length && !(await ask({ title: 'Отправить без фото?', text: 'Фото порчи поможет, если гость не согласится платить.', ok: 'Отправить без фото', cancel: 'Добавить фото' }))) return;
-      return mbSend(room, list, mine, tell);
+      if (!(await barSure(room, list))) return;
+      return barAsk === room ? cleaned(list) : mbSend(room, list, mine, tell);
     }
     if (a === 'note') {
       const text = q('#hkNote').value.trim(), file = q('#hkPhoto').files[0], cb = q('.hk-cat button.on'), cat = cb ? cb.dataset.cat : '';
@@ -1021,6 +1079,31 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
       return tell('#hkTMsg', `Поручение отправлено${to ? ': ' + to[1] : ''}${f.due ? `, ${tmr ? 'завтра ' : ''}к ${clock(f.due)}` : ''}`, 'ok');
     }
   }
+  // «Мини-бар пополнен?»: чего из недостающего не доложили. Возвращает { short, text } или null, если передумали
+  async function askRefill(room, miss) {
+    const no = {}, row = x => `<div class="hk-mbi"><span>${esc(x.i.name)}<small>нужно ${x.n}</small></span><span class="hk-cnt"><button type="button" data-no="${x.i.id}" data-d="-1" aria-label="Меньше">−</button><b>0</b><button type="button" data-no="${x.i.id}" data-d="1" aria-label="Больше">+</button></span></div>`;
+    const wait = askBox('Всё доложили в мини-бар?', `Номер ${room}. Если чего-то не хватило, отметьте, сколько НЕ доложили.`, 'Доложили всё', 'Назад', `<div class="hk-mb hk-refill">${miss.map(row).join('')}</div>`);
+    const box = [...document.querySelectorAll('dialog.ask')].pop();
+    box.addEventListener('click', e => {
+      const b = e.target.closest('[data-no]'); if (!b) return;
+      const x = miss.find(y => String(y.i.id) === b.dataset.no), n = no[x.i.id] = Math.min(x.n, Math.max(0, (no[x.i.id] || 0) + +b.dataset.d));
+      b.parentNode.querySelector('b').textContent = n; b.closest('.hk-mbi').classList.toggle('on', n > 0);
+      box.querySelector('[data-v="ok"]').textContent = Object.values(no).some(v => v > 0) ? 'Сохранить' : 'Доложили всё';
+    });
+    if (!(await wait)) return null;
+    const left = miss.filter(x => no[x.i.id] > 0).map(x => ({ i: x.i, n: no[x.i.id] }));
+    return { short: left.length ? Object.fromEntries(left.map(x => [x.i.id, x.n])) : null, text: shortText(left) };
+  }
+  // Переспросить, если то же самое сегодня уже записали или отмечено больше, чем стоит в номере
+  async function barSure(room, list) {
+    const s = state[room], lack = shortOf(s), odd = [];
+    for (const x of list.filter(x => x.kind === 'bar')) {
+      const i = items.find(y => y.id === x.id), b = todayBills(room).find(b => b.items.some(y => y.id === x.id)), must = i && i.par ? Math.max(0, i.par - (lack.find(y => y.i === i) || { n: 0 }).n) : null;
+      if (b) odd.push(`${x.name}: сегодня уже записано ${b.items.find(y => y.id === x.id).n} (${b.sent_by || 'сотрудник'}, ${clock(b.sent_at)}).`);
+      if (must !== null && x.n > must) odd.push(`${x.name}: отмечено ${x.n}, а в номере должно быть ${must}.`);
+    }
+    return !odd.length || !!(await ask({ title: 'Всё верно?', text: odd.join(' ') + ' Записать ещё?', ok: 'Записать', cancel: 'Поправить' }));
+  }
   // Отправить результат проверки: сначала фото, потом сам счёт. Пустой список — «всё в порядке»
   async function mbSend(room, list, mine, tell) {
     const note = q('#hkMbNote').value.trim(), pics = mbPics;
@@ -1045,9 +1128,10 @@ export function initHK({ sb, me, esc, root, can, chat, canChat, askBox }) {
     if (state[room]) { state[room].mb_check = false; touched[room] = Date.now(); }
     if (mine()) { mbClear(); q('#hkMbNote').value = ''; mbDraw(); say('#hkMbMsg', list.length ? `Отправлено ресепшну: ${som(data.total)}` : 'Отправлено: мини-бар и вещи в порядке', 'ok'); }
     render();
-    if (openRoom !== room) return;
+    if (openRoom !== room) return true;
     await Promise.race([drawRoom(room), wait(4000)]);
     repaint = false; if (openRoom === room) { flying--; try { repaintCard(); } finally { flying++; } q('#hkSheet .hk-card').scrollTo({ top: 0, behavior: 'smooth' }); } // наверху — подтверждение с суммой
+    return true;
   }
 
   // ---- Сводка смены: дневная 08–20, ночная 20–08 ----

@@ -97,3 +97,13 @@ dialog.ask .bl-how input:focus-visible+span{outline:2px solid #007aff}
 .hk-tile .td.due{color:#D70015;font-weight:700}
 @media (max-width:999px){body[data-tab=bills] .head{display:none}body[data-tab=bills] .main{padding-top:14px;gap:12px}}
 @media (min-width:1000px) and (max-width:1260px){body[data-tab=bills] .bl{max-width:calc(100% - 190px)}}
+
+/* мини-бар живущего гостя: норма, «должно быть», счёт по дням, «Всё доложили?» */
+.hk-mbi .hk-must{display:block;margin:2px 0 0}.hk-mbi .hk-must:empty{display:none}.hk-mbi .hk-must.miss{color:#9A5B00;font-weight:600}
+.hk-flag.bar{background:var(--blue-s);color:#0A5BD3}
+#hkMbToday{font-size:13.5px}
+.bl-when{display:flex;justify-content:space-between;gap:12px;padding-top:8px;font-size:13px;font-weight:600;color:var(--muted)}.bl-when b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.bl-p .v.par{width:66px}
+dialog.ask .hk-refill{margin-top:10px;text-align:left}
+dialog.ask .hk-cnt button{width:44px;height:44px;padding:0;border:0;border-radius:50%;background:#eeeef0;color:#007aff;font-size:18px;font-weight:700}
+@media (max-width:560px){.bl-p.bar{gap:8px}.bl-p.bar .v:not(.par){width:104px}}

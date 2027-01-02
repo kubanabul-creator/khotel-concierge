@@ -215,7 +215,7 @@ DB.guest_messages.forEach(m => { if (!m.from_guest && m.room === '204') { m.deli
 Object.assign(DB.room_state.find(r => r.room === '211') || {}, { hk: 'dirty', mb_check: true });
 Object.assign(DB.room_state.find(r => r.room === '204') || {}, { hk: 'cleaning', by_name: 'Ширин Борошова', updated_at: ago(12) });
 Object.assign(DB.room_state.find(r => r.room === '208') || {}, { flag: 'late_out', flag_note: 'до 15:00', flag_at: ago(40) });
-DB.minibar_items = [['Кола', 120], ['Фанта', 120], ['Спрайт', 120], ['Боржоми', 150], ['Сникерс', 100], ['Чипсы Принглс', 350]].map(([name, price], i) => ({ id: 11 + i, kind: 'bar', name, price, active: true, sort: i + 1 }))
+DB.minibar_items = [['Кола', 120], ['Фанта', 120], ['Спрайт', 120], ['Боржоми', 150], ['Сникерс', 100], ['Чипсы Принглс', 350]].map(([name, price], i) => ({ id: 11 + i, kind: 'bar', name, price, active: true, sort: i + 1, par: [2, 2, 2, 1, 1, null][i] }))
   .concat([['Полотенце', 1000], ['Постельное бельё', 2500], ['Курение в номере', 8700], ['Посуда разбита', 300], ['Ключ от номера', 500]].map(([name, price], i) => ({ id: 31 + i, kind: 'fine', name, price, active: true, sort: i + 1 })));
 // ?noprice=1 — суммы ещё не заданы, как на рабочей базе в первый день
 if (new URLSearchParams(location.search).get('noprice')) DB.minibar_items.forEach(x => { x.price = 0; });
@@ -223,6 +223,14 @@ if (new URLSearchParams(location.search).get('noprice')) DB.minibar_items.forEac
 DB.room_bills = (() => { const L = (...a) => a.map(([id, n]) => { const m = DB.minibar_items.find(x => x.id === id); return { id, kind: m.kind, name: m.name, n, price: m.price }; }), T = i => i.reduce((s, x) => s + x.n * x.price, 0);
   const mk = (id, room, status, items, min, how, reason) => ({ id, room, status, items, total: T(items), note: null, photos: [], guest_left: false, asked_at: ago(min + 6), asked_by: 'Нурлан Тестов', asked_login: 'nurlan', sent_at: ago(min), sent_by: 'Ширин Тестова', sent_login: 'shirin', closed_at: ['paid', 'waived'].includes(status) ? ago(min - 4) : null, closed_by: 'Нурлан Тестов', closed_login: 'nurlan', how, reason, created_at: ago(min + 6) });
   return [mk(4, '305', 'paid', L([11, 2], [15, 1]), 50, 'Карта'), mk(3, '212', 'ok', [], 95), mk(2, '301', 'waived', L([34, 1]), 60 * 26, null, 'Бокал был с трещиной'), mk(1, '207', 'paid', L([33, 1], [14, 2]), 60 * 28, 'Наличные')]; })();
+
+// мини-бар живущего (02.01.2027): у 204 вчера записали 2 колы и сникерс, одну колу не доложили. Поведение базы — barShort (триггер room_bar_short)
+DB.room_state.forEach(s => { s.mb_short = null; }); Object.assign(DB.room_state.find(r => r.room === '204') || {}, { mb_short: { 11: 1 } });
+DB.room_bills.push({ id: 5, room: '204', status: 'sent', items: [{ id: 11, kind: 'bar', name: 'Кола', n: 2, price: 120 }, { id: 15, kind: 'bar', name: 'Сникерс', n: 1, price: 100 }], total: 340, note: null, photos: [], guest_left: false, asked_at: null, sent_at: ago(60 * 25), sent_by: 'Ширин Тестова', sent_login: 'shirin', created_at: ago(60 * 25) });
+// ?oldbar=1 — база ещё без 2027-01-02-minibar-refill.sql
+const oldBar = !!new URLSearchParams(location.search).get('oldbar');
+if (oldBar) { DB.room_state.forEach(s => delete s.mb_short); DB.minibar_items.forEach(i => delete i.par); }
+const barShort = (room, items, k) => { const s = DB.room_state.find(x => x.room === room); if (!s || oldBar) return; const m = { ...(s.mb_short || {}) }; items.filter(i => i.kind === 'bar').forEach(i => { m[i.id] = (m[i.id] || 0) + k * i.n; if (m[i.id] <= 0) delete m[i.id]; }); s.mb_short = Object.keys(m).length ? m : null; window.__emit('room_state', 'UPDATE', { ...s }); };
 
 // шаг 3: заявка «ко времени» (побудка завтра утром, принята), такси через 12 минут (не принято), согласование позднего выезда
 const inMin = m => new Date(now + m * 60000).toISOString();
@@ -286,9 +294,10 @@ const RPC = {
     const items = p_items.map(i => { const m = DB.minibar_items.find(x => x.id === i.id); return { id: m.id, kind: m.kind, name: m.name, n: i.n, price: m.price }; });
     let b = DB.room_bills.find(x => x.room === p_room && x.status === 'asked'); if (!b) { b = { id: Date.now(), room: p_room, created_at: new Date().toISOString() }; DB.room_bills.unshift(b); }
     Object.assign(b, { status: items.length ? 'sent' : 'ok', items, total: items.reduce((a, i) => a + i.n * i.price, 0), note: p_note, photos: p_photos || [], guest_left: !(s && s.occupied), sent_at: new Date().toISOString(), sent_by: w.name, sent_login: w.login });
-    if (s) s.mb_check = false; const t = DB.tickets.find(x => x.id === b.ticket_id); if (t) { Object.assign(t, { status: 'done', done_at: new Date().toISOString(), accepted_by: t.accepted_by || w.name, done_by: w.name }); window.__emit('tickets', 'UPDATE', { ...t }); }
+    barShort(p_room, items, 1); if (s) s.mb_check = false; const t = DB.tickets.find(x => x.id === b.ticket_id); if (t) { Object.assign(t, { status: 'done', done_at: new Date().toISOString(), accepted_by: t.accepted_by || w.name, done_by: w.name }); window.__emit('tickets', 'UPDATE', { ...t }); }
     DB.room_events.push({ id: Date.now(), room: p_room, kind: 'minibar', items, total: b.total, text: p_note, bill_id: b.id, by_name: w.name, by_login: w.login, created_at: new Date().toISOString() }); billEmit('UPDATE', b); return { ...b }; },
-  room_bill_close: ({ p_id, p_status, p_how, p_reason }) => { const b = DB.room_bills.find(x => x.id === p_id); Object.assign(b, { status: p_status, how: p_how, reason: p_reason, closed_at: new Date().toISOString(), closed_by: DB.staff[0].name, closed_login: DB.staff[0].login }); billEmit('UPDATE', b); return { ...b }; },
+  minibar_par_save: ({ p_rows }) => { p_rows.forEach(r => { const m = DB.minibar_items.find(x => x.id === r.id); if (m) m.par = r.par || null; }); return null; },
+  room_bill_close: ({ p_id, p_status, p_how, p_reason }) => { const b = DB.room_bills.find(x => x.id === p_id); if (p_status === 'cancelled') barShort(b.room, b.items, -1); Object.assign(b, { status: p_status, how: p_how, reason: p_reason, closed_at: new Date().toISOString(), closed_by: DB.staff[0].name, closed_login: DB.staff[0].login }); billEmit('UPDATE', b); return { ...b }; },
   price_save: ({ p_rows }) => { for (const r of p_rows) { const m = DB.minibar_items.find(x => x.id === r.id); if (m) Object.assign(m, r); else DB.minibar_items.push({ ...r, id: Date.now() + Math.floor(Math.random() * 1000) }); } return DB.minibar_items.map(x => ({ ...x })); },
   // «Переотправить сообщение»; через секунду «функция ring» пишет, до скольких телефонов дошло (window.__resent, по умолчанию 0)
   ticket_resend: ({ p_id }) => { const t = DB.tickets.find(x => x.id === p_id); Object.assign(t, { resent_at: new Date().toISOString(), resent_by: DB.staff[0].name, resent_n: (t.resent_n || 0) + 1, resent_sent: null }); setTimeout(() => { t.resent_sent = window.__resent ?? 0; window.__emit('tickets', 'UPDATE', { ...t }); }, 1000); return { resent_at: t.resent_at, resent_by: t.resent_by, resent_n: t.resent_n, resent_sent: null }; },

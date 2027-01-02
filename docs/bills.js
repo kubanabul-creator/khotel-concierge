@@ -14,6 +14,11 @@ export const errText = e => e && e.code === 'P0001' ? e.message
 
 // строки счёта: «Кола ×2 … 240 сом»
 export const linesHtml = (items, esc) => (items || []).map(i => `<div class="bl-l"><span>${esc(i.name)}${i.n > 1 ? ` <i>×${i.n}</i>` : ''}</span><b>${i.price ? som(i.n * i.price) : '<em>цена не задана</em>'}</b></div>`).join('');
+// «сегодня в 11:20», «31 декабря в 11:20»
+export const whenText = v => { const o = { timeZone: 'Asia/Bishkek' }, k = x => new Date(x).toLocaleDateString('sv-SE', o); return (k(v) === k(Date.now()) ? 'сегодня' : k(v) === k(Date.now() - 864e5) ? 'вчера' : new Date(v).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', ...o })) + ' в ' + new Date(v).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', ...o }); };
+// несколько записей одного гостя — по дням: что взято, когда и кто записал
+export const daysHtml = (list, esc) => list.length < 2 ? linesHtml(list.flatMap(b => b.items), esc)
+  : list.filter(b => (b.items || []).length).map(b => `<div class="bl-when"><span>${whenText(b.sent_at).replace(/^./, c => c.toUpperCase())}${b.sent_by ? ' · ' + esc(b.sent_by) : ''}</span><b>${som(b.total)}</b></div>${linesHtml(b.items, esc)}`).join('');
 export const listText = items => (items || []).map(i => i.name + (i.n > 1 ? ' ×' + i.n : '')).join(', ');
 
 // «Оплачено», «Списать», «Отменить». list — один или несколько счетов одного гостя. ask — окно вопроса страницы.
@@ -46,7 +51,7 @@ export async function closeBills(kind, list, { sb, ask, esc }) {
 }
 
 export function initBills({ sb, me, esc, root, ask, toast, can, onRoom, onCount, onDirty, onNew }) {
-  let bills = [], base = [], rows = [], seg = 'bills', days = 1, loaded = false, fail = '', msg = '', key = 0, chan = null, busyNow = false;
+  let bills = [], base = [], rows = [], seg = 'bills', days = 1, loaded = false, fail = '', msg = '', key = 0, chan = null, busyNow = false, hasPar = false; // hasPar — в базе есть норма мини-бара (minibar_items.par)
   const signed = {}, owner = () => !!me.owner, on = () => can('bills');
   const q = s => root.querySelector(s);
   const first = n => String(n || '').trim().split(/\s+/)[0] || '';
@@ -79,9 +84,9 @@ export function initBills({ sb, me, esc, root, ask, toast, can, onRoom, onCount,
     const part = !b.guest_left && (asked || !L.some(x => x.asked_at)), notes = L.map(x => x.note).filter(Boolean);
     return `<div class="bl-card bl-b" data-id="${b.id}">
       <div class="bl-h"><div><h3>Номер ${esc(b.room)}</h3>${b.guest_left ? '<span class="bl-pill bad">гость уже выехал</span>' : part ? '<span class="bl-pill">гость ещё в номере</span>' : ''}</div><div class="bl-tot"><small>${part ? 'Записано' : 'К оплате'}</small><b>${som(total)}</b></div></div>
-      ${linesHtml(L.flatMap(x => x.items), esc)}${notes.map(n => `<p class="bl-note">${esc(n)}</p>`).join('')}${pics({ photos: L.flatMap(x => x.photos || []) })}
+      ${daysHtml(L, esc)}${notes.map(n => `<p class="bl-note">${esc(n)}</p>`).join('')}${pics({ photos: L.flatMap(x => x.photos || []) })}
       ${part ? `<p class="bl-part">${asked ? 'Это ещё не вся сумма: горничная проверяет номер.' : 'Это может быть не вся сумма: перед выездом номер ещё не проверяли.'}</p>` : ''}
-      <p class="bl-m">Проверил(а) ${esc(b.sent_by || '')} · ${ago(b.sent_at)}</p>
+      ${L.length > 1 ? '' : `<p class="bl-m">Проверил(а) ${esc(b.sent_by || '')} · ${ago(b.sent_at)}</p>`}
       ${asked ? '' : `<div class="bl-act"><button type="button" class="btn${part ? ' ghost' : ''}" data-do="paid">Оплачено</button><button type="button" class="btn ghost" data-do="waived">Списать…</button></div>`}
       ${L.length > 1 || part ? `<button type="button" class="bl-lnk" data-room="${esc(b.room)}">Открыть номер</button>` : '<button type="button" class="bl-lnk" data-do="cancelled">Ошибка в записи: отменить</button>'}</div>`;
   }
@@ -110,17 +115,18 @@ export function initBills({ sb, me, esc, root, ask, toast, can, onRoom, onCount,
   }
 
   // ── Цены ──
-  const same = (a, b) => a.name.trim() === b.name && +a.price === +b.price && a.active === b.active;
+  const same = (a, b) => a.name.trim() === b.name && +a.price === +b.price && a.active === b.active && (a.par || 0) === (b.par || 0);
   const changed = () => rows.filter(r => { const b = base.find(x => x.id === r.id); return r.id ? !b || !same(r, b) : r.active && (r.name.trim() || +r.price); });
   const dirty = () => owner() && changed().length > 0;
   function priceHtml() {
     const ed = owner();
-    const row = r => `<div class="bl-p" data-k="${r.k}">${ed ? `<button type="button" class="bl-del" data-off="${r.k}" aria-label="Убрать из списка: ${esc(r.name || 'новая позиция')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><input class="n" data-f="name" maxlength="80" value="${esc(r.name)}" placeholder="Название" aria-label="Название">` : `<span class="n">${esc(r.name)}</span>`}
-      ${ed ? `<label class="v"><input data-f="price" inputmode="numeric" autocomplete="off" value="${+r.price ? num(r.price) : ''}" placeholder="0" aria-label="Сумма, сом"><i>сом</i></label>` : `<b>${+r.price ? som(r.price) : 'не задана'}</b>`}</div>`;
+    const par = r => hasPar && r.kind === 'bar' ? ed ? `<label class="v par"><input data-f="par" inputmode="numeric" autocomplete="off" value="${r.par || ''}" placeholder="–" aria-label="Сколько стоит в номере, штук"><i>шт</i></label>` : r.par ? `<span class="bl-m">${r.par} шт</span>` : '' : '';
+    const row = r => `<div class="bl-p${hasPar && r.kind === 'bar' ? ' bar' : ''}" data-k="${r.k}">${ed ? `<button type="button" class="bl-del" data-off="${r.k}" aria-label="Убрать из списка: ${esc(r.name || 'новая позиция')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><input class="n" data-f="name" maxlength="80" value="${esc(r.name)}" placeholder="Название" aria-label="Название">` : `<span class="n">${esc(r.name)}</span>`}
+      ${par(r)}${ed ? `<label class="v"><input data-f="price" inputmode="numeric" autocomplete="off" value="${+r.price ? num(r.price) : ''}" placeholder="0" aria-label="Сумма, сом"><i>сом</i></label>` : `<b>${+r.price ? som(r.price) : 'не задана'}</b>`}</div>`;
     const grp = (kind, title, add, foot) => { const L = rows.filter(r => r.kind === kind && r.active); return `<h3 class="bl-t">${title}</h3><div class="bl-card bl-pl">${L.map(row).join('') || '<p class="bl-no">Пока пусто</p>'}${ed ? `<button type="button" class="bl-add" data-add="${kind}"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></i>${add}</button>` : ''}</div><p class="bl-foot">${foot}</p>`; };
     const off = rows.filter(r => !r.active && r.id);
     return `${ed ? '' : '<p class="bl-foot">Суммы меняет владелец.</p>'}
-      ${grp('bar', 'Мини-бар: цена за штуку', 'Добавить в мини-бар', 'Горничная видит этот список в карточке номера и отмечает, сколько взяли.')}
+      ${grp('bar', 'Мини-бар: цена за штуку', 'Добавить в мини-бар', 'Горничная видит этот список в карточке номера и отмечает, сколько взяли.' + (hasPar ? ' «шт» — сколько стоит в номере, когда мини-бар полный.' : ''))}
       ${grp('fine', 'Штрафы и порча', 'Добавить штраф', 'Сумма за одну штуку или один случай.')}
       ${ed ? `<div class="bl-save"><button type="button" class="btn" id="blSave"${dirty() ? '' : ' disabled'}>Сохранить</button><p class="bl-m" id="blMsg" role="status">${esc(msg)}</p></div>
       <p class="bl-foot">Менять можно в любое время. Новая сумма действует для следующих счетов, уже выставленные не меняются.</p>
@@ -142,7 +148,7 @@ export function initBills({ sb, me, esc, root, ask, toast, can, onRoom, onCount,
     (data || []).forEach((x, i) => { if (x && x.signedUrl && need[i]) { signed[need[i].dataset.pic] = { url: x.signedUrl, till: Date.now() + 50 * 60e3 }; show(need[i], x.signedUrl); } });
   }
   const count = () => onCount(on() ? groups().length : 0);
-  const setRows = list => { base = list.map(x => ({ id: x.id, kind: x.kind || 'bar', name: x.name, price: x.price, active: x.active !== false, sort: x.sort })); rows = base.map(x => ({ ...x, k: ++key })); };
+  const setRows = list => { base = list.map(x => ({ id: x.id, kind: x.kind || 'bar', name: x.name, price: x.price, active: x.active !== false, sort: x.sort, par: x.par || null })); rows = base.map(x => ({ ...x, k: ++key })); };
   const put = b => { const i = bills.findIndex(x => x.id === b.id); if (i < 0) bills.unshift(b); else bills[i] = b; };
 
   async function load() {
@@ -153,7 +159,7 @@ export function initBills({ sb, me, esc, root, ask, toast, can, onRoom, onCount,
       run(sb.from('minibar_items').select('*').order('sort').order('id')),
     ]);
     if (a.error || b.error) { fail = 'Не обновилось: ' + errText(a.error || b.error); if (seg === 'bills' || !loaded) draw(); return; }
-    fail = ''; bills = a.data || []; if (!dirty()) setRows(b.data || []); loaded = true;
+    fail = ''; bills = a.data || []; hasPar = (b.data || []).some(x => 'par' in x); if (!dirty()) setRows(b.data || []); loaded = true;
     count(); if (seg === 'bills' || !dirty()) draw();
     if (!chan) chan = sb.channel('bills').on('postgres_changes', { event: '*', schema: 'public', table: 'room_bills' }, p => {
       const n = p.new; if (!n || !n.id || !on()) return;
@@ -173,7 +179,17 @@ export function initBills({ sb, me, esc, root, ask, toast, can, onRoom, onCount,
     const sort = {}; ['bar', 'fine'].forEach(k => rows.filter(r => r.kind === k).forEach((r, i) => { sort[r.k] = i + 1; }));
     const { data, error } = await run(sb.rpc('price_save', { p_rows: L.map(r => ({ id: r.id || null, kind: r.kind, name: r.name.trim(), price: +r.price || 0, active: r.active, sort: r.id ? r.sort : sort[r.k] })) }));
     if (error) { msg = errText(error); if (b) b.disabled = false; say(true); return false; }
-    setRows(data || []); msg = `Сохранено в ${hm(Date.now())}`; draw(); onDirty(); toast('Мини-бар и штрафы', 'Суммы сохранены');
+    // норма пишется своей функцией: новые позиции находим по названию, id им только что дала база
+    let list = (data || []).map(x => ({ ...x, par: (base.find(y => y.id === x.id) || {}).par || null }));
+    if (hasPar) {
+      const P = L.filter(r => r.kind === 'bar').map(r => ({ x: list.find(x => r.id ? x.id === r.id : x.kind === 'bar' && x.active !== false && x.name === r.name.trim()), par: r.par || null })).filter(p => p.x && (p.x.par || null) !== p.par);
+      if (P.length) {
+        const e2 = (await run(sb.rpc('minibar_par_save', { p_rows: P.map(p => ({ id: p.x.id, par: p.par })) }))).error;
+        if (e2) { const keep = new Map(P.map(p => [p.x.id, p.par])); setRows(list); rows.forEach(r => { if (keep.has(r.id)) r.par = keep.get(r.id); }); msg = 'Суммы сохранены, количество нет: ' + errText(e2); draw(); onDirty(); say(true); return false; }
+        P.forEach(p => { p.x.par = p.par; });
+      }
+    }
+    setRows(list); msg = `Сохранено в ${hm(Date.now())}`; draw(); onDirty(); toast('Мини-бар и штрафы', 'Суммы сохранены');
     return true;
   }
   const say = bad => { const m = q('#blMsg'); if (m) { m.textContent = msg; m.classList.toggle('bad', !!bad); } };
@@ -181,6 +197,7 @@ export function initBills({ sb, me, esc, root, ask, toast, can, onRoom, onCount,
   root.addEventListener('input', e => {
     const p = e.target.closest('.bl-p'), r = p && rows.find(x => x.k === +p.dataset.k); if (!r) return;
     if (e.target.dataset.f === 'name') r.name = e.target.value;
+    if (e.target.dataset.f === 'par') { const v = e.target.value.replace(/\D/g, '').slice(0, 2); r.par = +v || null; if (e.target.value !== v) e.target.value = v; }
     if (e.target.dataset.f === 'price') { const v = e.target.value.replace(/\D/g, '').slice(0, 8); r.price = +v || 0; const end = e.target.selectionStart === e.target.value.length; const t = v ? num(+v) : ''; if (e.target.value !== t && end) e.target.value = t; }
     msg = ''; say(); const b = q('#blSave'); if (b) b.disabled = !dirty(); onDirty();
   });
@@ -192,7 +209,7 @@ export function initBills({ sb, me, esc, root, ask, toast, can, onRoom, onCount,
     if (b.dataset.seg) { seg = b.dataset.seg; draw(); return void scrollTo({ top: 0 }); }
     if (b.dataset.days) { days = +b.dataset.days; return draw(); }
     if (b.dataset.room) return onRoom(b.dataset.room);
-    if (b.dataset.add) { rows.push({ id: null, kind: b.dataset.add, name: '', price: 0, active: true, sort: 0, k: ++key }); draw(); const i = q(`.bl-p[data-k="${key}"] input`); if (i) i.focus(); return; }
+    if (b.dataset.add) { rows.push({ id: null, kind: b.dataset.add, name: '', price: 0, par: null, active: true, sort: 0, k: ++key }); draw(); const i = q(`.bl-p[data-k="${key}"] input`); if (i) i.focus(); return; }
     if (b.dataset.off) { const i = rows.findIndex(r => r.k === +b.dataset.off); if (i >= 0) { if (rows[i].id) rows[i].active = false; else rows.splice(i, 1); } msg = ''; draw(); return onDirty(); }
     if (b.dataset.on) { const r = rows.find(x => x.k === +b.dataset.on); if (r) r.active = true; msg = ''; draw(); return onDirty(); }
     if (b.id === 'blSave') return save();
