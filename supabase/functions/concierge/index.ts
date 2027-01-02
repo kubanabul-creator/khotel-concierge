@@ -725,10 +725,11 @@ async function ask(body: Record<string, unknown>) {
     if (e) error = (error ? error + "; " : "") + "draft: " + e.message;
     draftId = data?.id ?? null;
   }
-  await db.from("conversation_log").insert({
+  const { data: lg } = await db.from("conversation_log").insert({
     room, lang, guest_text: text, ai_json: u, verdict: (draftId ? "confirm/" : "") + verdict.v + (verdict.why ? ": " + verdict.why : ""),
     reply, ticket_id: ids[0] ?? null, model: ai ? MODEL : null, ms: Date.now() - t0, error,
-  });
+  }).select("id").single();
+  const log = lg?.id ?? null; // страница помнит его: по нему не повторяет у себя своё же сообщение (chatLog)
   // новая просьба (черновик или заявка) — это не ответ сотруднику: придёт заявкой, в переписку её не дублируем
   if (relay && !answer && (draftId || ids.length)) relay = false;
   let msgId: number | null = null; // id сообщения в переписке: по нему гость видит синие галочки, когда сотрудник прочитал
@@ -743,9 +744,9 @@ async function ask(body: Record<string, unknown>) {
   }
   // при еде в составе просьбы гость до подтверждения остального видит, что еду заказывают в меню кафе
   const cafeNote = cafe && !offNote ? tr("cafe", lang) : "";
-  if (draftId) return json({ draft: draftId, summary, lang, verdict: "confirm", ...(declined || cafeNote ? { note: [declined, cafeNote].filter(Boolean).join(" ") } : {}), ...(cafe ? { cafe: true } : {}) });
+  if (draftId) return json({ draft: draftId, log, summary, lang, verdict: "confirm", ...(declined || cafeNote ? { note: [declined, cafeNote].filter(Boolean).join(" ") } : {}), ...(cafe ? { cafe: true } : {}) });
   // ticket — первая заявка (так её ждут страницы, открытые до обновления), tickets — все, parts — их служба и срок
-  return json({ reply, lang, verdict: verdict.v, ticket: ids[0] ?? null, tickets: ids, parts, relayed: (relay && !!thread) || !!fu, msg: msgId, ...(cafe ? { cafe: true } : {}) });
+  return json({ reply, log, lang, verdict: verdict.v, ticket: ids[0] ?? null, tickets: ids, parts, relayed: (relay && !!thread) || !!fu, msg: msgId, ...(cafe ? { cafe: true } : {}) });
 }
 
 // Номер исчерпал лимит сообщений за час. Молча отказывать нельзя: гость мог писать о дыме или плохом самочувствии.
@@ -899,8 +900,37 @@ async function confirmDraft(body: Record<string, unknown>) {
   return made.length ? json({ state: "confirmed", ticket: made[0], tickets: made, parts, reply: d.reply }) : json({ error: "ticket" }, 500);
 }
 
+// Переписка гостя с консьержем после записи after: у значка «На экран Домой» на iPhone своя пустая память,
+// и без этого просьбы и ответы из браузера в нём не видны (жалоба владельца 02.01.2027).
+// Заказы из окон (кафе, завтрак, услуги) пишутся в журнал без ответа: их страница показывает строкой заявки.
+async function chatLog(room: string, from: number, after: number) {
+  const iso = new Date(from).toISOString();
+  const { data } = await db.from("conversation_log").select("id,created_at,guest_text,reply,verdict,ticket_id,ai_json").eq("room", room).eq("demo", false)
+    .gt("id", after).gte("created_at", iso).neq("reply", "").order("id", { ascending: false }).limit(30);
+  const rows = (data || []).reverse();
+  if (!rows.length) return [];
+  const [{ data: dr }, { data: gm }] = await Promise.all([
+    db.from("ticket_drafts").select("id,guest_text,summary,state,created_at").eq("room", room).gte("created_at", iso),
+    db.from("guest_messages").select("id,text_guest,seen_at,created_at").eq("room", room).eq("from_guest", true).eq("demo", false).gte("created_at", iso),
+  ]);
+  return rows.map((x) => {
+    const at = Date.parse(x.created_at), near = (t: string) => Math.abs(Date.parse(t) - at) < 60e3;
+    const d = String(x.verdict).startsWith("confirm/") && !x.ticket_id ? (dr || []).find((y) => y.guest_text === x.guest_text && near(y.created_at)) : null;
+    const g = (gm || []).find((y) => y.text_guest === x.guest_text && near(y.created_at));
+    return {
+      id: x.id, at, text: x.guest_text, reply: x.reply, ticket: x.ticket_id,
+      ...(d ? { draft: d.id, summary: d.summary, state: d.state === "pending" && Date.now() - at < 12 * 3600e3 ? "pending" : "cancelled" } : {}),
+      ...(g ? { msg: g.id, seen: !!g.seen_at } : {}),
+      ...(/urgent|срочн/.test(x.verdict) ? { call: "sos" } : String(x.verdict).startsWith("busy") ? { call: "rec" } : {}),
+      ...((x.ai_json?.actions || []).some((a: Action) => a.i === "food_order") ? { cafe: true } : {}),
+    };
+  });
+}
+
 // own — вход по личному QR номера (ключ номера). По общему QR отеля историю и отметки «доставлено/прочитано» не даём.
-async function status(room: string, sinceMsg: number, seenUpto = 0, own = true) {
+// sync — страница умеет общую переписку: from — с какого времени она принадлежит этому гостю (в адресе &s=, его запоминает и значок),
+// log — последняя известная запись журнала, drafts — неподтверждённые просьбы (могли подтвердить на другом экране).
+async function status(room: string, sinceMsg: number, seenUpto = 0, own = true, sync: { from: number; log: number; drafts: string[] } | null = null) {
   const since = new Date(Date.now() - 24 * 3600e3).toISOString();
   // гость открыл приложение и видел сообщения сотрудников до этого id: у сотрудника галочки станут синими
   if (own && seenUpto > 0) await db.from("guest_messages").update({ seen_at: new Date().toISOString() }).eq("room", room).eq("from_guest", false)
@@ -931,7 +961,9 @@ async function status(room: string, sinceMsg: number, seenUpto = 0, own = true) 
     .eq("room", room).gt("id", sinceMsg).gt("created_at", new Date(stay).toISOString()).eq("demo", false).eq("from_guest", false);
   // Телефон без истории (первый заход или память страницы сброшена): отдаём только то, что гость номера ещё не читал.
   // Так переписка, уже прочитанная прежним гостем, новому не уйдёт, даже если выезд не попал в журнал.
-  if (!sinceMsg) q = q.is("seen_at", null);
+  // Свою переписку (с from) значок и вкладка получают целиком, в том числе прочитанное на другом экране.
+  const mine = own && sync ? Math.max(stay, sync.from) : 0;
+  if (!sinceMsg) q = mine ? q.or(`seen_at.is.null,created_at.gte."${new Date(mine).toISOString()}"`) : q.is("seen_at", null);
   const { data: msgs } = await q.order("id").limit(50);
   // телефон гостя забрал сообщения — у сотрудника вторая серая галочка «доставлено»
   const fresh = own ? (msgs || []).filter((m) => !m.delivered_at).map((m) => m.id) : [];
@@ -943,7 +975,11 @@ async function status(room: string, sinceMsg: number, seenUpto = 0, own = true) 
     .gte("created_at", since).not("seen_at", "is", null);
   // stay — с какого момента идёт нынешнее проживание (null — границу не знаем): по ней страница решает,
   // показывать ли заявки, которых нет в переписке телефона, и убирает переписку прежнего проживания
-  return json({ tickets: data || [], messages, read: (rd || []).map((x) => x.id), stay: known ? tFrom : null });
+  const [chat, { data: drafts }] = mine ? await Promise.all([
+    chatLog(room, mine, sync!.log),
+    sync!.drafts.length ? db.from("ticket_drafts").select("id,state,ticket_id,reply").eq("room", room).in("id", sync!.drafts).neq("state", "pending") : { data: [] },
+  ]) : [undefined, { data: undefined }];
+  return json({ tickets: data || [], messages, read: (rd || []).map((x) => x.id), stay: known ? tFrom : null, chat, drafts });
 }
 
 const LANG_NAMES: Record<string, string> = { en: "English", zh: "Chinese (Simplified)", tr: "Turkish", ru: "Russian", ky: "Kyrgyz", de: "German", fr: "French", ko: "Korean", ar: "Arabic", fa: "Persian", kk: "Kazakh", uz: "Uzbek" };
@@ -1670,7 +1706,8 @@ Deno.serve(async (req) => {
       await guestUnsubscribe(db, body.room as string, String(body.endpoint || ""));
       return json({ ok: true });
     }
-    if (body.action === "status") return await status(body.room as string, Number(body.since) || 0, Number(body.seen) || 0, typeof body.token === "string" && !!body.token);
+    if (body.action === "status") return await status(body.room as string, Number(body.since) || 0, Number(body.seen) || 0, typeof body.token === "string" && !!body.token,
+      typeof body.from === "number" && body.from >= 0 && body.from < 9e12 ? { from: body.from, log: Number(body.log) || 0, drafts: (Array.isArray(body.drafts) ? body.drafts : []).filter((x) => /^[0-9a-f-]{36}$/.test(String(x))).slice(0, 10) } : null);
     if (body.action === "guest_cancel") {
       // гость передумал: отменить можно только заявку, которую ещё никто не принял
       const { data: c } = await db.from("tickets").update({ status: "cancelled" }).eq("id", Number(body.ticket)).eq("room", body.room as string)

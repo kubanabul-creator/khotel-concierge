@@ -791,7 +791,7 @@ function goodbye(final) {
   left[r] = 1; store('kh-left', left);
   if (final) { store('kh-auth', undefined); store('kh-chat-' + r, undefined); S = { ts: Date.now(), msgs: [], lastMsg: 0 }; auth = null; }
   sayId++; try { player.pause(); speechSynthesis.cancel(); } catch (e) {}
-  try { const u = new URL(location.href); u.searchParams.delete('r'); u.searchParams.delete('t'); history.replaceState(history.state, '', u); } catch (e) {}
+  try { const u = new URL(location.href); ['r', 't', 's'].forEach(k => u.searchParams.delete(k)); history.replaceState(history.state, '', u); } catch (e) {}
   room = token = null; ended = r;
   if (gateOn !== 'left') { gateOn = ''; document.querySelectorAll('.scan').forEach(x => x.querySelector('.close').click()); gate('left'); }
   clearTimeout(byeT);
@@ -967,6 +967,7 @@ async function send(text, opt = {}) {
     // multi — эта страница умеет показывать несколько заявок из одной просьбы (по одной на службу)
     r = await call({ action: 'ask', text, lang: ui, history: historyForAi, multi: true, ...(opt.tile ? { tile: true } : {}), ...(opt.until ? { until: opt.until } : {}) });
     // ответ ушёл сотруднику — синие галочки, когда он прочитает; иначе прочитал и ответил консьерж
+    mine.lid = r.log;
     if (r.relayed && r.msg) { mine.tk = 'dlv'; mine.mid = r.msg; } else mine.tk = 'read';
     if (r.verdict === 'confirm' && r.draft) {
       // просьба ещё никуда не ушла: синие галочки появятся только после «Подтвердить»
@@ -994,11 +995,37 @@ async function send(text, opt = {}) {
   return r;
 }
 
+// Общая переписка вкладки и значка «На экран Домой»: записи журнала с сервера, которых нет на этом экране.
+// Свои сообщения узнаём по номеру записи, а отправленные до обновления страницы — по тексту и времени.
+function mergeChat(list) {
+  let added = false;
+  for (const x of list) {
+    S.log = Math.max(S.log || 0, x.id);
+    if (S.msgs.some(m => m.lid === x.id)) continue;
+    const me = S.msgs.find(m => m.k === 'me' && !m.lid && m.text === x.text && Math.abs(m.at - x.at) < 600e3);
+    if (me) {
+      me.lid = x.id;
+      const i = S.msgs.indexOf(me) + 1, n = S.msgs[i];
+      // ответ есть; нет его, только если связь оборвалась, пока консьерж отвечал
+      if (n && n.text !== T('err')) continue;
+      if (n) S.msgs.splice(i, 1);
+      me.tk = 'read';
+    } else S.msgs.push({ k: 'me', text: x.text, at: x.at, lid: x.id, tk: x.draft || (x.msg && !x.seen) ? 'dlv' : 'read', ...(x.msg ? { mid: x.msg } : {}) });
+    const at = (me ? me.at : x.at) + 1;
+    S.msgs.push(x.draft ? { k: 'bot', draft: x.draft, summary: x.summary, state: x.state, text: x.summary, at }
+      : { k: 'bot', text: x.reply, ticket: x.ticket, at, ...(x.call ? { call: x.call } : {}), ...(x.cafe ? { cafe: true } : {}) });
+    added = true;
+  }
+  return added;
+}
+
 let polled = false; // первый опрос после открытия страницы уже был
 async function poll() {
   if (!room || document.hidden || gateOn) return;
   try {
-    const r = await call({ action: 'status', since: S.lastMsg || 0, seen: S.readUpto || 0 });
+    // первая сверка переписки (S.log ещё нет): берём и ответы сотрудников, прочитанные на другом экране
+    const since = S.log == null ? 0 : S.lastMsg || 0;
+    const r = await call({ action: 'status', since, seen: S.readUpto || 0, from: S.from, log: S.log || 0, drafts: S.msgs.filter(m => m.draft && m.state === 'pending').map(m => m.draft) });
     // первый ответ после паузы (страница была скрыта или не было связи): перерисовываем, даже если статусы те же —
     // строка «ещё не приняли» зависит от свежести ответа
     let changed = Date.now() - syncAt > SYNC_MS / 2;
@@ -1026,15 +1053,26 @@ async function poll() {
     for (const id in hold) if (Date.now() - hold[id] > 8000) { delete hold[id]; if (!own.has(+id)) changed = true; }
     // Сервер отдаёт сообщения сотрудников за всё нынешнее проживание (с выезда прежнего гостя):
     // сотрудник мог написать до того, как гость впервые открыл консьерж
-    const fresh = r.messages.filter(m => m.id > (S.lastMsg || 0));
+    const fresh = r.messages.filter(m => m.id > since && !S.msgs.some(x => x.k === 'staff' && (x.sid === m.id || x.at === Date.parse(m.created_at))));
     for (const m of fresh) {
-      S.lastMsg = m.id;
-      S.msgs.push({ k: 'staff', text: m.text_guest || m.text_ru, name: m.by || '', at: Date.parse(m.created_at) || Date.now() });
-      S.readUpto = m.id; // гость видит это сообщение: при следующем опросе у сотрудника галочки станут синими
+      S.lastMsg = Math.max(S.lastMsg || 0, m.id);
+      S.msgs.push({ k: 'staff', sid: m.id, text: m.text_guest || m.text_ru, name: m.by || '', at: Date.parse(m.created_at) || Date.now() });
+      S.readUpto = Math.max(S.readUpto || 0, m.id); // гость видит это сообщение: при следующем опросе у сотрудника галочки станут синими
       // вслух — только новое сообщение; пачку накопившихся при открытии страницы не зачитываем;
       // перевод читаем на его языке (старый сервер lang не присылает — тогда язык страницы), русский текст без перевода — по-русски
-      if (polled || fresh.length === 1) say(m.text_guest || m.text_ru, m.text_guest ? (m.lang || ui) : 'ru');
+      if (polled || fresh.length === 1 && !(r.chat || []).length) say(m.text_guest || m.text_ru, m.text_guest ? (m.lang || ui) : 'ru');
       changed = true;
+    }
+    // пока консьерж отвечает на сообщение с этого экрана, журнал не трогаем: запись о нём придёт вместе с ответом
+    if (r.chat && !busy) {
+      if (S.log == null) S.log = 0;
+      if (mergeChat(r.chat)) { S.msgs.sort((a, b) => a.at - b.at); changed = true; }
+    }
+    // просьбу подтвердили или отменили на другом экране
+    for (const x of r.drafts || []) {
+      const m = S.msgs.find(y => y.draft === x.id && y.state === 'pending'); if (!m) continue;
+      m.state = x.state; changed = true;
+      if (x.state === 'confirmed') S.msgs.push({ k: 'bot', text: x.reply || T('sent'), ticket: x.ticket_id });
     }
     polled = true;
     const rd = new Set(r.read || []);
@@ -1070,6 +1108,7 @@ $('#chat').addEventListener('click', async e => {
   b.parentNode.querySelectorAll('button').forEach(x => x.disabled = true);
   try {
     const r = await call({ action: act, draft: id });
+    if (m.state !== 'pending') return; // опрос успел раньше
     if (r.state === 'cancelled') m.state = 'cancelled';
     else if (r.state === 'expired') { m.state = 'cancelled'; if (act === 'confirm') S.msgs.push({ k: 'bot', text: T('draftOld') }); }
     else if (r.state === 'confirmed') {
@@ -1564,6 +1603,11 @@ function start() {
   S = load(KEY(), null);
   if (!S || Date.now() - S.ts > KEEP) S = { ts: Date.now(), msgs: [], lastMsg: 0 };
   S.msgs.forEach(m => { m.at ??= -1; });
+  // С какого времени переписка принадлежит этому гостю. Держим в адресе (&s=): значок «На экран Домой» запоминает адрес и по нему
+  // получает с сервера ту же переписку, а новый гость того же номера чужую не увидит. У значков, поставленных раньше, отметки нет:
+  // им отдаётся нынешнее проживание (границу проверяет сервер).
+  S.from ??= +qs.get('s') || (standalone ? 0 : Math.min(Date.now(), ...S.msgs.filter(m => m.at > 0).map(m => m.at)));
+  if (S.from) try { const u = new URL(location.href); u.searchParams.set('s', S.from); history.replaceState(history.state, '', u); } catch (e) {}
   document.querySelector('footer').style.display = '';
   render();
   poll(); // статусы заявок — сразу, не дожидаясь hello: до ответа сервера «ещё не приняли» не показываем
